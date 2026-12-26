@@ -232,6 +232,10 @@ func _grafik(p: String) -> void:
 	for o in arten:
 		var l: Array = o.meta.lod; o.r = [float(l[0]) * lerpf(1.0, f, .7), float(l[1]) * f, float(l[2]) * f, float(o.meta.get("schatten", 0)) * f]
 		if o.name.begins_with("lamp_"): o.r[2] = maxf(o.r[2], 500.0)
+		# Am Rand der Sichtweite waechst das Teil auf den letzten 30 m aus dem Boden, statt zellenweise (32 m) auf einen Schlag dazustehen. 12 m Luft: so weit faehrt man, bis die Art wieder neu gefuellt ist
+		var weich: bool = o.r[2] - o.r[1] > 60.0
+		if weich: o.r[2] += 15.0
+		for q: RID in [o.inst[2], o.inst2[2]]: RenderingServer.instance_geometry_set_shader_parameter(q, "weit", o.r[2] - 12.0 if weich else 0.0)
 	_cam_alt = Vector3(1e9, 0, 0); _lichter_bauen()
 	if _vol: _vol.visible = _preset != "niedrig" and _nacht > .01; _vol.material_override.set_shader_parameter("fern", {mittel = 240.0, hoch = 380.0, ultra = 560.0}.get(_preset, 240.0))
 func _wetter(k: String) -> void: _nass = {regen = 1.0, gewitter = 1.0, nebel = .25}.get(k, 0.0); _param("naesse", _nass); _mat.netz.set_shader_parameter("naesse", _nass); _zeit(_hour)

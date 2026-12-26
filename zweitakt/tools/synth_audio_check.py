@@ -21,7 +21,7 @@ def ogg(p): r = subprocess.run(["ffmpeg", "-v", "error", "-i", p, "-ac", "2", "-
 
 def check():
     bad = 0; D = os.path.join(OUT, "motor"); allv = []
-    LAEN = laengen(); ALLE = [n.split("_") for n in SATZ]
+    LAEN = laengen(); ALLE = [n.split("_") for n in SATZ] + [["jet", a] for a in ("renn", "sport", "stock")]
     for cc in sorted({n[0] for n in ALLE}):
         for kind in [n[1] for n in ALLE if n[0] == cc]:
             p = os.path.join(D, "auspuff_%s_%s.wav" % (cc, kind))
@@ -31,6 +31,7 @@ def check():
                 L = SPR[i] * REV[j]; y = x[o:o + L]; o += L; f, h = grund(y, SPR[i], REV[j], RPM[i]); fs = SPR[i] * RPM[i] / 60; W.append((abs(f - 1) * 100, naht(y), lufs(y, fs), h, np.abs(y).max()))
             W = np.array(W); ok = o == len(x) and np.median(W[:, 0]) < 1.5 and W[:, 1].max() < 1. and W[:, 4].max() < .999; bad += not ok; allv.append(W)
             print("%-4s Auspuff %-3s %-9s Grundton-Abweichung Mitte %.2f %%  Naht max %.2f %%  Pegel %.1f..%.1f LUFS  Spitze %.2f  Anteil der Harmonischen von n/60: %.0f..%.0f %%" % ("ok" if ok else "SCHLECHT", cc, kind, np.median(W[:, 0]), W[:, 1].max(), W[:, 2].min(), W[:, 2].max(), W[:, 4].max(), W[:, 3].min() * 100, W[:, 3].max() * 100), "" if ok else [(j, round(float(v), 1)) for j, v in enumerate(W[:, 0]) if v > 1.5])
+        if cc == "jet": continue                                                             # nimmt das Triebwerk motor_80
         x, _ = read_wav(os.path.join(D, "motor_%s.wav" % cc)); o = 0; n_ = []                       # Triebwerk
         for j, i in enumerate(list(range(11)) * 2): L = SPR[i] * LAEN["motor_" + cc][j]; n_.append(naht(x[o:o + L])); o += L
         ok = max(n_) < 1 and o == len(x); bad += not ok; print("%-4s Triebwerk %-3s Naht max %.2f %%" % ("ok" if ok else "SCHLECHT", cc, max(n_)), "" if ok else [round(float(v), 2) for v in n_])

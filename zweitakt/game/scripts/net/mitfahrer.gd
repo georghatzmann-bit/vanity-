@@ -5,12 +5,13 @@ extends Node3D
 ## SPAREN: Ab 140 m rechnet er jedes zweite Bild, ab 450 m zehnmal je Sekunde und unsichtbar. Das Modell laedt im Hintergrund, bis dahin faehrt nur das Namensschild. Hoechstens ein neues Moped je Viertelsekunde wird aufgebaut.
 const Zustand := preload("res://scripts/bike/bike_state.gd")
 const Wiedergabe := preload("res://scripts/net/wiedergabe.gd")
+const Crash := preload("res://scripts/bike/crash.gd")
 const MOPEDS := "res://assets/models/mopeds/"
 const FIGUR := "res://assets/models/figuren/fahrer.glb"
 var id := 0; var name_ := ""; var farbe := Color.WHITE; var cfg := {}
 var n: Node3D                                ## bike.gd oder null (Tests ohne Bild, Modell laedt noch)
 var st := Zustand.new()
-var w := Wiedergabe.new()
+var w := Wiedergabe.new(); var _tv: Array[Vector3] = []
 var alter := 99.0                            ## Sekunden seit dem letzten Paket
 var letzt := {}                              ## letztes gueltiges Paket
 var fuss: RefCounted = null                  ## mitfuss.gd, sobald er einmal abgestiegen ist
@@ -105,6 +106,11 @@ func _durchlaessig() -> bool:
 	elif _geist: var p: Variant = Game.player; _geist = is_instance_valid(p) and p is Node3D and (p as Node3D).global_position.distance_to(st.transform.origin) < 2.6
 	return _geist
 
+## Derselbe Abwurf wie beim eigenen Fahrer (crash.gd). Art, Schwung und Drehung ergeben sich aus dem, was vom Moped ohnehin ankommt
+func _sturz(f: Node3D) -> void:
+	if not _lag: f.ragdoll(false); return
+	var B := st.transform.basis.orthonormalized(); var vor := st.velocity; for x in _tv: if x.length() > vor.length(): vor = x
+	var art := Crash.art_fern(st.velocity, w.dreht, vor, B); var ab := Crash.abwurf(art, 3.0, st.velocity, w.dreht, vor, B, B * Vector3(0, .5, .2)); f.ragdoll(true, ab.v, {w = ab.w, art = art})
 func _zeige(dt: float) -> void:
 	var kam := get_viewport().get_camera_3d() if is_inside_tree() else null; var o := st.transform.origin; var e := kam.global_position.distance_to(o) if kam else 0.0          # bis zum Moped
 	# er = der Mensch, zu Fuss vielleicht ganz woanders
@@ -115,8 +121,9 @@ func _zeige(dt: float) -> void:
 	if _stufe == 3: return
 	if fuss: fuss.bild(dt)
 	var l := letzt
+	if not st.crashed: _tv.append(st.velocity); if _tv.size() > 18: _tv.pop_front()                    # das Tempo kurz vor einem Sturz
 	if st.crashed != _lag:                                                                              # Sturz: der Fahrer fliegt auch hier herunter
-		_lag = st.crashed; var f: Variant = n.get("rider"); if is_instance_valid(f) and not (fuss and fuss.an) and f.has_method("ragdoll"): f.ragdoll(_lag, st.velocity + Vector3.UP * 1.6)
+		_lag = st.crashed; var f: Variant = n.get("rider"); if is_instance_valid(f) and (not (fuss and fuss.an) or fuss._liegt) and f.has_method("ragdoll"): _sturz(f)
 		if not _lag: _frisch = 1.5
 	var eb := 8 if bool(Game.regel("stoss")) and not _lag and _frisch <= 0.0 and alter < .6 and not fehlt and not _durchlaessig() else 0
 	if halle != 0: _geist = true

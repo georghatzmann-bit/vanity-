@@ -1,0 +1,12 @@
+{
+"jt_aus_r": {"slot": "auspuff", "bikes": ["jet"], "netz": "jt_aus_r"},
+"jt_aus_replica": {"slot": "auspuff", "bikes": ["jet"], "netz": "jt_aus_replica", "farbe": ["#c9ccd0", 1.0, 0.24]},
+"jt_aus_replica_blau": {"slot": "auspuff", "bikes": ["jet"], "netz": "jt_aus_replica", "farbe": ["#1445b8", 0.85, 0.26]},
+"jt_aus_replica_orange": {"slot": "auspuff", "bikes": ["jet"], "netz": "jt_aus_replica", "farbe": ["#e0600a", 0.85, 0.26]},
+"jt_aus_replica_rot": {"slot": "auspuff", "bikes": ["jet"], "netz": "jt_aus_replica", "farbe": ["#b01216", 0.85, 0.26]},
+"jt_aus_replica_schwarz": {"slot": "auspuff", "bikes": ["jet"], "netz": "jt_aus_replica", "farbe": ["#141416", 0.6, 0.3]},
+"jt_aus_stock": {"slot": "auspuff", "bikes": ["jet"], "netz": "jt_aus_stock"},
+"jt_aus_street": {"slot": "auspuff", "bikes": ["jet"], "netz": "jt_aus_street"},
+"jt_aus_titan": {"slot": "auspuff", "bikes": ["jet"], "netz": "jt_aus_titan"},
+"jt_aus_tt": {"slot": "auspuff", "bikes": ["jet"], "netz": "jt_aus_tt"}
+}

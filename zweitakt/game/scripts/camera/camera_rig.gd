@@ -247,18 +247,27 @@ func _grund(x: Transform3D, st: Variant, g: float) -> void:
 	_hub_an = hu; _hub = HUEPF * clampf(_ank.y - _hub_y, 0.0, .6) if hu else _hub * exp(-g * 10.0)
 	_drehen(_yaw_z + wrapf(z - _yaw_z, -PI, PI), _ank.y - _hub, g)
 
-var _sturz_m := Vector3.ZERO              ## im Sturz: vom Moped zur Mitte zwischen Moped und Fahrer
+var _sturz_m := Vector3.ZERO              ## im Sturz: vom Moped zum Fahrer
+var _sturz_p := Vector3.ZERO; var _sturz_v := Vector3.INF; var _sturz_z := Vector3.INF; var _sturz_t := Vector3.ZERO; var _sturz_a := 0.0
+## Tempo des Ziels, geglaettet: so laeuft die Feder nicht hinterher
+func _sturz_tempo(z: Vector3, g: float) -> Vector3:
+	if _sturz_z == Vector3.INF: _sturz_t = _sturz_v
+	elif g > .0005: _sturz_t = _sturz_t.lerp(((z - _sturz_z) / g).limit_length(40.0), 1.0 - exp(-g * 10.0))
+	_sturz_z = z; return _sturz_t
 func _verfolger(x: Transform3D, st: Variant, g: float, _dt: float) -> void:
 	var c: Dictionary = SITZ.get(mode, SITZ.verfolger); var v: Vector3 = st.velocity; var sp := Vector2(v.x, v.z).length(); var p := _ank; var weit: float = ABSTAND.get(str(Game.settings.get("kamera_abstand", "normal")), 1.0) if mode in ["verfolger", "nah", "kino"] else 1.0
 	if _neu: _roll = Vector2.ZERO; _frei = Vector2.ZERO; _frei_v = Vector2.ZERO; _frei_t = -1.0; _weitw = Vector2(clampf(sp / 25.0, 0.0, 1.0), 0); _heb = 0.0; _wand_t = 0.0; _nah = .06; _schw_f = Vector2(1, 0); _seit = 1.0; _eng = Vector2.ZERO; _eng_t = 0.0
-	# Sturz: Fahrer und Moped fliegen auseinander. Sie schaut auf die Mitte und geht ein Stueck zurueck, damit beide im Bild bleiben
-	var zum := Vector3.ZERO; if bool(st.crashed) and bike.get("rider") is Node3D: zum = bike.rider.global_position - p; zum.y = 0.0
-	_sturz_m = Vector3.ZERO if _neu else _sturz_m.lerp((zum * .6).limit_length(3.6), 1.0 - exp(-g * (12.0 if bool(st.crashed) else 3.0))); p += _sturz_m
+	# Sturz: Sie bleibt ruhig hinter dem FAHRER (weiche Feder, startet mit seinem Tempo) und geht etwas zurueck, damit das Moped moeglichst mit im Bild ist
+	if bool(st.crashed) and bike.get("rider") is Node3D and bike.rider.get("_puppe"):
+		var zr: Vector3 = bike.rider.get_global_transform_interpolated().origin; var zi := Vector3(zr.x, p.y, zr.z).lerp(p, .12); if _sturz_v == Vector3.INF or _neu: _sturz_p = p + _sturz_m; _sturz_v = Vector3(v.x, 0, v.z)
+		_sturz_v += ((zi - _sturz_p) * 49.0 - _sturz_v * 14.0 + _sturz_tempo(zi, g) * 14.0) * minf(g, .03); _sturz_p += _sturz_v * minf(g, .03); _sturz_p.y = p.y; _sturz_m = _sturz_p - p; _sturz_a = lerpf(_sturz_a, clampf(Vector2(zr.x - p.x, zr.z - p.z).length() * .45, .6, 3.0), 1.0 - exp(-g * 2.5))
+	else: _sturz_m = Vector3.ZERO if _neu else _sturz_m.lerp(Vector3.ZERO, 1.0 - exp(-g * 3.0)); _sturz_v = Vector3.INF; _sturz_z = Vector3.INF; _sturz_a = 0.0 if _neu else lerpf(_sturz_a, 0.0, 1.0 - exp(-g * 3.0))
+	p += _sturz_m
 	# 1) Anker und Fahrtrichtung kommen aus _grund()
 	# 2) Was der Spieler gerade macht: Tempo, Wheelie, Stoppie
 	var t01 := clampf(sp / 25.0 + .3 * float(st.nitro), 0.0, 1.0); _weitw = _zieh(_weitw, t01, 2.2, g); var tw := _weitw.x * sqrt(maxf(_weitw.x, 0.0))
 	var wh := clampf(_whe.x, 0.0, 1.0); var so := clampf(_sto.x, 0.0, 1.0) * (1.0 - wh); var cw: Array = c.w; var cs: Array = c.s
-	var ab := float(c.abst) * weit + float(c.tempo) * tw + float(cw[0]) * wh + float(cs[0]) * so + _sturz_m.length() * 1.5; var ho := (float(c.hoehe) - float(c.ziel)) * lerpf(weit, 1.0, .35) + float(c.ziel) + float(cw[1]) * wh + float(cs[1]) * so; var zh := float(c.ziel)
+	var ab := float(c.abst) * weit + float(c.tempo) * tw + float(cw[0]) * wh + float(cs[0]) * so + _sturz_a; var ho := (float(c.hoehe) - float(c.ziel)) * lerpf(weit, 1.0, .35) + float(c.ziel) + float(cw[1]) * wh + float(cs[1]) * so; var zh := float(c.ziel)
 	# 3) Seitenwinkel: fest je Ansicht. Im Wheelie ein Stueck zur Seite, immer dieselbe, solange dort Platz ist
 	var gi := float(c.gier)
 	if gi == 0.0: _schwenk(p, g, ab, wh + so); gi = (float(cw[2]) * wh + float(cs[2]) * so) * _schw_s * _schw_f.x

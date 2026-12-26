@@ -64,6 +64,8 @@ var _s := Vector3.UP; var _m := Vector3.UP; var _zug := Vector2.ZERO; var _sek :
 var _hell_h := -99.0; var _hell_i := 0.0; var _hell_z := 0; var _soft := false; var _voll := false; var _sofort := 0; var _innen := 0.0; var _last := -1.0; var _wett_t := 600.0
 var _bl := 0.0; var _bl_t := 7.0; var _bl_dir := Vector3(0, .3, -1); var _bl_n := 0; var _bl_w := 0.0; var _sonne_e := 0.0; var _grund := 60.0
 var _gesetzt := false; var _schub := 0
+const SONNE_HALT := 6.0                   ## so viele Grad (48 s) darf das Licht im Stand hinter der Sonne zurueckbleiben
+var _kam_v := 0.0; var _kam_alt := Vector3.ZERO; var _dreh := 0.0          ## Tempo der Kamera, Wartezeit bis zum naechsten Dreh
 static var _globals := false
 
 func build(_world: Node) -> void:
@@ -240,6 +242,7 @@ func wolkenschatten(p: Vector3, ruhe := Vector3.ZERO) -> float:
 # ---------------------------------------------------------------- Laufend
 func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d(); var cp := cam.global_position if cam else Vector3(0, 60, 900); var pause := get_tree().paused; if pause and _sofort <= 0: dt = 0.0
+	if dt > 0.0: _kam_v = lerpf(_kam_v, minf(cp.distance_to(_kam_alt) / dt, 40.0), 1.0 - exp(-dt * 5.0)); _kam_alt = cp; _dreh -= dt
 	_sek += dt; var lauf := _uhr == 1 or (_uhr < 0 and not Game.in_menu)
 	if lauf and not pause and zeitraffer > 0.0:
 		var alt := hour; hour = fposmod(hour + dt * zeitraffer / 3600.0, 24.0); _tick += dt
@@ -316,7 +319,13 @@ func _licht_energie() -> void:
 	var e := _sonne_e * lerpf(.035, 1.0, schatten_hier) * (1.0 - _innen); sonne.visible = e > .004; sonne.light_energy = e; if sonne.visible: _zeige(sonne, Vector3(_s.x, maxf(_s.y, .012), _s.z).normalized())
 	var me := .19 * smoothstep(.55, 1.0, nacht) * smoothstep(-.02, .20, _m.y) * lerpf(1.0, .10, clampf((float(_w.bed) - .55) / .6, 0.0, 1.0)) * (1.0 - _innen); mond.visible = me > .003 and not sonne.visible; mond.light_energy = me; mond.light_color = Color(.70, .82, 1.0); if mond.visible: _zeige(mond, _m)
 func _zeige(l: DirectionalLight3D, d: Vector3) -> void:
-	if l.has_meta("d") and (l.get_meta("d") as Vector3).dot(d) > .9999995: return     # nicht jedes Bild drehen: Schattenkanten blieben sonst unruhig
+	if l.has_meta("d") and _sofort <= 0:
+		# Jeder Dreh rueckt einen Baumschatten um gut 2 cm und rastert alle Schattenkanten neu. Beim Fahren sieht das keiner, im Stand zuckten die Schatten einmal je Sekunde.
+		# Darum haelt das Licht still, solange die Kamera steht (hoechstens SONNE_HALT Grad lang), und holt beim Fahren in kleinen Schritten auf. Grosse Spruenge (Uhr gestellt, Blitz) sofort.
+		var alt: Vector3 = l.get_meta("d"); var w := rad_to_deg(alt.angle_to(d)); if w < .057: return
+		if w < SONNE_HALT * 1.5:
+			if _dreh > 0.0 or _kam_v < 2.0 and w < SONNE_HALT: return
+			_dreh = .3; d = alt.slerp(d, minf(1.0, maxf(.12, zeitraffer * .0025) / w)).normalized()
 	l.set_meta("d", d); l.global_transform = Transform3D(Basis.looking_at(-d, Vector3.UP if absf(d.y) < .98 else Vector3.RIGHT), Vector3.ZERO)
 
 func _belichtung() -> void:

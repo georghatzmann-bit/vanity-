@@ -13,8 +13,9 @@ var sparks: GPUParticles3D
 var last_landing := {}                      ## {quality, vn, roll, pitch, yaw, flips, air} fuer HUD/Tests
 var last_impact := 0.0
 var reason := ""
+const REIB_MOPED := 0.54                      ## liegendes Moped auf Asphalt: Versuche 3,5 bis 5,5 m/s²
 var _vh: Array[Vector3] = []                ## Tempo der letzten 0,15 s, so wie es ohne Zusammenstoss war
-var _down := 0.0; var _touch := 0.0; var _scrape := 0.0; var _scrape_pos := Vector3.ZERO; var _scrape_n := Vector3.UP
+var _heb := 2.0; var _down := 0.0; var _touch := 0.0; var _scrape := 0.0; var _scrape_pos := Vector3.ZERO; var _scrape_n := Vector3.UP
 var _soft := false; var _vr := []
 # Wand flach getroffen: abprallen (bike.gd uebernimmt neu_v und dreht um "dreh" weg)
 var prallt := false; var neu_v := Vector3.ZERO; var dreh := 0.0; var wand_n := Vector3.ZERO; var wand_t := 9.0; var wand_v := 0.0; var wand_vy := 0.0      ## wand_v = Tempo vor der Beruehrung: mehr wird es danach nicht
@@ -78,13 +79,13 @@ func _abprallen(b: RigidBody3D, n: Vector3, vc: Vector3, v0: Vector3) -> bool:
 
 func fall(b: RigidBody3D, impact: float, why: String) -> void:
 	if b.st.crashed: return
-	var v: Vector3 = b._v; b.st.crashed = true; reason = why; t = 0.0; _soft = v.length() < 2.2 and impact < 3.0
+	var v: Vector3 = b._v; b.st.crashed = true; reason = why; t = 0.0; _heb = clampf(0.9 + 0.09 * _vorher(v, "wand").length(), 1.1, 2.9); _soft = v.length() < 2.2 and impact < 3.0
 	_cancel(b); b.st.wheelie = false; b.st.stoppie = false
 	if b.rider and b.rider.has_method("ragdoll"): var ab := abwurf(why, impact, v, b._w, _vorher(v, why), b._B, b._B * (Vector3(0, 1.0, 0.2) - b.center_of_mass)); b.rider.ragdoll(true, ab.v, {w = ab.w, art = why, moped = b})
 	var L: float = b.M; b._mass_props(false)
 	# Fahrer springt ab: das leichtere Moped bekommt einen Dreher
 	b._dw += Vector3(b._rng.randf_range(-1, 1), b._rng.randf_range(-1.4, 1.4), b._rng.randf_range(-1, 1)) * clampf(impact * 0.25, 0.2, 2.2) * (L / b.M) * 0.6
-	b.physics_material_override.friction = 0.52; b.physics_material_override.bounce = 0.12
+	b.physics_material_override.friction = REIB_MOPED; b.physics_material_override.bounce = 0.03; b._dw += b._w.limit_length(6.5) - b._w; if why == "lenker": b._dv -= Vector3(v.x, 0, v.z) * 0.22      # das Vorderrad blockiert, der Fahrer fliegt voraus
 	if b._shapes.size() > rider_shape: b._shapes[rider_shape].set_deferred("disabled", true)
 	b._emit("crash", [impact, b.global_position]); shake(b, clampf(0.35 + impact * 0.06, 0.0, 1.0)); b.rumble(1.0)
 	var s: Variant = b._game("state"); if s is Dictionary and s.has("stats") and mine(b): s.stats.crashes = int(s.stats.get("crashes", 0)) + 1
@@ -110,6 +111,15 @@ static func abwurf(why: String, impact: float, v: Vector3, w: Vector3, vor: Vect
 		"landung": tv.y *= 0.7; tw = w.limit_length(5.0) + zuf * 0.4
 		_: tv.y += clampf(impact * 0.12 + 0.4, 0.4, 2.0); tw += zuf
 	return {v = tv, w = tw}
+
+## Mitspieler: Die Sturzart steht nicht im Paket, sie ergibt sich aus Lage, Drehung und dem Tempo kurz davor
+static func art_fern(v: Vector3, w: Vector3, vor: Vector3, B: Basis) -> String:
+	var fl := Vector3.UP.cross(B.x); fl = fl.normalized() if fl.length() > 0.1 else Vector3.FORWARD; var nick := -B.z.y; var roll := w.dot(fl)
+	if nick > 0.75: return "ueberschlag"
+	if nick < -0.5: return "lenker"
+	if vor.length() - v.length() > maxf(3.0, vor.length() * 0.35): return "wand"
+	if absf(roll) > 2.5 and roll * B.x.y > 0.0 and absf(B.x.y) < 0.75: return "highsider"      # war geneigt und schnellt hoch
+	return "rutscher" if absf(B.x.y) > 0.3 else "umgekippt"
 
 func mine(b: Node) -> bool: return is_same(b._game("player"), b)
 
@@ -168,7 +178,9 @@ func tick(b: RigidBody3D, dt: float) -> void:
 	var st: RefCounted = b.st; _n += 1
 	_spark(b)
 	if st.crashed:
-		t += dt; if b.zufuss and b.zufuss.sturz(): return          # der Spieler steht selbst wieder auf (zufuss.gd)
+		t += dt; b._dw -= b._w * minf(1.0, dt * (1.6 if _touch > 0.0 else 0.25))      # Blech, Lenker und Rasten nehmen den Schwung aus dem Ueberschlag
+		if _touch > 0.0 and b._v.y > _heb: b._dv.y -= (b._v.y - _heb) * 0.5          # auch bei 80 km/h gegen die Wand fliegt es nicht in den Himmel
+		if b.zufuss and b.zufuss.sturz(): return          # der Spieler steht selbst wieder auf (zufuss.gd)
 		var slow: bool = b._v.length() < 0.6
 		if t > LIEGEZEIT or (_soft and t > 1.3) or (slow and t > 2.0): recover(b)
 		return
@@ -184,7 +196,7 @@ func tick(b: RigidBody3D, dt: float) -> void:
 		if _down > 0.10: fall(b, clampf(b._v.length() * 0.35, 1.5, 8.0), "ueberschlag" if absf(st.pitch) > 1.75 else ("rutscher" if b._v.length() > 2.0 else "umgekippt")); _down = 0.0; return
 	else: _down = 0.0
 	# Highsider: Hinterrad fasst schlagartig, Moped wirft ab
-	if ground and wand_t > 0.45 and absf(b._w.dot(-b._B.z)) > lerpf(8.5, 12.0, b.assist) and b._v.length() > 6.0: b._dv += Vector3.UP * 2.2; fall(b, 5.0, "highsider"); return
+	if ground and wand_t > 0.45 and absf(b._w.dot(-b._B.z)) > lerpf(8.5, 12.0, b.assist) and b._v.length() > 6.0: b._dv += Vector3.UP * 1.3; fall(b, 5.0, "highsider"); return
 	if _n % 30 == 0 and st.contact_f and st.contact_r and absf(st.lean) < 0.5 and st.surface_r in ["asphalt", "concrete", "cobble"] and st.transform.basis.y.y > 0.9:
 		var f: Vector3 = -st.transform.basis.z; b._hist.append([st.transform.origin, atan2(-f.x, -f.z)]); if b._hist.size() > 7: b._hist.pop_front()
 	_stunts(b, st, dt)

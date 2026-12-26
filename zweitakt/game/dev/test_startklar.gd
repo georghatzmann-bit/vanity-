@@ -54,7 +54,8 @@ func _run() -> void:
 	q = bau("Irgendeine neue Karte", D, FHD, 60.0, 5.0, 5.0); e = q[1].lauf(q[0], 600); ok("unbekannte, sehr schnelle Karte: geht hoch", q[0].stufe == 2 and q[0].bild >= .95 and e[1] >= 59.0, zeile(q[0], e, q[1]))
 	q = bau("NVIDIA GeForce RTX 4090", D, FHD, 60.0, 24.0); var vorher: float = q[0].bild; e = q[1].lauf(q[0], 300); ok("langsamer Prozessor: Auflösung bleibt, Stadt wird leerer", q[0].bild >= vorher and q[0].stufe == 2 and q[0].spar == 0 and q[0].welt >= 3, zeile(q[0], e, q[1]))
 	q = bau("NVIDIA GeForce RTX 3060 Ti", D, FHD, 144.0, 10.5); e = q[1].lauf(q[0], 300); ok("90 statt 120 wegen Prozessor: Stadt nicht leer räumen", q[0].welt <= 2 and q[0].stufe == 2, zeile(q[0], e, q[1]))
-	q = bau("NVIDIA GeForce RTX 3060 Ti", D, QHD, 144.0); q[1].schwer = _voll_leer; e = q[1].lauf(q[0], 1200); ok("mal voller Ort, mal freies Feld (20 min): nur Auflösung", q[1].stufen == 0 and e[1] >= 60.0, zeile(q[0], e, q[1])); ok("   höchstens alle 12 s ein Schritt", q[1].wechsel <= 100, "%d Schritte in 20 min" % q[1].wechsel)
+	q = bau("NVIDIA GeForce RTX 3060 Ti", D, QHD, 144.0); q[1].schwer = _voll_leer; e = q[1].lauf(q[0], 1200); ok("mal voller Ort, mal freies Feld (20 min): nur Auflösung", q[1].stufen == 0 and e[1] >= 60.0, zeile(q[0], e, q[1])); ok("   höchstens alle 40 s ein Schritt", q[1].wechsel <= 30,          # seit 0.2.2 strenger (vorher 12 s): jeder Schritt baut die Bildpuffer neu und ist als kurzes Flimmern zu sehen
+		 "%d Schritte in 20 min" % q[1].wechsel)
 	q = bau("NVIDIA GeForce RTX 3060 Ti", D, QHD, 60.0, 5.0, .5); q[1].ohne_uhr = true; e = q[1].lauf(q[0], 300); ok("Karte misst ihre Zeit nicht", e[1] >= 55.0, zeile(q[0], e, q[1]))
 	q = bau("NVIDIA GeForce RTX 3060 Ti", D, QHD, 144.0); var r0: Regler = q[0]; var st := r0.stand(); for i in 60: r0.takt(1.0, 30.0, 4.0, 4.0)
 	ok("Hänger ohne Ursache in Grafik oder Prozessor: nichts tun", r0.bild >= float(st.bild) and r0.welt == 0 and r0.stufe == 2 and r0.spar == 0)

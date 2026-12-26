@@ -6,9 +6,12 @@ extends Node3D
 ##   p.koerper: [Becken, Brust, Kopf, Oberarm l, Unterarm l, Oberarm r, Unterarm r, Oberschenkel l, Unterschenkel l, Oberschenkel r, Unterschenkel r, Fuss l, Fuss r] · p.liegt() · p.bauch() · p.ziel (Weltort oder INF: Mitspieler, dahin zieht es ihn beim Rutschen)
 ## ZAHLEN: Unfallforschung: bekleideter Koerper auf Asphalt bremst mit 0,66 bis 0,79 g (Searle), darum REIB .70. Maximale Muskelkraft eines Erwachsenen je Gelenk: KRAFT.
 ## Vorzeichen: Jolt/Godot zaehlt Gelenkwinkel und Motortempo andersherum als die Drehung des zweiten Koerpers gegen den ersten (nachgemessen), das steht nur in _gelenk() und _muskeln().
-const REIB := .70
+const REIB := .76
+const REIB_GLIED := .50                      ## Haende, Unterschenkel, Fuesse, Helm: rutschen leichter, sonst reisst der Asphalt sie herum
+const SCHWER := [0, 1, 7, 9]                 ## Becken, Brust, Oberschenkel tragen das Gewicht
 const FREI := 32                             ## Ebene der Puppe
-const TEMPO_GLIED := 24.0                    ## rad/s: schneller dreht kein Glied
+const TEMPO_BILD := 24.0; const LUFT := .02   ## Bild: schneller dreht kein Gelenk (rad/s), weiter ueber die Grenze (rad) geht keins
+const TEMPO_GLIED := 17.0                    ## rad/s: schneller dreht kein Glied
 ## Knochen, bis Knochen, Radius, Masse kg, Eltern, Gelenk
 const GLIEDER := [
 	["pelvis", "spine_02", .110, 12.0, -1, ""], ["spine_02", "neck_01", .115, 25.0, 0, "rumpf"], ["head", "", .135, 6.6, 1, "hals"],
@@ -23,6 +26,8 @@ var r: Node3D; var koerper: Array[RigidBody3D] = []; var gelenke: Array[Generic6
 var alter := 0.0; var spannung := .5; var getroffen := false; var aufprall := 0.0                  ## aufprall: Tempo des ersten Aufschlags am Boden (m/s), 0 = noch in der Luft
 signal schlag(ort: Vector3, wucht: float)
 var _ja: Array[Quaternion] = []; var _jb: Array[Quaternion] = []; var _rel0: Array[Quaternion] = []          ## Gelenkachsen im Eltern- und im Kindkoerper; Anfangshaltung
+var _am_moped: Array[RigidBody3D] = []          ## Glieder, die sich noch nicht vom Moped geloest haben (er sitzt ja mitten drin): so lange kein Zusammenstoss mit ihm
+var _glatt := PhysicsMaterial.new(); var _grenze: Array[Array] = []; var _weit := {}; var _bild: Array[Quaternion] = []
 var _luft := 0.0; var _still := 0.0; var _v_alt := Vector3.ZERO; var _takt := 0.0; var _phase := 0.0; var _ruhig := false; var _hoch := 1.0; var _tg := 9.0; var _sq: PhysicsRayQueryParameters3D; var _p_alt: Array[Vector3] = []; var _ton_t := 0.0; var _v0 := 0.0; var _y0 := 0.0; var _seite := 0.0; var _ist: Array[Quaternion] = []
 static var _posen := {}                      ## Bauplan -> Name -> 13 Drehungen gegen den Elternkoerper
 
@@ -38,14 +43,16 @@ func los(rider: Node3D, tempo: Vector3, plan := {}) -> void:
 	c /= m; var w: Vector3 = plan.get("w", (Vector3.UP.cross(tempo) * .10).limit_length(2.5) + Vector3(randf_range(-.8, .8), randf_range(-.8, .8), randf_range(-.8, .8))); w = w.limit_length(11.0)
 	for k in koerper: k.linear_velocity = tempo + w.cross(k.global_position - c); k.angular_velocity = w; k.reset_physics_interpolation(); _p_alt.append(k.global_position)
 	for i in 13: _rel0.append(Quaternion.IDENTITY if i == 0 else koerper[GLIEDER[i][4]].global_basis.get_rotation_quaternion().inverse() * koerper[i].global_basis.get_rotation_quaternion())
-	_ist = _rel0.duplicate(); _v_alt = koerper[1].linear_velocity; _v0 = tempo.length(); _y0 = c.y; _phase = randf() * TAU; _sq = PhysicsRayQueryParameters3D.new(); _sq.collision_mask = 3; _sq.hit_from_inside = false; _frei_machen()
+	_weiten(); _ist = _rel0.duplicate(); _v_alt = koerper[1].linear_velocity; _v0 = tempo.length(); _y0 = c.y; _phase = randf() * TAU; _sq = PhysicsRayQueryParameters3D.new(); _sq.collision_mask = 3; _sq.hit_from_inside = false; _frei_machen()
+	if moped: for k in koerper: k.add_collision_exception_with(moped); _am_moped.append(k)
 
 # ================================================================ Bau
 ## Koerper und Gelenke in der Mittelstellung bauen (dort haben alle Gelenke den Winkel 0)
 func _bauen(o: Vector3) -> void:
 	var rh: PackedVector3Array = r.rh; var bi: Dictionary = r.bi; var ko: Array = r.masse.get("kopf", [0, 0, 1.6]); var pm := PhysicsMaterial.new(); pm.friction = REIB; pm.bounce = .04
+	_glatt.friction = REIB_GLIED; _glatt.bounce = .02; var n_ := -1
 	for g: Array in GLIEDER:
-		var i: int = bi[g[0]]; var k := RigidBody3D.new(); k.mass = g[3]; k.collision_layer = FREI; k.collision_mask = 1 | 2 | 4 | 8 | FREI; k.physics_material_override = pm; k.continuous_cd = true; k.can_sleep = true; k.max_contacts_reported = 2; k.contact_monitor = true
+		n_ += 1; var i: int = bi[g[0]]; var k := RigidBody3D.new(); k.mass = g[3]; k.inertia = Vector3.ONE * (.05 if g[1] == "" else maxf(float(g[3]) * maxf(rh[i].distance_squared_to(rh[bi[g[1]]]), .06) / 7.0, .045)); k.collision_layer = FREI; k.collision_mask = 1 | 2 | 4 | 8 | FREI; k.physics_material_override = pm if n_ in SCHWER else _glatt; k.continuous_cd = true; k.can_sleep = true; k.max_contacts_reported = 2; k.contact_monitor = true
 		k.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; k.linear_damp = .02; k.angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; k.angular_damp = .12; k.set_meta("surface", "stoff")
 		if g[1] == "": var sp := SphereShape3D.new(); sp.radius = g[2]; _form(k, sp, Vector3(ko[0], ko[2], -float(ko[1])) - rh[i], Basis())
 		else:
@@ -72,9 +79,29 @@ func _form(k: RigidBody3D, s: Shape3D, p: Vector3, b: Basis) -> void: var c := C
 ## x = Achse laengs des Glieds, y = Beugeachse. g = Grenzen der Drehung des Kindes gegen die Eltern: [Drall von, bis, Beugen von, bis, Seite von, bis]
 func _gelenk(n: int, o: Vector3, x: Vector3, y: Vector3, g: Array) -> void:
 	x = x.normalized(); y = (y - x * y.dot(x)).normalized(); var j := Generic6DOFJoint3D.new(); var i: int = r.bi[GLIEDER[n][0]]; add_child(j); j.global_transform = Transform3D(Basis(x, y, x.cross(y)), r.P[i] + o); j.exclude_nodes_from_collision = true
-	for a in 3: var c: String = "xyz"[a]; j.set("angular_limit_%s/enabled" % c, true); j.set("angular_limit_%s/lower_angle" % c, -float(g[a * 2 + 1])); j.set("angular_limit_%s/upper_angle" % c, -float(g[a * 2])); j.set("angular_motor_%s/enabled" % c, true); j.set("angular_motor_%s/target_velocity" % c, 0.0); j.set("angular_motor_%s/force_limit" % c, SCHLAFF[GLIEDER[n][5]])
+	_grenze.append(g); _grenzen(j, g)
+	for a in 3: var c: String = "xyz"[a]; j.set("angular_limit_%s/enabled" % c, true); j.set("angular_motor_%s/enabled" % c, true); j.set("angular_motor_%s/target_velocity" % c, 0.0); j.set("angular_motor_%s/force_limit" % c, SCHLAFF[GLIEDER[n][5]])
 	var ka := koerper[GLIEDER[n][4]]; var kb := koerper[n]; j.node_a = j.get_path_to(ka); j.node_b = j.get_path_to(kb); gelenke.append(j); var q := j.global_basis.get_rotation_quaternion(); _ja.append(ka.global_basis.get_rotation_quaternion().inverse() * q); _jb.append(kb.global_basis.get_rotation_quaternion().inverse() * q)
 	j.set_meta("la", ka.global_transform.affine_inverse() * j.global_position); j.set_meta("lb", kb.global_transform.affine_inverse() * j.global_position)
+
+func _grenzen(j: Generic6DOFJoint3D, g: Array) -> void:
+	for a in 3: var c: String = "xyz"[a]; j.set("angular_limit_%s/lower_angle" % c, -float(g[a * 2 + 1])); j.set("angular_limit_%s/upper_angle" % c, -float(g[a * 2]))
+## Auf dem Moped sitzt mancher krummer, als die Gelenke hier duerfen (Kopf im Nacken beim Racer). Die Grenze faengt dort an, wo er gerade ist, und zieht sich in einer halben Sekunde zusammen: kein Ruck beim Loslassen
+func _weiten() -> void:
+	for n in range(1, 13):
+		var q := _ja[n].inverse() * _rel0[n] * _jb[n]; if q.w < 0.0: q = -q
+		var tw := 2.0 * atan2(q.x, q.w); var sw := q * Quaternion(Vector3.RIGHT, tw).inverse(); var ist := [tw, 2.0 * atan2(sw.y, sw.w), 2.0 * atan2(sw.z, sw.w)]; var g: Array = _grenze[n - 1]; var zu := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]; var ja := false
+		for a in 3:
+			var e: float = ist[a]; if e < float(g[a * 2]) + .03: zu[a * 2] = e - float(g[a * 2]) - .06; ja = true
+			if e > float(g[a * 2 + 1]) - .03: zu[a * 2 + 1] = e - float(g[a * 2 + 1]) + .06; ja = true
+		if ja: _weit[n] = zu
+	_enger(1.0)
+func _enger(k: float) -> void:
+	for n: int in _weit:
+		var g: Array = _grenze[n - 1].duplicate()
+		for a in 6: g[a] = clampf(float(g[a]) + float(_weit[n][a]) * k, -3.0, 3.0)
+		_grenzen(gelenke[n - 1], g)
+	if k <= 0.0: _weit.clear()
 
 # ================================================================ Haltungen
 ## Haltung aus 13 Drehungen in die Knochen des Fahrers schreiben (nur zum Bauen)
@@ -117,15 +144,20 @@ func bauch() -> bool: return koerper[1].global_basis.z.y > 0.0
 func tempo() -> Vector3: return koerper[0].linear_velocity.lerp(koerper[1].linear_velocity, .6)
 func _physics_process(dt: float) -> void:
 	if koerper.size() < 13 or not is_instance_valid(koerper[0]): return
-	alter += dt; var be := koerper[0]; var br := koerper[1]; var v := tempo(); var sp := v.length(); var dreh := br.angular_velocity.length(); _waechter(dt)
+	alter += dt; if _weit.size(): _enger(1.0 - smoothstep(.08, .55, alter))
+	var be := koerper[0]; var br := koerper[1]; var v := tempo(); var sp := v.length(); var dreh := br.angular_velocity.length(); _waechter(dt)
 	var kontakt := false
 	for i: int in [0, 1, 2, 7, 9]: var z := PhysicsServer3D.body_get_direct_state(koerper[i].get_rid()); if z and z.get_contact_count() > 0: kontakt = true; break
 	var stoss := (br.linear_velocity - _v_alt - Vector3.DOWN * 9.81 * dt).length(); _v_alt = br.linear_velocity; _luft = 0.0 if kontakt else _luft + dt; _ton_t -= dt
 	if stoss > 1.6 and alter > .05:
 		spannung = minf(spannung, lerpf(.30, .08, clampf(stoss / 7.0, 0.0, 1.0)))
-		if _ton_t <= 0.0: _ton_t = .22; schlag.emit(br.global_position, stoss)
+		if _ton_t <= 0.0:
+			_ton_t = .22; schlag.emit(br.global_position, stoss)
+			if alter > .25 or moped == null: _klang("koerper", clampf(stoss * 1.6 - 11.0, -10.0, 1.0))          # den ersten Schlag macht schon sfx.gd
+	if kontakt and sp > 2.5: _reib_t -= dt; if _reib_t <= 0.0: _reib_t = randf_range(.16, .34); _klang("kleidung", clampf(sp - 14.0, -11.0, -1.0))          # Jacke auf Asphalt
 	if kontakt and not getroffen: getroffen = true; aufprall = maxf(stoss, .1)
 	_still = _still + dt if sp < .32 and dreh < .9 and kontakt else 0.0
+	var gf := lerpf(REIB_GLIED, .36, smoothstep(5.0, 16.0, sp)); if absf(gf - _glatt.friction) > .04: _glatt.friction = gf          # schnell: Stoff und Leder gleiten, sonst wirbelt der Asphalt Haende und Fuesse herum
 	if _ruhig: if _still <= 0.0: _ruhig = false
 	else:
 		var h: Dictionary = _posen[r.kind]; var soll: Array[Quaternion]; var s := .3; var hand := 0.0
@@ -156,11 +188,46 @@ func _ausruhen() -> void:
 	for n in range(1, 13):
 		var j := gelenke[n - 1]; for x: String in ["x", "y", "z"]: j.set("angular_motor_%s/target_velocity" % x, 0.0); j.set("angular_motor_%s/force_limit" % x, float(SCHLAFF[GLIEDER[n][5]]) * 1.5)
 	for k in koerper: k.angular_damp = 3.0; k.linear_damp = 1.0
+var _reib_t := 0.0
+func _klang(n: String, laut: float) -> void:
+	if DisplayServer.get_name() == "headless": return
+	var k := get_viewport().get_camera_3d(); var o := koerper[1].global_position; if k == null or k.global_position.distance_squared_to(o) > 3600.0: return
+	var s := get_tree().get_first_node_in_group("sfx"); if s and s.has_method("play"): s.play(n, o, laut, randf_range(.92, 1.08))
 ## Hoehe ueber dem Boden und Sekunden bis zum Aufschlag
 func _boden_nah(p: Vector3, v: Vector3) -> void:
 	_sq.from = p + Vector3.UP * .1; _sq.to = p - Vector3.UP * 9.0 + Vector3(v.x, 0, v.z) * .15; var t := get_world_3d().direct_space_state.intersect_ray(_sq); _hoch = maxf(p.y - t.position.y - .25, 0.0) if not t.is_empty() else 9.0; _tg = (v.y + sqrt(v.y * v.y + 19.62 * _hoch)) / 9.81
 	if Vector2(v.x, v.z).length() > 2.5:                                         # oder bis zur Wand
 		_sq.from = p; _sq.to = p + v * .4; _sq.collision_mask = 2 | 8; t = get_world_3d().direct_space_state.intersect_ray(_sq); _sq.collision_mask = 3; if not t.is_empty(): _tg = minf(_tg, p.distance_to(t.position) / v.length())
+
+# ================================================================ Bild
+## Was man sieht: Drehung des Glieds n in der Welt, nie schneller als TEMPO_BILD und gegen das Elternglied (eltern = wie gezeigt) nie ueber die Grenzen eines Menschen hinaus.
+## Trifft ihn etwas mit 100 km/h, geben die Gelenke im Rechner kurz nach. Im Bild knickt trotzdem kein Knie nach hinten
+func gezeigt(n: int, eltern: Quaternion, welt: Quaternion, dt: float) -> Quaternion:
+	if _bild.size() < 13: _bild.resize(13); _bild.fill(Quaternion(0, 0, 0, 0))
+	var alt := _bild[n]; if alt.length_squared() > .5 and dt > 0.0: var wi := alt.angle_to(welt); if wi > TEMPO_BILD * dt: welt = alt.slerp(welt, TEMPO_BILD * dt / wi)
+	var rel := eltern.inverse() * welt; var q := (_ja[n].inverse() * rel * _jb[n]).normalized(); if q.w < 0.0: q = -q
+	var tw := 2.0 * atan2(q.x, q.w); if tw > PI: tw -= TAU
+	elif tw < -PI: tw += TAU
+	var sw := q * Quaternion(Vector3.RIGHT, tw).inverse(); if sw.w < 0.0: sw = -sw
+	var g: Array = _grenze[n - 1]; var we := 1.0 - smoothstep(.08, .55, alter); var ist := [tw, 2.0 * atan2(sw.y, sw.w), 2.0 * atan2(sw.z, sw.w)]; var neu := [0.0, 0.0, 0.0]; var zuviel := false
+	for a in 3:
+		var u := float(g[a * 2]) - LUFT; var o := float(g[a * 2 + 1]) + LUFT
+		if _weit.has(n): u += float(_weit[n][a * 2]) * we; o += float(_weit[n][a * 2 + 1]) * we
+		neu[a] = clampf(ist[a], u, o); if absf(neu[a] - ist[a]) > .001: zuviel = true
+	if zuviel:
+		var ty := tan(clampf(neu[1], -3.0, 3.0) * .5); var tz := tan(clampf(neu[2], -3.0, 3.0) * .5); rel = (_ja[n] * (Quaternion(0.0, ty, tz, 1.0).normalized() * Quaternion(Vector3.RIGHT, neu[0])) * _jb[n].inverse()).normalized()
+	_bild[n] = (eltern * rel).normalized(); return _bild[n]
+
+## Haende, Fuesse und Kopf stecken im Bild nie im Asphalt: Der Arm (das Bein) hebt sich um Schulter oder Huefte, bis die Hand aufliegt
+const ENDEN := [["upperarm_l", "middle_01_l", .035], ["upperarm_r", "middle_01_r", .035], ["thigh_l", "foot_l", .075], ["thigh_r", "foot_r", .075], ["thigh_l", "ball_l", .03], ["thigh_r", "ball_r", .03], ["neck_01", "head", .02]]
+func auflegen() -> void:
+	if not is_inside_tree() or koerper.is_empty(): return
+	var sp := get_world_3d().direct_space_state; var o := r.global_position; var bi: Dictionary = r.bi; _sq.collision_mask = 3
+	for e: Array in ENDEN:
+		var i: int = bi[e[0]]; var p: Vector3 = o + r.P[bi[e[1]]]; _sq.from = p + Vector3.UP * .45; _sq.to = p - Vector3.UP * float(e[2]); var t := sp.intersect_ray(_sq); if t.is_empty() or t.normal.y < .6: continue
+		var d: float = t.position.y + float(e[2]) - p.y; var v: Vector3 = p - o - r.P[i]; if d < .004 or v.length_squared() < .01: continue
+		var l := v.length(); var h := Vector3(v.x, 0, v.z); var an := asin(clampf((v.y + d) / l, -1.0, 1.0)) - asin(clampf(v.y / l, -1.0, 1.0)); an = minf(an, .7) * smoothstep(.15, .45, h.length() / l); if an < .002: continue          # steht das Bein senkrecht, hilft Drehen nicht
+		var q := Quaternion(h.normalized().cross(Vector3.UP).normalized(), an); var el: int = r.pa[i]; r.L[i] = (r.R[el] as Quaternion).inverse() * (q * (r.R[i] as Quaternion)); r._fk()
 
 # ================================================================ Waechter
 ## Startet ein Glied schon in einer Wand (Arm am Lenker, Lenker an der Mauer), wird es an seine Schulter/Huefte zurueckgeholt
@@ -171,7 +238,15 @@ func _davor(n: int) -> bool:
 	var no: Vector3 = t.normal; if (m - me).dot(no) > 0.0: return false
 	var d: Vector3 = t.position + no * (float(GLIEDER[n][2]) + .01) - m; k.global_position += d; var vn := k.linear_velocity.dot(no); if vn < 0.0: k.linear_velocity -= no * vn
 	return true
+func _loesen() -> void:
+	if not is_instance_valid(moped): _am_moped.clear(); return
+	var sp := get_world_3d().direct_space_state; var q := PhysicsShapeQueryParameters3D.new(); q.collision_mask = moped.collision_layer; var i := _am_moped.size()
+	while i > 0:
+		i -= 1; var k := _am_moped[i]; var c: CollisionShape3D = k.get_child(0); q.shape = c.shape; q.transform = c.global_transform; q.margin = .02; var drin := false
+		for t: Dictionary in sp.intersect_shape(q, 4): if t.collider == moped: drin = true
+		if not drin: k.remove_collision_exception_with(moped); _am_moped.remove_at(i)
 func _waechter(dt: float) -> void:
+	if _am_moped.size() and alter > .12 and Engine.get_physics_frames() % 3 == 0: _loesen()
 	# nichts fliegt schneller davon, als es kam; kein Glied kreiselt
 	var vm := _v0 + 7.0 + maxf(0.0, alter - .5) * 6.0
 	for i in 13:
@@ -179,6 +254,10 @@ func _waechter(dt: float) -> void:
 		if not x.is_finite() or not k.linear_velocity.is_finite(): k.global_transform = Transform3D(Basis(), _p_alt[0] + Vector3.UP * .3); k.linear_velocity = Vector3.ZERO; k.angular_velocity = Vector3.ZERO; continue
 		if k.linear_velocity.length() > vm: k.linear_velocity = k.linear_velocity.limit_length(vm)
 		if k.angular_velocity.length() > TEMPO_GLIED: k.angular_velocity = k.angular_velocity.limit_length(TEMPO_GLIED)
+	# Gelenke halten zusammen, auch wenn ihn etwas mit 100 km/h trifft
+	for n in range(1, 13):
+		var j := gelenke[n - 1]; var ka := koerper[GLIEDER[n][4]]; var kb := koerper[n]; var e := ka.global_transform * (j.get_meta("la") as Vector3) - kb.global_transform * (j.get_meta("lb") as Vector3); var l := e.length()
+		if l > .03: kb.global_position += e * ((l - .02) / l); kb.linear_velocity += (ka.linear_velocity - kb.linear_velocity) * .35
 	# Becken ist durch eine Wand oder den Boden gerutscht: zurueck
 	var p := koerper[0].global_position; _sq.from = _p_alt[0]; _sq.to = p; _sq.collision_mask = 3
 	if p.distance_squared_to(_p_alt[0]) > 1e-5:
@@ -186,5 +265,10 @@ func _waechter(dt: float) -> void:
 		if not t.is_empty() and (p - _p_alt[0]).dot(t.normal) < 0.0:
 			var d: Vector3 = t.position + t.normal * .12 - p
 			for k in koerper: k.global_position += d; var vn: float = k.linear_velocity.dot(t.normal); if vn < 0.0: k.linear_velocity -= t.normal * vn * 1.05
-	_p_alt[0] = koerper[0].global_position; _davor(1 + Engine.get_physics_frames() % 12); _davor(1 + (Engine.get_physics_frames() + 6) % 12)
-	if ziel != Vector3.INF and getroffen: var z := ziel - koerper[0].global_position; z.y = 0.0; var zu := (z * 2.5).limit_length(4.0) * dt * 3.0; for k in koerper: k.linear_velocity += zu
+	_p_alt[0] = koerper[0].global_position; var schnell := koerper[1].linear_velocity.length_squared() > 64.0
+	for i in (12 if schnell else 2): _davor(1 + (Engine.get_physics_frames() + i * (1 if schnell else 6)) % 12)
+	if ziel != Vector3.INF: _hin(dt)
+## Mitspieler: Er liegt bei allen ungefaehr da, wo er bei sich liegt. Beim Rutschen zieht es ihn sacht hin, ist er ganz woanders (durch den Boden, andere Strassenseite), springt er einmal
+func _hin(dt: float) -> void:
+	var z := ziel - koerper[0].global_position; if z.length() > 9.0 or absf(z.y) > 2.5 and getroffen: for k in koerper: k.global_position += z + Vector3.UP * .1; k.reset_physics_interpolation()
+	elif getroffen and tempo().length() > .5: z.y = 0.0; var zu := (z * 2.5).limit_length(5.0) * dt * 3.0; for k in koerper: k.linear_velocity += zu

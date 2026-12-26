@@ -7,11 +7,19 @@ const Code := preload("res://scripts/net/code.gd")
 const DIR := "res://assets/models/wahrzeichen/"
 const PORT := 24871
 class Welt extends Node3D: var sys := {}
+## Oberflaeche fuer heimreise.gd: blendet nicht ab, macht es gleich
+class Hud extends Node: 
+	var _stufe := 0; var auftrag := {}
+	func setze_ziel(_o: Vector2, _n := "") -> void: pass
+class Attrappe extends Node:
+	var hud := Hud.new()
+	func abblende(tu: Callable) -> void: tu.call()
+	func schliesse_alle() -> void: pass
 class Cop extends Node:
 	var sieht := false; var rufe := []
 	func give_up(g := false) -> void: rufe.append(g)
 var S: GDScript; var args := {}; var g: Node; var ev: Node; var n: Node; var w: Welt; var b: RigidBody3D; var s: Node3D; var kam: Camera3D; var ordner := ""; var nr := 0; var checks := 0; var fails := 0; var kinder := {}
-var _bn := 0; var _befehl := {}; var _schr := 0.0; var _tut := ""; var _raum: Node3D; var _ui: Control; var _seq := 0
+var _bn := 0; var _befehl := {}; var _schr := 0.0; var _tut := ""; var _attrappe := Attrappe.new(); var _raum: Node3D; var _ui: Control; var _seq := 0
 ## Schlimmstes seit dem letzten "merke": Ueberlappung mit einem sichtbaren Mitspieler, Stoss gegen das eigene Moped, Kamera in einem fremden Moped
 var mess := {}
 func _initialize() -> void: _run.call_deferred()
@@ -28,6 +36,7 @@ func _run() -> void:
 	var M: GDScript = load("res://scripts/net/mitfahrer.gd"); if "auch_ohne_bild" in M: M.auch_ohne_bild = true
 	n = load("res://scripts/net/net.gd").new(); n.upnp_an = false; n.treff_an = false; n.lan_an = false; n.jung_s = 2.0; n.wieder_s = 8.0; root.add_child(n)
 	if ResourceLoader.exists("res://scripts/jobs/spaet.gd"): var sp: Node = load("res://scripts/jobs/spaet.gd").new(); root.add_child(sp)
+	_attrappe.hud.add_to_group("hud"); root.add_child(_attrappe); _attrappe.add_child(_attrappe.hud); var eco: Node = load("res://scripts/career/economy.gd").new(); root.add_child(eco); g.state.werkstatt_entdeckt = true; g.state.spaetschicht = {entdeckt = true}
 	merke(); physics_frame.connect(_messen)
 	if nr > 0: await _gast(); quit(0); return
 	for f in DirAccess.get_files_at(ordner): DirAccess.remove_absolute(ordner + "/" + f)
@@ -67,11 +76,13 @@ func tu(d: Dictionary) -> void:
 	match _tut:
 		"rein": await rein(float(d.get("z", 4.4)))
 		"raus": s.hupen(); s.hupen()
+		"hupe": for i in 2: b.drive = {gas = 0.0, hupe = true}; await warte(.14); b.drive = {gas = 0.0}; await warte(.25)
 		"teil": g.state.bikes[g.state.current].parts[str(d.slot)] = str(d.id); ev.bike_config_changed.emit()
 		"moped": g.state.bikes[str(d.id)] = g.stock_config(str(d.id)); g.state.owned[str(d.id)] = {}; g.state.current = str(d.id); ev.bike_config_changed.emit()
 		"werkstatt": werkstatt(true)
 		"werkstatt_zu": werkstatt(false)
 		"merke": merke()
+		"reise": var h := load("res://scripts/shop/heimreise.gd"); mess.grund = h.grund(); mess.preis = h.preis(); var vorher := int(g.state.money); mess.ging = h.los(_attrappe); mess.zahlt = vorher - int(g.state.money)
 		"stirb": OS.kill(OS.get_process_id())
 		"geh": n.leave()
 		"stell": b.teleport(Vector3(d.x, 55.1, d.z), 0.0); b.drive = {gas = 0.0}
@@ -98,12 +109,14 @@ func bericht() -> Dictionary:
 	var l := {}
 	for i: int in n.players:
 		var k: Variant = n.players[i].knoten; if not is_instance_valid(k): continue
-		var o: Vector3 = k.n.global_position if is_instance_valid(k.n) else k.ort(); var q: Vector3 = s._lok(o); l[str(i)] = {name = n.players[i].name, da = is_instance_valid(k.n), sicht = k.visible, x = q.x, y = o.y, z = q.z, kol = k.n.collision_layer if is_instance_valid(k.n) else -1, bike = n.players[i].cfg.bike, teile = n.players[i].cfg.parts, gebaut = str(k.n.cfg.get("bike", "")) if is_instance_valid(k.n) else "", fehlt = n.players[i].fehlt, schild = k._schild.visible}
-	var c := root.get_camera_3d(); var m := mess.duplicate(); m.erase("lage"); return {online = n.online, ich = n.ich, wirt = n.wirt, gastgeber = n.gastgeber, n = n.players.size(), z = S.Z.find_key(s.zustand), haelt = s._haelt, y = b.global_position.y, lz = s._lok(b.global_position).z, lx = s._lok(b.global_position).x, frost = b.freeze, sturz = b.st.crashed, tor = s._tore.obena.offen, toru = s._tore.untenb.offen, kam_werk = c == s._kam, kam_ok = c != null, pause = paused, welt = w.sys.ground.visible, raum = s._raum != null and s._raum.visible, leute = l, mess = m, t = Time.get_ticks_msec()}
+		var o: Vector3 = k.n.global_position if is_instance_valid(k.n) else k.ort(); var q: Vector3 = s._lok(o); l[str(i)] = {name = n.players[i].name, da = is_instance_valid(k.n), sicht = k.visible, x = q.x, y = o.y, z = q.z, kol = k.n.collision_layer if is_instance_valid(k.n) else -1, bike = n.players[i].cfg.bike, teile = n.players[i].cfg.parts, gebaut = str(k.n.cfg.get("bike", "")) if is_instance_valid(k.n) else "", fehlt = n.players[i].fehlt, schild = k._schild.visible, alter = snappedf(k.alter, .01), v = k.st.velocity.length(), rest = k.w._rest.length(), halle = k.halle, geist = k._geist}
+	var c := root.get_camera_3d(); var m := mess.duplicate(); m.erase("lage"); return {geld = int(g.state.money), online = n.online, ich = n.ich, wirt = n.wirt, gastgeber = n.gastgeber, n = n.players.size(), z = S.Z.find_key(s.zustand), haelt = s._haelt, y = b.global_position.y, lz = s._lok(b.global_position).z, lx = s._lok(b.global_position).x, frost = b.freeze, sturz = b.st.crashed, tor = s._tore.obena.offen, toru = s._tore.untenb.offen, kam_werk = c == s._kam, kam_ok = c != null, pause = paused, welt = w.sys.ground.visible, raum = s._raum != null and s._raum.visible, leute = l, mess = m, t = Time.get_ticks_msec()}
 func _schreibe(name: String, d: Dictionary) -> void: var p := ordner + "/" + name; var f := FileAccess.open(p + ".neu", FileAccess.WRITE); if f: f.store_string(JSON.stringify(d)); f.close(); DirAccess.rename_absolute(p + ".neu", p + ".json")
 func _lies(name: String) -> Dictionary: var p := ordner + "/" + name + ".json"; var x: Variant = JSON.parse_string(FileAccess.get_file_as_string(p)) if FileAccess.file_exists(p) else null; return x if x is Dictionary else {}
 # ------------------------------------------------------------------ Regie
-func kind(k: int) -> void: var pid := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--log-file", ordner + "/prozess_%d.log" % k, "--script", "res://dev/test_garage_netz.gd", "--", "--nr=%d" % k, "--ordner=" + ordner]); kinder[pid] = k
+func kind(k: int) -> void:
+	for q: String in ["befehl_%d.json", "stand_%d.json"]: if FileAccess.file_exists(ordner + "/" + q % k): DirAccess.remove_absolute(ordner + "/" + q % k)          # sonst fuehrt der Neue den letzten Befehl des Alten aus
+	var pid := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--log-file", ordner + "/prozess_%d.log" % k, "--script", "res://dev/test_garage_netz.gd", "--", "--nr=%d" % k, "--ordner=" + ordner]); kinder[pid] = k
 func alle() -> Array: return kinder.values()
 func stand(k: int) -> Dictionary: return bericht() if k == 0 else _lies("stand_%d" % k)
 func sag(k: int, was: String, d := {}) -> void:
@@ -117,15 +130,15 @@ func zeig(l: Array) -> void:
 	for k: int in l:
 		var d := stand(k); if d.is_empty(): print("   [%d] weg" % k); continue
 		var t := "   [%d %s] %s y %.1f lok %.1f/%.1f Tor %.2f/%.2f Raum %s | naechster %.2f m (%s) Schub %.1f Kamera %.2f Buehne %.2f |" % [k, ["Wirt", "Anna", "Ben", "Cem"][k], d.z, d.y, d.lx, d.lz, d.tor, d.toru, d.raum, d.mess.nah, d.mess.wo, d.mess.schub, d.mess.kam, d.mess.buehne]
-		for i: String in d.leute: var q: Dictionary = d.leute[i]; t += " %s %s(%.1f %.1f %.1f k%d)" % [q.name, "" if q.sicht else "unsichtbar ", q.x, q.y, q.z, q.kol]
+		for i: String in d.leute: var q: Dictionary = d.leute[i]; t += " %s %s(%.1f %.1f %.1f k%d%s)" % [q.name, "" if q.sicht else "unsichtbar ", q.x, q.y, q.z, q.kol, "" if q.kol == 8 or q.halle == 2 else " Paket vor %.2f s, %.1f m/s, daneben %.1f, halle %d%s" % [q.alter, q.v, q.rest, q.halle, " geist" if q.geist else ""]]
 		print(t)
 func t_rein() -> void:
 	var l := [0] + alle(); for k: int in l: sag(k, "merke")
 	# alle stehen Schlange, der naechste hupt, sobald der vorige im Schuppen ist
-	for k: int in l: if k > 0: sag(k, "stell", {x = 517.84 + 9.0 + k * 3.0, z = -1205.0})
+	var oben := l.filter(func(k: int) -> bool: return stand(k).get("z", "ZU") != "DRIN"); for k: int in oben: if k > 0: sag(k, "stell", {x = 517.84 + 9.0 + k * 3.0, z = -1205.0})
 	await warte(1.5); for k: int in l: sag(k, "merke")
 	await warte(.4)
-	for k: int in l:
+	for k: int in oben:          # wer schon unten ist, bleibt da
 		sag(k, "rein"); var da := await bis(func() -> bool: return stand(k).haelt, 22.0); ok("%d kommt in den Schuppen" % k, da, stand(k).z); if not da: zeig(l)
 		await bis(func() -> bool: return stand(k).z in ["RUNTER", "RAUS_U", "DRIN"], 8.0)
 	ok("alle unten", await bis(func() -> bool: return wer(l, func(d: Dictionary) -> bool: return d.z == "DRIN"), 40.0)); await warte(3.0); zeig(l)
@@ -138,6 +151,16 @@ func abstand(d: Dictionary) -> float:
 	var m := 99.0; for i in P.size(): for j in i: m = minf(m, (P[i] as Vector2).distance_to(P[j]))
 	return m
 func unten(l: Array) -> void: if not wer(l, func(d: Dictionary) -> bool: return d.z == "DRIN"): await t_rein()
+## Schnellreise zur Garage (shop/heimreise.gd): alle gleichzeitig, jeder zahlt 15 €, keiner landet im anderen, danach geht das Tor wie immer auf
+func t_reise() -> void:
+	var l := [0] + alle(); for k: int in l: if stand(k).z != "ZU": sag(k, "raus")
+	await bis(func() -> bool: return wer(l, func(d: Dictionary) -> bool: return d.z == "ZU" and not d.haelt), 60.0); for k: int in l: sag(k, "stell", {x = 517.84 + 40.0 + k * 3.0, z = -1185.0})
+	await warte(2.0); for k: int in l: sag(k, "merke")
+	await warte(.5); for k: int in l: sag(k, "reise")
+	await warte(3.0); zeig(l)
+	for i in l.size(): var d := stand(l[i]); ok("%d: steht vor dem Tor" % l[i], d.lz > 3.0 and d.lz < 9.5 and absf(d.lx) < 5.0 and d.y > 54.0, "%.1f / %.1f %s" % [d.lx, d.lz, d.mess.get("grund", "?")]); ok("%d: 15 € bezahlt" % l[i], int(d.mess.get("zahlt", 0)) == 15, str(d.mess.get("zahlt"))); ok("%d: nicht umgefallen, nicht geschubst" % l[i], not d.sturz and d.mess.schub < 2.5, "%.1f m/s" % d.mess.schub); ok("%d: keiner steht im anderen" % l[i], abstand(d) > .7, "%.2f m" % abstand(d))
+	sag(1, "hupe"); ok("Hupen macht das Tor auf", await bis(func() -> bool: return stand(1).tor > .9, 12.0)); for k: int in l: sag(k, "stell", {x = 517.84 + 9.0 + k * 3.0, z = -1205.0})
+	await bis(func() -> bool: return wer(l, func(d: Dictionary) -> bool: return d.tor < .02), 25.0)
 func t_umbau() -> void:
 	var l := [0] + alle(); await unten(l); for k: int in l: sag(k, "werkstatt")
 	await warte(2.0); for k: int in l: sag(k, "merke")
@@ -157,10 +180,10 @@ func t_raus() -> void:
 	for k: int in l: if k != 1: sag(k, "raus")
 	ok("alle anderen kommen hoch", await bis(func() -> bool: return wer(l, func(d: Dictionary) -> bool: return not d.haelt and d.y > 50.0), 45.0)); await warte(2.0); zeig(l); for k: int in l: var d := stand(k); ok("%d: draußen nicht weggeschleudert" % k, d.mess.schub < 2.0 and not d.sturz, "%.1f m/s" % d.mess.schub); ok("%d: Welt und Kamera wieder da" % k, d.welt and not d.kam_werk)
 	for k: int in l: sag(k, "stell", {x = 517.84 + 9.0 + k * 3.0, z = -1205.0})
-	ok("Tore gehen zu", await bis(func() -> bool: return wer(l, func(d: Dictionary) -> bool: return d.tor < .02 and d.z == "ZU"), 25.0)); ok("und alle sehen sich wieder", await bis(func() -> bool: return wer(l, func(d: Dictionary) -> bool: return d.leute.values().all(func(q: Dictionary) -> bool: return q.sicht and q.kol == 8)), 8.0)); zeig(l)
+	ok("Tore gehen zu", await bis(func() -> bool: return wer(l, func(d: Dictionary) -> bool: return d.tor < .02 and d.z == "ZU"), 25.0)); ok("und alle sehen sich wieder", await bis(func() -> bool: return wer(l, func(d: Dictionary) -> bool: return d.leute.values().all(func(q: Dictionary) -> bool: return q.sicht and q.kol == 8)), 8.0)); for i in 4: zeig(l); if fails > 0: await warte(1.5)
 func t_abbruch() -> void:
 	var l := [0] + alle(); await unten(l); var letzter: int = alle()[-1]; var rest := l.filter(func(k: int) -> bool: return k != letzter); var il := num(letzter); for k: int in l: sag(k, "merke")
-	sag(letzter, "stirb"); ok("Absturz unten: die anderen sehen es", await bis(func() -> bool: return wer(rest, func(d: Dictionary) -> bool: return d.leute.has(il) and d.leute[il].fehlt), 12.0)); zeig(rest); ok("sein Moped bleibt stehen, wo es war", wer(rest, func(d: Dictionary) -> bool: return d.leute[il].sicht and d.mess.nah > .9)); ok("und verschwindet dann", await bis(func() -> bool: return wer(rest, func(d: Dictionary) -> bool: return not d.leute.has(il)), 16.0)); for p: int in kinder.keys(): if kinder[p] == letzter: kinder.erase(p)
+	sag(letzter, "stirb"); ok("Absturz unten: die anderen sehen es", await bis(func() -> bool: return wer(rest, func(d: Dictionary) -> bool: return d.leute.has(il) and d.leute[il].fehlt), 12.0)); zeig(rest); ok("sein Moped bleibt stehen, wo es war", wer(rest, func(d: Dictionary) -> bool: return d.leute[il].sicht and d.mess.nah > .9)); ok("und verschwindet dann", await bis(func() -> bool: return wer(rest, func(d: Dictionary) -> bool: return not d.leute.has(il)), 40.0)); for p: int in kinder.keys(): if kinder[p] == letzter: kinder.erase(p)
 	ok("die anderen sind noch unten", wer(rest, func(d: Dictionary) -> bool: return d.z == "DRIN" and d.haelt)); kind(letzter); ok("er kommt wieder dazu und landet oben", await bis(func() -> bool: var d := stand(letzter); return d.get("online") == true and int(d.n) == l.size() and d.z == "ZU" and d.y > 50.0, 60.0)); await warte(5.0); zeig(l); ok("er sieht unten niemanden durch den Boden", stand(letzter).leute.values().all(func(q: Dictionary) -> bool: return not q.sicht))
 func t_dazu() -> void:
 	var l := [0] + alle(); var letzter: int = alle()[-1]; if stand(letzter).z != "ZU": sag(letzter, "raus"); await bis(func() -> bool: return not stand(letzter).haelt, 35.0)

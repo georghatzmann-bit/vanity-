@@ -108,4 +108,4 @@ func qualitaet(p: String) -> void:
 	grenze(WEITE.get(p, 225.0))
 	var wirft := p == "ultra"                                              # Tueren, Schaufenster, Klimakaesten: der Schatten ist kaum zu sehen, kostet aber je Schattenstufe einen Zeichenaufruf
 	if wirft != _wirft: _wirft = wirft; for m in _werfer: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if wirft else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for k in _klein: k[0].visibility_range_end = k[1] * KLEIN.get(p, 1.0) + 16.0; k[0].visibility_range_end_margin = 4.0
+	for k in _klein: k[0].visibility_range_end = k[1] * KLEIN.get(p, 1.0) + 16.0; k[0].visibility_range_end_margin = 6.0; k[0].visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF          # weich, sonst springen Schilder, Schuesseln und Firste kachelweise ins Bild

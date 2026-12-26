@@ -265,7 +265,9 @@ func roh(tu: Callable, sek := 4.0) -> Dictionary:                               
 		await process_frame
 	c.close(); await bis(.3); return e
 func t_version() -> void:
-	oeffne(); var vor: int = n.players.size(); var e := await roh(func(c: ENetMultiplayerPeer, i: int) -> void: if i == 0: c.put_packet(Paket.text({t = "hallo", v = 99, name = "Alt"}))); ok("falsche Version wird abgelehnt", e.antwort.get("t") == "nein" and "version" in str(e.antwort.get("grund")) and e.getrennt, str(e.antwort.get("grund"))); ok("nicht aufgenommen", n.players.size() == vor); e = await roh(_stumm, 8.0); ok("Schweiger fliegt raus", e.getrennt, str(e.antwort.get("grund")))
+	oeffne(); var vor: int = n.players.size(); var e := await roh(func(c: ENetMultiplayerPeer, i: int) -> void: if i == 0: c.put_packet(Paket.text({t = "hallo", v = 99, name = "Alt"}))); ok("falsche Version wird abgelehnt", e.antwort.get("t") == "nein" and str(e.antwort.get("grund")) == n.Fassung.ALT and int(e.antwort.get("v", 0)) == Paket.PROTO and e.getrennt, str(e.antwort.get("grund")))          # seit 0.2.2 sagt der Satz, WER aktualisieren muss: Hier ist der Gast neuer
+	e = await roh(func(c: ENetMultiplayerPeer, i: int) -> void: if i == 0: c.put_packet(Paket.text({t = "hallo", v = 7, name = "Null21"}))); ok("Gast mit 0.2.1 bekommt: bitte im Launcher aktualisieren", str(e.antwort.get("grund")) == n.Fassung.NEU and e.getrennt, str(e.antwort.get("grund")))
+	ok("nicht aufgenommen", n.players.size() == vor); e = await roh(_stumm, 8.0); ok("Schweiger fliegt raus", e.getrennt, str(e.antwort.get("grund")))
 var _r := RandomNumberGenerator.new()
 func _zufall(c: ENetMultiplayerPeer, _i: int) -> void:
 	var m := PackedByteArray(); m.resize(_r.randi_range(1, 300))

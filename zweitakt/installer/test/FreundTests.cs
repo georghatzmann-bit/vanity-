@@ -88,7 +88,7 @@ namespace ZweitaktSetup.Test
         public void B_KopieIstSchonNeu_SpielenGehtSofort_UndReparierenAuch()
         {
             using var p = new Pult(new Umfeld()); var u = p.U; u.Los(); var kopie = Path.Combine(u.Wurzel, "vom Kollegen"); Kopie(u.Ziel, kopie); Directory.Delete(u.Ziel, true); u.Sys.Versionen[Path.Combine(kopie, "spiel", "ZweitaktHeimsheim.exe")] = "1.0.0.0"; p.Auf(); Assert.Equal(Knopf.Installieren, p.Ruhe().Knopf);
-            Assert.True(p.Z.OrdnerNehmen(Path.Combine(kopie, "spiel")).Gut); var z = p.Ruhe(); Assert.Equal(Knopf.Spielen, z.Knopf); p.Z.Spielen(); Assert.Contains("ZweitaktHeimsheim.exe|", p.Gestartet.Single()); p.Z.SpielEnde(0);
+            Assert.True(p.Z.OrdnerNehmen(Path.Combine(kopie, "spiel")).Gut); var z = p.Ruhe(); Assert.Equal(Knopf.Spielen, z.Knopf); p.Z.Spielen(); Assert.Contains("ZweitaktHeimsheim.exe|-- \"--launcher=", p.Gestartet.Single()); Assert.EndsWith("=" + p.Selbst + "\"", p.Gestartet.Single()); p.Z.SpielEnde(0);          // das Spiel weiß, dass es vom Launcher kommt und wo der liegt
             using (var f = File.OpenWrite(Path.Combine(kopie, "spiel", "ZweitaktHeimsheim.pck"))) { f.Position = 5000; f.WriteByte(77); f.WriteByte(78); f.WriteByte(79); } p.Ruhe(); Assert.True(p.Z.Reparieren().Result, u.Sys.Alles); var ort = p.Z.Jetzt.Ordner; Assert.True(Voll(u, Path.Combine(ort, "spiel")));
         }
 

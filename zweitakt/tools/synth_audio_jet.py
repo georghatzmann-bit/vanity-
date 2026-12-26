@@ -1,5 +1,5 @@
 """KLANG DER JETFORCE aus den Aufnahmen des Auftraggebers (0.2.2). Baut auspuff_jet_renn / _sport / _stock (gleiche Aufteilung wie alle Motorsaetze) und die
-kurzen Klaenge jet_anlasser, jet_kommt, jet_patsch_1..5.
+kurzen Klaenge jet_anlasser (anlassen, erste Zuendungen, er laeuft hoch: am Stueck) und jet_patsch_1..6 (einzelne Zuendungen beim Gaswegnehmen).
 Quellen (liegen NICHT im Projekt, Liste: docs/QUELLEN.md), Ordner TONROH/<name>/a.wav, 44,1 kHz:
   jet2   Garage: Anlasser 1,3-2,9 s, er kommt 2,9-3,75 s, Gasstoesse 4600 bis 9000/min, Gas weg 9000 bis 5900/min
   jet3   Mitfahrt mit Dauergas, 9000 bis 9170/min (ueber 3,5 kHz vom Handy gedaempft: die Hoehen kommen darum aus den Gasstoessen)
@@ -82,6 +82,12 @@ def reihe(liste, rpm, rev, M, laenge, rng, mind, idle=False, kap=1., soll=None):
     # langsame Wellen glaetten, Unterschied von Zuendung zu Zuendung bleibt
     w = max(3, round((1.6 if idle else .07) * rpm / 60)); e = (y.reshape(rev, M) ** 2).mean(1); e = gaussian_filter1d(e, w / 2.5, mode="wrap"); g = np.maximum(e, 1e-9) ** (-.5 * (.45 if idle else .85)); g3 = np.concatenate([g, g, g]); y = y * np.interp(np.arange(n) / M + rev, np.arange(3 * rev) + .5, g3)
     return y / y.std(), (sorted({n for n, _, _ in st}), round(ges, 2), round(float(tol), 2))
+def ruhe(y, rev, fs, st=.65):
+    """Baender einzeln gleichmaessig halten (rund, ueber die Naht): kein Flackern der Hoehen von Stueck zu Stueck. Die Schwankung von Zuendung zu Zuendung bleibt"""
+    n = len(y); X = np.fft.rfft(y); f = np.fft.rfftfreq(n, 1 / fs); o = np.log2(np.maximum(f, 20)); g = np.log2(np.array([450., 1100., 2200., 3400., 5200., 8000.])); u = [np.clip((o - q) / .5 + .5, 0, 1) for q in g]; u = [np.sin(q * np.pi / 2) ** 2 for q in u]; m = [1 - u[0]] + [u[k] - u[k + 1] for k in range(5)] + [u[5]]
+    s = max(.016 * fs, 1.1 * n / rev); H = np.exp(-.5 * (2 * np.pi * np.arange(n // 2 + 1) / n * s) ** 2); z = 0
+    for q in m: b = np.fft.irfft(X * q, n); e = np.maximum(np.fft.irfft(np.fft.rfft(b * b) * H, n), 1e-9 * (b * b).mean()); z = z + b * np.clip((e / (b * b).mean()) ** (-.5 * st), .4, 2.2)
+    return z
 def farbe(y, fs): b = E.band(y, fs, E.FB); return b
 def terz_quelle(liste, lo, hi):
     """gemessene Klangfarbe der Aufnahme (Terzen, Mittel ueber alle Stellen im Drehzahlbereich)"""
@@ -118,7 +124,7 @@ def baue(art):
         r = RPM[i]; s = sek["zug"][i]
         if r <= 2300: P.append(("zug", i, s, GAS[:2] + [("jet2", 3.62, 3.95)], None, (.06, .12), .30, glatt(Z[5000], 1.), .8, 0, 1))
         elif r <= 4500: P.append(("zug", i, s, GAS + [("jet2", 3.62, 3.95)], None, (.07, .13), .40, glatt(Z[5000], .6), .8, 0, 1))
-        elif r <= 7200 and not seri: P.append(("zug", i, s, GAS, None, (.07, .15), .55, glatt(Z[5000] if r < 5500 else Z[6500], .5), .7, 0, 1))
+        elif r <= 5800 and not seri: P.append(("zug", i, s, GAS, None, (.07, .15), .55, glatt(Z[5000] if r < 5500 else Z[6500], .5), .7, 0, 1))
         else: P.append(("zug", i, s, DAUER, GAS, (.28, .75), 2.6, glatt(voll if r > 7500 else mitte(Z[6500], voll, .3), .5), .85, 0, 1))
         s = sek["schub"][i]
         if r <= 2300: P.append(("schub", i, s, LEER, None, (.6, 1.5), 3.0, glatt(G2, .6), .8, {1000: 2.05, 1500: 1.38, 2300: 1.0}[r], 2))
@@ -134,7 +140,7 @@ def baue(art):
     if seri: P = [p[:-1] + (p[-1] + 80,) for p in P]
     R_ = [eins_(p) for p in P]; ord_ = {("zug", i): i for i in range(N)} | {("schub", i): N + i for i in range(N)} | {("teil", i): 2 * N + k for k, i in enumerate(TEIL)}; R_.sort(key=lambda r: ord_[(r[0], r[1])]); out = []
     for r in R_:
-        y = E.fertig(r[2], r[3], r[4]); fs = r[4] * RPM[r[1]] / 60; f = np.fft.rfftfreq(len(y), 1 / fs); y = np.fft.irfft(np.fft.rfft(y) * regler_(art, f, r[0]), len(y)); y /= y.std(); r.append(fs); out.append(y)
+        y = E.fertig(r[2], r[3], r[4]); fs = r[4] * RPM[r[1]] / 60; f = np.fft.rfftfreq(len(y), 1 / fs); y = np.fft.irfft(np.fft.rfft(y) * regler_(art, f, r[0]), len(y)); y = ruhe(y, r[3], fs) if RPM[r[1]] > (5000 if r[0] == "schub" else 4000) else y; y /= y.std(); r.append(fs); out.append(y)
     # Anfang jeder Schleife auf dieselbe Kurbelstellung drehen, damit Ueberblenden wie ein Motor klingt (wie in synth_audio_echt)
     def bild(k): y = out[k]; S = R_[k][4]; return signal.resample(y.reshape(-1, S).mean(0), 256)
     folge = [4, 3, 2, 1, 0, 5, 6, 7, 8, 9, 10]; vor = {3: 4, 2: 3, 1: 2, 0: 1, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8, 10: 9}
@@ -162,6 +168,12 @@ def kurz():
     R6 = terz_quelle(ZU, 5800, 6700); G = terz_quelle(ROLL, 5500, 7100); ue = np.clip(gaussian_filter1d(R6 - G - np.mean((R6 - G)[4:20]), 1.5), -8, 8); g = but(lade("140384"), 110, "high", 2)
     for i, t in enumerate((22.136, 24.177, 24.440, 33.634, 33.777, 41.065)):
         z = g[int((t - .012) * SR):int((t + .115) * SR)]; f = np.fft.rfftfreq(len(z), 1 / SR); z = np.fft.irfft(np.fft.rfft(z) * db(np.interp(np.log(np.maximum(f, 1)), np.log(E.FB), ue)), len(z)); einzel("jet_patsch_%d" % (i + 1), z, -18., .003, .06)
+def tabelle():
+    """Laengen (Umdrehungen je Schleife) nach engine_table.gd schreiben; die Pegelkurve LEVEL steht dort von Hand"""
+    import re; tab = json.load(open(os.path.join(os.environ["TONZIEL"], "laengen_jet.json"))); p = os.path.join(ROOT, "game/scripts/audio/engine_table.gd"); t = open(p).read()
+    for n, v in tab.items(): z = '\t"%s": %s,\n' % (n, json.dumps(v)); t, k = re.subn(r'\t"%s": \[.*?\],\n' % n, z, t); t = t if k else t.replace("const LAEN := {\n", "const LAEN := {\n" + z, 1)
+    open(p + ".jn", "w").write(t); os.replace(p + ".jn", p); print("Laengen geschrieben:", *tab)
 if __name__ == "__main__":
+    if sys.argv[1:] == ["tabelle"]: tabelle(); sys.exit()
     os.makedirs(os.environ["TONZIEL"], exist_ok=True)
     for a in sys.argv[1:] or ["renn", "sport", "stock", "kurz"]: kurz() if a == "kurz" else satz(a)

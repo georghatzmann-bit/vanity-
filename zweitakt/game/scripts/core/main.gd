@@ -37,7 +37,9 @@ func _ready() -> void:
 	if ResourceLoader.exists(P.input): load(P.input).setup()
 	_apply_window(); var grund := Startklar.hindernis()
 	if grund != "": Startklar.meldung(self, grund, _start if grund == "ohne_karte" else Callable())
-	else: _start()
+	else:
+		if Startklar.wert("--endeprobe") != "": var ep: Node = load("res://scripts/core/endeprobe.gd").new(); ep.main = self; add_child(ep)          # nur zum Messen: schliesst das Spiel in einer bestimmten Lage
+		_start()
 
 func _start() -> void:
 	for k in ["sfx", "music", "ambience", "economy"]: _mk(k)
@@ -54,7 +56,8 @@ func _start() -> void:
 	for k in ["missions", "jobs"]:
 		var n := _mk(k, true)
 		if n and n.has_method("build"): await n.build(world)
-	mod.net = _mk("net"); _mk("laden")                         # laden: Strom fuer die E Ride
+	mod.net = _mk("net"); if mod.net: mod.net.geaendert.connect(_online_neu)
+	_mk("laden")                         # laden: Strom fuer die E Ride
 	Events.graphics_changed.emit(Game.settings.preset)
 	if not Startklar.arg("--ohne-vorbereiten"): await _aufwaermen()          # Schalter nur fuer Pruefungen mit Software-Grafik (Speicher)
 	else: get_viewport().disable_3d = false
@@ -100,6 +103,9 @@ var _halt_soll := false
 func _anhalten(an: bool) -> void:
 	_halt_soll = an; if an: await get_tree().process_frame; await get_tree().process_frame
 	if _halt_soll == an: get_tree().paused = an and not _online()
+## Runde auf- oder zugemacht, waehrend ein Bildschirm offen ist: Mit Freunden steht die Zeit nie still (sonst haengt man fuer alle anderen fest), allein schon
+func _online_neu() -> void:
+	if _halt_soll and get_tree().paused == _online(): _anhalten(true)
 
 func _online() -> bool:
 	return mod.get("net") != null and not mod.net.players.is_empty()

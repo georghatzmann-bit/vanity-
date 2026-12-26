@@ -36,6 +36,9 @@ var engpass := ""                                            ## "" (passt) | gra
 var grund := ""                                              ## letzter Schritt in Worten (Protokoll)
 var _t := 0.0; var _ruhe := 0.0; var _boese_g := 0; var _boese_c := 0; var _gut_g := 0.0; var _gut_c := 0.0
 var _hoch_g := -99.0; var _hoch_c := -99.0; var _geduld_g := 5.0; var _geduld_c := 20.0; var _sperre := 0.0; var _strafe := 90.0
+var _runter_b := -9999.0; var _runter_s := -9999.0          ## wann zuletzt die Aufloesung / ein Effekt weg musste
+var _tief := 1.0          ## so weit musste sie zuletzt herunter
+const HALTEN_BILD := 180.0; const HALTEN_SPAR := 300.0      ## so lange bleibt es danach dabei. Jeder Wechsel baut alle Bildpuffer neu (kurzer Ruck, ein Bild lang flimmern die Kanten): vorher ging das auf Fahrt durch volle und leere Strassen alle 20 s hin und her
 var _hoch_s := -9999.0; var _gut_z := 0.0; var _mittel := 0.0          ## wann es zuletzt eine Stufe hoch ging, so lange passt es schon, geglaettete Grafikzeit
 
 # ------------------------------------------------------------------ Startschaetzung
@@ -109,21 +112,24 @@ func _weniger_grafik(ms: float, gpu: float, b: float) -> int:
 	_hoch_g = -99.0; grund = "Grafik zu langsam (%.1f von %.1f ms)" % [gpu, b]; var knapp := ms > 1000.0 / 72.0 or ziel <= 60.5
 	var u := BILD_MIN if knapp else (.62 if ms > 1000.0 / 90.0 else .68)                                                                  # ab 72 Bildern pro Sekunde nicht das ganze Bild opfern, ab 90 noch weniger
 	if bild > u + .005:
-		var s := sqrt(maxf(bild * bild * (1.0 - (1.0 - b * .84 / gpu) / ANTEIL), 0.0)); bild = snappedf(maxf(u, clampf(s, bild - (.45 if gpu > b * VIEL else (.16 if gpu > b * 1.5 else .08)), bild - .02)), .01); neu(2.0); return BILD
+		var s := sqrt(maxf(bild * bild * (1.0 - (1.0 - b * .84 / gpu) / ANTEIL), 0.0)); bild = snappedf(maxf(u, clampf(s, bild - (.45 if gpu > b * VIEL else (.16 if gpu > b * 1.5 else .08)), bild - .02)), .01)
+		if not nur_bild and _t - _runter_b < 420.0 and _tief < bild and _tief > bild - .14: bild = maxf(u, _tief)          # gleich dahin, wo es vorhin schon enden musste, statt in vielen kleinen Schritten
+		_tief = bild; _runter_b = _t; neu(2.0); return BILD
 	if nur_bild: return NICHTS
 	if gpu > b * VIEL and knapp and stufe > 0: spar = SPAR_MAX[STUFEN[stufe]]                          # einzelne Effekte retten das nicht mehr: gleich die naechste Stufe
-	if spar < (SPAR_MAX[STUFEN[stufe]] if knapp else mini(2, SPAR_MAX[STUFEN[stufe]])): spar += 1; neu(3.0); return SPAR
+	if spar < (SPAR_MAX[STUFEN[stufe]] if knapp else mini(2, SPAR_MAX[STUFEN[stufe]])): spar += 1; _runter_s = _t; neu(3.0); return SPAR
 	if knapp and stufe > 0:
 		_strafe = minf(_strafe * 2.0, 1800.0) if _t - _hoch_s < 900.0 else 90.0          # gerade erst hochgegangen und schon wieder zu langsam: naechster Versuch viel spaeter
 		stufe -= 1; spar = 0; bild = BILD_GUT if gpu < b * VIEL else .6; _sperre = _t + _strafe; neu(8.0); return STUFE | BILD
 	return NICHTS
 func _mehr_grafik(gpu: float, b: float) -> int:
 	var was := NICHTS; var bis := BILD_GUT if spar > 0 and not nur_bild else 1.0
+	if not nur_bild and _t - _runter_b < HALTEN_BILD: return NICHTS
 	if bild < bis - .005:
-		var s := minf(bis, bild + (.08 if gpu < b * .5 else .04)); if gpu * (1.0 + ANTEIL * (s * s / (bild * bild) - 1.0)) < b * .84: bild = snappedf(s, .01); was = BILD
+		var s := minf(bis, bild + clampf(bild * (sqrt(1.0 + maxf(0.0, b * .82 / maxf(gpu, .01) - 1.0) / ANTEIL) - 1.0), .04, .12)); if gpu * (1.0 + ANTEIL * (s * s / (bild * bild) - 1.0)) < b * .84: bild = snappedf(s, .01); was = BILD
 	elif nur_bild: return NICHTS
 	elif spar > 0:
-		if gpu * 1.12 < b * .84: spar -= 1; was = SPAR
+		if gpu * 1.12 < b * .84 and _t - _runter_s > HALTEN_SPAR: spar -= 1; was = SPAR
 	elif stufe < hoechste and _t > _sperre and gpu < b * .60: stufe += 1; spar = 0; bild = BILD_GUT; was = STUFE | BILD; _hoch_s = _t
 	if was == NICHTS: return was
 	_hoch_g = _t; grund = "Grafik hat Luft (%.1f von %.1f ms)" % [gpu, b]; neu(8.0 if was & STUFE else 2.0); return was

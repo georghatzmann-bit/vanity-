@@ -8,6 +8,7 @@ const Arten := preload("res://scripts/jobs/arten.gd")
 const Orte := preload("res://scripts/ui/orte.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 const Papiere := preload("res://scripts/ui/papiere.gd")
+const Heim := preload("res://scripts/shop/heimreise.gd")
 const SCHUPPEN := Vector2(518, -1219)          ## vor dem Tor der Spaetschicht
 const APPS := [["jobs", "Jobs", "koffer", "#c9861f"], ["missionen", "Missionen", "stern", "#b5447a"], ["markt", "Markt", "einkauf", "#2f8f6b"], ["karte", "Karte", "karte", "#3a7fc4"], ["nachrichten", "Nachrichten", "nachricht", "#4aa04f"], ["konto", "Konto", "konto", "#6a5bc2"], ["mopeds", "Mopeds", "moped", "#b8453a"], ["crew", "Crew", "leute", "#7a828f"]]
 const TABS := {jobs = ["Brett", "Kunden", "Wetten", "Sponsor", "Betrieb"], markt = ["Teile", "Mopeds", "Gesuche", "Verkaufen"]}
@@ -253,10 +254,15 @@ func _verkauf(t: Dictionary) -> void:
 # ------------------------------------------------------------------ Karte, Nachrichten, Konto, Mopeds, Crew
 func _a_karte() -> void:
 	var l := Api.karte(); var k := B.Knopf.new("Große Karte öffnen", "normal", "karte"); k.size_flags_horizontal = SIZE_EXPAND_FILL; k.pressed.connect(func() -> void: ui.open_map()); _l.add_child(k)
+	_posten("heim", "werkzeug", "Zur Garage", "Schnellreise zu deiner Werkstatt", Heim.preis_text(), Orte.FARBE.eigen, _heim)
 	for q: Dictionary in l: var p := _posten("k:" + str(q.id), str(q.symbol), q.name, q.text, Stil.strecke((_ich()[0].ort as Vector2).distance_to(q.ort)) if not _ich().is_empty() else "", q.farbe, func() -> void:
 		_titel(q.name, q.text); var m := T2.Kartchen.new(420); _dv.add_child(m); m.zeige([{ort = q.ort, farbe = q.farbe, symbol = q.symbol}] + _ich()); if float(q.umkreis) > 0.0: _dv.add_child(Stil.label("Ungefähr hier, im Umkreis von %s." % Stil.strecke(q.umkreis), "leise", null, true))
 		_knopf("Dorthin führen", "haupt", _hin.bind(q.ort, q.name), "ziel")); p.an = q.wichtig
 	if l.is_empty(): _nichts("Gerade gibt es keine besonderen Orte.")
+func _heim() -> void:
+	var g := Heim.grund(); if not Orte.entdeckt("werkstatt"): _titel("Zur Garage", "Du hast noch keine. Hinter dem McDonald's soll nachts noch Licht brennen. Fahr hin und schau nach."); _knopf("Dorthin führen", "haupt", _hin.bind(SCHUPPEN, "Weißer Schuppen"), "ziel"); return
+	_titel("Zur Garage", "Du stehst sofort mit deinem Moped vor dem weißen Schuppen."); _dv.add_child(T2.zeile("Preis", Heim.preis_text(), Stil.AKZENT)); _dv.add_child(Stil.label("Allein ist es kostenlos. Online kostet es %d €." % Heim.ONLINE, "leise", null, true)); if g != "": _dv.add_child(Stil.label(g, "text", Stil.WARNUNG, true))
+	var k := _knopf("Zur Garage", "haupt", func() -> void: Heim.los(ui), "weg", Heim.preis_text()); k.disabled = g != ""
 func _a_nachrichten() -> void:
 	var l := Api.nachrichten(); for q: Dictionary in l: var p := _posten("n:" + str(q.id), "nachricht", q.wer, q.text, "", null, _brief.bind(q)); if q.neu: p.marke = "Neu"
 	if l.is_empty(): _nichts("Keine Nachrichten. Fahr eine Runde, dann ändert sich das.")

@@ -70,12 +70,15 @@ func unten() -> int:
 		if e.z in [Z.RUNTER, Z.SCHLUSS_U, Z.HOCH] and e.t < 8.0: r = 0
 	return r
 ## Kommen mehrere kurz nacheinander hoch, stellt sich jeder woanders hin. Rahmen der Kabine
-func ausfahrt() -> Vector3:
+## an = true: Schnellreise zur Garage. Reisen mehrere im selben Moment, weiss noch keiner vom anderen: Jeder faengt die Suche bei einer anderen Stelle an
+func ausfahrt(an := false) -> Vector3:
 	var Z: Dictionary = s.Z; var vor := 0; var P := [Vector3(0, 0, 4.7), Vector3(1.5, 0, 5.1), Vector3(-1.5, 0, 5.1), Vector3(0, 0, 7.4), Vector3(1.5, 0, 7.8), Vector3(-1.5, 0, 7.8), Vector3(3.0, 0, 6.2), Vector3(-3.0, 0, 6.2)]; if not is_instance_valid(net) or not net.online: return P[0]
+	if an: P = P.slice((net.ich - 1) % P.size()) + P.slice(0, (net.ich - 1) % P.size())
 	var orte: Array[Vector3] = []
 	for nr: int in net.players:
 		var k: Variant = net.players[nr].knoten; if nr == net.ich or not is_instance_valid(k): continue
-		var e: Dictionary = stand.get(nr, {}); if e.get("z", -1) in [Z.HOCH, Z.AUF_O] or e.get("z", -1) == Z.RAUS and e.t < 2.8: if nr < net.ich: vor += 1          # noch unterwegs: die kleinere Nummer hat Vortritt
+		var e: Dictionary = stand.get(nr, {}); var z: int = e.get("z", -1); if z in [Z.HOCH, Z.AUF_O] or z == Z.RAUS and e.t < 2.8:
+			if nr < net.ich: vor += 1          # noch unterwegs: die kleinere Nummer hat Vortritt
 		else: orte.append(s._lok(k.ort()))
 	for p: Vector3 in P:
 		if orte.any(func(o: Vector3) -> bool: return Vector2(o.x - p.x, o.z - p.z).length() < 1.35) or not _leer(p): continue

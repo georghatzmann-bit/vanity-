@@ -46,6 +46,7 @@ const FAELLE := {
 	probe_ninja = {bike = "ninja", kick = true, teile = ["ni_aus_ohne"], dauer = 17.0, plan = [[0, {gas = 0.0}], [4.0, {gas = 1.0}], [13.0, {gas = 0.0}], [14.5, {gas = 0.0, bremse = .5}]]},
 	umbau = {teile = [], dauer = 14.0, plan = [[0, {gas = 0.0}], [1.5, {gas = .7}], [11.5, {gas = 0.0}]], umbau = [[4.0, ["zyl_70", "aus_reso"]], [8.0, ["zyl_125", "aus_titan"]]]},
 }
+var _an := {}
 func _run() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	var F: Dictionary = FAELLE[args.get("fall", "serie")]; var dauer := float(args.get("dur", F.dauer)); Engine.max_fps = 60; Engine.max_physics_steps_per_frame = 16
@@ -100,6 +101,12 @@ func _run() -> void:
 			var z: Array = []; for k: String in ea._zu: if ea._zu[k].p.playing: z.append("%s %.0f dB" % [k, ea._zu[k].p.volume_db])
 			for k: String in ea.roll._p: if ea.roll._p[k].playing: z.append("%s %.0f dB" % [k, ea.roll._p[k].volume_db])
 			print("  %5.1f s  Motor %.0f dB  Last %.2f  %s  Defekte %s  Liste %s" % [t, ea._ex.volume_db, b.st.load, ", ".join(z), ea.krank._soll if ea.krank else {}, b.verschleiss.defekte().map(func(d: Dictionary) -> String: return d.id + ":" + str(d.stufe))])
+		if args.has("alle"):                                                              # wer spielt neu los? (Suche nach fremden Toenen)
+			var jetzt := {}
+			for q: Node in root.find_children("*", "AudioStreamPlayer", true, false) + root.find_children("*", "AudioStreamPlayer3D", true, false):
+				if q.playing: jetzt[str(q.get_path()) + " " + str(q.bus) + " " + (q.stream.resource_path.get_file() if q.stream else "")] = true
+			for k: String in jetzt: if not _an.has(k): print("  AN %.2f s  %s" % [t, k])
+			_an = jetzt
 		if args.has("lader") and frames % 15 == 0: var tp: AudioStreamPlayer3D = ea._tur; print("  LADER %.2f %.3f %.0f %.1f" % [t, ea._lad, 5400.0 * tp.pitch_scale if tp and tp.playing else 0.0, tp.volume_db if tp else -99.0])
 		log_.append([t, b.st.rpm, ea.rpm, b.st.gear, b.st.load, b.st.speed])
 		if AudioServer.is_bus_effect_enabled(bw, 0): hall[0] = maxf(hall[0], db_to_linear((AudioServer.get_bus_effect(bw, 0) as AudioEffectDelay).tap1_level_db))

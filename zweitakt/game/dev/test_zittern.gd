@@ -4,6 +4,9 @@ extends SceneTree
 ##   --nur=welt      Faehrt durch den Ort und liest je Bild zurueck, wo Baeume, Buesche, Gras und Kleinkram WIRKLICH gezeichnet werden. Nichts davon darf sich je bewegen.
 ##                   (Bis 0.2.1 flogen sie bei jedem Nachladen fuer ein paar Bilder quer durchs Bild: Godot blendete zwischen dem alten und dem neuen Baum auf demselben Platz.)
 ##   --nur=vektor    Kamera steht, die Welt laedt nach: Die Bewegungsvektoren (FSR, Unschaerfe) muessen Null bleiben, sonst flimmern und verschmieren stehende Baeume.
+##   --nur=zaun      Nur Bilder: an einem Zaun entlang, wie die Kamera im Spiel (--was=zaun_masche --nr=0 --abstand=4 --skala=.67 --bilder=Ordner --anzahl=12). Zeigt das Streifenmuster im Maschendraht.
+##   --nur=sonne     Schatten zucken: Im Stand darf sich das Sonnenlicht 40 s lang nicht drehen, beim Fahren nur in kleinen Schritten und ohne Rueckstand (--teile=sky, geht ohne Bild).
+##   --nur=zeit      Nur messen: Rechenzeit von nature.stream und props.stream je Bild auf der Strecke (geht ohne Bild).
 ##   --nur=figur     Ohne Bild (godot --headless --fixed-fps 144 --path . --script res://dev/test_zittern.gd -- --nur=figur [--f=gerade,slalom,bremsen,wheelie] [--art=s51] [--schwank=12]):
 ##                   Moped, Fahrer, Raeder und Kamera je gezeichnetem Bild. Alles muss glatt laufen, bei 60, 75, 144, 165 und 240 Bildern gleich. Gemessen wird, was von einer glatten Kurve
 ##                   (45 ms links und rechts) abweicht, in Bildpunkten bei 1080 Zeilen. --schwank=ms: ohne --fixed-fps, dazu zufaellige Pausen je Bild.
@@ -21,9 +24,13 @@ func _lauf() -> void:
 		for f in DirAccess.get_files_at(a.alt):
 			if not f.ends_with(".gd"): continue
 			var s := GDScript.new(); s.source_code = FileAccess.get_file_as_string(str(a.alt) + "/" + f); s.take_over_path("res://scripts/world/" + f); s.reload(); _halten.append(s)
-	welt = load("res://scripts/world/world.gd").new(); root.add_child(welt); await welt.build(Array(str(a.get("teile", "ground,nature,props")).split(",")))
-	if not a.has("teile") or not "sky" in str(a.teile): var l := DirectionalLight3D.new(); l.rotation = Vector3(-.8, .6, 0); root.add_child(l); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(.55, .68, .82); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(.7, .75, .8); var we := WorldEnvironment.new(); we.environment = e; root.add_child(we)
-	for i in 6: await process_frame
+	welt = load("res://scripts/world/world.gd").new(); root.add_child(welt); await welt.build(Array(str(a.get("teile", "nature,props")).split(",")))
+	if nur[0] != "vektor" and not "sky" in str(a.get("teile", "")): var l := DirectionalLight3D.new(); l.rotation = Vector3(-.8, .6, 0); root.add_child(l); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(.55, .68, .82); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(.7, .75, .8); var we := WorldEnvironment.new(); we.environment = e; root.add_child(we)
+	if nur[0] != "vektor":
+		for i in 6: await process_frame
+	if "zaun" in nur: await _zaun(); quit(); return
+	if "zeit" in nur: await _rechenzeit(); quit(); return
+	if "sonne" in nur: await _sonne()
 	if "welt" in nur: await _welt()
 	if "vektor" in nur: await _vektor()
 	print("FEHLER: %d" % fehler if fehler else "ALLES GUT"); quit(1 if fehler else 0)
@@ -56,6 +63,42 @@ func _welt() -> void:
 	if a.has("blind"): return
 	gut(schlecht == 0, "Baeume und Buesche stehen, wo sie hingehoeren: %d von %d Bildern falsch, hoechstens %d Stueck auf einmal %s" % [schlecht, bilder, am_meisten, arten.keys().slice(0, 6) if arten else ""])
 	gut(gras_schlecht == 0, "Graskacheln: %d von %d Bildern falsch, bis %.0f m daneben" % [gras_schlecht, bilder, gras_weit])
+func _sonne() -> void:
+	var h: Node = welt.sys.sky; var l: DirectionalLight3D = h.sonne; h.uhr_an(true)
+	for i in 30: await process_frame
+	var weg := 0.0
+	for teil: String in ["steht", "faehrt", "steht"]:
+		var n := 0; var gross := 0.0; var hinter := 0.0; var alt := l.global_basis.z; var zeit := 0.0; var ab: float = h.hour
+		while zeit < (40.0 if teil == "steht" else 30.0):
+			await process_frame; var dt := root.get_process_delta_time(); zeit += dt
+			if teil == "faehrt": weg += dt * 9.0; _stelle(weg)
+			var w := rad_to_deg(alt.angle_to(l.global_basis.z)); alt = l.global_basis.z; if w > .001 and zeit > 1.5: n += 1; gross = maxf(gross, w)
+		hinter = rad_to_deg(alt.angle_to(Vector3(h._s))); print("   %s %.0f s, Uhr lief %.2f h: %d Drehungen, groesste %.3f Grad, am Ende %.2f Grad hinter der Sonne" % [teil, zeit, h.hour - ab, n, gross, hinter])
+		if teil == "steht": gut(n == 0 and h.hour > ab, "Schatten stehen im Stand still")
+		else: gut(n > 0 and gross < .2 and hinter < .5, "Schatten holen beim Fahren in kleinen Schritten auf")
+func _rechenzeit() -> void:
+	welt.set_process(false); var weg := 0.0; var T := {}
+	for k: String in ["ground", "nature", "props"]: if welt.sys.get(k) is Node3D: T[k] = []
+	while weg < float(a.get("weg", "120")):
+		weg += 50.0 / 3.6 / 144.0; _stelle(weg); await process_frame
+		for k in T: var t := Time.get_ticks_usec(); welt.sys[k].stream(cam.global_position); T[k].append(Time.get_ticks_usec() - t)
+	for k in T: var l: Array = T[k]; l.sort(); print("%s: Mittel %.0f us, Mitte %.0f, 95 %% %.0f, 99 %% %.0f, laengstes %.0f (%d Bilder)" % [k, l.reduce(func(x, y): return x + y, 0) / float(l.size()), l[l.size() / 2], l[l.size() * 95 / 100], l[l.size() * 99 / 100], l[-1], l.size()])
+func _zaun() -> void:
+	var pr: Node3D = welt.sys.props; var o = pr.art[str(a.get("was", "zaun_masche"))]; if not o is Object: o = pr.arten[int(o)]
+	var gut_i := -1; var nr := int(a.get("nr", "0"))
+	for t in o.buf.size() / 16:                                          # eine lange gerade Reihe suchen
+		var x: Transform3D = pr._xf(o.buf, t); var n := 0
+		for u in range(maxi(0, t - 12), mini(o.buf.size() / 16, t + 13)): var y: Transform3D = pr._xf(o.buf, u); if absf(x.basis.x.normalized().dot(y.basis.x.normalized())) > .999 and absf((y.origin - x.origin).dot(x.basis.z.normalized())) < .4 and x.origin.distance_to(y.origin) < 26.0: n += 1
+		if n >= 9: nr -= 1; if nr < 0: gut_i = t; break
+	if gut_i < 0: print("kein gerader Zaun gefunden"); return
+	var x: Transform3D = pr._xf(o.buf, gut_i); var lang := x.basis.x.normalized(); var quer := Vector3.UP.cross(lang).normalized(); var p0 := x.origin - lang * 13.0 + quer * float(a.get("abstand", "4")); print("Zaun bei ", x.origin)
+	var bo := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(400, 400); var ma := StandardMaterial3D.new(); ma.albedo_color = Color(.13, .2, .07); pm.material = ma; bo.mesh = pm; bo.position = x.origin; root.add_child(bo)
+	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2; root.scaling_3d_scale = float(a.get("skala", ".67")); var weg := 0.0; var je := int(a.get("anzahl", "12")) + 6; var neu: Shader = pr._mat.netz.shader
+	for i in je * (2 if a.has("vergleich") else 1):                       # --vergleich=alter.gdshader: dieselbe Fahrt noch einmal mit dem alten Netz (Bilder alt_*.png)
+		if i == je: weg = 0.0; var sh := Shader.new(); sh.code = FileAccess.get_file_as_string(str(a.vergleich)); pr._mat.netz.shader = sh
+		weg += 32.0 / 3.6 * root.get_process_delta_time(); var p := p0 + lang * weg + Vector3.UP * 1.9; cam.look_at_from_position(p, p + lang * 10.0 - Vector3.UP * 1.2); await RenderingServer.frame_post_draw
+		if i % je >= 6: root.get_texture().get_image().save_png("%s/%s_%02d.png" % [str(a.get("bilder", "/tmp")), "neu" if i < je else "alt", i % je - 6])
+	pr._mat.netz.shader = neu
 ## Bewegungsvektoren aus dem Bildpuffer auszaehlen: wie viele Bildpunkte tragen eine Bewegung, wie weit hoechstens (in Bildbreiten)
 class Lese extends CompositorEffect:
 	const CODE := """#version 450
@@ -75,7 +118,12 @@ if (q.x > -.99) { atomicAdd(b.rest, 1u); float m = max(abs(q.x), abs(q.y)); if (
 func _vektor() -> void:
 	print("== VEKTOR: Kamera steht, Welt laedt nach: bewegt sich etwas im Bewegungsbild?")
 	root.use_taa = true; var l := Lese.new(); var co := Compositor.new(); co.compositor_effects = [l]; cam.compositor = co; var na: Node3D = welt.sys.nature; var pr: Node3D = welt.sys.get("props"); welt.set_process(false)
-	RenderingServer.global_shader_parameter_set("wind", Vector3.ZERO); _stelle(0.0); var c := cam.global_position; for i in 5: await process_frame
+	# Es geht nur um die Plaetze: schlichter Stoff ueberall (die echten Stoffe wiegen sich im Wind und brauchen hier Minuten zum Uebersetzen), kein Gras
+	var st := StandardMaterial3D.new(); st.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; for R: Dictionary in na._ringe: for q: Node3D in R.da.values() + R.frei: q.queue_free()
+	na._ringe.clear(); for q: GeometryInstance3D in na.find_children("*", "GeometryInstance3D", true, false): q.material_override = st
+	if pr:
+		for o in pr.arten: for i in o.inst + (o.inst2 if "inst2" in o else []): RenderingServer.instance_geometry_set_material_override(i, st.get_rid())
+	_stelle(0.0); var c := cam.global_position; for i in 5: await process_frame
 	var schlimm := 0; var bilder := 0; var weg := 0.0; var anteil := 0.0; var weit := 0.0; var gesehen := 0
 	while weg < float(a.get("weg", "15")):
 		weg += 14.0 * root.get_process_delta_time(); var p := c + Vector3(weg * .6, 0, weg * .8); na.stream(p); if pr: pr.stream(p)

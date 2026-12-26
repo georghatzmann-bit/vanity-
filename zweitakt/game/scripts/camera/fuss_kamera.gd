@@ -7,6 +7,7 @@ extends Node
 const ABST := 2.75; const HOCH := 1.48; const SCHULTER := .40
 var ich := false                          ## durch die eigenen Augen
 var _an := false; var _yaw := 0.0; var _nick := .10; var _ziel := Vector3.ZERO; var _ab := ABST; var _hand := 0.0; var _ueb := 0.0; var _ueb_x := Transform3D(); var _ueb_f := 60.0; var _neu := false; var _kopf := Vector3.ZERO; var _taste := -1.0; var _fov := 60.0; var _wipp := 0.0; var _zv := Vector3.ZERO; var _dw := 0.0
+var _st := 0.0                            ## 0..1: er stuerzt, liegt oder steht gerade auf: Auge tiefer und weiter weg, damit man den ganzen Sturz sieht. Geht weich hinein und hinaus
 var _q := PhysicsShapeQueryParameters3D.new(); var _rq := PhysicsRayQueryParameters3D.new()
 func _init() -> void:
 	name = "FussKamera"; add_to_group("kamera_zufuss"); var k := SphereShape3D.new(); k.radius = .18; _q.shape = k; _q.collision_mask = 3; _rq.collision_mask = 3
@@ -29,7 +30,7 @@ func _drehe(a: float, h: float) -> void: _yaw = wrapf(_yaw + a, -PI, PI); _nick 
 func _kopf_weg(an: bool) -> void: var f := Game.fuss; if is_instance_valid(f) and is_instance_valid(f.r): f.r.first_person(an)
 func _start(rig: Node, f: Node3D) -> void:
 	_an = true; var x: Transform3D = rig.cam.global_transform; ich = rig.mode in ["helm", "lenker"]; _ab = ABST; var d := f.global_position - x.origin; var v := -x.basis.z; if Vector2(v.x, v.z).length() < .1: v = Basis(Vector3.UP, f.gier) * Vector3.FORWARD
-	_yaw = atan2(-v.x, -v.z) if not ich else float(f.gier); _nick = clampf(-asin(clampf(v.y, -1.0, 1.0)), -.1, .35); _ziel = f.global_position; _kopf = f.kopf(); _fov = rig.cam.fov; _hand = 0.0; _neu = false
+	_yaw = atan2(-v.x, -v.z) if not ich else float(f.gier); _nick = clampf(-asin(clampf(v.y, -1.0, 1.0)), -.1, .35); _ziel = f.global_position; _kopf = f.kopf(); _fov = rig.cam.fov; _hand = 0.0; _neu = false; _st = 1.0 if f.gang.steht_auf() else 0.0
 	if d.length() < 14.0 and not ich: _ueb = 1.0; _ueb_x = x; _ueb_f = rig.cam.fov
 	else: _ueb = 0.0
 	rig._kopf_weg(false); if ich: _kopf_weg(true)
@@ -47,17 +48,18 @@ func bild(rig: Node, dt: float) -> bool:
 	if not _an: return false
 	rig._zeit(dt); var cam: Camera3D = rig.cam; var s: Vector2 = rig._stick(); if s != Vector2.ZERO: _drehe(-s.x * 2.6 * s.length() * rig._empf() * dt, s.y * 1.7 * s.length() * rig._empf() * dt); _hand = 1.6
 	_hand -= dt; if _taste >= 0.0: _taste += dt; if not Input.is_action_pressed("kamera"): _taste = -1.0
-	var p: Vector3 = f.gang.ort if f.gang.r != null and f.zustand != f.Z.GESTUERZT else f.get_global_transform_interpolated().origin; var v := float(f.st.speed)
+	var hoch_: bool = f.gang.r != null and f.gang.steht_auf(); var p: Vector3 = f.gang.ort if f.gang.r != null and f.zustand != f.Z.GESTUERZT else f.get_global_transform_interpolated().origin; var v := float(f.st.speed)
+	if hoch_: var be: Vector3 = f.r.global_transform * (f.r.P[0] as Vector3); p = Vector3(be.x, p.y, be.z)          # steht auf: beim Koerper bleiben, nicht schon dort sein, wo er am Ende steht
 	if _neu or _ziel.distance_to(p) > 5.0: _ziel = p; _ab = ABST; _ueb = 0.0; _yaw = f.gier if _neu else _yaw; _nick = .12; _kopf = f.kopf(); _neu = false; _zv = Vector3.ZERO; _dw = 0.0
 	if _hand < 0.0 and v > .6 and not ich: var d := wrapf(float(f.gier) - _yaw, -PI, PI); _dw = lerpf(_dw, clampf(d * (.55 + .16 * v), -1.5, 1.5) if absf(d) < 2.5 else 0.0, 1.0 - exp(-dt * 3.5)); _yaw = wrapf(_yaw + _dw * dt, -PI, PI); _nick = lerpf(_nick, .13, 1.0 - exp(-dt * .5))
 	else: _dw = lerpf(_dw, 0.0, 1.0 - exp(-dt * 6.0))
-	var liegt: bool = f.zustand == f.Z.GESTUERZT; var k: Vector3 = f.kopf(); _kopf = k if _kopf.distance_to(k) > 1.5 else Vector3(lerpf(_kopf.x, k.x, 1.0 - exp(-dt * 16.0)), lerpf(_kopf.y, k.y, 1.0 - exp(-dt * (8.0 if absf(_kopf.y - k.y) < .07 else 16.0))), lerpf(_kopf.z, k.z, 1.0 - exp(-dt * 16.0))); var grund: float = clampf(rig._weit(ich), 50.0, 95.0)
+	var liegt: bool = f.zustand == f.Z.GESTUERZT or hoch_; _st = lerpf(_st, 0.0 if not liegt or hoch_ and f.gang.auf_dauer() < .9 else 1.0, 1.0 - exp(-dt * (4.0 if liegt and not hoch_ else 2.6))); var k: Vector3 = f.kopf(); _kopf = k if _kopf.distance_to(k) > 1.5 else Vector3(lerpf(_kopf.x, k.x, 1.0 - exp(-dt * 16.0)), lerpf(_kopf.y, k.y, 1.0 - exp(-dt * (8.0 if absf(_kopf.y - k.y) < .07 else 16.0))), lerpf(_kopf.z, k.z, 1.0 - exp(-dt * 16.0))); var grund: float = clampf(rig._weit(ich), 50.0, 95.0)
 	if ich and not liegt:
 		cam.near = .05; var q := Basis.from_euler(Vector3(-_nick, _yaw, 0)); cam.global_transform = Transform3D(q, _kopf + Vector3.UP * .085 + Basis(Vector3.UP, _yaw) * Vector3(0, 0, -.13)); _fov = grund
 	else:
-		_folge(p, dt, float(f._luft) > 0.0); _wipp = lerpf(_wipp, clampf((v - 2.0) / 3.0, 0.0, 1.0), 1.0 - exp(-dt * 2.5)); var q := Basis.from_euler(Vector3(-_nick, _yaw, 0)); var ho := HOCH if not liegt else .75; var mitte := _ziel + Vector3.UP * ho; var auge := mitte + Basis(Vector3.UP, _yaw) * Vector3(SCHULTER, 0, 0); var raum: PhysicsDirectSpaceState3D = rig.bike.get_world_3d().direct_space_state
+		_folge(p, dt, float(f._luft) > 0.0 or f.zustand == f.Z.GESTUERZT); _wipp = lerpf(_wipp, clampf((v - 2.0) / 3.0, 0.0, 1.0), 1.0 - exp(-dt * 2.5)); var q := Basis.from_euler(Vector3(-_nick, _yaw, 0)); var ho := lerpf(HOCH, .70, _st); var mitte := _ziel + Vector3.UP * ho; var auge := mitte + Basis(Vector3.UP, _yaw) * Vector3(SCHULTER * (1.0 - _st), 0, 0); var raum: PhysicsDirectSpaceState3D = rig.bike.get_world_3d().direct_space_state
 		_rq.from = mitte; _rq.to = auge; if not raum.intersect_ray(_rq).is_empty(): auge = mitte
-		var hin := q * Vector3(0, 0, ABST + .55 * _wipp); _q.transform = Transform3D(Basis(), auge); _q.motion = hin; var t := raum.cast_motion(_q); var frei := hin.length() * (float(t[0]) if t.size() == 2 else 1.0); frei = maxf(frei, .45); _ab = frei if frei < _ab else lerpf(_ab, frei, 1.0 - exp(-dt * 4.0))
+		var hin := q * Vector3(0, 0, ABST + .55 * _wipp + 1.55 * _st); _q.transform = Transform3D(Basis(), auge); _q.motion = hin; var t := raum.cast_motion(_q); var frei := hin.length() * (float(t[0]) if t.size() == 2 else 1.0); frei = maxf(frei, .45); _ab = frei if frei < _ab else lerpf(_ab, frei, 1.0 - exp(-dt * 4.0))
 		var o := auge + q * Vector3(0, 0, _ab); var b: float = rig._boden(o); if o.y < b + .16 and o.y > b - 3.0: o.y = b + .16
 		cam.near = .06; cam.global_transform = Transform3D(q, o); _fov = grund * lerpf(.80, .86, _wipp)
 	cam.fov = _fov

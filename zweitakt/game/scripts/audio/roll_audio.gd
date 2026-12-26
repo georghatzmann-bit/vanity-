@@ -10,6 +10,7 @@ const HUPE := {ente = "hupe_ente", mehrklang = "hupe_mehrklang", lkw = "lkw_hupe
 const HUPE_SERIE := {schwalbe = "hupe_schwalbe", star = "hupe_schwalbe", habicht = "hupe_schwalbe"}              ## Hupe im Blechkleid: tiefer
 const HARD := ["asphalt", "concrete", "cobble", "metal"]
 var horn := "hupe_s51"
+var riemen := false                        ## Roller mit Keilriemen: keine Kette zu hoeren
 var schleift := 0.0                        ## 0..1 von defekt_audio.gd: loser Auspuff schleift in der Rechtskurve
 var _p := {}                               ## Name -> AudioStreamPlayer3D
 var _v := {}                               ## Name -> geglaettete Lautstaerke (linear)
@@ -58,7 +59,7 @@ func update_state(st: RefCounted, dt: float, dist: float, own: bool) -> void:
 	lv("rutschen_schotter", pow(sl, .7) if not hard else 0.0, .85 + sl * .25, dt, 22.0, 10.0)
 	# --- Kette, Metall auf Asphalt, Hupe
 	var ch := clampf(spd / 14.0, 0.0, 1.4) * (1.0 - .55 * float(st.load))
-	lv("kette", ch * (.55 if own else .3) if spd > .6 and not st.crashed else 0.0, clampf(spd / 10.0, .25, 2.4), dt, 8.0, 8.0, Vector3(0, .32, .3))
+	lv("kette", ch * (.55 if own else .3) if spd > .6 and not st.crashed and not riemen else 0.0, clampf(spd / 10.0, .25, 2.4), dt, 8.0, 8.0, Vector3(0, .32, .3))
 	lv("kratzen_metall", clampf(vel.length() / 9.0, 0.0, 1.0) if st.crashed and (st.contact_f or st.contact_r or absf(vel.y) < 1.2) and vel.length() > 1.4 else 0.0, .8 + clampf(vel.length() * .02, 0.0, .4), dt, 20.0, 7.0)
 	lv(horn, 1.0 if st.horn else 0.0, 1.0 + .004 * sin(Time.get_ticks_msec() * .031), dt, 90.0, 60.0, Vector3(0, .65, -.5))
 	# --- Kupplung geschnalzt: der Reifen quietscht einmal kurz auf

@@ -55,7 +55,7 @@ Slots → Varianten (Variante = `visual` im Teil; „—“ = unsichtbar, nur We
 
 ## Bike-Szene (`scripts/bike/bike.gd`, extends Node3D bzw. RigidBody3D)
 `func setup(cfg)`, `var st` (BikeState), `func teleport(pos: Vector3, yaw: float)`, `func reset_upright()`, `func set_input_enabled(b)`, `func add_impulse(v)`; bindet – falls vorhanden – `bike_visual.gd`, `rider.gd`, `engine_audio.gd`, `bike_fx.gd` und ruft deren `update_state(st, dt)`. `var remote := false` → folgt nur Netzdaten (`apply_remote(st)`).
-`scripts/bike/rider.gd`: `func setup(kind: "fahrer", visual)`, `func update_state(st, dt)`, `func ragdoll(on: bool, velocity: Vector3)`, `func emote(name)`.
+`scripts/bike/rider.gd`: `func setup(kind: "fahrer", visual)`, `func update_state(st, dt)`, `func ragdoll(on: bool, velocity: Vector3, plan := {})`, `func emote(name)`. Sturz: `scripts/bike/puppe.gd` (13 Körper, Gelenke mit Grenzen, Motoren als Muskeln, Wächter), Abwurf je Sturzart in `crash.gd abwurf()`, Aufstehen in `zufuss_gang.gd` aus `assets/models/figuren/aufstehen.bin`. Prüfbühne: `dev/sturz_studio.gd`.
 `scripts/audio/engine_audio.gd`: `func setup(bike_id, cfg)`, `func update_state(st, dt)`. `scripts/fx/bike_fx.gd`: ebenso.
 `scripts/bike/dyno.gd`: `static func curve(cfg) -> Array[Vector3]` (Drehzahl, PS, Nm), `static func stats(cfg) -> Dictionary` (ps, nm, vmax, gewicht, wheelie, grip …) für die Werkstatt.
 `scripts/camera/camera_rig.gd`: `func follow(bike)`, `var mode` in verfolger|nah|helm|kino|frei, `func shake(a)`.

@@ -140,6 +140,12 @@ func _leuchte(mi: MeshInstance3D) -> void:
 
 func _kennzeichen(va: Dictionary) -> void:
 	var art := str(va.kennzeichen); if art == "ohne": return
+	var zub: Node3D = v.kn.get("kennzeichen__%s__%s" % [art, "schild_gross" if va.gr else "schild"])    # Halter aus dem Zubehoer (bike_zubehoer.gd): nur das Blech kommt von hier
+	if zub == null: zub = v.kn.get("kennzeichen__%s__schild" % art)
+	if zub:
+		var z: Node3D = _kn.get("schild__gross" if va.gr else "schild__klein")
+		if z and not va.leer: _platte = z.duplicate() as MeshInstance3D; zub.add_child(_platte); _platte.transform = Transform3D(); _stoffe(_platte); (_slot.get_or_add("kennzeichen", []) as Array).append(_platte)
+		return
 	var eigen: Node3D = v.kn.get("kennzeichen__stock")
 	if art == "stock" and not v.kn.has("anb_kennzeichen"):                  # Moped bringt nur seinen eigenen Halter mit: dessen Blech bedrucken
 		for n: Node in _modell.find_children("*", "MeshInstance3D", true, false):

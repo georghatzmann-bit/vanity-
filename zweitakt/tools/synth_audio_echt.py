@@ -166,7 +166,6 @@ def regler(kind, f):
     if kind == "doppel": return lp(f, 9500, 1) * bell(f, 180, 4, .6) * bell(f, 2100, 1.5, .7)
     if kind == "offen": return bell(f, 160, 5, .7) * bell(f, 1250, 2, .9) * shelf(f, 3500, 2)
     if kind == "titan": return bell(f, 260, 2, .6) * bell(f, 3600, 4, .7) * shelf(f, 5000, 2.5)
-    if kind == "roller": return lp(f, 9000, 1) * bell(f, 300, 1.5, .8) * bell(f, 1900, 1.5, .8)
     return 1.
 SATZ = {
  "50_stock":     (["schw1", "schw2", "end50:leer", "sims2"], 1.0, "stock"),
@@ -188,7 +187,6 @@ SATZ = {
  "50_titan":     (["cr85", "cs", "gpr", "crm"], 1.15, "titan"),
  "80_titan":     (["cr85", "cs", "crm"], 1.08, "titan"),
  "125_titan":    (["cs", "cr85", "crm"], .98, "titan"),
- "80_roller":    (["sr50", "gpr", "cr85", "end50:leer"], .97, "roller"),
 }
 MOTOR = {"50": (["sims", "schw2", "sims2"], ["px", "sr50", "cr85"], 1.0), "50k": (["schw2", "sims2", "sims"], ["px", "end50", "cr85"], 1.05), "80": (["sims2", "sr50", "dtr"], ["sr50", "px", "cr85"], .97), "125": (["dtr", "px", "crm"], ["cr85", "px", "crm"], .95)}
 KURZ = {n: .78 for n in ("50_doppel", "125_doppel", "50_titan", "80_titan", "125_titan", "125_sport")}      # seltene Saetze etwas kuerzer: der Ordner bleibt unter 90 MB
@@ -242,7 +240,8 @@ ALLE = ["auspuff_" + n for n in SATZ] + ["motor_" + n for n in MOTOR] + ["zusatz
 def tabelle():
     """Laengen (Umdrehungen je Schleife) nach engine_table.gd schreiben"""
     import re; tab = json.load(open(os.path.join(os.environ["TONZIEL"], "laengen.json"))); p = os.path.join(ROOT, "game/scripts/audio/engine_table.gd"); t = open(p).read()
-    zeilen = "const LAEN := {\n" + "".join('\t"%s": %s,\n' % (n, json.dumps(tab[n])) for n in ALLE if n in tab) + "}\n"; t = re.sub(r"const LAEN := \{.*?\n\}\n", "", t, flags=re.S); open(p + ".neu", "w").write(t.rstrip("\n") + "\n" + zeilen); os.replace(p + ".neu", p)
+    fremd = dict(re.findall(r'\t"(auspuff_jet_\w+)": (\[[0-9, ]+\]),', t))                          # die Jetforce schreibt synth_audio_jet.py tabelle, hier nur behalten
+    zeilen = "const LAEN := {\n" + "".join('\t"%s": %s,\n' % (n, json.dumps(tab[n])) for n in ALLE if n in tab) + "".join('\t"%s": %s,\n' % (n, v) for n, v in fremd.items()) + "}\n"; t = re.sub(r"const LAEN := \{.*?\n\}\n", "", t, flags=re.S); open(p + ".neu", "w").write(t.rstrip("\n") + "\n" + zeilen); os.replace(p + ".neu", p)
 if __name__ == "__main__":
     if sys.argv[1:] == ["tabelle"]: tabelle(); sys.exit()
     from multiprocessing import Pool

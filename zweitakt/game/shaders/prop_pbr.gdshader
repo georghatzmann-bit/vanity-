@@ -9,7 +9,8 @@ uniform float naesse = 0.0;
 uniform vec3 scheinwerfer_pos = vec3(0.0);
 uniform vec3 scheinwerfer_dir = vec3(0.0, 0.0, -1.0);
 uniform float scheinwerfer = 0.0;
-instance uniform vec4 einzel = vec4(0.0);
+instance uniform vec4 einzel : instance_index(0) = vec4(0.0);
+instance uniform float weit : instance_index(1) = 0.0;          // ab hier ist das Teil weg (m), 0 = nie. Davor waechst es aus dem Boden, sonst ploppen ganze Zaunreihen auf
 varying flat vec4 v_inst;
 varying flat vec2 v_kenn;
 varying float v_h;
@@ -25,6 +26,7 @@ void vertex() {
 	v_inst = INSTANCE_CUSTOM + einzel;
 	v_kenn = UV2;
 	v_h = VERTEX.y;
+	if (weit > 0.0) { VERTEX *= 1.0 - smoothstep(weit - min(30.0, weit * 0.2), weit, distance(CAMERA_POSITION_WORLD.xz, MODEL_MATRIX[3].xz)); }
 	v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {

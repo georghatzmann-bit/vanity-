@@ -96,6 +96,8 @@ func neue_linie(l: Netz.Linie) -> bool:
 	var alt := linie; var alt_s := s; linie = l; s = _aufspringen()
 	if v > 4.0 and not fern and alt != null and alt.n() > 4 and wendet == 0 and ueber == 0:      # Spitzkehre dicht vor der Nase, die er nicht mehr schafft: auf der alten Linie bleiben, gleich wird neu geplant
 		if not _schaffbar(linie, s) and alt.n() - alt_s > 20.0 and _schaffbar(alt, alt_s): linie = alt; s = alt_s; return false
+	if not krad and not fern and not zu and fest < 2.0 and wendet == 0 and rueck <= 0.0 and alt != null and alt.n() - alt_s > 25.0 and alt.breite[int(alt_s)] < 2.4:          # in einer Gasse dreht kein Kombi um: erst hinausfahren
+		if h.dot(l.richtung(int(s) + 3)) < -0.25 and h.dot(alt.richtung(int(alt_s) + 3)) > 0.5: linie = alt; s = alt_s; return false
 	_halt_i = -1; _halt_ok = -1; _halt_suchen()
 	if not quer.is_empty() or steht_quer: return true
 	var r := l.richtung(int(s) + 3)
@@ -107,7 +109,7 @@ func neue_linie(l: Netz.Linie) -> bool:
 func _schaffbar(l: Netz.Linie, ab_s: float) -> bool:
 	var ab: float = stil.ab; var i := int(ab_s)
 	for j in range(0, mini(int(v * v / (2.0 * ab)) + 3, l.n() - 1 - i)):
-		var k := l.k[i + j]; if k > 0.12 and v * v > float(stil.aq) / k * 1.25 + 2.0 * ab * maxf(0.0, j - 1.0): return false
+		var k := l.k[i + j]; if k > 0.12 and v * v > float(stil.aq) / k * 1.25 + 1.7 * ab * maxf(0.0, j - 2.0): return false          # mit etwas Reserve, sonst rutscht er 70 cm neben die Linie
 	return true
 
 ## Naechster Punkt der neuen Linie in Fahrtrichtung (Linien koennen sich kreuzen oder zurueckfuehren)
@@ -533,7 +535,7 @@ func _wenden(dt: float) -> void:
 	# Dreizuegewende: Kein Rad verlaesst die Fahrbahn. Vorausgerechnet wird bis dorthin, wo er steht, wenn er jetzt bremst. Dazu echte Hindernisse
 	var dir := float(wendet); var vorn := p + h * (BUG if wendet == 1 else -HECK); var fahrt := h * dir; var stopp := false
 	var br := 0.10 + v * v / 8.0 + absf(v) * 0.05; var h2 := h.rotated(dir * br * tan(lenk) / RADSTAND); var p2 := p + (h + h2) * 0.5 * dir * br; var e2 := _daneben(p2, h2); if e2 > 0.0 and e2 > _daneben(p, h) + 0.01: stopp = true
-	if not stopp and (_drin(p + fahrt * (0.5 if _klemm_t < 4.5 else 0.25), h, 0.0, _luft_weg()) if _w_leer > 2 or _klemm_t > 4.5 else _pruef(vorn + fahrt * (0.75 + maxf(0.0, absf(v) - 1.6) * 0.42), 0.8) != null or _drin(p2 + h2 * dir * 0.3, h2, 0.0)): stopp = true          # auch die Ecken bleiben 30 cm weg. Klemmt er zwischen zwei Sachen, zaehlt das Blech genau
+	if not stopp and (_drin(p2 + h2 * dir * (0.35 if _klemm_t < 4.5 else 0.12), h2, 0.0, _luft_weg()) if _w_leer > 2 or _klemm_t > 4.5 else _pruef(vorn + fahrt * (0.75 + maxf(0.0, absf(v) - 1.6) * 0.42), 0.8) != null or _drin(p2 + h2 * dir * 0.3, h2, 0.0)): stopp = true          # auch die Ecken bleiben 30 cm weg. Klemmt er zwischen zwei Sachen, zaehlt das Blech genau
 	_w_weg += absf(v) * dt
 	if wendet == -1 and (_w_weg > 5.6 or absf(w) < 0.95 and _w_weg > 1.6): stopp = true                      # beim Zuruecksetzen reicht ein kurzes Stueck
 	var z := _w_seite * LENK_MAX * dir

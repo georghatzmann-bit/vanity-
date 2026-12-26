@@ -27,6 +27,7 @@ func bau(bk: String, teile: Array, hilfe := NORMAL, stufe := "race") -> void:
 		var t: Dictionary = game.part(id); if t.is_empty() or not c.parts.has(t.slot) or t.has("fits") and not bk in t.fits: continue
 		c.parts[t.slot] = id
 	game.state.bikes[bk] = c; b.setup(c); b.assist = hilfe; b.motor.hilfe = hilfe > 0.15; b.motor.auto = true; await place(0, 3000)
+	b.wh_modus = args.has("modus") and bk in str(args.modus).split(",")
 
 ## Nachgemachter Mensch: sieht den Winkel mit Verzug tau (s) und ein bisschen ungenau. Zu tief: W, zu hoch: loslassen, viel zu hoch: S antippen
 class Mensch:
@@ -138,6 +139,7 @@ class Kratzer extends Mensch:                      # hoch, W antippen bis das He
 				return {gas = 0.0, bremse = 0.0}
 		return tasten(t, x, hz)
 func _umbau(bk: String) -> Array:
+	if bk == "jet": return game.catalog.bikes.jet.start.klein.parts.values() if args.get("bau", "") != "serie" else []
 	for l: Array in leiter(bk): if str(l[0]).begins_with(args.get("bau", "serie" if bk == "eride" else "voll")): return l[1]
 	return []
 func ein_scrape(tau: float, samen: int, zeig := false, voll := false) -> Dictionary:
@@ -187,3 +189,108 @@ func t_stoppie() -> void:
 func t_heck() -> void:
 	for bk: String in game.catalog.bikes:
 		await bau(bk, []); await sim(0.6, func(_t): return false); print("   %-9s Kipppunkt %.1f°, setzt auf bei %.1f° mit %s %s   streift vorher: %s" % [bk, deg(b.heck._kipp), deg(b.heck.th), b.heck.teil, b.heck.p.snappedf(0.01), " ".join(b.heck._hat.filter(func(h): return h[0] < b.heck.th - 0.02).map(func(h): return "%s %.0f°" % [h[2], deg(h[0])]))])
+
+## UEBER 90 GRAD (--only=ueber [--moped=] [--bau=] [--hilfe=] [--tau=250] [--n=6] [--ziel=100] [--zeig]): faehrt ueber das Heck hinaus, haelt sich dort bei ziel Grad mit W-Tippern und S, holt sie nach 4 s mit S wieder in den Wheelie und setzt ab.
+class Weit extends Mensch:
+	var soll := 100.0; var phase := 0; var ph_t := 0.0; var hp := PackedFloat32Array(); var zeit := 0.0
+	func fahr(t: float, p: float, x: float, hz: float) -> Dictionary:
+		hp.append(p); ph_t += 1.0 / hz; var k := clampi(roundi(tau * hz), 0, hp.size() - 1); var s := hp[hp.size() - 1 - k]; if p > 90.0: zeit += 1.0 / hz
+		match phase:
+			0:
+				if s > soll - 4.0: phase = 1; ph_t = 0.0
+				return {gas = 1.0, bremse = 0.0}
+			1:
+				if ph_t > 4.0: phase = 2; ph_t = 0.0
+				return {gas = 1.0 if s < soll else 0.0, bremse = 1.0 if s > soll + 9.0 else 0.0}
+			2:
+				var xs := hist[hist.size() - 1 - mini(k, hist.size() - 1)] if hist.size() > 0 else x; hist.append(x)
+				if xs < 4.0 or ph_t > 3.0: phase = 3; ph_t = 0.0
+				return {gas = 0.0, bremse = 1.0}
+		return tasten(t, x, hz) if ph_t < 2.0 else {gas = 0.0, bremse = 0.0}
+func ein_ueber(tau: float, samen: int, zeig := false) -> Dictionary:
+	launch((12.0 + samen % 3 * 4.0) / 3.6); b.drive = {gas = 0.25}; await sim(0.35, func(_t): return false)
+	var m := Weit.new(tau, samen); m.soll = float(args.get("ziel", "100")) + float(samen % 3 - 1) * 4.0; var r := {ueber90 = 0.0, max = 0.0, sturz = "", wheelie = false, unten = false, t = 0.0, v = 0.0}; var h := 0.12 if b.antippen else 0.6; var i := [0]
+	r.t = await sim(18.0, func(t: float):
+		var x := -deg(b.pitch_bal) if b._front_t > 0.05 else -30.0; var d := {gas = 0.0 if b.antippen and t < h else 1.0, kupplung = 1.0 if t < h else 0.0}; var p := deg(b.st.pitch)
+		if t > h and b._front_t > 0.08: d.merge(m.fahr(t, p, x, HZ), true)
+		if m.phase == 3 and m.ph_t > 0.3 and b.st.wheelie and x < 0.0: r.wheelie = true
+		b.drive = d; r.max = maxf(r.max, p); if m.phase == 1: r.v = kmh()
+		if zeig and i[0] % maxi(1, roundi(HZ * 0.05)) == 0: print("  %5.2f  %6.1f°  %6.1f°/s  x %6.1f  %5.1f km/h %s%s %s Rad hoch %.0f cm" % [t, p, deg(b._w.dot(b._B.x)), x, kmh(), "W" if d.gas > 0.5 else ".", "S" if d.get("bremse", 0.0) > 0.5 else ".", "KRATZT" if b.scrape else "      ", b.wr.heb * 100.0])
+		i[0] += 1; if b.st.crashed: r.sturz = b.crash.reason; return true
+		if m.phase == 3 and b.wf.contact and not b.st.wheelie: r.unten = true; return true
+		return false)
+	r.ueber90 = m.zeit; return r
+func t_ueber() -> void:
+	for bk: String in (str(args.moped).split(",") if args.has("moped") else ["s51", "beta", "eride", "ninja", "jet"]):
+		var z := []; var gut := 0; var heil := 0; var n := int(args.get("n", "6")); var mx := 0.0
+		for i in n:
+			await bau(bk, _umbau(bk), float(args.get("hilfe", "0.6"))); await sim(0.4, func(_t): return false)
+			var r := await ein_ueber(float(args.get("tau", "250")) * 0.001, i + 1, args.has("zeig")); mx = maxf(mx, r.max); gut += int(r.ueber90 >= 2.0 and r.unten); heil += int(r.sturz == ""); z.append("%.1f%s%s" % [r.ueber90, "w" if r.wheelie else "", "x" + r.sturz if r.sturz != "" else ("u" if r.unten else "-")])
+		print("   %s: ueber 90 Grad >= 2 s und heil wieder unten %d/%d, ohne Sturz %d/%d, max %.0f°  [%s]" % [bk, gut, n, heil, n, mx, " ".join(z)])
+## NUR W (--only=dauergas): nach wie vielen Sekunden Vollgas faellt man, wie lange war das Heck schon unten (so viel Zeit hatte man, es zu merken)
+func t_dauergas() -> void:
+	for bk: String in (str(args.moped).split(",") if args.has("moped") else game.catalog.bikes):
+		var z := []
+		for hi: float in [1.0, 0.6, 0.0]:
+			await bau(bk, _umbau(bk), hi); b.gas_hebt = true; await sim(0.4, func(_t): return false); launch(12.0 / 3.6); b.drive = {gas = 0.25}; await sim(0.35, func(_t): return false)
+			var h := 0.12 if b.antippen else 0.6; var r := [9.0, 0.0, 0.0]; var t := await sim(12.0, func(t: float): b.drive = {gas = 0.0 if b.antippen and t < h else 1.0, kupplung = 1.0 if t < h else 0.0}; r[1] = maxf(r[1], deg(b.st.pitch)); r[2] += float(b.scrape) / HZ; return b.st.crashed)
+			z.append("%s %s max %.0f° (am Heck %.1f s)" % ["Leicht" if hi > 0.9 else "Normal" if hi > 0.3 else "Echt", ("faellt nach %.1f s" % (t - h)) if b.st.crashed else "faellt nicht", r[1], r[2]])
+		print("   %-9s %s" % [bk, " | ".join(z)])
+## AUS VERSEHEN (--only=versehen [--n=20] [--tau=250]): will balancieren, passt aber immer wieder nicht auf und bleibt 0,4 bis 0,9 s zu lange auf W. Wie oft faellt er in 20 s nach hinten?
+func t_versehen() -> void:
+	for bk: String in (str(args.moped).split(",") if args.has("moped") else ["s51", "beta", "eride", "ninja", "jet"]):
+		var n := int(args.get("n", "10")); var s := 0; var oben := 0.0; var g := {}
+		for i in n:
+			await bau(bk, _umbau(bk), float(args.get("hilfe", "0.6"))); await sim(0.3, func(_t): return false); launch((12.0 + i % 3 * 4.0) / 3.6); b.drive = {gas = 0.25}; await sim(0.35, func(_t): return false)
+			var m := Mensch.new(float(args.get("tau", "250")) * 0.001, i + 1); var rg := RandomNumberGenerator.new(); rg.seed = 77 + i; var h := 0.12 if b.antippen else 0.6; var pz := [2.0, 0.0, 0.0]
+			await sim(20.0, func(t: float):
+				var x := -deg(b.pitch_bal) if b._front_t > 0.05 else -30.0; var d := {gas = 0.0 if b.antippen and t < h else 1.0, kupplung = 1.0 if t < h else 0.0}
+				if t > h and b._front_t > 0.08:
+					d.merge(m.tasten(t, x, HZ), true)
+					if t > pz[0]: pz[1] = t + rg.randf_range(0.4, 0.9); pz[0] = pz[1] + rg.randf_range(1.2, 3.0)
+					if t < pz[1]: d.gas = 1.0; d.bremse = 0.0
+				elif t > h + 1.5 and b._front_t <= 0.0: d.kupplung = 1.0 if fmod(t, 1.2) < 0.45 else 0.0      # noch mal hoch
+				b.drive = d; if b.st.wheelie: pz[2] += 1.0 / HZ
+				return b.st.crashed)
+			oben += pz[2]; if b.st.crashed: s += 1; g[b.crash.reason] = g.get(b.crash.reason, 0) + 1
+		print("   %s: %d/%d Stuerze in je 20 s, davon im Wheelie %.1f s  %s" % [bk, s, n, oben / n, g if s else ""])
+
+## BURNOUT mit W und S (--only=burnout [--moped=] [--bau=] [--zeig]): erst W dann S, erst S dann W, mit Kupplung, Schwenk mit D, S loslassen
+func t_burnout() -> void:
+	for bk: String in (str(args.moped).split(",") if args.has("moped") else game.catalog.bikes):
+		for l: Array in ([["serie", []], ["70 cm³", _umbau("jet")]] if bk == "jet" else [["serie", []]] if bk == "ninja" else [leiter(bk)[0], leiter(bk)[-3], leiter(bk)[-2]] if not args.has("bau") else leiter(bk).filter(func(x): return str(x[0]).begins_with(args.bau))):
+			var z := []
+			for art: String in ["ws", "sw", "kup"]:
+				if art == "kup" and (b.strom or b.motor.vario) and bk == game.state.current: continue
+				await bau(bk, l[1]); await sim(0.4, func(_t): return false); b.st.crashed = false; var p0 := b.global_position; var o := {s = 0.0, t = 0.0, d = 0.0, v = 0.0, y = 0.0, vx = 0.0, e = 0.0, r = 0.0, n = 0.0}; var i := [0]
+				await sim(3.0, func(t: float):
+					var d := {gas = 1.0, bremse = 1.0}
+					if art == "ws" and t < 0.15: d.bremse = 0.0
+					if art == "sw" and t < 0.15: d.gas = 0.0
+					if art == "kup": d.kupplung = 1.0 if t < 0.7 else 0.0
+					b.drive = d; o.s = maxf(o.s, b.st.spin_r); o.t += 1.0 / HZ if b.st.spin_r > 3.0 else 0.0; o.v = maxf(o.v, absf(b._v.length())); o.r = minf(o.r, b.st.speed)
+					if args.has("zeig") and i[0] % 12 == 0: print("  %5.2f %s%s v %5.2f  Schlupf %5.2f  Gang %d %5d/min  bo %s %.2f  Nr %4d Nv %4d  Nick %.1f" % [t, "W" if d.gas > 0 else ".", "S" if d.bremse > 0 else ".", b.st.speed, b.st.spin_r, b.st.gear, int(b.st.rpm), b._bo_an, b._burn, int(b.wr.Nf), int(b.wf.Nf), deg(b.st.pitch)])
+					i[0] += 1; return b.st.crashed)
+				o.d = (b.global_position - p0).length(); var ps := b.global_position; var ds := 0.0; var g0: float = b.global_rotation.y
+				if o.t > 1.0:
+					await sim(4.0, func(_t): b.drive = {gas = 1.0, bremse = 1.0, lenk = 1.0}; o.y += -b._w.y / HZ; return b.st.crashed); ds = (b.global_position - ps).length()
+					var r := [0.0, 0.0]; await sim(1.5, func(t: float):
+						b.drive = {gas = 1.0}; r[0] = t if b.st.spin_r > 1.5 else r[0]; r[1] = maxf(r[1], deg(b.st.pitch)); return b.st.crashed)
+					o.e = r[0]; o.vx = kmh(); o.n = r[1]
+				z.append("%s: Schlupf %.1f, %.1f s, gewandert %.2f m%s%s" % [art, o.s, o.t, o.d, ", rueckwaerts %.1f" % o.r if o.r < -0.1 else "", ", Schwenk %.0f° in 4 s (%.1f m), danach noch %.1f s durchgedreht, %.0f km/h, Nase bis %.0f°%s" % [deg(o.y), ds, o.e, o.vx, o.n, " STURZ " + b.crash.reason if b.st.crashed else ""] if o.t > 1.0 else (" STURZ" if b.st.crashed else "")])
+			print("   %-9s %-12s hebt %.2f" % [bk, l[0], b.kraft]); for x: String in z: print("        ", x)
+## STAND (--only=stand): Lenken im Stand bewegt nur den Lenker. HUEPFEN (--only=huepf): auf der Stelle bleibt auf der Stelle, auch mit W, A/D
+func t_stand() -> void:
+	for bk: String in (str(args.moped).split(",") if args.has("moped") else game.catalog.bikes):
+		await bau(bk, []); await sim(0.8, func(_t): b.drive = {}; return false); var p0 := b.global_position; var g0 := b.global_rotation; var o := {w = 0.0, d = 0.0, l = 0.0, k = 0.0}
+		await sim(4.0, func(t: float): b.drive = {lenk = 1.0 if fmod(t, 2.0) < 1.0 else -1.0}; o.w = maxf(o.w, absf(wrapf(b.global_rotation.y - g0.y, -PI, PI))); o.k = maxf(o.k, absf(b.global_rotation.z - g0.z)); o.d = maxf(o.d, (b.global_position - p0).length()); o.l = maxf(o.l, absf(b.st.steer)); return false)
+		print("   %-9s dreht sich %.2f°, kippt %.2f°, wandert %.1f cm, Lenker bis %.0f°" % [bk, deg(o.w), deg(o.k), o.d * 100.0, deg(o.l)])
+func t_huepf() -> void:
+	for bk: String in (str(args.moped).split(",") if args.has("moped") else ["s51", "eride", "ninja", "jet"]):
+		for f: Array in [["nur huepfen", {}], ["mit D", {lenk = 1.0}], ["mit W", {gas = 1.0}], ["mit W und D", {gas = 1.0, lenk = 1.0}], ["W nur in der Luft", {gas = -1.0}], ["ohne Huepfen, W und D", {gas = 1.0, lenk = 1.0, ohne = true}]]:
+			await bau(bk, []); await sim(0.5, func(_t): b.drive = {}; return false); var p0 := b.global_position; var o := {y = 0.0, v = 0.0, n = 0, l = 0.0}; var war := [false]
+			await sim(4.0, func(t: float):
+				var d: Dictionary = f[1].duplicate(); if d.get("gas", 0.0) < 0.0: d.gas = 1.0 if b._air_t > 0.0 else 0.0
+				d.sprung = fmod(t, 0.8) < 0.3 and not f[1].has("ohne"); b.drive = d; o.y += -b._w.y / HZ; o.v = maxf(o.v, kmh()); o.l = maxf(o.l, absf(b._w.y)); if b.st.airborne and not war[0]: o.n += 1
+				war[0] = b.st.airborne; return b.st.crashed)
+			print("   %-6s %-22s %d Huepfer in 4 s: %.1f m weit, %.0f km/h, gedreht %.0f°, schnellste Drehung %.0f°/s%s" % [bk, f[0], o.n, (b.global_position - p0).length(), o.v, deg(o.y), deg(o.l), " STURZ " + b.crash.reason if b.st.crashed else ""])

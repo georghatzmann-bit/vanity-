@@ -28,6 +28,7 @@ schritt fx_godot        himmel      baked  "10 s"   "Rauch- und Feuer-Bilder als
 # ---- 2 Boden: Grundlage fuer alles andere (Strassennetz net.pkl, Bodenhoehen, Karten)
 schritt boden           boden       baked  "25 min" "Luftbild, Texturen, Strassennetz, Karten, Netze, Umland. 'maps' muss vor 'mesh' stehen, braucht 3 GB" "python3 tools/bake_ground.py ortho tex net fields maps mesh umland"
 schritt boden_godot     boden       baked  "3 min"  "Boden-Netze und Texturen als Godot-Dateien, Kollision"                                        "$G res://dev/bake_ground.gd -- --stage=ortho,tex,mesh,umland"
+schritt boden_steine    boden       baked  "1 min"  "Randsteine ueber den Gehweg heben (sonst stechen Platten durch und flimmern)"                    "$G res://dev/bord_heben.gd"
 # ---- 3 Wahrzeichen: vor Gebaeuden und Natur, weil ersetzt.json und freiflaechen.json gebraucht werden
 schritt wz_bilder       wahrzeichen modell "1 min"  "Plakate und Regalware fuer Moped-Laden und Edeka"                                             "python3 blender/wz_shop_bilder.py"
 schritt wz_boden        wahrzeichen modell "20 s"   "Bodenhoehen am Edeka und am Laden messen (nur nach neuem Boden noetig)"                       "$G res://dev/shop_boden.gd"

@@ -25,7 +25,7 @@ const N := 11
 const BAUART := {kurz = "offen", flammen = "offen", titan = "titan"}
 const SAETZE := ["stock", "sport", "resonanz", "doppel", "offen", "titan"]
 ## Mopeds, die ab Werk anders klingen als eine Simson: eigener Satz statt "stock"/"sport" [Satz, lauter dB, heller]. Beta = echte 50er Enduro, mit Rennauspuff eine echte 50er mit Rennsatz; Jetforce = das echte Moped des Auftraggebers (tools/synth_audio_jet.py), jet_renn genau wie aufgenommen
-const EIGEN := {beta = {stock = ["50_sport", -1.0, -.25], resonanz = ["50_resonanz", 0.0, 0.0]}, jet = {stock = ["jet_stock", -1.5, -.05], sport = ["jet_sport", 0.0, -.08], resonanz = ["jet_renn", 0.0, -.25], doppel = ["jet_renn", 0.0, -.2], offen = ["jet_renn", 0.0, -.1], titan = ["jet_renn", 0.0, 0.0]}}
+const EIGEN := {beta = {stock = ["50_sport", -1.0, -.25], resonanz = ["50_resonanz", 0.0, 0.0]}, jet = {stock = ["jet_stock", -1.6, -.05], sport = ["jet_sport", 0.0, -.08], resonanz = ["jet_renn", 1.0, -.25], doppel = ["jet_renn", 1.0, -.2], offen = ["jet_renn", 1.0, -.1], titan = ["jet_renn", 1.0, 0.0]}}
 const NENN := {"50": 50.0, "80": 77.0, "125": 122.0}                 ## Hubraum, fuer den der Satz gerechnet ist
 const GEBLAESE := {star = 1.0, habicht = 1.0, sr50 = .8}             ## Mopeds mit Kuehlgeblaese (im Katalog ueberschreibbar: bikes.<id>.geblaese)
 const OFF := -80.0
@@ -115,7 +115,7 @@ func setup(bike_id: String, cfg: Dictionary) -> void:
 			strom = Ninja.new() if viertakt(c) else Elektro.new(); add_child(strom)
 			if strom is Ninja: strom.backfire.connect(_schuss)
 		if strom is Ninja: strom.setup(_topf(c))
-		if roll: roll.setup(bike_id, c, str(Motor.klang(c).get("hupe", "stock")))
+		if roll: roll.setup(bike_id, c, str(Motor.klang(c).get("hupe", "stock"))); roll.riemen = false
 		if _eigen(): _farbe()
 		return
 	if strom: strom.queue_free(); strom = null
@@ -130,7 +130,7 @@ func setup(bike_id: String, cfg: Dictionary) -> void:
 	if will != _will: _will = will; for n: String in will: _anfordern(n)
 	if _nit and extra not in ["nitro", "rakete", "duese"]: _nit.queue_free(); _nit = null; _nit_kind = ""
 	_lad = 0.0
-	if roll: roll.setup(bike_id, c, str(k.hupe))
+	if roll: roll.setup(bike_id, c, str(k.hupe)); roll.riemen = roller
 	if _eigen(): _farbe()
 
 func _build() -> void:
@@ -307,7 +307,8 @@ func _mix(st: RefCounted, dt: float, cam: Camera3D, d: float) -> void:
 	while k < N - 2 and rw >= T.RPM[k + 1]: k += 1
 	var f := clampf(log(maxf(rw, 1.0) / T.RPM[k]) / log(T.RPM[k + 1] / T.RPM[k]), 0.0, 1.0); f = f * f * (3.0 - 2.0 * f); _k = k; _f = f
 	var z := smoothstep(.34, .86, _load); var s := 1.0 - smoothstep(.03, .30, _load); var m := maxf(0.0, 1.0 - z - s)
-	var base := linear_to_db(maxf(_gain, .0001)) + laut + (1.5 if st.nitro > .1 and extra == "nitro" else 0.0) - aussetzer
+	var base := linear_to_db(maxf(_gain, .0001)) + laut + (1.5 if st.nitro > .1 and extra == "nitro" else 0.0) - aussetzer; var tw := 9.0 if roller else 0.0      # Jetforce: Ansaugen und Triebwerk stecken schon in der Aufnahme
+	if roller: base += 4.0 * (1.0 - smoothstep(2200.0, 4600.0, rpm))                        # dafuer das Standgas gleich laut wie bei den anderen
 	for i in N:
 		var w := (pow(1.0 - f, .7) if i == k else (pow(f, .7) if i == k + 1 else 0.0)); var ti := i - T.TEIL[0]; var has: bool = ti >= 0 and ti < T.TEIL.size()
 		if w < .003:
@@ -319,8 +320,8 @@ func _mix(st: RefCounted, dt: float, cam: Camera3D, d: float) -> void:
 		_set_ex(N + i, g + linear_to_db(sqrt(ws)) + _curve(_lev[N + i]) - 4.5 if ws > .0001 else OFF)
 		if has: _set_ex(2 * N + ti, g + linear_to_db(sqrt(m)) + _curve(_lev[2 * N + ti]) if m > .0001 else OFF)
 		var r := linear_to_db(w) + linear_to_db(maxf(_gain, .0001)); var up := clampf(rpm / 9000.0, 0.0, 1.2)
-		_set_mo(i, r - 12.0 + up * 10.0 + _load * 2.0)
-		_set_mo(N + i, r - 8.0 + up * 7.0 + filter_db + linear_to_db(maxf(.05, _load)) if _load > .04 else OFF)
+		_set_mo(i, r - 12.0 + up * 10.0 + _load * 2.0 - tw)
+		_set_mo(N + i, r - 8.0 + up * 7.0 + filter_db + linear_to_db(maxf(.05, _load)) - tw if _load > .04 else OFF)
 	# Richtwirkung: von vorn hoert man mehr Motor, von hinten mehr Auspuff. Im Helm dumpf und mit viel Ansaugen
 	var front := 0.0; var helm := Raum.helm if _own else 0.0
 	if cam:

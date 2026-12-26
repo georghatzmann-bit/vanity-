@@ -12,10 +12,11 @@ extends Node3D
 const ORT := "res://assets/models/mopeds/"
 const SH := "res://shaders/moped_"
 const SLOTS := ["zylinder", "vergaser", "luftfilter", "kruemmer", "auspuff", "reifen", "felgen", "gabel", "daempfer", "bremsen", "lenker", "sitzbank", "scheinwerfer", "spiegel", "kotfluegel", "extra", "unterlicht",
-	"griffe", "fussrasten", "tacho", "ruecklicht", "blinker", "gepaeck", "kennzeichen", "verkleidung", "spoiler", "buegel", "deko"]   ## fehlt ein Slot im Modell, passiert nichts
+	"griffe", "fussrasten", "tacho", "ruecklicht", "blinker", "gepaeck", "kennzeichen", "verkleidung", "spoiler", "buegel", "deko", "endtopf", "motor", "controller", "kuehlung", "motordeckel", "faltenbalg", "schwinge", "armaturen", "seitendeckel", "tankdeckel", "staender"]   ## fehlt ein Slot im Modell, passiert nichts
 const GRUND := {extra = "ohne", unterlicht = "ohne", reifen = "strasse"}
 const DIGITAL := ["eride", "beta", "ninja"]                                         ## Display statt Zeigertacho, keine Nadel (Shader und Werte: tacho_moped.gd)
 const Tacho := preload("res://scripts/bike/tacho_moped.gd")
+const Zub := preload("res://scripts/bike/bike_zubehoer.gd")                          ## Zubehoer mit eigenem Modell je Teil (assets/models/mopeds/zub, data/zubehoer_modelle.json)
 ## Ninja: vollverkleidet, Motor und Auspuff sitzen anders als an der Simson
 const N_FOKUS := {zylinder = [Vector3(0, .45, -.05), 1.0, 1], zuendung = [Vector3(0, .45, -.05), 1.0, 1], luftfilter = [Vector3(0, .80, -.05), 1.2, 1], kruemmer = [Vector3(.03, .28, -.10), .95, 1], auspuff = [Vector3(.17, .36, .48), 1.25, 1], kupplung = [Vector3(.14, .42, .02), .7, 1], getriebe = [Vector3(-.12, .40, .02), .8, -1], ritzel = [Vector3(-.09, .40, .07), .8, -1], kette = [Vector3(-.09, .35, .40), 1.0, -1],
 	reifen = [Vector3(0, .29, -.665), 1.1, 1], felgen = [Vector3(0, .29, -.665), 1.1, 1], bremsen = [Vector3(.06, .29, -.665), .75, 1], gabel = [Vector3(0, .55, -.55), 1.15, 1], daempfer = [Vector3(0, .50, .23), .9, 1], lenker = [Vector3(0, .95, -.35), 1.05, 1], griffe = [Vector3(-.26, .87, -.30), .62, -1], fussrasten = [Vector3(.18, .36, .24), .6, 1], sitzbank = [Vector3(0, .84, .45), 1.25, 1],
@@ -136,12 +137,7 @@ func _laden(id: String) -> void:
 		for i in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i); var mn := String(m.resource_name) if m else "teil"
 			if mats.has(mn): mi.set_surface_override_material(i, mats[mn])
-	for v: String in ["stock", "sport", "offroad"]:
-		if not kn.has("daempfer__" + v): continue
-		var u: Node3D = kn.get("daempfer__%s__u" % v); var f := kn.get("daempfer__%s__f" % v) as MeshInstance3D; var o: Node3D = kn["daempfer__" + v]
-		if u == null or f == null or not kn.has("swingarm"): continue
-		var L := u.position.length(); var fl := f.get_aabb().size.y
-		_d[v] = {L = L, f = fl, unten = (kn.swingarm as Node3D).transform.affine_inverse() * (_im_modell(o) * u.position), winkel = _im_modell(o).basis}
+	for v: String in ["stock", "sport", "offroad"]: _daempfer_messen(v)
 	if kn.has("swing_f") and kn.has("wheel_f"):
 		var sw := kn.swing_f as Node3D; _r_vorn = (kn.wheel_f as Node3D).position
 		for q: String in ["l", "r"]:
@@ -149,6 +145,13 @@ func _laden(id: String) -> void:
 			if o and u and f: _dv[q] = {L = u.position.length(), f = f.get_aabb().size.y, unten = sw.transform.affine_inverse() * (o.transform * u.position)}
 	if kn.has("wheel_r"): _r_schwinge = (kn.wheel_r as Node3D).position
 	_lichter()
+
+## Laenge und Befestigung eines Federbeins (in Ruhelage), damit es beim Einfedern mitgeht
+func _daempfer_messen(v: String) -> void:
+	if v == "" or _d.has(v) or not kn.has("daempfer__" + v) or not kn.has("swingarm"): return
+	var u: Node3D = kn.get("daempfer__%s__u" % v); var f := kn.get("daempfer__%s__f" % v) as MeshInstance3D; var o: Node3D = kn["daempfer__" + v]
+	if u == null or f == null: return
+	_d[v] = {L = u.position.length(), f = f.get_aabb().size.y, unten = (_ruhe.swingarm as Transform3D).affine_inverse() * (_ruhe_im_modell(o) * u.position), winkel = _ruhe_im_modell(o).basis}
 
 ## Jetforce: Das Modell ist wie sein Vorbild ohne Spiegel gebaut. Ab Werk gehoeren zwei dran, die entstehen hier an den Haltepunkten der Lenkerhaube
 func _spiegel_bauen() -> void:
@@ -192,6 +195,7 @@ func _im_modell(n: Node3D) -> Transform3D:
 
 func _variante(slot: String, teil: Variant) -> String:
 	var v := ""; var id := str(teil); var g := get_node_or_null("/root/Game") if is_inside_tree() else (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Game")
+	if not Zub.eintrag(bike, slot, id).is_empty(): return id
 	if g and id != "": v = str(g.part(id).get("visual", ""))
 	if v == "" and id != "" and _gibt(slot, id): v = id                     # Vorschau: direkt der Variantenname
 	return v if v != "" else _grund(slot)
@@ -200,7 +204,7 @@ func _variante(slot: String, teil: Variant) -> String:
 func _grund(slot: String) -> String: return "gelaende" if slot == "reifen" and bike == "eride" else str(GRUND.get(slot, "stock"))
 
 func _gibt(slot: String, v: String) -> bool:
-	if slot == "felgen" and v in ["schwarz", "gold"] or slot == "unterlicht" and LEUCHT.has(v) or v == "ohne": return true
+	if slot == "felgen" and v in ["schwarz", "gold"] or slot == "unterlicht" and LEUCHT.has(v) or v == "ohne" or not Zub.eintrag(bike, slot, v).is_empty(): return true
 	for k: String in kn: if k == slot + "__" + v or k.begins_with(slot + "__" + v + "__"): return true
 	return slot in ANBAU and _im_satz(slot + "__" + v)
 
@@ -216,6 +220,10 @@ static func _im_satz(n: String) -> bool:
 
 func zeige(slot: String, v: String) -> void:
 	if not _gibt(slot, v): v = _grund(slot)                                  # Bausatz-Teile (teile.glb) zeigt bike_anbau.gd
+	var zub := Zub.eintrag(bike, slot, v)
+	if not zub.is_empty():
+		if not Zub.einbauen(self, slot, v, zub): v = _grund(slot)
+		elif slot == "daempfer": _daempfer_messen(v)
 	varianten[slot] = v; var netz := v
 	if slot == "felgen" and v in ["schwarz", "gold"]: netz = "stock"
 	if slot == "unterlicht": netz = "ohne" if v == "ohne" else "led"
@@ -234,6 +242,7 @@ func zeige(slot: String, v: String) -> void:
 			if an:
 				var c: Color = LEUCHT.get(v, Color(.2, .4, 1)); if unterboden: unterboden.light_color = c
 				(mats.unterlicht as StandardMaterial3D).emission = c; (mats.unterlicht as StandardMaterial3D).albedo_color = c * .4
+	Zub.verdecken(self)
 
 ## Spiegel, Seriengriffe und Lenkerendenblinker wandern mit dem Lenker
 func _lenker_setzen() -> void:
@@ -302,7 +311,7 @@ func _felge_faerben() -> void:
 		var q: Array = PALETTE[k[1]].duplicate(); var c := _col(_farben[k[0]], "#141414"); q[0] = c
 		if k[1] == 1 and (c.s > .12 or c.v < .5): q[1] = .15; q[2] = .38      # Motor lackiert statt roh
 		aus[k[1]] = q
-	_palette(aus)
+	_palette(aus); Zub.paletten(self)
 
 ## Lackgestaltung ueber UV2: tex/design_<moped>_<variante>.png, sonst tex/design_<variante>.png (R = Farbe 1, G = Farbe 2, B = rau)
 func _design(v: String, f: Variant) -> void:
@@ -401,6 +410,7 @@ func update_state(st: Variant, dt: float) -> void:
 	dt = _fern_dt; _fern_dt = 0.0
 	_t += dt
 	_dreh("steer", Vector3.UP, -float(st.steer))
+	if st.crashed or _lk_k > .001: _lenker_faellt(st, dt)
 	var e := bool(st.elektro); var sf := clampf(float(st.susp_f), -.01, .14 if e else .16); var sr := clampf(float(st.susp_r), -.01, .17 if e else .14)
 	if _r_vorn != Vector3.ZERO: _dreh("swing_f", Vector3.RIGHT, _schwenk(_r_vorn, sf))
 	elif kn.has("fork_lower"): (kn.fork_lower as Node3D).position = (_ruhe.fork_lower as Transform3D).origin + Vector3(0, sf, 0)
@@ -445,6 +455,17 @@ func _glut_zeigen() -> void:
 		if _glut_mat == null: _glut_mat = _shader("glut", {})
 		var a: Node3D = kn.get("auslass"); if a and a.get_parent() == m.get_parent(): _glut_mat.set_shader_parameter("mitte", m.transform.affine_inverse() * a.position)
 		_glut_mat.set_shader_parameter("kraft", _glut); m.material_overlay = _glut_mat
+
+## Nach einem Sturz haelt keiner mehr den Lenker: Das Vorderrad klappt zur Seite, auf der es liegt, und nach einem harten Schlag steht die Gabel schief.
+## Hebt er das Moped auf, biegt er sie dabei gerade
+var _lk_k := 0.0; var _lk_s := 0.0; var _lk_b := 0.0
+func _lenker_faellt(st: Variant, dt: float) -> void:
+	var x: Vector3 = (st.transform as Transform3D).basis.x.normalized(); var liegt := smoothstep(.30, .75, absf(x.y)) if st.crashed else 0.0
+	if _lk_k <= .001 and _lk_b == 0.0: _lk_s = signf(x.y); _lk_b = clampf((st.velocity as Vector3).length() / 14.0, 0.0, 1.0) * .085 + .0001
+	if liegt > 0.0: _lk_s = lerpf(_lk_s, signf(x.y), 1.0 - exp(-dt * 7.0))
+	_lk_k = lerpf(_lk_k, liegt, 1.0 - exp(-dt * (9.0 if liegt > _lk_k else 5.0)))
+	if not st.crashed and _lk_k < .004: _lk_k = 0.0; _lk_b = 0.0
+	var k: Node3D = kn.get("steer"); if k: k.basis = k.basis * Basis(Vector3.UP, _lk_s * _lk_k * .55) * Basis(Vector3.BACK, _lk_b * _lk_k * signf(_lk_s)) * Basis(Vector3.RIGHT, _lk_b * _lk_k * .6)
 
 func _dreh(n: String, achse: Vector3, w: float) -> void:
 	var k: Node3D = kn.get(n); if k: k.basis = (_ruhe[n] as Transform3D).basis * Basis(achse.normalized(), w)

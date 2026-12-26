@@ -4,13 +4,14 @@ shader_type spatial;
 render_mode cull_disabled, depth_draw_never, diffuse_burley, specular_schlick_ggx;
 uniform sampler2DArray tex_netz : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float naesse = 0.0;
-instance uniform vec4 einzel = vec4(0.0);
+instance uniform vec4 einzel : instance_index(0) = vec4(0.0);
+instance uniform float weit : instance_index(1) = 0.0;          // ab hier ist das Teil weg (m), 0 = nie. Davor waechst es aus dem Boden, sonst ploppen ganze Zaunreihen auf
 varying flat vec4 v_inst;
 varying float v_h;
 // Maschen je Kachel (quer, hoch) der sechs Lagen. Werden die Maschen kleiner als rund zehn Bildpunkte, reiben sie sich am Bildraster und der Zaun zeigt grosse
 // gebogene Streifen, die beim Fahren wandern. Dann wird ueber ganze Maschen gemittelt: aus dem Gitter wird ein gleichmaessiger Schleier, wie in echt.
 const vec2 MASCHEN[6] = { vec2(10.0, 10.0), vec2(20.0, 5.0), vec2(8.0, 0.0), vec2(9.0, 9.0), vec2(8.0, 0.0), vec2(7.0, 0.0) };
-void vertex() { v_inst = INSTANCE_CUSTOM + einzel; v_h = VERTEX.y; }
+void vertex() { v_inst = INSTANCE_CUSTOM + einzel; v_h = VERTEX.y; if (weit > 0.0) { VERTEX *= 1.0 - smoothstep(weit - min(30.0, weit * 0.2), weit, distance(CAMERA_POSITION_WORLD.xz, MODEL_MATRIX[3].xz)); } }
 void fragment() {
 	float lage = floor(UV2.x + 0.5); vec2 m = MASCHEN[clamp(int(lage), 0, 5)]; vec2 gx = dFdx(UV), gy = dFdy(UV);
 	vec2 je = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); vec2 grob = smoothstep(vec2(0.09), vec2(0.22), je * m);      // Maschen je Bildpunkt, quer und hoch

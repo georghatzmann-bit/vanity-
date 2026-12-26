@@ -34,7 +34,7 @@ func _los() -> void:
 		if bild: var m := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = q[0]; m.mesh = bm; m.position = q[1]; var st := StandardMaterial3D.new(); st.albedo_color = Color(.20, .28, .42); st.metallic = .4; st.roughness = .4; m.material_override = st; auto.add_child(m)
 	auto.position = Vector3(0, -50, 0); for i in 30: await physics_frame
 	if a.has("zufall"):
-		for i in int(a.zufall): seed(saat * 1000 + i); rng.seed = saat * 1000 + i; await _sturz("zufall", i)
+		for i: int in (range(int(a.zufall)) if not a.has("nr") else Array(str(a.nr).split(",")).map(func(q: String) -> int: return int(q))): seed(saat * 1000 + i); rng.seed = saat * 1000 + i; await _sturz("zufall", i)
 	else: for art: String in (ARTEN if str(a.get("art", "alle")) == "alle" else Array(str(a.art).split(","))): seed(saat); rng.seed = saat; await _sturz(art, 0)
 	_auswertung(); print("\n%d Stuerze, %d Ausreisser" % [zahl, ausreisser]); quit(mini(ausreisser, 100))
 func _licht() -> void:
@@ -54,9 +54,32 @@ func _tempo(v: Vector3) -> void:
 func _lage(nick: float, roll: float, v: Vector3, dreh: Vector3, hoch := 0.0) -> void:
 	var gi := b.global_rotation.y; var B := Basis(Vector3.UP, gi) * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, nick); var L2 := float(b.p.radstand) * .5; var tief := 9.0
 	for z: float in [-L2, L2]: tief = minf(tief, (B * Vector3(0, .29, z)).y - .29)
+	tief = minf(tief, (B * Vector3(0, 1.45, .1)).y - .14)          # auch der Kopf darf nicht im Boden anfangen
 	var o := Vector3(b.global_position.x, b.global_position.y - tief + hoch, b.global_position.z); b._tele_x = Transform3D(B, o); b._tele = true; b.global_transform = b._tele_x; b.st.transform = b._tele_x; b.reset_physics_interpolation(); await physics_frame; await physics_frame
-	b._dv = v; b._dw = dreh; b._v = v; b._w = dreh; b.st.velocity = v; for wh in [b.wf, b.wr]: wh.w = absf(v.dot(-b.global_basis.z)) / wh.R
+	b.linear_velocity = v; b.angular_velocity = dreh; b._v_set = v; b._w_set = dreh; b._v = v; b._w = dreh; b.st.velocity = v; for wh in [b.wf, b.wr]: wh.w = absf(v.dot(-b.global_basis.z)) / wh.R
 
+## --rig: die echte Spielkamera laeuft mit. Gemessen wird, wie ruhig sie ist und ob der Fahrer im Bild bleibt
+var rig: Node; var _rl: Array = []
+class Welt extends Node3D: var sys := {}
+class Grund extends Node3D:
+	func ground_y(x: float, z: float, y := 5.0) -> float: var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, y + 1.0, z), Vector3(x, y - 30.0, z), 1)); return h.position.y if not h.is_empty() else 0.0
+func _rig_an() -> void:
+	if not a.has("rig"): return
+	if rig == null: var we := Welt.new(); we.sys.ground = Grund.new(); root.add_child(we); we.add_child(we.sys.ground); g.world = we; rig = load("res://scripts/camera/camera_rig.gd").new(); w.add_child(rig); rig.follow(b)
+	g.player = b; g.fuss = f; rig.schnitt(); rig.cam.make_current(); _rl.clear()
+func _rig_mess(t: float) -> void:
+	if rig == null: return
+	var c: Transform3D = rig.cam.global_transform; var r: Node3D = b.rider; var p: Vector3 = r.global_transform * (r.P[r.bi.spine_02] as Vector3); _rl.append([t, c.origin, c.basis.get_rotation_quaternion(), (-c.basis.z).angle_to(p - c.origin), c.origin.distance_to(p), b.global_position, f.zustand])
+func _rig_aus(name_: String) -> void:
+	if _rl.size() < 10: return
+	var dreh := 0.0; var dt_ := 0.0; var ruck := 0.0; var rt := 0.0; var weg := 0.0; var wt := 0.0; var nah := 99.0; var fern := 0.0; var zitt := 0
+	for i in range(8, _rl.size()):          # die ersten Bilder gehoeren noch dem Schnitt auf die Buehne
+		var w1: float = (_rl[i][2] as Quaternion).angle_to(_rl[i - 1][2]) * 60.0; if w1 > dreh: dreh = w1; dt_ = _rl[i][0]
+		var v1: Vector3 = (_rl[i][1] - _rl[i - 1][1]) * 60.0; var v0: Vector3 = (_rl[i - 1][1] - _rl[i - 2][1]) * 60.0; if v1.distance_to(v0) > ruck: ruck = v1.distance_to(v0); rt = _rl[i][0]
+		if i > 3: var va: Vector3 = (_rl[i - 2][1] - _rl[i - 3][1]) * 60.0; if (v1 - v0).dot(v0 - va) < -.0025: zitt += 1
+		if _rl[i][3] > weg: weg = _rl[i][3]; wt = _rl[i][0]
+		nah = minf(nah, _rl[i][4]); fern = maxf(fern, _rl[i][4])
+	print("   KAMERA %-12s dreht hoechstens %.0f Grad/s (bei %.2f s), Ruck %.2f m/s je Bild (bei %.2f s), Zittern %d Bilder, Fahrer hoechstens %.0f Grad neben der Mitte (bei %.2f s), Abstand %.1f..%.1f m" % [name_, rad_to_deg(dreh), dt_, ruck, rt, zitt, rad_to_deg(weg), wt, nah, fern])
 func _sturz(art: String, nr: int) -> void:
 	auto.position = Vector3(0, -50, 0); auto.rotation = Vector3.ZERO; if f.zustand != f.Z.FAHREN: f.aufs_moped()
 	b.drive = {}; b.crash.aufstehen(b); g.in_menu = false; var v := 12.5; var x := 0.0; var was := {}; f.fern = {weg = Vector2.ZERO}
@@ -81,7 +104,7 @@ func _sturz(art: String, nr: int) -> void:
 		"stolpern": await gi.call(Vector3(0, 0, 0), 0.0); await _runter(); f.stolpern(Vector3(1.0, 0, -4.0))
 		"zufall": name_ = await _zufall(nr)
 	if not b.st.crashed and art != "stolpern": print("%-12s KEIN Sturz" % name_); return
-	was = {name = name_, v0 = (b._v if art != "stolpern" else Vector3(1, 0, -4)), art = str(b.crash.reason)}; await _verfolge(was)
+	_rig_an(); was = {name = name_, v0 = (b._v if art != "stolpern" else Vector3(1, 0, -4)), art = str(b.crash.reason)}; await _verfolge(was)
 func _runter() -> void: f.absteigen(); for i in 90: await physics_frame
 func _bis_sturz(sek: float, v: float) -> bool:
 	for i in int(sek * 60): b.drive = {gas = clampf((v - b._v.length()) * .8, 0.0, 1.0)}; _v_vor = b._v; await physics_frame; if b.st.crashed: b.drive = {}; return true
@@ -108,7 +131,7 @@ func _zufall(nr: int) -> String:
 
 ## Ab dem Sturz jeden Takt mitschreiben, bis er wieder steht (oder --sek)
 func _verfolge(was: Dictionary) -> void:
-	var r: Node3D = b.rider; var sek := float(a.get("sek", "9")); var n := int(sek * 60); var spur: Array = []; var p0 := Vector3.INF; var m0 := b.global_position; var hoch := 0.0; var vmax := 0.0; var ruhe := -1.0; var mruhe := -1.0; var gelenk := 0.0; var tief := 0.0; var zit := 0.0; var zit_n := 0; var auf := -1.0; var pv := {}; var mhoch := 0.0; var knick := 0.0; var vorher: PackedVector3Array = []; var sprung := 0.0; var pe := Vector3.ZERO; var spin := 0.0; var mende := m0; var liegt := 0; var v1 := Vector3.ZERO; var alt_v := {}; var bilder: Array[Image] = []; var zeiten: Array = []; var ruck_wo := ""
+	var r: Node3D = b.rider; var sek := float(a.get("sek", "9")); var n := int(sek * 60); var spur: Array = []; var p0 := Vector3.INF; var m0 := b.global_position; var hoch := 0.0; var vmax := 0.0; var ruhe := -1.0; var mruhe := -1.0; var gelenk := 0.0; var tief := 0.0; var zit := 0.0; var zit_n := 0; var auf := -1.0; var pv := {}; var mhoch := 0.0; var knick := 0.0; var vorher: PackedVector3Array = []; var sprung := 0.0; var pe := Vector3.ZERO; var spin := 0.0; var mende := m0; var liegt := 0; var v1 := Vector3.ZERO; var alt_v := {}; var bilder: Array[Image] = []; var zeiten: Array = []; var ruck_wo := ""; var spin_n := 0; var gel_n := 0; var alt_w := {}; var um := 0; var bspin := 0.0; var btief := 0.0; var btief_n := 0; _bd.clear()
 	for z in str(a.get("zeiten", "0,.12,.25,.4,.55,.75,1.0,1.3,1.7,2.2,2.8,3.4,3.9,4.3,4.7,5.2")).split(","): zeiten.append(float(z))
 	var k := 0; if bild: RenderingServer.render_loop_enabled = false
 	for i in n:
@@ -117,22 +140,25 @@ func _verfolge(was: Dictionary) -> void:
 		for s: String in KN: gp.append(r.global_transform * (r.P[r.bi[s]] as Vector3))
 		if vorher.size():
 			for j in gp.size(): var d := gp[j].distance_to(vorher[j]); if d > sprung and i > 1: sprung = d; ruck_wo = "%s@%.2f" % [KN[j], t]
-		vorher = gp
+		vorher = gp; _rig_mess(t)
 		if ks.size() == 13 and is_instance_valid(ks[0]):
 			var c := Vector3.ZERO; var m := 0.0
 			for q: RigidBody3D in ks: c += q.global_position * q.mass; m += q.mass
 			c /= m; if p0 == Vector3.INF: p0 = c; v1 = ks[0].linear_velocity
 			pe = c; hoch = maxf(hoch, c.y); var vm := 0.0
-			for q: RigidBody3D in ks: vm = maxf(vm, q.linear_velocity.length()); spin = maxf(spin, q.angular_velocity.length())
+			for q: RigidBody3D in ks: vm = maxf(vm, q.linear_velocity.length()); spin = maxf(spin, q.angular_velocity.length()); spin_n += 1 if q.angular_velocity.length() > 26.0 else 0; if a.has("spin") and q.angular_velocity.length() > 26.0: print("   Glied %d %.2f s: %.0f rad/s" % [ks.find(q), t, q.angular_velocity.length()])
 			vmax = maxf(vmax, vm)
 			for q: RigidBody3D in ks: tief = minf(tief, _unter(q))
 			for j: Joint3D in r.puppe.gelenke: var ka: Node3D = j.get_node(j.node_a); var kb: Node3D = j.get_node(j.node_b); gelenk = maxf(gelenk, (ka.global_transform * (j.get_meta("la", Vector3.ZERO) as Vector3)).distance_to(kb.global_transform * (j.get_meta("lb", Vector3.ZERO) as Vector3)) if j.has_meta("la") else 0.0)
-			knick = maxf(knick, _verdreht(r)); var lang: float = (ks[0] as RigidBody3D).linear_velocity.length()
-			if lang < .35: liegt += 1
+			gel_n += 1 if gelenk > .05 and _gel_jetzt(r) > .05 else 0; knick = maxf(knick, _verdreht(r)); bspin = maxf(bspin, _bild_dreh(r)); var bt := _bild_tief(r); btief = minf(btief, bt); btief_n += 1 if bt < -.08 else 0; var lang: float = (ks[0] as RigidBody3D).linear_velocity.length()
+			if lang < .45: liegt += 1
 			else: liegt = 0; ruhe = -1.0
 			if liegt == 12: ruhe = t - .2
 			if ruhe >= 0.0:
-				for q: RigidBody3D in ks: zit = maxf(zit, q.angular_velocity.length() if t > ruhe + .6 else 0.0)
+				for q: RigidBody3D in ks:
+					if t > ruhe + .5 and q.angular_velocity.length() > .5: if alt_w.has(q) and (alt_w[q] as Vector3).dot(q.angular_velocity) < -.2: um += 1
+					alt_w[q] = q.angular_velocity
+				zit = um
 		elif auf < 0.0 and p0 != Vector3.INF: auf = t
 		if b.linear_velocity.length() > .3 and not b.freeze: mruhe = -1.0
 		elif mruhe < 0.0: mruhe = t
@@ -142,14 +168,15 @@ func _verfolge(was: Dictionary) -> void:
 			for q in gp: e.append_array([snappedf(q.x, .001), snappedf(q.y, .001), snappedf(q.z, .001)])
 			for q in [o.basis.x, o.basis.y, o.basis.z, o.origin]: bm.append_array([snappedf(q.x, .001), snappedf(q.y, .001), snappedf(q.z, .001)])
 			spur.append({p = e, b = bm, z = f.zustand})
-		if bild and k < zeiten.size() and t >= float(zeiten[k]) - .001: _kamera(gp[0], o.origin, was); RenderingServer.render_loop_enabled = true; await RenderingServer.frame_post_draw; RenderingServer.render_loop_enabled = false; var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); bilder.append(im); k += 1
+		if bild and k < zeiten.size() and t >= float(zeiten[k]) - .001: _kamera(gp[0], o.origin, was) if rig == null else rig.cam.make_current(); RenderingServer.render_loop_enabled = true; await RenderingServer.frame_post_draw; RenderingServer.render_loop_enabled = false; var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); bilder.append(im); k += 1
 		if bild and k >= zeiten.size(): break
 		if not bild and not a.has("spur") and auf >= 0.0 and mruhe >= 0.0 and t > auf + .3: break
 		await physics_frame
 	if p0 == Vector3.INF: print("%-12s kein Fahrer" % was.name); return
 	var wf_ := Vector2(pe.x - p0.x, pe.z - p0.z).length(); var wm := Vector2(mende.x - m0.x, mende.z - m0.z).length(); var vv := Vector2(v1.x, v1.z).length(); zahl += 1
-	var z := {name = was.name, grund = was.art, v = vv, weite = wf_, a = vv * vv / maxf(2.0 * wf_, .01), moped = wm, hoch = hoch, mhoch = mhoch, vmax = vmax, ruhe = ruhe, mruhe = mruhe, auf = auf, spin = spin, tief = tief, gelenk = gelenk, knick = knick, zit = zit, sprung = sprung, wo = ruck_wo}; zeilen.append(z); var fe: Array[String] = _fehl(z)
+	var z := {name = was.name, grund = was.art, v = vv, weite = wf_, a = vv * vv / maxf(2.0 * wf_, .01), moped = wm, hoch = hoch, mhoch = mhoch, vmax = vmax, ruhe = ruhe, mruhe = mruhe, auf = auf, spin = spin, tief = tief, gelenk = gelenk, knick = knick, zit = zit, sprung = sprung, wo = "%s spin%d gel%d b%.0f f%.2f/%d" % [ruck_wo, spin_n, gel_n, bspin, btief, btief_n], gel_n = gel_n, spin_n = spin_n, bspin = bspin, btief = btief, btief_n = btief_n}; zeilen.append(z); var fe: Array[String] = _fehl(z)
 	if fe.size(): ausreisser += 1
+	_rig_aus(str(was.name))
 	if zeilen.size() == 1: print("%-24s %-10s %5s %6s %5s %6s %5s %5s %5s %5s %5s %5s %5s %6s %5s %5s %5s %5s" % ["Sturz", "Grund", "v0", "weit", "a", "Moped", "hoch", "Mhoch", "vmax", "Ruhe", "Mruh", "auf", "spin", "tief", "Gel", "Knick", "Zit", "Sprng"])
 	print("%-24s %-10s %5.1f %6.1f %5.1f %6.1f %5.2f %5.2f %5.1f %5.2f %5.2f %5.2f %5.1f %6.2f %5.2f %5.2f %5.2f %5.2f %s %s" % [z.name, z.grund, z.v, z.weite, z.a, z.moped, z.hoch, z.mhoch, z.vmax, z.ruhe, z.mruhe, z.auf, z.spin, z.tief, z.gelenk, z.knick, z.zit, z.sprung, z.wo, " ".join(fe)])
 	if a.has("spur"): var fa := FileAccess.open(str(a.spur).path_join(str(was.name).replace("/", "_").replace(" ", "_") + ".json"), FileAccess.WRITE); fa.store_string(JSON.stringify(spur)); fa.close()
@@ -157,6 +184,23 @@ func _verfolge(was: Dictionary) -> void:
 		var iw := bilder[0].get_width(); var ih := bilder[0].get_height(); var sp := 4; var bogen := Image.create(iw * sp, ih * ceili(bilder.size() / float(sp)), false, Image.FORMAT_RGB8)
 		for i in bilder.size(): bogen.blit_rect(bilder[i], Rect2i(0, 0, iw, ih), Vector2i(i % sp * iw, i / sp * ih))
 		bogen.save_png(str(a.out).replace("%", str(was.name)))
+## Was man wirklich sieht: schnellste Drehung zwischen zwei Gliedern im Bild (rad/s) und wie tief Kopf, Haende oder Fuesse im Boden stecken
+var _bd := {}
+func _bild_dreh(r: Node3D) -> float:
+	var m := 0.0
+	for q: Array in [["upperarm_l", "lowerarm_l"], ["upperarm_r", "lowerarm_r"], ["thigh_l", "calf_l"], ["thigh_r", "calf_r"], ["spine_02", "head"], ["pelvis", "thigh_l"], ["pelvis", "thigh_r"], ["spine_02", "upperarm_l"], ["spine_02", "upperarm_r"]]:
+		var x: Quaternion = r.R[r.bi[q[0]]].inverse() * r.R[r.bi[q[1]]]; if _bd.has(q[1]): m = maxf(m, (_bd[q[1]] as Quaternion).angle_to(x) * 60.0)
+		_bd[q[1]] = x
+	return m
+func _bild_tief(r: Node3D) -> float:
+	var m := 0.0; var sp := w.get_world_3d().direct_space_state; if r.puppe.koerper[1].linear_velocity.length() > 12.0: return 0.0
+	for q: String in ["head", "hand_l", "hand_r", "foot_l", "foot_r", "lowerarm_l", "lowerarm_r", "calf_l", "calf_r"]:
+		var p: Vector3 = r.global_transform * (r.P[r.bi[q]] as Vector3); var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * .6, p, 3)); if not h.is_empty() and h.normal.y > .7: m = minf(m, p.y - h.position.y)
+	return m
+func _gel_jetzt(r: Node3D) -> float:
+	var e := 0.0
+	for j: Joint3D in r.puppe.gelenke: e = maxf(e, ((j.get_node(j.node_a) as Node3D).global_transform * (j.get_meta("la") as Vector3)).distance_to((j.get_node(j.node_b) as Node3D).global_transform * (j.get_meta("lb") as Vector3)))
+	return e
 ## Wie weit steckt der Mittelpunkt eines Glieds unter dem Boden (Strahl von oben)? 0 = nicht
 func _unter(k: RigidBody3D) -> float:
 	var c := (k.get_child(0) as Node3D).global_position; var q := PhysicsRayQueryParameters3D.create(c + Vector3.UP * .7, c, 3); var h := w.get_world_3d().direct_space_state.intersect_ray(q); return minf(0.0, c.y - h.position.y) if not h.is_empty() and h.normal.y > .5 else 0.0
@@ -173,10 +217,12 @@ func _fehl(z: Dictionary) -> Array[String]:
 	if z.hoch > 4.0: o.append("ZU HOCH")
 	if z.vmax > maxf(1.5 * z.v + 9.0, 12.0): o.append("ZU SCHNELL")
 	if z.ruhe < 0.0 or z.ruhe > 7.0: o.append("KEINE RUHE")
+	if z.btief < -.30 or z.btief_n > 12: o.append("FUSS IM BODEN")          # Bild: Kopf, Haende oder Fuesse
 	if z.tief < -.12: o.append("IM BODEN")
-	if z.gelenk > .06: o.append("GELENK")
+	if z.gelenk > .30 or z.gel_n > 24: o.append("GELENK")           # nur im Rechner: das Bild haengt an den Drehungen, da klafft nichts (puppe.gezeigt). Mehr als 0,4 s waere trotzdem ein kaputtes Gelenk
+	if z.bspin > 49.0 or z.spin_n > 30: o.append("GUMMI")          # im Bild dreht kein Glied schneller als puppe.TEMPO_BILD (24 rad/s, zwei gegeneinander 48). spin_n = Takte ueber 26 rad/s im Rechner: gegen ein Auto mit 100 km/h schlagen Beine kurz so schnell wie beim Crashtest-Dummy
 	if z.knick > .30: o.append("VERDREHT")
-	if z.zit > 2.5: o.append("ZITTERT")
+	if z.zit > 5: o.append("ZITTERT")
 	if z.sprung > maxf(z.vmax / 60.0 * 1.4, .12): o.append("SPRUNG")
 	if z.auf < 0.0 and not bild and float(a.get("sek", "9")) >= 9.0: o.append("STEHT NICHT AUF")
 	return o

@@ -493,8 +493,8 @@ func platz() -> Transform3D: return Transform3D((rahmen.basis * Basis(Vector3.UP
 func _stellplatz() -> Transform3D: _dreh = 0.0; _buehne_stellen(); return platz()
 func _halte_auf_buehne(_dt: float) -> void: if _haelt: _soll = platz()
 func _buehne(dt: float) -> void:
-	var h := move_toward(_hub, _hub_ziel, dt * .22); if not is_equal_approx(h, _hub): if not _k_hub.playing and _k_hub.stream: _k_hub.play()
-	elif _k_hub.playing: _k_hub.stop()
+	var h := move_toward(_hub, _hub_ziel, dt * .22); var faehrt := not is_equal_approx(h, _hub); if faehrt and not _k_hub.playing and _k_hub.stream: _k_hub.play()
+	elif not faehrt and _k_hub.playing: _k_hub.stop()
 	if is_equal_approx(h, _hub): return
 	_hub = h; _buehne_stellen()
 func _angekommen() -> void:

@@ -64,7 +64,8 @@ func _process(dt: float) -> void:
 static func _merken(p: String) -> void:
 	if p == "" or not _gut(p): return
 	var f := FileAccess.open(MERK, FileAccess.WRITE); if f: f.store_string(p)
-static func _gut(p: String) -> bool: return p.get_file().to_lower() == NAME.to_lower() and p.is_absolute_path() and FileAccess.file_exists(p)
+## Nur unser Launcher wird je gestartet, auch als "ZWEITAKT-Launcher (1).exe" aus den Downloads
+static func _gut(p: String) -> bool: return RegEx.create_from_string("^(?i)zweitakt-launcher ?(\\(\\d+\\))?\\.exe$").search(p.get_file()) != null and p.is_absolute_path() and FileAccess.file_exists(p)
 ## Wo er liegen kann, der Reihe nach: hat er selbst gesagt · ein Ordner ueber dem Spiel (so richtet er es ein) · daneben · sein ueblicher Ordner · Eintrag in Windows · Startmenue und Desktop · Downloads
 static func launcher() -> String:
 	var l: Array[String] = [_arg("--launcher")]; if FileAccess.file_exists(MERK): l.append(FileAccess.get_file_as_string(MERK).strip_edges())
