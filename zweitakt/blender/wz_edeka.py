@@ -4,7 +4,7 @@ Aufruf: nice -n 10 python3 blender/wz_edeka.py -> wahrzeichen/edeka.{glb,daten.t
 from wz_shop_lib import *
 S0=np.array([-178.19,454.25]);EX=np.array([-.2965093,-.95502996]);EY=np.array([-.95502996,.2965093]);Y0=28.32
 B_=72.1;TI=31.4;HO=6.05;DA=5.80;VY=-3.95;VX0,VX1=50.4,71.9;VH=4.15                 # Front, Tiefe, Attika, Dachhaut, Vordach
-BLA=srgb('#1b4a96');GEL=srgb('#ffdd1a');PAN=srgb('#dcdcd6');PAN2=srgb('#c6c8c4');BODEN=srgb('#c4c1b8');NUSS=srgb('#9a6a40')
+BLA=srgb('#1b4a96');GEL=srgb('#ffdd1a');PAN=srgb('#eae9e4');PAN2=srgb('#c6c8c4');BODEN=srgb('#c4c1b8');NUSS=srgb('#9a6a40');VGR=srgb('#b9bfc3');DGR=srgb('#666d73')      # Front nach Foto 08/2020: weisse Wand, graues Vordach, kleines gelbes Namensschild
 WF=(55.2,60.4,-2.35)                                                                # Windfang: x0,x1,y vorn
 GL=(41.6,50.4)                                                                       # Kassenzone verglast
 def paneele(b,x0,x1,z0,z1,y,c,h=1.0,r=None,mat='lack_matt'):
@@ -67,19 +67,18 @@ def vorn(b,r):
     Z_=[(0.,VX0),(VX0,B_)]
     b.box(0,GL[0],-.04,.0,-.6,.52,'betonwand',srgb('#77797a'),ohne='Y')
     # geschlossene Fassade: Felder aus Paneelen, Holz-Lamellen und Plakatkaesten, darueber Fensterband
-    paneele(b,0,GL[0],.52,2.98 if 0 else 3.35,-.03,PAN,.94,r);paneele(b,0,GL[0],4.35,HO-.02,-.03,PAN,.84,r);paneele(b,GL[0],VX0,3.55,HO-.02,-.03,PAN,.84,r);paneele(b,VX0,B_,VH+.05,HO-.02,-.03,PAN,.84,r)
+    paneele(b,0,GL[0],.52,2.98 if 0 else 3.35,-.03,PAN,.94,r);paneele(b,0,GL[0],4.35,HO-.02,-.03,PAN,.84,r);paneele(b,GL[0],VX0,3.55,HO-.02,-.03,PAN,.84,r);paneele(b,VX0,B_,VH+.05,HO-.02,-.03,DGR,.62,r)
     b.box(0,GL[0],-.05,.0,3.35,3.42,'lack',ANT,ohne='Y');b.box(0,GL[0],-.05,.0,4.28,4.35,'lack',ANT,ohne='Y')
     n=26
     for i in range(n+1):x=GL[0]*i/n;b.box(max(0,x-.03),min(GL[0],x+.03),-.04,.05,3.42,4.28,'lack',ANT)
     b.poly([(0,.02,3.42),(GL[0],.02,3.42),(GL[0],.02,4.28),(0,.02,4.28)],'glas_fern',(.8,.85,.9))
     for i,x in enumerate((3.1,10.4,17.6,24.9,32.1,38.6)):
-        with b.at(None,'haupt'):lamellen(b,x-2.35,x-1.05,.56,3.32,-.035,NUSS,.085,.05,.06);lamellen(b,x+1.05,x+2.35,.56,3.32,-.035,NUSS,.085,.05,.06)
         w=1.72;h=w/BD['e_plakat0'][4];b.box(x-w/2-.08,x+w/2+.08,-.14,-.02,.74,.90+h,'lack',ANT,bev=.012);bild(b,f'e_plakat{i%4}',x-w/2,x+w/2,.82,.82+h,-.146,KASTEN);b.poly([(x-w/2-.02,-.152,.80),(x+w/2+.02,-.152,.80),(x+w/2+.02,-.152,.84+h),(x-w/2-.02,-.152,.84+h)],'glas_klar')
     # Kassenzone: grosse Scheiben
     b.box(GL[0],VX0,-.04,.14,-.6,.12,'betonwand',srgb('#77797a'),ohne='z');verglasung(b,GL[0],VX0,.12,3.55,-.02,1.76,(2.75,),ANT,.065,.14)
     # Bereich unter dem Vordach: Scheiben, Windfang
     for a,e in((VX0,WF[0]),(WF[1],66.2)):b.box(a,e,-.04,.14,-.6,.12,'betonwand',srgb('#77797a'),ohne='z');verglasung(b,a,e,.12,3.55,-.02,1.6,(2.75,),ANT,.065,.14)
-    b.box(VX0,B_,-.03,.0,3.55,VH+.05,'lack_matt',ANT,ohne='Y');lamellen(b,66.2,B_,.0,3.55,-.0,NUSS,.085,.05,.06)
+    b.box(VX0,B_,-.03,.0,3.55,VH+.05,'lack_matt',ANT,ohne='Y');b.box(66.2,B_,-.05,.0,-.3,3.55,'lack_matt',DGR,ohne='Y');[b.box(x-.01,x+.01,-.056,-.05,.0,3.55,'lack_matt',ANT) for x in(67.7,69.2,70.7)]
     # Windfang mit Schiebetueren (vorn und innen offen stehend)
     x0,x1,y=WF;h=2.95;b.box(x0-.06,x1+.06,y-.06,.0,h,h+.34,'lack',ANT,bev=.012);b.box(x0,x1,y,.0,h-.02,h,'lack_matt',WEI,ohne='Z')
     for x in(x0,x1):
@@ -95,19 +94,15 @@ def vorn(b,r):
     tafl(b,'e_ein',1.05,m-1.1,h+.045,y-.075,KASTEN,.0,ANT,.01,.26);tafl(b,'e_aus',1.05,m+1.1,h+.045,y-.075,KASTEN,.0,ANT,.01,.26);b.box(m-1.6,m+1.6,y+.12,-.1,.004,.014,'stoff',srgb('#3a3c3e'))
     bild(b,'e_zeiten',x0+.20,x0+.72,1.15,1.15+.52/BD['e_zeiten'][4],y-.014)
     for s in(-1,1):b.box(m+s*1.35-.5,m+s*1.35+.5,y+.05,y+.055,.0,.0) if 0 else None
-    # Vordach: schlanke Stuetzen, Holzuntersicht, blaue Blende mit Schrift
-    b.box(VX0,VX1,VY,-.0,VH-.03,VH,'holz_lamelle',srgb('#a8784a'),ohne='ZY');b.box(VX0-.05,VX1+.05,VY-.05,-.03,VH,VH+.30,'lack',ANT,bev=.015)
-    b.box(VX0-.02,VX1+.02,VY-.02,VY+.14,VH+.30,VH+1.42,'lack',BLA,bev=.02);b.box(VX0-.02,VX0+.14,VY+.14,-.03,VH+.30,VH+1.42,'lack',BLA);b.box(VX1-.14,VX1+.02,VY+.14,-.03,VH+.30,VH+1.42,'lack',BLA)
-    b.box(VX0-.03,VX1+.03,VY-.045,VY+.16,VH+1.42,VH+1.47,'metall_matt',ANT);b.box(VX0,VX1,VY-.065,VY-.05,VH+.03,VH+.06,'leucht_nacht',srgb('#ffe3b8'))
-    b.poly([(VX0,VY+.14,VH+.32),(VX1,VY+.14,VH+.32),(VX1,-.03,VH+.32),(VX0,-.03,VH+.32)],'beton',srgb('#a5a5a0'))
-    for x in(51.0,54.6,61.0,66.0,71.3):b.dreh([(.13,0),(.13,.02),(.075,.03),(.075,VH-.03)],'lack',ANT,18,(x,VY+.35,0));zylkol(b,x,VY+.35,-.3,.1,4.2)
-    w=b.text('Edeka',.76,'leucht_nacht',GEL,.09,'Inter-Bold',x=57.8,y=VY-.025,z=VH+.48,seite='lack');b.text('Dein Markt in Heimsheim',.30,'leucht_nacht',srgb('#ffffff'),.05,'Inter-Medium',x=66.6,y=VY-.025,z=VH+.71,seite='lack')
+    # Vordach: schlanke Stuetzen, flache hellgraue Platte ohne Band; der Name steht klein auf Gelb an der Dachkante
+    b.box(VX0,VX1,VY,-.0,VH-.03,VH,'lack_matt',srgb('#d6d8d7'),ohne='ZY');b.box(VX0-.05,VX1+.05,VY-.05,-.03,VH,VH+.36,'lack_matt',VGR,bev=.02)
+    b.box(VX0,VX1,VY-.065,VY-.05,VH+.03,VH+.06,'leucht_nacht',srgb('#ffe3b8'));b.poly([(VX0,VY,VH+.365),(VX1,VY,VH+.365),(VX1,-.03,VH+.365),(VX0,-.03,VH+.365)],'beton',srgb('#a5a5a0'))
+    for x in(51.0,54.6,61.0,66.0,71.3):b.dreh([(.13,0),(.13,.02),(.06,.03),(.06,VH-.03)],'lack',VGR,18,(x,VY+.35,0));zylkol(b,x,VY+.35,-.3,.1,4.2)
+    b.box(55.0,60.6,-.30,-.05,HO-.86,HO+.26,'leucht_weich',GEL,bev=.015);b.box(54.97,60.63,-.26,-.03,HO-.89,HO+.29,'lack_matt',VGR);b.text('Edeka',.66,'leucht_weich',BLA,.03,'Inter-Bold',x=57.8,y=-.302,z=HO-.54,seite='lack')
     for i in range(7):
         x=52.3+i*3.05;b.dreh([(.085,-.006),(.095,-.008),(.095,.004)],'metall',(.8,.8,.8),16,(x,VY*.5,VH-.03));b.poly([(x+.08*math.cos(t),VY*.5+.08*math.sin(t),VH-.034) for t in np.linspace(0,-2*math.pi,15)[:-1]],'leucht_warm',srgb('#ffe6c6'))
     # Attika und Ecke zum Nachbarmarkt
     b.box(-.06,B_+.02,-.08,.24,HO-.02,HO+.06,'metall_matt',ANT,bev=.012);b.box(B_-.02,B_+.03,-.06,1.,-.4,HO,'lack_matt',PAN2,ohne='z')
-    # Schrift am suedlichen Fassadenteil
-    b.box(1.2,9.6,-.10,-.03,4.72,5.82,'lack',BLA,bev=.015);b.text('Edeka',.64,'leucht_nacht',GEL,.07,'Inter-Bold',x=5.4,y=-.105,z=4.95,seite='lack')
 def huelle(b,r):
     """Seiten, Rueckseite, Dach"""
     U=unary_union([sbox(0,0,B_,23.71),sbox(6.17,0,B_,TI),sbox(-6.47,27.2,B_,TI)]);R_=np.array(U.exterior.coords)[:-1];R_=R_ if U.exterior.is_ccw else R_[::-1]
@@ -226,16 +221,7 @@ def aussen(b,r,hz):
     # Wandleuchten Suedfassade, Kundenschilder
     for x in(6.75,14.,21.25,28.5,35.4):
         b.box(x-.09,x+.09,-.20,-.03,2.62,2.94,'lack',ANT2,bev=.012);b.poly([(x-.07,-.18,2.618),(x-.07,-.05,2.618),(x+.07,-.05,2.618),(x+.07,-.18,2.618)],'leucht_nacht',srgb('#ffe0b0'));b.licht((x,-.55,2.5),'#ffd9a0',6.5,1.7,name='fassade')
-    # Pylon an der Einfahrt
-    x,y=39.86,-33.75;z=gz_(b,x,y)
-    with b.at(T(x,y,z,90)):
-        b.box(-1.05,1.05,-.20,.20,-.3,6.6,'lack',ANT,bev=.03);b.box(-1.25,1.25,-.28,.28,-.3,.32,'betonwand',srgb('#8a8883'),bev=.03)
-        for s in(0,180):
-            with b.at(T(0,0,0,s)):
-                b.box(-.98,.98,-.235,-.20,4.55,6.45,'lack',BLA,bev=.015);b.text('Edeka',.38,'leucht_nacht',GEL,.04,'Inter-Bold',x=0,y=-.236,z=5.53,seite='lack');b.text('7 – 21 Uhr',.17,'leucht_nacht',srgb('#ffffff'),.025,'Inter-Medium',x=0,y=-.236,z=4.95,seite='lack')
-                w=1.3;bild(b,'e_plakat1' if s else 'e_plakat0',-w/2,w/2,2.45,2.45+w/BD['e_plakat0'][4],-.206,KASTEN);bild(b,'e_kunden',-.8,.8,1.25,1.25+1.6/BD['e_kunden'][4],-.206)
-    b.frei(affine_transform(sbox(-1.4,-.6,1.4,.6),[0,-1,1,0,x,y]))
-    with b.at(T(x,y,z,90)):kol(b,-1.25,1.25,-.28,.28,-.3,6.6)
+    # Werbemast an der Einfahrt: steht nach Luftbild bei (-160.8, 393.6), Modell lidl (wz_einkauf.py)
 def gz_(b,x,y):return b.boden((x,y))
 def edeka():
     b=Bau((float(S0[0]),Y0,float(S0[1])));r=random.Random(9);M=frame((0,0,0),(EX[0],-EX[1],0))
@@ -245,14 +231,14 @@ def edeka():
         aussen(b,r,hz)
         import wz_edeka_park;wz_edeka_park.parkplatz(b,random.Random(21))
         for x in(52.5,57.8,63.,68.5):b.licht((x,VY*.5,VH-.25),'#ffe2bc',7.5,2.4,name='vordach')
-        for x in(56.4,59.2,65.,68.2):b.licht((x,VY-.7,VH+.95),'#ffe9a8',4.,.9,name='schrift')
+        for x in(56.4,59.2,65.,68.2):b.licht((x,-1.1,VH+1.3),'#ffe9a8',4.,.9,name='schrift')
         for x,y,e in((44.5,3.2,3.4),(52.,4.4,3.2),(58.5,3.4,3.4),(66.5,3.4,3.0),(46.,9.,3.0),(58.,9.6,3.0)):b.licht((x,y,3.7),'#fff4e4',9.5,e,name='markt',tag=.85)
         # Kollision: Baukoerper, Windfang seitlich, Front mit Tueroeffnung
         m=(WF[0]+WF[1])/2
         kol(b,0,m-1.0,0,.3,-1.,HO);kol(b,m+1.0,B_,0,.3,-1.,HO);kol(b,m-1.,m+1.,0,.3,2.42,HO);kol(b,0,X0k,.3,TI,-1.,HO);kol(b,-6.47,6.2,27.2,TI,-1.,HO);kol(b,X0k,B_,12.6,TI,-1.,HO);kol(b,B_-.3,B_,0,13.,-1.,HO)
         for x in(WF[0],WF[1]):kol(b,x-.05,x+.05,WF[2],0,-.2,2.95)
         for s in(-1,1):kol(b,min(m+s*1.0,m+s*2.6),max(m+s*1.0,m+s*2.6),WF[2]-.03,WF[2]+.08,-.2,2.95)
-        kol(b,VX0,VX1,VY,0,VH-.03,VH+1.4)
+        kol(b,VX0,VX1,VY,0,VH-.03,VH+.36)
         for k in range(4):kol(b,42.75+k*2.05,43.95+k*2.05,1.45,4.55,0,.85)
         for x in(37.4,40.4,43.4,46.4,49.4):kol(b,x-.5,x+.5,5.8,12.2,0,1.95)
         kol(b,53.9,62.5,5.0,7.6,0,.8);kol(b,64.1,71.5,5.1,6.,0,1.)

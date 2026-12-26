@@ -352,6 +352,7 @@ func takt(dt: float, u: Dictionary) -> void:
 		if last < g or ruhig: continue
 		if x.has("vorher") and zustand(s) > float(x.vorher): continue
 		if _f.ruhe > 0.0 or offen >= int(st.gleichzeitig): continue
+		if x.get("liegenbleiber", false) and zuviel <= 0.0 and not _ueberzogen.get(id, false): continue      # stehen bleibt nur, wer uebertreibt oder nicht pflegt. Der Verschleiss bleibt gemerkt und meldet sich dann
 		if int(x.schwere) == 3 and _f.gross > 0.0: continue
 		if x.has("zusammen") and _f.liste.any(func(e: Dictionary) -> bool: return def(e.id).get("zusammen", "") == x.zusammen): continue
 		var los := last / g * _frng.randf_range(0.6, 1.0) * (0.93 if int(x.schwere) == 3 else 1.0)                          # mehrere sind faellig: der Zufall entscheidet, nicht die Reihenfolge
@@ -406,7 +407,7 @@ func _pflege_takt(fahrt: float) -> void:
 	var st := _stufe(); var p: Dictionary = _f.pflege; var je := fahrt / PFLEGE_S * float(st.pflege); var nass := (float(_summe.get("regen", 0.0)) + float(_summe.get("dreck", 0.0))) / 60.0; var deckel := 0.95 if not pflege_seite else 9.0
 	for k: String in p: p[k] = minf(float(p[k]) + je + (nass if k == "kette" else nass * 0.4 if k == "filter" or k == "strom" else 0.0) * float(st.pflege), maxf(deckel, float(p[k])) if pflege_seite else deckel)
 	_pflege_t -= fahrt; if _pflege_t <= 0.0: _pflege_t = 60.0; _pflege_cache.clear(); _rechne()
-var _pflege_t := 0.0; var _pflege_cache := {}
+var _pflege_t := 0.0; var _pflege_cache := {}; var _ueberzogen := {}      # Pflege faellig, je Defekt
 ## So schnell altert dieses Teil: gepflegt halb so schnell, und was der Handgriff verhindert, passiert gar nicht. Vergessen: erst normal, nach 5 h immer schneller
 func _pflegt(id: String, slot: String) -> float:
 	if not _pflege_cache.has(id):
@@ -416,7 +417,7 @@ func _pflegt(id: String, slot: String) -> float:
 			if def(id).get("art_id", id) in y.get("ids", []): q = a; direkt = true
 			elif slot in y.get("slots", []) and not direkt: q = maxf(q, a)
 		if q < 0.0: q = sum / maxf(_f.pflege.size(), 1.0)                                                   # Licht, Auspuff, Federung: haengt an der Pflege insgesamt
-		_pflege_cache[id] = (0.0 if q < 1.0 else lerpf(0.2, 0.6, (q - 1.0) / (SPUERBAR - 1.0)) if q < SPUERBAR else minf(0.6 + (q - SPUERBAR) * 0.3, 1.15)) if direkt else (0.5 if q < 1.0 else lerpf(0.5, 0.8, (q - 1.0) / (SPUERBAR - 1.0)) if q < SPUERBAR else minf(0.8 + (q - SPUERBAR) * 0.2, 1.2))
+		_ueberzogen[id] = q >= 1.0; _pflege_cache[id] = (0.0 if q < 1.0 else lerpf(0.2, 0.6, (q - 1.0) / (SPUERBAR - 1.0)) if q < SPUERBAR else minf(0.6 + (q - SPUERBAR) * 0.3, 1.15)) if direkt else (0.5 if q < 1.0 else lerpf(0.5, 0.8, (q - 1.0) / (SPUERBAR - 1.0)) if q < SPUERBAR else minf(0.8 + (q - SPUERBAR) * 0.2, 1.2))
 	return _pflege_cache[id]
 ## Was man von vergessener Pflege hoert (defekt_audio.gd): {Tonname: 0..1}
 func pflege_laut() -> Dictionary:

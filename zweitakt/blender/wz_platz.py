@@ -104,19 +104,71 @@ def bank(b,x,z,rot):
         for k in range(3):b.box(-.95,.95,.24+k*.02,.27+k*.02,.56+k*.12,.65+k*.12,'holz_glatt',srgb('#8f5c34'),bev=.006)
         for s in(-.72,.72):b.zug(rund([V(s,-.20,0),V(s,-.22,.42),V(s,.20,.43),V(s,.30,.92)],.06,3),.022,'lack',ANT,7);b.rohr((s,.18,.43),(s,.26,0),.022,'lack',ANT,7);b.zug(rund([V(s,-.20,.44),V(s,-.22,.66),V(s,.24,.66)],.05,3),.016,'lack',ANT,6)
     with b.at(T(p[0],p[1],g_,rot)):kol(b,-.95,.95,-.25,.3,0,.8)
+# --- Marktplatz an der Brunnenstrasse nach dem Foto vom Sommer 2025 (Verkehrsplan M26) und Luftbild: Becken bei (-41.3, 997.5), Mauer entlang des Gehwegs
+MA=np.array([-54.5,988.1]);MT=unit((.959,.283,0))[:2];MN=np.array([-MT[1],MT[0]]);MST=srgb('#8b7268');MDK=srgb('#6f5b53')
+def marktpunkt(u,t):return MA+MT*u+MN*t                                  # u = laengs der Mauer nach Osten, t = zum Platz hin (Welt x,z)
+def brunnen_acht(b,x,z):
+    """Grosser Marktbrunnen: achteckiges Becken aus rotbraunem Sandstein, tuerkiser Boden, gedrungener Pfeiler"""
+    p=b.W(x,z);gm=float(b.boden(p[:2]));R=2.28;H=.80
+    with b.at(T(p[0],p[1],gm,8)):
+        k=[((R+.42)*math.cos(2*math.pi*(i+.5)/8),(R+.42)*math.sin(2*math.pi*(i+.5)/8)) for i in range(8)];b.prisma(k,-.5,.035,'pflaster',srgb('#8f8a82'),oben='pflaster')
+        becken(b,R,8,H,.30,MST);q=[((R-.31)*math.cos(2*math.pi*(i+.5)/8),(R-.31)*math.sin(2*math.pi*(i+.5)/8)) for i in range(8)];b.poly([(*v,.20) for v in q],'fliesen',srgb('#1c8f8c'))
+        for i in range(8):                                               # Eckpfeiler
+            a=2*math.pi*(i+.5)/8
+            with b.at(T(R*math.cos(a),R*math.sin(a),0,math.degrees(a))):b.box(-.30,.11,-.15,.15,.0,H+.035,'sandstein',MDK,bev=.03)
+        b.dreh([(.62,.1),(.62,.62),(.54,.70),(.44,.78),(.40,1.0),(.30,2.05),(.29,2.15),(.38,2.24),(.38,2.36),(.24,2.44),(.17,2.62),(0,2.68)],'sandstein',MDK,8,eckig=True,hart=20)
+        for i in range(4):a=math.radians(22.5+45+i*90);d=V(math.cos(a),math.sin(a));b.zug(rund([V(d[0]*.33,d[1]*.33,1.22),V(d[0]*.60,d[1]*.60,1.27),V(d[0]*.70,d[1]*.70,1.17)],.06,3),.018,'metall',srgb('#6d5b34'),7);strahl(b,V(d[0]*.70,d[1]*.70,1.16),(*d,0),.22,.50,.011)
+    b.licht((p[0],p[1]-1.2,gm+1.1),'#bfeee8',6,.9,name='brunnen')
+def kugelleuchte(b,x,z,auf=0.,h=2.15,seed=1):
+    """Platzleuchte mit zwei Kugeln und Blumenschalen"""
+    p=b.W(x,z);g_=float(b.boden(p[:2]))+auf;MA_=srgb('#3a393b');r=random.Random(seed)
+    with b.at(T(p[0],p[1],g_,16)):
+        b.dreh([(.17,-.05),(.17,.05),(.075,.07),(.072,h+.12),(.0,h+.13)],'lack',MA_,14)
+        for s in(-1,1):b.dreh([(.10,h-.24),(.11,h-.20),(.07,h-.18)],'lack',MA_,12,(s*.26,0,0));b.dreh([(.20*math.cos(t),h+.20*math.sin(t)) for t in np.linspace(-1.5,1.57,11)],'leucht_nacht',srgb('#f1ead4'),18,(s*.26,0,0));b.box(min(0,s*.26),max(0,s*.26),-.025,.025,h-.27,h-.22,'lack',MA_)
+        with b.at(None,'nah'):
+            for s in(-1,1):b.dreh([(.14,h-.92),(.20,h-.90),(.30,h-.62),(.32,h-.60),(.29,h-.60),(.27,h-.66)],'kunststoff',srgb('#4a4245'),16,(s*.27,0,0))
+            for _ in range(80):a=r.uniform(0,6.28);q=r.uniform(.05,.50);karte(b,(q*1.25*math.cos(a),q*.85*math.sin(a),h-.52+r.uniform(-.13,.16)-q*.22),(math.cos(a),math.sin(a),r.uniform(.1,1.)),r.uniform(.16,.27),'bluete' if r.random()<.72 else 'laub',r)
+    b.licht((p[0],p[1],g_+h),'#ffe9c4',10.,5.,name='platz');zylkol(b,p[0],p[1],g_-.2,.12,h)
+def marktmauer(b):
+    """Niedrige dunkle Natursteinmauer mit Abdeckplatten zwischen Gehweg und Platz"""
+    g_=lambda u,t:float(b.boden(b.W(*marktpunkt(u,t))[:2]));N=11;Ue=20.8;U=np.linspace(0,Ue,N);ob=[max(g_(u,-.6),g_(u,.3))+.44-.10*u/Ue for u in U]
+    P=lambda u,t,z:(*b.W(*marktpunkt(u,t))[:2],z);R_=np.array([MT[0],-MT[1],0.]);NA=np.array([MN[0],-MN[1],0.])
+    for i in range(N-1):
+        a,e,za,ze=U[i],U[i+1],ob[i],ob[i+1];ua=min(g_(a,.3),g_(e,.3),g_(a,-.3),g_(e,-.3))-.35
+        b.poly([P(e,-.17,ua),P(a,-.17,ua),P(a,-.17,za),P(e,-.17,ze)],'bruchstein',srgb('#86695e'));b.poly([P(a,.17,ua),P(e,.17,ua),P(e,.17,ze),P(a,.17,za)],'bruchstein',srgb('#86695e'))
+        f=.006;Q=[(-.23,-.23),(.23,.23)];b.poly([P(a+f,-.23,za+.10),P(a+f,.23,za+.10),P(e-f,.23,ze+.10),P(e-f,-.23,ze+.10)][::-1],'sandstein',srgb('#8f857a'))
+        b.poly([P(e-f,-.23,ze),P(a+f,-.23,za),P(a+f,-.23,za+.10),P(e-f,-.23,ze+.10)],'sandstein',srgb('#857a70'));b.poly([P(a+f,.23,za),P(e-f,.23,ze),P(e-f,.23,ze+.10),P(a+f,.23,za+.10)],'sandstein',srgb('#857a70'))
+        with b.at(None,'kol'):b.poly([P(e,-.23,ua),P(a,-.23,ua),P(a,-.23,za+.1),P(e,-.23,ze+.1)],'k');b.poly([P(a,.23,ua),P(e,.23,ua),P(e,.23,ze+.1),P(a,.23,za+.1)],'k');b.poly([P(a,-.23,za+.1),P(a,.23,za+.1),P(e,.23,ze+.1),P(e,-.23,ze+.1)][::-1],'k')
+    for u,z_ in((0.,ob[0]),(Ue,ob[-1])):
+        s=1 if u else -1;ua=min(g_(u,.3),g_(u,-.3))-.35;q=[P(u,-.17,ua),P(u,.17,ua),P(u,.17,z_+.1),P(u,-.17,z_+.1)];b.poly(q[::-1] if s<0 else q,'bruchstein',srgb('#86695e'))
+    # Zwei rote Sandsteinstufen am Ende der Mauer, danach eine flache Einfassung um den Brunnen
+    for k in range(2):
+        u0,u1=21.1,23.6;zz=g_(22.3,.6)+.15*(2-k);y=.1+k*.36;q=[P(u0,y,zz),P(u1,y,zz),P(u1,y+.38,zz),P(u0,y+.38,zz)];b.poly(q[::-1],'sandstein',srgb('#9a5f4c'));b.poly([P(u0,y+.38,zz-.3),P(u1,y+.38,zz-.3),P(u1,y+.38,zz),P(u0,y+.38,zz)],'sandstein',srgb('#8d5545'))
+    return ob
+def rundbuegel(b,u,t):
+    """Fahrradstaender: Ring am Boden"""
+    x,z=marktpunkt(u,t);p=b.W(x,z);g_=float(b.boden(p[:2]))
+    with b.at(T(p[0],p[1],g_,-16.4+90)):b.zug([V(.30*math.cos(a),.05*math.sin(a/2),.31+.30*math.sin(a)) for a in np.linspace(-1.6,4.7,22)],.014,'lack',ANT,6)
 def platz():
     # nichts in der Fahrspur: mindestens .5 m bis zur Fahrbahn (tools/freiflaechen.py, class Fahrspur)
     o=(-10.,30.,960.);b=Bau(o)
-    brunnen_markt(b,10.09,963.76,20);brunnen_trog(b,14.51,828.79,2.9,-70);brunnen_trog(b,-4.83,1039.33,2.4,-20);brunnen_trog(b,41.69,1137.56,2.4,35);brunnen_rund(b,-41.5,997.);bibelgarten(b)
-    for x,z,w in((6.6,962.2,60),(8.2,967.,150),(8.86,960.64,-40),(-38.6,994.6,50),(-44.4,999.4,-120),(17.,826.6,190)):bank(b,x,z,w)
-    # Schaukasten mit Stadtplan
-    p=b.W(6.4,969.6)
-    with b.at(T(p[0],p[1],b.boden(p[:2]),-140)):
-        for s in(-.82,.82):b.box(s-.04,s+.04,-.04,.04,-.2,2.15,'lack',ANT)
-        b.box(-.9,.9,-.07,.07,.85,2.12,'lack',ANT,bev=.015);b.box(-1.,1.,-.18,.18,2.12,2.18,'lack',ANT,bev=.01);tafel(b,'stadtplan',-.8,.8,.88,2.08,-.074);kol(b,-.9,.9,-.1,.1,0,2.1)
+    # Vier Brunnen stehen in der Karte (OSM), der grosse am Marktplatz auf Foto und Luftbild. Ohne Beleg: keine Baenke und Kuebel mehr an der Kreuzung.
+    brunnen_acht(b,-41.25,997.5);brunnen_trog(b,10.09,963.76,2.2,40,False);brunnen_trog(b,14.51,828.79,2.9,-70);brunnen_trog(b,-4.83,1039.33,2.4,-20);brunnen_trog(b,41.69,1137.56,2.4,35);bibelgarten(b)
+    ob=marktmauer(b);g_=lambda u,t:float(b.boden(b.W(*marktpunkt(u,t))[:2]))
+    kugelleuchte(b,*marktpunkt(3.2,.0),ob[2]+.1-g_(3.2,0.),1.62,1);kugelleuchte(b,*marktpunkt(20.2,-.75),0.,2.15,2);kugelleuchte(b,*marktpunkt(24.6,.2),0.,2.15,3)
+    for u,t,w in((9.4,.80,-16.4),(9.1,6.6,150)):x,z=marktpunkt(u,t);bank(b,x,z,w)
+    with b.at(None,'nah'):
+        for u in(4.4,5.2,6.0,6.8):rundbuegel(b,u,.75)
+        a,e=(b.W(*marktpunkt(q,2.3)) for q in(.1,1.9));za,ze=g_(.1,2.3),g_(1.9,2.3);b.zug(rund([V(a[0],a[1],za-.1),V(a[0],a[1],za+.92),V(e[0],e[1],ze+.90),V(e[0],e[1],ze-.1)],.12,5),.024,'metall',srgb('#c9ccce'),10)      # Handlauf
+        for u,t in((13.6,.62),(24.9,4.4)):p=b.W(*marktpunkt(u,t));b.dreh([(.0,.12),(.19,.12),(.21,.16),(.21,.80),(.23,.82),(.23,.88),(.12,.97),(0,.98)],'lack',srgb('#2f4a3a'),16,(p[0],p[1],g_(u,t)));b.rohr((p[0],p[1],g_(u,t)-.1),(p[0],p[1],g_(u,t)+.2),.03,'lack',ANT,8)
+    # Schaukasten hinter dem Brunnen (Foto)
+    p=b.W(-35.6,1000.4)
+    with b.at(T(p[0],p[1],b.boden(p[:2]),-74)):
+        for s in(-.62,.62):b.box(s-.035,s+.035,-.035,.035,-.2,1.95,'lack',ANT)
+        b.box(-.68,.68,-.07,.07,.70,1.90,'lack',ANT,bev=.015);tafel(b,'stadtplan',-.60,.60,.82,1.72,-.074);kol(b,-.7,.7,-.1,.1,0,1.9)
     p,d=strasse(3.,975.);weltspot(b,'marktplatz',*p,d);return schreibe(b,'platz')
 # ------------------------------------------------------------------ Ladenschilder
-OHNE={'Stadtbücherei Heimsheim','Christuskirche','Edeka','Polizei'}   # Edeka und Polizei: eigene Schilder in edeka.glb / polizei.glb
+OHNE={'Stadtbücherei Heimsheim','Christuskirche','Edeka','Polizei','Lidl','dm'}   # eigene Schilder in edeka.glb, polizei.glb, lidl.glb, dm.glb
 # Hier haengt schon das schlichte Ladenschild des Gebaeude-Moduls an derselben Wand: nur ein Nasenschild darueber
 NASE={'Metzgerei Rühle','Augenpraxis Heimsheim','Waldhorn','Ristorante La Via','Gasthaus Lamm','Blumenlädle','Gommels Biohofladen','Fidan','Wunderlich','Sparkasse Pforzheim Calw','Salon Elementhaar','Hair-Shop','Reisestüble','Sanitätshaus','Hotel-Gasthof Hirsch','myclubmaker GmbH','Spielstation','Arztpraxis','Völter'}
 KNEIPE={'Waldhorn','Gasthaus Lamm','Restaurant Hirsch','Adler','Drei König','Ristorante La Via','Trattoria Pizzeria da Michele','Sul Monte Pizzeria Ristorante','Kösk Kebap & Pizza','Chicken Biss','Haus des Bäckers','Metzgerei Rühle','Apotheke Butz','Blumenlädle','Velly','Hotel-Gasthof Hirsch','Wunderlich'}
@@ -193,18 +245,6 @@ def schilder():
         if np.array([d[1],-d[0]])@nb<0:a,e=e,a;d=-d
         w=min(w,L-.6);h=w/asp;m=(a+e)/2;g_=float(hoehe(m[0]+o[0],-m[1]+o[2]))-o[1];z=g_+min(3.7,meta['h']-h-1.0);n_+=1
         with b.at(frame((*a,0),(*d,0))):b.box(L/2-w/2-.05,L/2+w/2+.05,-.12,.02,z-.05,z+h+.05,'lack_matt',ANT,bev=.015);tafel(b,key,L/2-w/2,L/2+w/2,z,z+h,-.124,'schilder_licht')
-    # Lidl: der Eingang liegt an der Ostseite zum Parkplatz, dort haengt das Schild ein zweites Mal
-    a=np.array([-201.7-o[0],-(365.2-o[2])]);e=np.array([-208.9-o[0],-(342.0-o[2])]);L=np.hypot(*(e-a));d=(e-a)/L;w=7.;h=w/6.154;g_=float(hoehe(-205.3,353.6))-o[1];z=g_+4.05;u=L*.5
-    with b.at(frame((*a,0),(*d,0))):b.box(u-w/2-.03,u+w/2+.03,-.13,.02,z-.03,z+h+.03,'lack_matt',ANT,bev=.012);tafel(b,'l_lidl',u-w/2,u+w/2,z,z+h,-.134,'schilder_licht')
-    # Pylone der Maerkte im Gruenstreifen neben der Parkplatz-Einfahrt (Ort x,z und Blickrichtung einer Seite nach Luftbild; Edeka hat ihn im eigenen Modell)
-    for nn,w,c,x,z,n in(('lidl_o',1.9,'#0050aa',-176.5,336.5,(-.5,-.87)),('dm_o',2.533,'#ffffff',-127.,471.5,(-.46,-.89))):
-        p=b.W(x,z);g_=b.boden(p[:2])
-        with b.at(T(p[0],p[1],g_,math.degrees(math.atan2(-n[1],n[0]))+90)):
-            b.box(-w*.5-.12,w*.5+.12,-.30,.30,-.5,.10,'betonwand',srgb('#9b978f'),bev=.02)
-            for q in(-1,1):b.box(q*(w/2-.22)-.07,q*(w/2-.22)+.07,-.07,.07,.08,3.55,'lack',ANT,bev=.01);b.box(q*(w/2-.22)-.14,q*(w/2-.22)+.14,-.14,.14,.10,.13,'metall_matt',srgb('#8d9094'))
-            b.box(-w/2-.09,w/2+.09,-.17,.17,3.46,5.56,'lack',ANT,bev=.03);kol(b,-w/2,w/2,-.12,.12,-.4,3.6)
-            for rz in(0,180):
-                with b.at(T(0,0,0,rz)):tafel(b,nn,-w/2,w/2,3.56,5.46,-.174,'schilder_licht')
     print(n_,'Schilder');return schreibe(b,'schilder')
 # ------------------------------------------------------------------ JVA
 MAUER=[(-211,-1243),(-203,-1238),(-195,-1230),(-189,-1218),(-181,-1210),(-173,-1206),(-166,-1205),(-156,-1206),(-21,-1262),(-17,-1272),(-83,-1430),(-91,-1448),(-88,-1449),(-92,-1458),(-95,-1456),(-98,-1457),(-118,-1465),(-190,-1494),(-299,-1448),(-303,-1437),(-227,-1259),(-223,-1251),(-218,-1246)]

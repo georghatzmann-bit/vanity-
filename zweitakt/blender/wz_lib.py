@@ -6,7 +6,7 @@ import mapbox_earcut as earcut
 from shapely.geometry import Polygon,MultiPolygon,LineString,Point
 from shapely.ops import unary_union
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT=R+'/game/assets/models/wahrzeichen'
+OUT=os.environ.get('ZT_WZ_OUT',R+'/game/assets/models/wahrzeichen')      # anderer Ordner zum Ausprobieren
 RAW=os.environ.get('ZT_RAW','/tmp/claude-0/s/774785565310/scratchpad')
 _H=np.fromfile(R+'/game/data/height.r32','<f4').reshape(2049,1537)
 def hoehe(x,z):
@@ -357,13 +357,16 @@ def schreibe(b,name):
         materials=[dict(name=m,pbrMetallicRoughness=dict(baseColorFactor=[1,1,1,1],metallicFactor=0,roughnessFactor=.8)) for m in mats],accessors=acc,bufferViews=views,buffers=[dict(byteLength=len(bin_))])
     js=json.dumps(J,separators=(',',':')).encode();js+=b' '*(-len(js)%4);bin_+=b'\0'*(-len(bin_)%4)
     os.makedirs(OUT,exist_ok=True)
-    with open(f'{OUT}/{name}.glb','wb') as f:
+    # Nie an Ort und Stelle: Kopien des Projekts teilen sich die Dateien (Hardlinks). Erst .neu schreiben, dann umbenennen.
+    with open(f'{OUT}/{name}.glb.neu','wb') as f:
         f.write(struct.pack('<III',0x46546C67,2,12+8+len(js)+8+len(bin_)));f.write(struct.pack('<II',len(js),0x4E4F534A)+js);f.write(struct.pack('<II',len(bin_),0x004E4942)+bin_)
     # Kollision: rohe Dreiecke (float32) je Ebene/Belag:  kol = Ebene 2, kol_<belag> = Ebene 1
-    k=[]
-    with open(f'{OUT}/{name}.kol.txt','wb') as f:
+    os.replace(f'{OUT}/{name}.glb.neu',f'{OUT}/{name}.glb');k=[]
+    with open(f'{OUT}/{name}.kol.txt.neu','wb') as f:
         for t,q in kol.items():k.append([t,len(q)]);f.write(q.tobytes())
     im=f'{OUT}/{name}.glb.import'
     if not os.path.exists(im):open(im,'w').write('[remap]\n\nimporter="scene"\nimporter_version=1\ntype="PackedScene"\n\n[deps]\n\nsource_file="res://assets/models/wahrzeichen/%s.glb"\n\n[params]\n\nmeshes/generate_lods=true\nmeshes/create_shadow_meshes=true\nmeshes/light_baking=0\nmeshes/ensure_tangents=true\nanimation/import=false\n'%name)
-    info=dict(name=name,o=[round(q,3) for q in b.o],lichter=b.lichter,kol=k,spots=b.spots,**b.extra);json.dump(info,open(f'{OUT}/{name}.daten.txt','w'),separators=(',',':'))
+    info=dict(name=name,o=[round(q,3) for q in b.o],lichter=b.lichter,kol=k,spots=b.spots,**b.extra);os.replace(f'{OUT}/{name}.kol.txt.neu',f'{OUT}/{name}.kol.txt')
+    with open(f'{OUT}/{name}.daten.txt.neu','w') as f:json.dump(info,f,separators=(',',':'))
+    os.replace(f'{OUT}/{name}.daten.txt.neu',f'{OUT}/{name}.daten.txt')
     print(f'{name}: '+', '.join(f'{t} {n} Dreiecke/{p} Mat' for t,(n,p) in stat.items()),'| kol',sum(q[1] for q in k)//3,'| %.1f MB'%(os.path.getsize(f"{OUT}/{name}.glb")/1e6));return stat

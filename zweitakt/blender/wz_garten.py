@@ -1,0 +1,71 @@
+"""Schotterbeete mit Steinen, junge Baeume, Kletterwuerfel, Gabelleuchten: Teile fuer die Orte an der Hauptstrecke (nach Fotos vom McDonald's 05/2023 und KartaView 2020)."""
+from wz_teile import *
+from scipy.spatial import ConvexHull
+STEIN=[srgb(q) for q in('#b9b1a6','#a49a90','#cfc8bd','#8f8780','#b7a493','#9c938c')]
+def stein(b,x,y,z,s,r,n=11,flach=.62):
+    """Bruchstein: Huelle aus Zufallspunkten, flache Seiten; s = Durchmesser"""
+    P=np.array([unit((r.gauss(0,1),r.gauss(0,1),r.gauss(0,1)))*V(1.,r.uniform(.62,.9),flach)*r.uniform(.82,1.)*s/2 for _ in range(n)]);a=r.uniform(0,6.28);c,q=math.cos(a),math.sin(a);P=P@np.array([[c,-q,0],[q,c,0],[0,0,1]]);H=ConvexHull(P);k=r.uniform(.82,1.12);f=[v*k for v in r.choice(STEIN)]
+    for s_,e in zip(H.simplices,H.equations):
+        T_=P[s_]
+        if e[2]<-.55:continue                                             # Unterseite sieht niemand
+        if np.cross(T_[1]-T_[0],T_[2]-T_[0])@e[:3]<0:T_=T_[::-1]
+        b.poly(T_+V(x,y,z+s*flach*.22),'beton',f)
+def steinbeet(b,poly,hz,r,dichte=1.6,gross=.05,graeser=.35,dz=.03,frei=()):
+    """Beet aus hellem Schotter mit Bruchsteinen und Graesern. dichte = Steine je m2, gross = Anteil grosser Brocken, graeser je m2; frei = [(x,y,Radius)] ohne Steine"""
+    belag(b,poly,'kies',hz,srgb('#cbc4b8'),dz=dz,kante=.25)
+    for g_ in geoms(poly.buffer(-.22)):
+        x0,y0,x1,y1=g_.bounds
+        for i in range(int(g_.area*dichte*(x1-x0)*(y1-y0)/max(g_.area,.1))):
+            x,y=r.uniform(x0,x1),r.uniform(y0,y1)
+            if not g_.contains(Point(x,y)) or any(math.hypot(x-a,y-c)<q for a,c,q in frei):continue
+            s=r.uniform(.42,.85) if r.random()<gross else r.uniform(.11,.27);stein(b,x,y,hz(x,y)+dz,s,r,12 if s>.4 else 9)
+        for i in range(int(g_.area*graeser*(x1-x0)*(y1-y0)/max(g_.area,.1))):
+            x,y=r.uniform(x0,x1),r.uniform(y0,y1)
+            if g_.contains(Point(x,y)):grasbusch(b,x,y,hz(x,y)+dz-.02,r.uniform(.35,.75),r,5)
+def jungbaum(b,x,y,z,h=4.4,kr=1.05,seed=1,c=(.95,1.,.62),stamm=srgb('#7d6650'),n=150):
+    """Junger Ahorn: umwickelter Stamm, ein paar Aeste, lockere Krone aus Blattkarten"""
+    r=random.Random(seed);zk=h-kr*1.25;P=[V(x,y,z-.2),V(x+r.uniform(-.03,.03),y,z+zk*.5),V(x+r.uniform(-.05,.05),y+r.uniform(-.05,.05),z+zk)];b.rohr(P[0],P[1],.075,'holz_alt',stamm,9,r1=.068,deckel=False);b.rohr(P[1],P[2],.068,'holz_alt',stamm,9,r1=.055)
+    m=V(P[2][0],P[2][1],z+h-kr*1.15)
+    for i in range(7):a=i*.9+r.uniform(-.2,.2);e=m+V(math.cos(a)*kr*.72,math.sin(a)*kr*.72,r.uniform(-.1,.75)*kr);b.rohr(P[2]-V(0,0,r.uniform(0,.5)),e,.03,'holz_alt',[v*.8 for v in stamm],5,r1=.010,deckel=False)
+    for i in range(n):
+        N=unit((r.gauss(0,1),r.gauss(0,1),r.gauss(.1,.9)));q=m+N*V(kr,kr,kr*1.12)*(r.uniform(.35,1.)**.6);karte(b,q,N+V(r.gauss(0,.6),r.gauss(0,.6),r.gauss(0,.5)),r.uniform(.42,.66)*min(1.,kr),'laub',r,c,unit(N+V(0,0,.35)))
+def gabelleuchte(b,x,y,z,h=2.75,c=srgb('#7a4332'),g_=srgb('#8b9093'),licht=None):
+    """Terrassenleuchte vom Foto: brauner Mast, graue Gabel, flache Schale"""
+    b.rohr((x,y,z-.1),(x,y,z+h-.55),.052,'lack',c,12)
+    for s in(-1,1):b.zug([V(x,y,z+h-.62),V(x+s*.07,y,z+h-.45),V(x+s*.24,y,z+h-.03)],.024,'metall_matt',g_,7)
+    b.dreh([(0,h-.03),(.40,h-.02),(.42,h+.01),(.0,h+.05)],'metall_matt',g_,22,(x,y,z));b.poly([(x+.30*math.cos(t),y+.30*math.sin(t),z+h-.034) for t in np.linspace(0,-2*np.pi,17)[:-1]],'leucht_nacht',srgb('#ffe6c0'))
+    if licht:b.licht((x,y,z+h-.3),licht,8.,3.,name='terrasse')
+def kletterwuerfel(b,x,y,z,rz=0,nx=3,ny=2,a=1.32):
+    """Klettergeruest: roter Rohrrahmen, bunte Felder, Bullaugen und Roehren-Einstieg, rostorangenes Tonnendach auf braunen Pfosten"""
+    RO,GE,GR,BL,WE=(srgb(q) for q in('#c4161c','#f1bd12','#0f7a3c','#1553a4','#e9e7e2'));DA=srgb('#c4551f');PF=srgb('#7a4332');L,B,H=nx*a,ny*a,2*a+.12
+    FE=[[[GR,GE,BL],[GE,RO,BL]],[[RO,GR,GE],[BL,GE,RO]]]
+    with b.at(T(x,y,z,rz)):
+        for i in range(nx+1):
+            for j in range(ny+1):
+                if 0<i<nx and 0<j<ny:continue
+                b.rohr((-L/2+i*a,-B/2+j*a,0),(-L/2+i*a,-B/2+j*a,H),.045,'lack',RO,8)
+        for k in range(3):
+            zz=.12+k*a
+            for s in(-1,1):b.rohr((-L/2,s*B/2,zz),(L/2,s*B/2,zz),.04,'lack',RO,8,deckel=False);b.rohr((s*L/2,-B/2,zz),(s*L/2,B/2,zz),.04,'lack',RO,8,deckel=False)
+        for M,n,v in((T(0,-B/2,0),nx,0),(T(0,B/2,0,180),nx,1),(T(L/2,0,0,90),ny,1),(T(-L/2,0,0,-90),ny,0)):
+            with b.at(M):
+                for i in range(n):
+                    for k in range(2):
+                        c=FE[v][k][i%3];x0=-n*a/2+i*a+.05;x1=x0+a-.10;z0=.17+k*a;z1=z0+a-.10;xm,zm=(x0+x1)/2,(z0+z1)/2
+                        if (i+k*2+v)%5==1 and k==0:                        # Einstieg: Loch mit dickem Ring
+                            K=[(xm+.40*math.cos(t),zm-.12+.40*math.sin(t)) for t in np.linspace(0,2*np.pi,19)[:-1]];b.platte(sbox(x0,z0,x1,z1),.05,'kunststoff',c,holes=[]) if 0 else b.platte(sbox(x0,z0,x1,z1).difference(Polygon(K)),.05,'kunststoff',c)
+                            with b.at(T(xm,0,zm-.12,0,90)):b.dreh([(.40,-.06),(.47,.0),(.44,.10),(.40,.10)],'kunststoff',GR if c is RO else RO,20)
+                        else:
+                            b.box(x0,x1,0,.05,z0,z1,'kunststoff',c)
+                            if (i+k+v)%2==0:                                # gewoelbtes Bullauge
+                                with b.at(T(xm,0,zm,0,90)):b.dreh([(.42,.0),(.40,.05),(.30,.13),(.16,.18),(0,.20)],'kunststoff',GE if c is not GE else [q*.9 for q in GE],20,hart=70)
+        # Dach: Tonne quer, Pfosten
+        for sx in(-1,1):
+            for sy in(-1,1):b.box(sx*(L/2+.32)-.06,sx*(L/2+.32)+.06,sy*(B/2+.18)-.06,sy*(B/2+.18)+.06,-.1,H+.42,'lack',PF,bev=.01)
+        for sx in(-1,1):b.box(sx*(L/2+.32)-.045,sx*(L/2+.32)+.045,-B/2-.42,B/2+.42,H+.36,H+.46,'lack',PF)
+        W=B/2+.55;RR=lambda t:(W*math.sin(t)/math.sin(.62),H+.42+(W/math.sin(.62))*(math.cos(t)-math.cos(.62)));T_=np.linspace(-.62,.62,13);X=L/2+.72
+        for i in range(12):
+            (y0,z0),(y1,z1)=RR(T_[i]),RR(T_[i+1]);n0,n1=V(0,math.sin(T_[i]),math.cos(T_[i])),V(0,math.sin(T_[i+1]),math.cos(T_[i+1]));U=[(-X,y0),(X,y0),(X,y1),(-X,y1)]
+            b.tris([(-X,y0,z0),(X,y0,z0),(X,y1,z1),(-X,y1,z1)],[n0,n0,n1,n1],U,col(DA),[(0,1,2),(0,2,3)],'trapez');b.tris([(-X,y0,z0-.03),(X,y0,z0-.03),(X,y1,z1-.03),(-X,y1,z1-.03)],[-n0,-n0,-n1,-n1],U,col([q*.8 for q in DA]),[(0,2,1),(0,3,2)],'lack_matt')
+        for sx in(-1,1):b.zug([V(sx*X,*RR(t)) for t in T_],.035,'lack',RO,6)
+        kol(b,-L/2,L/2,-B/2,B/2,-.2,H+.5)

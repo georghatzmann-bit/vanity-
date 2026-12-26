@@ -51,7 +51,7 @@ func update_state(st: RefCounted, dt: float, bike: Node) -> void:
 	var r: Node3D = _ea.roll; if r == null: return
 	var v := absf(st.speed); var last: float = st.load; var rpm: float = _ea.rpm; var u := clampf(rpm / 7000.0, 0.0, 1.4); var rollt: bool = not st.crashed and v > .6
 	# --- Motor. Klopfen kommt auch ganz ohne Defekt, wenn er zu heiss laeuft (magere Duese, zu viel Vorzuendung)
-	var h := float(bike.get("hitze")) if bike and bike.get("hitze") != null else 0.0; var strom: bool = bike != null and bike.get("motor") != null and bike.motor.elektro; if strom: _ea.klemm_stumm = 1.0      # E Ride: der Regler schaltet lautlos ab, da klemmt kein Kolben
+	var h := float(bike.get("hitze")) if bike and bike.get("hitze") != null else 0.0; var mo: Variant = bike.get("motor") if bike else null; var strom: bool = mo is Object and mo.get("elektro") == true; if strom: _ea.klemm_stumm = 1.0      # E Ride: der Regler schaltet lautlos ab, da klemmt kein Kolben
 	_heiss = lerpf(_heiss, 0.0 if strom else smoothstep(.87, .97, h), 1.0 - exp(-dt * 3.0))
 	var kl := maxf(_hol("klingeln", dt), _heiss) * smoothstep(.20, .70, last) * smoothstep(1800.0, 4200.0, rpm); _ea.zusatz("klingeln", _db(kl) + 5.0)
 	_ea.zusatz("leck", _db(_hol("leck", dt) * (.35 + .65 * last)) + 3.0); _ea.zusatz("lager", _db(_hol("lager", dt) * (.45 + .55 * u)) - 5.0)
@@ -65,7 +65,7 @@ func update_state(st: RefCounted, dt: float, bike: Node) -> void:
 	if kn > .1 and an and rpm > 2400.0:
 		_patsch -= dt * (.4 + last)
 		if _patsch <= 0.0: _patsch = randf_range(.5, 3.2) / kn; _ea._pop(randf_range(.25, .5 + .5 * kn))
-	var mo: Variant = bike.get("motor") if bike else null; var kup_heiss := float(mo.rutscht) * float(st.engine_on) if mo is RefCounted else 0.0      # zu oft geschnalzt: sie schabt trocken, bis sie abgekuehlt ist
+	var kup_heiss := float(mo.rutscht) * float(st.engine_on) if mo is RefCounted else 0.0      # zu oft geschnalzt: sie schabt trocken, bis sie abgekuehlt ist
 	var rutscht := maxf(_hol("heulen", dt), kup_heiss * .8) * last * clampf((rpm - 3000.0) / 4000.0, 0.0, 1.0); r.lv("radlager", maxf(rutscht * .8, maxf(_lager, _hol("heult", dt)) * clampf(v / 9.0, 0.0, 1.0) * .7 * float(rollt)), clampf(.7 + rpm / 9000.0, .6, 1.8) if rutscht > .05 else clampf(v / 10.0, .3, 2.2), dt, 6.0, 6.0)
 	# --- Antrieb und Raeder. Alle Radgeraeusche laufen mit der echten Raddrehung (Bezug 6 m/s)
 	r.lv("kette_rasselt", _hol("kette", dt) * clampf(v / 7.0, .25, 1.2) * (1.15 - .55 * last) if rollt and st.contact_r else 0.0, clampf(.45 + v / 14.0, .5, 2.0), dt, 9.0, 9.0, Vector3(0, .3, .35))

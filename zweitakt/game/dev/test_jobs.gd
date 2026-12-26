@@ -626,7 +626,7 @@ func t_wirtschaft() -> void:
 	DT = 1.0 / 30.0; _netto(z); _karriere()
 
 ## Was bleibt je Spielstunde uebrig? Legal gegen illegal, mit Papieren, Bussgeld (scripts/law) und Reparaturen (verschleiss.gd, "normal", seit 0.2.2 seltener als hier angenommen).
-## Annahmen: 60 % der Zeit wird verdient · alle 25 min etwas Kleines, alle 3 h etwas Grosses kaputt, halb selbst, halb in der Werkstatt · Streife "locker": illegal 1,1 Kontrollen je Stunde, legal 0,25 (nur Tempo)
+## Annahmen: 60 % der Zeit wird verdient · Schaeden seit 0.2.2 selten (uebergabe/schaden_soll.md): hoechstens eine Kleinigkeit je Stunde und alle 20 h etwas Grosses (gemessen mit test_verschleiss balance, flott und gepflegt: 0,45 und 0,02 je Stunde; vorher alle 25 min und alle 3 h), halb selbst, halb in der Werkstatt, dazu alle 3 h Pflegemittel · Streife "locker": illegal 1,1 Kontrollen je Stunde, legal 0,25 (nur Tempo)
 func _netto(z: Array) -> void:
 	var Z: GDScript = load("res://scripts/law/zulassung.gd"); var B: GDScript = load("res://scripts/law/bussgeld.gd"); var V: GDScript = load("res://scripts/bike/verschleiss.gd") if ResourceLoader.exists("res://scripts/bike/verschleiss.gd") else null
 	var netto := []
@@ -648,7 +648,8 @@ func _netto(z: Array) -> void:
 				var x := 0.0; v.an(c.duplicate(true)); v.stumm = true; v.bestrafe(d.id); x = (v.kosten(d.slot, "werkstatt") + v.kosten(d.slot, "selbst")) * .5
 				if int(d.schwere) >= 3: gr += x; gn += 1
 				else: klein += x; kn += 1
-			rep = klein / maxf(1, kn) * 60.0 / 25.0 + gr / maxf(1, gn) / 3.0; v.free()
+			rep = klein / maxf(1, kn) + gr / maxf(1, gn) / 20.0; for pk: String in v._punkte("s51"): var mi: String = v._d.pflege[pk].mittel; rep += float(v._d.mittel[mi][1]) / float(v._d.mittel[mi][2]) / 3.0 if mi != "" else 0.0
+			v.free()
 		else: rep = 60.0 + lv * 40.0
 		var ein_l: float = 36.0 * (q.Lieferung * .42 + q.Kunden * .16 + q.Wracks * .10 + q.Wetten * .06 + q.Schrott * .10 + q.Crew * .16) + q.Tagesaufgaben * 1.25 * .6 + W.rate(lv + 1) * 3.0 * float(lv >= 1); var ein_i: float = 36.0 * (q.Lieferung / 1.15 * .26 + q.Kunden * .16 + q.Wracks * .10 + q.Wetten * 1.5 * .16 + q.Schrott * .10 + q.Crew * .22) + q.Tagesaufgaben * 1.25 * .6
 		var nl := ein_l - stunde_papier - bl - rep; var ni := ein_i - bi - rep

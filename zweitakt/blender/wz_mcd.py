@@ -93,26 +93,26 @@ def gelaende(b,hz):
         p,q,e=(np.array(spur.interpolate(np.clip(d+k,0,spur.length)).coords[0]) for k in(0,-.05,.05));t=unit(e-q);k=np.clip((d-27.)/7.,0,1);w=2.1-.35*k*k*(3-2*k);SL.append(p+w*np.array([-t[1],t[0]]));SR.append(p-w*np.array([-t[1],t[0]]))
     LANE=Polygon([*SL,*SR[::-1]]).buffer(0)
     SCHUPPEN=Polygon([(45.5,-6.6),(51.62,-5.4),(51.62,7.6),(46.5,9.6)])                    # Vorfeld bis ans Tor des Schuppens 3614 (x 51,7..54,4 / y -4..6,5): Eingang der Spaetschicht
-    HOF=unary_union([sbox(-12.2,-17.4,42.6,-1.85),sbox(-18.,-12.3,-12.,-6.5),LANE,Polygon([(42.,-13.5),(45.5,-13.0),(48.,-8.),(47.,-3.),(42.,-1.85)]),SCHUPPEN])
-    GEH=unary_union([sbox(-9.4,-1.75,43.6,14.75),]).difference(HOF.buffer(.12)).difference(Bx.buffer(-.05))
+    HOF=unary_union([sbox(-12.72,-17.4,42.6,-1.85),sbox(-18.,-12.3,-12.,-6.5),LANE,Polygon([(42.,-13.5),(45.5,-13.0),(48.,-8.),(47.,-3.),(42.,-1.85)]),SCHUPPEN])
+    GEH=unary_union([sbox(TX-.25,-1.75,43.6,14.75),]).difference(HOF.buffer(.12)).difference(Bx.buffer(-.05))
+    BEET_W=Polygon([(-10.35,13.9),(-10.9,13.9),(-13.6,-1.3),(-12.72,-1.75),(-10.35,-1.75)]);BEET_N=Polygon([(-9.,19.1),(38.,19.1),(38.,22.2),(-9.,22.2)])      # Schotterbeete: zur Strasse, hinter der McDrive-Spur
     WEGE=[sbox(11.55,-17.4,13.65,-12.2),sbox(26.65,-17.4,28.75,-12.2)]
-    buchten=[];mark=[]
-    for i in range(19):
+    # Stellplaetze nach Luftbild 05/2026: am Haus 10 Buchten, dann der helle Platz vor dem Eingang, dann 7; gegenueber eine Reihe mit zwei Gehwegen
+    PLATZ=sbox(12.4,-6.95,22.4,-1.8);buchten=[]
+    for i in range(-2,20):
         x=-7.6+i*2.5
-        if x+2.5<=43 :buchten.append((x,-6.9,-1.95,1))
-    for i in range(19):
+        if x+2.5<=40.2 and not 12.3<x+1.25<22.4:buchten.append((x,-6.9,-1.95,1))
+    for i in range(-2,19):
         x=-7.6+i*2.5
         if any(w.bounds[0]-.2<x+1.25<w.bounds[2]+.2 for w in WEGE):continue
         buchten.append((x,-17.3,-12.3,-1))
-    PF=unary_union([sbox(x,y0,x+2.5,y1) for x,y0,y1,_ in buchten]).buffer(.01);W=unary_union(WEGE)
-    belag(b,HOF.difference(PF).difference(W),'asphalt',hz,None,kante=.5);belag(b,PF.difference(W),'pflaster',hz,srgb('#66666a'))
-    belag(b,W,'platten',hz,srgb('#aaa59c'),dz=.02)
-    b.frei(unary_union([HOF,GEH,Bx,sbox(-9.4,-1.85,48.,14.75)]).buffer(1.2,join_style=2))
+    PF=unary_union([sbox(x,y0,x+2.5,y1) for x,y0,y1,_ in buchten]).buffer(.01);W=unary_union(WEGE+[PLATZ])
+    belag(b,HOF.difference(PF).difference(W),'asphalt',hz,srgb('#837e77'),kante=.5);belag(b,PF.difference(W),'pflaster',hz,srgb('#4c4b4b'))      # Fahrgasse heller Asphalt, Stellplaetze dunkles Pflaster (Foto 05/2023)
+    belag(b,W,'platten',hz,srgb('#b3aea5'),dz=.02)
+    b.frei(unary_union([HOF,GEH,Bx,sbox(TX-.25,-1.85,48.,14.75),BEET_W,BEET_N]).buffer(1.2,join_style=2))
     with b.at(None,'kol_asphalt'):belag(b,HOF,'k',hz,raster=4.,kante=.5)
     hg=lambda x,y:hz(x,y)+.12
-    TER=sbox(-9.4,-.9,-.05,13.6).difference(HOF.buffer(.12));GEH=GEH.union(TER)
-    HOLZ=sbox(-7.9,1.0,-1.5,11.2);belag(b,GEH.difference(HOLZ),'platten',hg,srgb('#a8a298'));
-    for i in range(44):y=1.0+i*10.2/44;k=r.uniform(.8,1.1);b.box(-7.9,-1.5,y+.004,y+10.2/44-.004,.13,.215,'holz',[q*k for q in srgb('#8f6a48')],ohne='zY')
+    TER=sbox(TX-.25,-.9,-.05,13.6).difference(HOF.buffer(.12));GEH=GEH.union(TER);belag(b,GEH,'platten',hg,srgb('#a8a298'))
     with b.at(None,'kol_concrete'):belag(b,GEH,'k',hg,raster=4.,kante=.3)
     b.teil='nah'
     for g_ in geoms(GEH):
@@ -128,10 +128,12 @@ def gelaende(b,hz):
     b.teil='haupt'
     # Markierungen
     with b.at(None,'nah'):
-        for x,y0,y1,s in buchten:linie(b,[(x,y0+.05),(x,y1-.05)],.20,hz,mat='pflaster',c=srgb('#8f4638'))
+        for x,y0,y1,s in buchten:linie(b,[(x,y0+.05),(x,y1-.05)],.11,hz,mat='pflaster',c=srgb('#7d4a3e'))
         for x,y0,y1,s in buchten:
             nb=[q for q in buchten if q[1]==y0 and abs(q[0]-x-2.5)<.1]
-            if not nb:linie(b,[(x+2.5,y0+.05),(x+2.5,y1-.05)],.20,hz,mat='pflaster',c=srgb('#8f4638'))
+            if not nb:linie(b,[(x+2.5,y0+.05),(x+2.5,y1-.05)],.11,hz,mat='pflaster',c=srgb('#7d4a3e'))
+        for xa,xe,y in((-12.6,12.4,-6.95),(22.4,39.9,-6.95),(-12.6,11.5,-12.25),(13.7,26.6,-12.25),(28.8,39.9,-12.25)):linie(b,[(xa,y),(xe,y)],.14,hz,mat='beton',c=srgb('#b5b0a6'))      # helle Einfassung zur Fahrgasse
+        linie(b,[(-13.1,-12.1),(-13.1,-6.7)],.16,hz,mat='lack_matt',c=ANT2)                                      # Entwaesserungsrinne an der Einfahrt
         for x,w in((2.,0),(16.,0),(30.,0),(38.,0)):pfeil(b,x,-8.1,w,hz)
         for x in(8.,23.,35.):pfeil(b,x,-10.9,180,hz)
         for x in(34.,24.5,14.,2.,-8.):pfeil(b,x,16.3,180,hz,l=2.8)
@@ -140,7 +142,7 @@ def gelaende(b,hz):
         for i in range(5):linie(b,[(42.2+i*.62,-2.0),(43.3+i*.62,-5.0+i*.35)],.22,hz)
         for i in(1,2):                                                                                      # Behinderten-/Lade-Plaetze
             x=-7.6+(7+i)*2.5
-        bodentext(b,'P',1.1,(-6.35,-5.2,0),hz);
+        
         for x in(9.9,):bodentext(b,'Moped',.40,(x+1.25,-3.1,0),hz);bodentext(b,'& Roller',.36,(x+1.25,-3.75,0),hz)
     # Radbuegel und Mopedplatz
     with b.at(None,'nah'):
@@ -149,34 +151,31 @@ def gelaende(b,hz):
     # ---- Gruen
     with b.at(None,'nah'):
         HG=lambda x,y:hz(x,y)-.02
-        hecke(b,[(-11.5,20.2),(37.,20.2)],1.0,1.0,HG,'buchs',.75,3);hecke(b,[(44.5,20.3),(48.7,17.9),(50.35,13.2),(50.5,9.6)],.9,1.0,HG,'buchs',.75,4);belag(b,sbox(-11.1,-1.5,-9.5,13.6),'erde',hz,srgb('#a08a74'),dz=.05,kante=.25);[grasbusch(b,r.uniform(-10.9,-9.8),-1.1+i*.36,HG(-10.3,-1.1+i*.36)+.05,r.uniform(.6,1.15),r,5) for i in range(40)]
-        for xa,xe in((-11.6,11.2),(14.,26.3),(29.1,42.)):
-            B_=sbox(xa,-20.4,xe,-17.5);belag(b,B_,'erde',hz,srgb('#a08a74'),dz=.03,kante=.25)
-            for i in range(int((xe-xa)*2.6)):
-                x,y=r.uniform(xa+.3,xe-.3),r.uniform(-20.1,-18.05);z=hz(x,y)+.03
-                if r.random()<.55:grasbusch(b,x,y,z,r.uniform(.45,.95),r,4)
-                else:busch(b,x,y,z,r.uniform(.22,.42),r,r.choice(['buchs','laub','bluete','buchs']))
+        steinbeet(b,BEET_W,hz,r,9.,.05,1.1)
+        for x,y,h in((-12.1,.6,4.6),(-11.6,8.6,4.2)):jungbaum(b,x,y,hz(x,y),h,.85,int(x*-9),(1.05,1.1,.6),n=95)
+        for i in range(5):x,y=-11.4+r.uniform(-.4,.4),2.2+i*2.3;busch(b,x,y,hz(x,y),r.uniform(.28,.42),r,'laub',flach=.85)
+        steinbeet(b,BEET_N,HG,r,.55,.02,.55)
+        for x,y,h in((-6.,21.2,5.2),(12.7,21.2,5.0),(27.6,21.3,5.4)):jungbaum(b,x,y,HG(x,y),h,1.35,int(x+30),(.72,.85,.55))
+        for i in range(13):x=r.uniform(10.,37.5);y=r.uniform(20.2,21.8);busch(b,x,y,HG(x,y),r.uniform(.35,.7),r,'laub',flach=.8)
+        for i,(xa,xe) in enumerate(((-12.6,11.2),(14.,26.3),(29.1,42.))):
+            steinbeet(b,sbox(xa,-20.4,xe,-17.5),hz,r,4.2 if i==0 else 3.,.05,.45)
+            for k in range(int((xe-xa)/3.6)):
+                x,y=r.uniform(xa+.5,xe-.5),r.uniform(-19.8,-18.4);busch(b,x,y,hz(x,y)+.03,r.uniform(.22,.40),r,r.choice(['laub','buchs','laub']),flach=.8)
+            for x in((-9.5,1.5) if i==0 else (17.5,) if i==1 else (35.8,)):jungbaum(b,x,-19.,hz(x,-19.),r.uniform(3.7,4.5),.85,int(x*3+60),(1.05,1.1,.6),n=95)
     # ---- Terrasse
     with b.at(None,'nah'):
         terrasse(b,r)
         muelleimer(b,-.75,11.2,-90,F0);muelleimer(b,12.75,-.55,0,F0);muelleimer(b,30.,-.7,0,F0)
-        for x in(18.7,24.95,35.2):kuebel(b,x,-.62,F0-.01,.62,.7,ANT,'gras' if x>30 else 'bluete',int(x))
-        for x in(14.,16.2):kuebel(b,x,-2.25+.6,F0-.01,.0001,.0001) if 0 else None
+        b.box(23.6,24.1,-3.2,-2.7,0+hz(23.8,-3.),hz(23.8,-3.)+1.05,'metall',srgb('#a9a7a0'),bev=.02);kol(b,23.6,24.1,-3.2,-2.7,-.2,1.05)      # Abfallbehaelter aus Edelstahl vor dem Eingang
     # ---- McDrive-Technik
     st(b,hz,r)
     # Poller vor Fenstern und Portal
     for x in(17.0,20.3,27.5,30.8):poller(b,x,13.75,F0-.02,.95)
     for x in(13.0,14.4,15.9,17.4,3.6,6.1):poller(b,x,-2.05+.45,F0-.02,.85,.045,ANT,False)
     # Leuchten
-    for x,y,rz,a in((3.,-19.2,180,1),(20.2,-19.2,180,1),(37.5,-19.2,180,1),(-11.2,-.2,90,1),(50.9,8.5,-90,1),(50.2,-8.6,-90,1)):
-        z=hz(x,y);lampe(b,x,y,z,6.5,rz,a,name='parkplatz',e=38.,r=22.);zylkol(b,x,y,z,.12,5.)
-    for x in(-4.,10.,36.):z=hz(x,19.4);lampe(b,x,19.4,z,4.6,0,1,name='spur',e=20.,r=15.);zylkol(b,x,19.4,z,.12,4.)
-    # Fahnen
-    for x in(-10.6,-9.1,-7.6):z=hz(x,-19.);fahne(b,x,-19.,z,8.,'mcd_fahne');zylkol(b,x,-19.,z,.1,6.)
-    # Hinweisschild Einfahrt
-    for x,y,n,rz in((-13.2,-13.4,'mcd_einfahrt',-90),(-9.6,19.5,'mcd_ausfahrt',-90)):
-        z=hz(x,y)
-        with b.at(T(x,y,z,rz)):b.box(-.75,.75,-.06,.06,.45,.86,'lack',ANT,bev=.01);tafel(b,n,-.70,.70,.49,.81,-.064,'schilder_licht');b.box(-.6,-.5,-.04,.04,0,.45,'lack',ANT);b.box(.5,.6,-.04,.04,0,.45,'lack',ANT)
+    for x,y,rz,a in((3.,-19.2,180,1),(20.2,-19.2,180,1),(37.5,-19.2,180,1),(-13.3,-1.5,90,1),(50.9,8.5,-90,1),(50.2,-8.6,-90,1)):
+        z=hz(x,y);lampe(b,x,y,z,6.5,rz,a,srgb('#8d9396'),name='parkplatz',e=38.,r=22.);zylkol(b,x,y,z,.12,5.)
+    for x in(-4.,10.,36.):z=hz(x,19.4);lampe(b,x,19.4,z,4.6,0,1,srgb('#8d9396'),name='spur',e=20.,r=15.);zylkol(b,x,19.4,z,.12,4.)
     spots={'mcdonalds':(11.2,-4.3,(0,1)),'mcdonalds_2':(13.7,-4.3,(0,1)),'mcdonalds_3':(8.7,-4.3,(0,1)),'mcdrive':(33.,16.3,(-1,0)),'schuppen':(48.6,1.3,(1,0))}
     for k,(x,y,d) in spots.items():b.spot(k,(x,y,hz(x,y)),d)
 def leiter(b):

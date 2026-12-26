@@ -1,26 +1,18 @@
 extends Control
-## Schriftzug ZWEITAKT: HEIMSHEIM. setze(0..1) laesst den Funken daran entlanglaufen (Ladebalken), fertig() = ganz an, ohne Funken.
+## Schriftzug "Zweitakt" mit dem gelben Ortsschild darunter. setze(0..1) fuellt das Wort von links nach rechts (Ladebalken mit schraeger Kante), 1 oder mehr = ganz da.
 const Stil := preload("res://scripts/ui/stil.gd")
+const Z := preload("res://scripts/ui/zeichnen.gd")
 const SH := preload("res://shaders/ui_logo.gdshader")
-const SF := preload("res://shaders/ui_funke.gdshader")
-var g := 190
-var a := Label.new(); var b := Label.new(); var linie := ColorRect.new(); var funke := ColorRect.new()
-var ma := ShaderMaterial.new(); var mb := ShaderMaterial.new(); var mf := ShaderMaterial.new(); var ml := ShaderMaterial.new()
-var weite := 0.0; var p := 0.0
+var g := 132
+var weite := 0.0; var p := 1.0
+var _wort := Control.new(); var _m := ShaderMaterial.new()
 
-func _init(groesse := 190, mit_funke := true) -> void:
-	g = groesse; mouse_filter = MOUSE_FILTER_IGNORE; var fa := Stil.gross(); weite = fa.get_string_size("ZWEITAKT", HORIZONTAL_ALIGNMENT_LEFT, -1, g).x
-	var gb := int(g * .30); var roh := Stil.schraeg().get_string_size("HEIMSHEIM", HORIZONTAL_ALIGNMENT_LEFT, -1, gb).x; var fb := FontVariation.new(); fb.base_font = load("res://assets/ui/fonts/barlow_condensed_600i.ttf"); fb.spacing_glyph = int((weite * .60 - roh) / 8.0)
-	for q: Array in [[a, "ZWEITAKT", fa, g, 0.0, ma], [b, "HEIMSHEIM", fb, gb, 0.0, mb]]:
-		var l: Label = q[0]; l.text = q[1]; l.add_theme_font_override("font", q[2]); l.add_theme_font_size_override("font_size", q[3]); l.mouse_filter = MOUSE_FILTER_IGNORE; (q[5] as ShaderMaterial).shader = SH; l.material = q[5]; add_child(l)
-	var ho := fa.get_ascent(g); var o := -(ho - g * .72) + 0.0; a.position = Vector2(-g * .02, o); b.position = Vector2(weite * .365, g * .80); custom_minimum_size = Vector2(weite, g * 1.14); size = custom_minimum_size
-	ma.set_shader_parameter("hoehe", float(g) * 1.2); mb.set_shader_parameter("hoehe", float(gb) * 1.2); mb.set_shader_parameter("fertig", Stil.AKZENT)
-	linie.position = Vector2(weite * .02, g * .945); linie.size = Vector2(weite * .32, maxf(3.0, g * .032)); linie.color = Stil.AKZENT; linie.mouse_filter = MOUSE_FILTER_IGNORE; linie.material = ml; ml.shader = SH; ml.set_shader_parameter("fertig", Stil.AKZENT); add_child(linie)
-	funke.size = Vector2(g, g) * 3.0; mf.shader = SF; funke.material = mf; funke.mouse_filter = MOUSE_FILTER_IGNORE; add_child(funke); funke.visible = mit_funke; setze(0.0 if mit_funke else 2.0)
-func setze(x: float) -> void:
-	p = x; var f := x * (weite + 10.0) - 5.0; if x > 1.5: f = 99999.0
-	ma.set_shader_parameter("front", f - a.position.x); mb.set_shader_parameter("front", f - b.position.x); ml.set_shader_parameter("front", f - linie.position.x)
-	funke.position = Vector2(f, g * .52) - funke.size * .5
-func hitze(x: float) -> void: for m: ShaderMaterial in [ma, mb, ml]: m.set_shader_parameter("hitze", x)
-func funkt(x: float) -> void: mf.set_shader_parameter("kraft", x); funke.visible = x > .01
-func funken_ort() -> Vector2: return get_global_transform() * (funke.position + funke.size * .5)
+func _init(groesse := 132) -> void:
+	g = groesse; mouse_filter = MOUSE_FILTER_IGNORE; weite = Z.breite("Zweitakt", Stil.wort(), g); custom_minimum_size = Vector2(weite, g * 1.46); size = custom_minimum_size
+	_m.shader = SH; _wort.material = _m; _wort.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_wort); _wort.draw.connect(func() -> void: Z.auf_bild(_wort, "Zweitakt", Vector2(-g * .04, g * .78), Stil.wort(), g, Stil.PAPIER)); setze(1.0)
+func _draw() -> void: Z.schild(self, "Heimsheim", Vector2(g * .02, g), g * .46)
+func setze(x: float) -> void: p = x; _m.set_shader_parameter("front", weite * x if x < 1.0 else 99999.0); _m.set_shader_parameter("unten", g * .78)
+## Platz oben links, gleich im Ladebild und im Hauptmenue: position und (als size) der Massstab
+static func platz(bild: Vector2) -> Rect2: var s := 1.0 if bild.y > 950.0 else .78; return Rect2(Vector2(64, 56 if s > .9 else 40), Vector2(s, s))
+## wo die Kante gerade steht (Bildschirm)
+func funken_ort() -> Vector2: return get_global_transform() * Vector2(weite * clampf(p, 0.0, 1.0), g * .5)

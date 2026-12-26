@@ -31,7 +31,7 @@ PUTZ_K=[[(40,'E3D8BE'),(32,'E5E2DA'),(12,'DFCD9E'),(6,'E0CFC4')],
         [(65,'E9E8E3'),(20,'E6DFCB'),(8,'E6DBB8'),(7,'D9D9D5')],
         [(74,'EAEAE7'),(20,'D4D6D5'),(6,'E4E0D5')]]
 RAHMEN_P=['ECECEA','6B4630','3A3D40','8A6A4A','D8D2C2','4B5A4C']          # 0 weiss 1 braun 2 anthrazit 3 hellbraun 4 creme 5 gruen
-AKZENT=['3E5A45','5A3A28','6B2C26','55646F','3A3D40','7A5A3C','DADAD6','8B8D8E','4A3020','2F4A63','A08A66','C7C9C8','7C2F22','E3DFD4','2F6F9A','B0471F']  # Laeden/Tueren/Tore
+AKZENT=['3B4E49','5A3A28','6B2C26','55646F','3A3D40','7A5A3C','DADAD6','8B8D8E','4A3020','2F4A63','A08A66','C7C9C8','7C2F22','E3DFD4','2F6F9A','B0471F']  # Laeden/Tueren/Tore
 class R:
     """kleiner stabiler Zufall je Haus"""
     def __init__(s,i):s.g=np.random.default_rng(i*7919+13)
@@ -318,7 +318,7 @@ def stil(b,m,F,D):
     s.holz=hx(r.w([[(5,'5B4636'),(3,'6E5540')],[(5,'5B4636'),(4,'DEDBD2'),(2,'7D6A55')],[(6,'4F3626'),(3,'6A4830'),(1,'DEDBD2')],[(6,'E2E0D8'),(2,'7D6A55'),(1,'4A4E50')],[(6,'E4E3DE'),(3,'5E6466')]][k]))
     s.rinne=hx(r.w([(5,'8D9294'),(2,'7A4B34'),(2,'5E6466')] if k<3 else [(6,'8D9294'),(2,'5E6466'),(1,'7A4B34')] if k==3 else [(6,'9A9FA1'),(4,'4A4E50')]));s.blechrohr=s.rinne
     # Masse der Fassade: Achsabstand, Fensterbreite und -hoehe, breites Wohnzimmerfenster, Bruestung
-    s.sp=r(*[(2.2,2.6),(2.5,3.0),(2.8,3.4),(2.5,3.1),(2.6,3.3)][k]);s.mg=r(*[(1.,1.3),(1.1,1.5),(1.2,1.6),(1.1,1.5),(1.,1.5)][k]);s.bw=r.c([[1.0,1.05],[1.15,1.25,1.35],[1.3,1.45,1.6],[1.15,1.26,1.35],[1.05,1.2,1.35]][k]);s.bh=r.c([[1.35,1.4],[1.3,1.35],[1.25,1.35],[1.3,1.38,1.42],[1.4,1.5]][k]);s.ww=r.c([[1.4],[1.7,1.9],[2.0,2.2,2.4],[1.8,2.0],[1.9,2.3]][k]);s.zb=[.88,.90,.88,.88,.80][k]
+    s.sp=r(*[(2.2,2.6),(2.3,2.8),(2.6,3.2),(2.4,2.9),(2.4,3.0)][k]);s.mg=r(*[(1.,1.3),(1.1,1.5),(1.2,1.6),(1.1,1.5),(1.,1.5)][k]);s.bw=r.c([[1.0,1.05],[1.2,1.3,1.4],[1.4,1.5,1.7],[1.2,1.3,1.45],[1.1,1.3,1.45]][k]);s.bh=r.c([[1.35,1.4],[1.32,1.38],[1.3,1.38],[1.35,1.4,1.45],[1.45,1.5]][k]);s.ww=r.c([[1.4],[1.7,1.9],[2.0,2.2,2.4],[1.8,2.0],[1.9,2.3]][k]);s.zb=[.88,.90,.88,.88,.80][k]
     s.tuerglas=r.c([2,3]) if k in(1,2,3) else 2 if k==4 else 3;s.seitl=r.p([0,.10,.40,.35,.45][k]);s.vord=0 if s.fach else r.w([[(1,0)],[(5,0),(4,5),(2,6)],[(3,0),(4,6),(3,5)],[(2,0),(5,5),(2,6)],[(3,0),(6,5)]][k]);s.stu=r.w([(3,1),(4,2),(2,3)]) if k<4 else r.i(0,2)
     s.pt=r();s.balkart=fo.get('balkon') or r.w([[(1,1)],[(4,1),(2,2),(1,3)],[(5,3),(3,1),(2,2)],[(6,1),(2,2),(1,3)],[(5,2),(5,1)]][k]);s.breitw=r.p([0,.35,.75,.5,.55][k]);s.boden=k==4 and r.p(.75)
     s.fuge=r();s.mat=r();s.gau=r()
@@ -413,8 +413,8 @@ def plane_haus(b,m,s,F,D):
     laden=[p for p in s.poi if p[1] in LADEN_POI];s.laden_=(any(p[1] in SCHAUFENSTER_POI for p in laden) or b['f'] in(1123,2050,1121)) and b['i'] not in EINGANG and not s.fo.get('ohne_laden')
     # Tuer auf der Strassenseite; Bodenhoehe
     iv=max(schnitt(st.P,max(st.gm,st.v0)+1.2),key=lambda x:x[1]-x[0],default=(st.u0,st.u1))
-    ax=achsen(iv[0],iv[1]-iv[0],s.sp,s.mg);ax=[u for u in ax if not any(a<=u<=c and t>st.gm+1.4 for a,c,t in st.zu+st.eng)] or ax
-    ti=min(range(len(ax)),key=lambda j:abs(j-(len(ax)-1)/2+(s.pt-.5)*1.6));s.tu=ax[ti];hand=EINGANG.get(b['i']);s.tu=min(np.linspace(st.u0+1,st.u1-1,200),key=lambda u:np.hypot(*(np.array(st.xz(u,0.))-hand))) if hand else s.tu;g=st.gnd(s.tu,.6);hoch=s.zt-g
+    ax=achsen(iv[0],iv[1]-iv[0],s.sp,s.mg);fr=[j for j,u in enumerate(ax) if not any(a<=u<=c and t>st.gm+1.4 for a,c,t in st.zu+st.eng)] or list(range(len(ax)))
+    ti=min(fr,key=lambda j:abs(j-(len(ax)-1)/2+(s.pt-.5)*1.6));s.tu=ax[ti];hand=EINGANG.get(b['i']);s.tu=min(np.linspace(st.u0+1,st.u1-1,200),key=lambda u:np.hypot(*(np.array(st.xz(u,0.))-hand))) if hand else s.tu;g=st.gnd(s.tu,.6);hoch=s.zt-g
     nst=2 if hand else 0 if s.laden_ else (s.stu if hoch>3.2 else min(s.stu,1));s.steps=nst;s.z0=g+.06+nst*.17
     ho=s.zt-s.z0;s.n=max(1,int((ho+.30)/2.70));s.fh=min(max(ho/s.n if ho/s.n<3.05 else 2.78,2.35),3.1)
     if ho<2.0:s.n=1;s.fh=2.5
@@ -432,7 +432,7 @@ def plane_haus(b,m,s,F,D):
     for f in F:
         if f.weg or f.breit<1.3:continue
         ivs=schnitt(f.P,max(f.gm,f.v0)+1.2) or [(f.u0,f.u1)];Lu,Ru=max(ivs,key=lambda x:x[1]-x[0]);Wd=Ru-Lu;axf=ax if f is st else achsen(Lu,Wd,s.sp*(1.12 if f.rolle=='seite' else 1.),s.mg)
-        top=schnitt_top(f);gieb=top[1]>max(top[0],top[2])+.9
+        top=schnitt_top(f);gieb=max(top)>min(top[0],top[2])+.9
         if f is st:
             tw=1.0
             if lok:
@@ -461,12 +461,12 @@ def plane_haus(b,m,s,F,D):
         # Hanggeschoss: Garage/Fenster im UG auf der Talseite
         for k in range(-1,7):
             v=s.z0+k*s.fh
-            if v>f.v1-.8:break
+            if v>f.v1-.8 and v>f.v0:break
             voll=v+ZB+bh+.32<min(top)        # hohe Seite am Pultdach / Turmteil: ganz normales Geschoss mehr
             if (k>=s.n and not (voll and not gieb)) or (gieb and v+ZB+bh+.3>max(min(top[0],top[2]),s.zt-.1)):
                 # Giebel-/Dachgeschoss: Fenster mittig im verfuegbaren Streifen
                 if not gieb and k>=s.n:continue
-                Hh=bh*(1. if k<=s.n else .8);wv=v+ZB*(.95 if k<=s.n else .8);a=[x for x in schnitt(f.P,wv+Hh+.28)];lo=schnitt(f.P,wv)
+                Hh=bh*(1. if k<=s.n else .8);wv=v+ZB*(.95 if k<=s.n else .8);wv=max(wv,f.v0+.30) if f.v0>s.z0+1.5 else wv;Hh=min(Hh,max(f.v1-wv-1.2,.6)) if f.v1-wv>1.9 else Hh;a=[x for x in schnitt(f.P,wv+Hh+.28)];lo=schnitt(f.P,wv)      # oberer Giebelteil ist im LoD2 oft eine eigene Flaeche
                 if not a or not lo:continue
                 aL,aR=max(a,key=lambda x:x[1]-x[0]);av=aR-aL-.7
                 if av<.55:continue
@@ -586,8 +586,8 @@ def plane_scheune(b,m,s,F,D):
             n=1 if Wd<11 else 2
             for q in range(n):
                 u=iv[0]+Wd*(q+.5)/n+r(-.8,.8);w=min(r(3.0,3.8),Wd-.9);g=max(f.gnd(u-w/2),f.gnd(u+w/2))+.04;h=min(r(3.0,3.6),min(schnitt_top(f))-g-.35 if Wd<7 else top-g-.5)
-                if h>2 and frei(f,u,g,w,h,gnd=None,seit=.2,oben=.2,mg=1):oeffne(f,'scheunentor',u,g,w,h,b=0,a1=1,a2=s.fo.get('tor',r.c([10,8,5,7])),st=0)
-                elif h>1.9 and frei(f,u,g,2.4,2.2,gnd=None,seit=.1,mg=1):oeffne(f,'scheunentor',u,g,2.4,2.2,b=0,a1=1,a2=s.fo.get('tor',r.c([10,8,5,7])),st=0)
+                if h>2 and frei(f,u,g,w,h,gnd=None,seit=.2,oben=.2,mg=1):oeffne(f,'scheunentor',u,g,w,h,b=0,a1=1,a2=s.fo.get('tor',r.c([7,8,5,7])),st=0)
+                elif h>1.9 and frei(f,u,g,2.4,2.2,gnd=None,seit=.1,mg=1):oeffne(f,'scheunentor',u,g,2.4,2.2,b=0,a1=1,a2=s.fo.get('tor',r.c([7,8,5,7])),st=0)
     for q in F:
         if q.weg or q.breit<2.2:continue
         n=max(1,int(q.breit/4.2))
@@ -615,14 +615,17 @@ def plane_halle(b,m,s,F,D):
                 if frei(f,u,g,tw,th,gnd=None,seit=.25,oben=.3,mg=1):oeffne(f,'industrietor',u,g,tw,th,b=bit(2) if r.p(.75) else 0,a1=2,a2=s.torh,st=0)
         if f is st:
             shop=[p for p in s.poi if p[1] in('supermarket','chemist','trade','sports','fuel','fast_food','garden_centre','gambling','car')]
-            if shop or b['f']==2050:
+            if shop or b['f']==2050 or s.markt:
                 n=max(1,int(min(Wd*.6,16)/3.3));u0=Lu+Wd/2-(n-1)*1.68
                 for q in range(n):
                     u=u0+q*3.36;g=f.gnd(u)+.04
                     if frei(f,u,g,3.2,min(2.9,hf-.7),gnd=None,seit=.05,oben=.3,mg=1):oeffne(f,'schaufenster',u,g,3.2,min(2.9,hf-.7),b=bit(1) if q==n//2 else 0,a1=2,a2=9,st=0)
-                if shop:s.schild=(f,Lu+Wd/2,f.gm+min(2.9,hf-.7)+.85,schildtext(shop[0],b['i']),min(Wd-1,.62*len(schildtext(shop[0],b['i']))+1.))
+                if shop:
+                    tx=schildtext(shop[0],b['i']);oben=min(schnitt_top(f))-f.gm;hs=min(1.3,oben-3.7) if s.markt else .54          # Maerkte: grosses Schild ueber dem Eingang, von der Strasse lesbar
+                    s.schild=(f,Lu+Wd/2,f.gm+min(2.9,hf-.7)+(.85 if hs<.7 else .35+hs/2),tx,min(Wd-1,max(hs,.54)*(.62*len(tx)+1.2)),max(hs,.54))
             u=Lu+Wd*r(.42,.58);g=f.gnd(u)+.06
             if not shop and frei(f,u,g,1.9,2.3,gnd=None,seit=.2,mg=1):oeffne(f,'haustuer',u,g,1.9,2.3,b=bit(1,2,5),a1=2,a2=r.c([4,11,7]),st=0,tuer=1)
+        if s.markt:continue
         band=zweck or f is st or r.p(.35);ww=r.c([1.6,1.8,2.2]);sp=ww+(.12 if s.bandf else r(.8,1.2))
         for k in range(0,s.n):
             v=s.z0+k*s.fh+(.95 if zweck or k else 1.1);hh=1.45 if zweck else 1.2
@@ -657,6 +660,7 @@ def baender(b,m,s,f,ez):
         pt=s.z0-.04 if s.z0-min(f.g0,f.g1)<1.4 else max(f.g0,f.g1)+.35;pt=max(pt,min(f.g0,f.g1)+.15);L=[(lo,pt,GLATT,s.sockel)] if s.sockelart==0 else [(lo,pt,s.sockelart,s.sockel2)]
         if s.fach:e=s.z0+s.fh-.02;L+=[(pt,e,s.egmat,s.egcol),(e,hi,GLATT,s.putz)]
         elif s.og:e=s.z0+s.fh-.02;L+=[(pt,e,s.wmat,s.putz),(e,hi,*s.og)]
+        elif 'giebel' in s.fo and f.v1>ez+1.4:e=s.z0+s.fh-.02;L+=[(pt,e,s.wmat,s.putz),(e,hi,KRATZ,hx(s.fo['giebel']))]
         elif s.gieb and f.v1>ez+1.4:L+=[(pt,ez+.05,s.wmat,s.putz),(ez+.05,hi,s.gieb[0],s.gieb[1])]
         else:L+=[(pt,hi,s.wmat,s.putz)]
         return L
@@ -753,6 +757,7 @@ def fachwerk(buf,fern,f,s,ez):
             d=c_-a
             if abs(d[0])>.5 and abs(d[1])>.4:
                 l=math.hypot(*d);nn=np.array([-d[1],d[0]])/l*.17;balken(buf,f,Polygon([a,c_,c_+nn,a+nn]).buffer(0),O_+.004,s.balken,sd,tuple(d),P.buffer(-.004).difference(hol),r,fern)
+def kasten(ty,q):return 128 if ty==0 and q['b']&4 and sum(hx(AKZENT[q['a2']]))<330 else 0      # dunkler Rollladenkasten, fuer die Fernstufe
 def fassadennetz(b,m,s,F,nah,fern,lage,ez):
     for f in F:
         f.Pn=f.P.intersection(affinity.translate(f.P,0,-.075));f.Pn=max(polys(f.Pn),key=lambda q:q.area,default=f.P)
@@ -796,7 +801,7 @@ def fassadennetz(b,m,s,F,nah,fern,lage,ez):
         for q in f.op:
             ex=(q['b']&bit(4) and q['t']=='fenster');sd=int(s.r()*252)/255;lage.fac(q['t'],f,q['u'],q['v'],q['w'],q['h'],bits=q['b'],st=q['st'],seed=sd,col=s.egcol if s.fach and q['v']<s.z0+s.fh-.5 and s.k=='haus' and s.egmat in(KRATZ,GLATT) else (s.putz if s.k in('haus','garage','kirche','zweck') or s.fach else s.wcol),a1=q['a1'],a2=q['a2'])
             u0,u1,v0,v1=q['u']-q['w']/2,q['u']+q['w']/2,q['v'],q['v']+q['h'];ty={'fenster':0,'schaufenster':1,'bogenfenster':0,'haustuer':2,'alttuer':2,'garagentor':3,'industrietor':3,'scheunentor':4,'nebentuer':2}[q['t']];C=hx(RAHMEN_P[q['a1']] if ty<2 else AKZENT[q['a2']])
-            fern.add([f.p(u0,v0,.03),f.p(u1,v0,.03),f.p(u1,v1,.03),f.p(u0,v1,.03)],f.n,[(0,0),(1,0),(1,1),(0,1)],(q['w'],q['h']),(*C,FENSTER_FERN),(int(round(sd*255)),s.seed,ty*16+(q['b']&15),int((q['st'] if s.k!='x' else 0)*255)),[[0,1,2],[0,2,3]])
+            fern.add([f.p(u0,v0,.03),f.p(u1,v0,.03),f.p(u1,v1,.03),f.p(u0,v1,.03)],f.n,[(0,0),(1,0),(1,1),(0,1)],(q['w'],q['h']),(*C,FENSTER_FERN),(int(round(sd*255)),s.seed,ty*16+(q['b']&15)+kasten(ty,q),int((q['st'] if s.k!='x' else 0)*255)),[[0,1,2],[0,2,3]])
             if ex:
                 for e in(-1,1):
                     c0,c1=(u0-q['w']*.5,u0-.02) if e<0 else (u1+.02,u1+q['w']*.5);fern.add([f.p(c0,v0,.04),f.p(c1,v0,.04),f.p(c1,v1,.04),f.p(c0,v1,.04)],f.n,[(0,0)]*4,(5,9),(*hx(AKZENT[q['a2']]),FARBE),(255,s.seed,0,0),[[0,1,2],[0,2,3]])
@@ -823,7 +828,7 @@ def fassadennetz(b,m,s,F,nah,fern,lage,ez):
                     y+=.36;e+=1
     if getattr(s,'schild',None):
         f,u,v,txt,w=s.schild[:5];sh=s.schild[5] if len(s.schild)>5 else .54
-        if v+.3<f.v1:lage.fac('schild',f,u,v-sh/2,w,sh,bits=0,st=(W.txt.index(txt)%64)/64+.003 if txt in W.txt else 0,seed=s.r(),col=hx(s.r.c(['2F4A63','7C2F22','3E5A45','ECECEA','3A3D40','C9A14A'])),a1=0,a2=0)
+        if v+.3<f.v1:lage.fac('schild',f,u,v-sh/2,w,sh,bits=1 if txt=='Lidl' else 0,st=(W.txt.index(txt)%64)/64+.003 if txt in W.txt else 0,seed=s.r(),col=hx(SCHILD_F.get(txt) or s.r.c(['2F4A63','7C2F22','3E5A45','ECECEA','3A3D40','C9A14A'])),a1=0,a2=0)
 # ------------------------------------------------------------------ Daecher
 def kanten(b,D,s):
     """Dachraender einordnen; je Flaeche Liste (a,b,art,partner)"""
@@ -902,7 +907,7 @@ def dachbild(b,m,D,s):
         al=albedo(src,f['n']);md=np.median(al[in_>0],0);f['alb']=md;l=al.mean(2,keepdims=True)/md.mean()
         lo,hi=(.62,1.5) if f['ty']==2 else (.45,2.3);k=np.clip(l,lo,hi);al=al*k/np.maximum(l,1e-3)
         # Farbtonausreisser (Schatten, Baeume) Richtung Median ziehen
-        if f['ty']==2:k2=np.clip(k,.72,1.36);al=.6*al*k2/k+.4*md*k2
+        if f['ty']==2:k2=np.clip(k,.72,1.36)**.8;al=.28*al*k2/k+.72*md*k2      # Farbton fast ganz vom Median: Nachbardaecher, Fenster und Baeume gaben orange Flecken
         else:
             # Flachdach: Autos, Baumkronen und Bildrauschen nicht als Farbkleckse uebernehmen
             q=.35 if f['ar']<60 else .55;gr=lambda a:a.mean(-1,keepdims=True);k=np.clip(k,.6,1.6)**.55;al=(q*al/np.maximum(al.mean(2,keepdims=True),1e-3)*md.mean()+(1-q)*md)*k;al=gr(al)+(al-gr(al))*(.45 if f['ar']<60 else .65);f['alb']=gr(md)+(md-gr(md))*.5
@@ -1035,7 +1040,7 @@ def gaube(b,s,um,w,sf,top,f,nah,dachbuf,fern,lage,uv2):
     netz_poly(nah,F,P.difference(hol) if hol is not None else P,lay,col,cus);netz_poly(fern,F,P,lay,col,cus)
     for q in F.op:
         sd=r();lage.fac('fenster',F,q['u'],q['v'],q['w'],q['h'],bits=q['b'],st=q['st'],seed=sd,col=col,a1=q['a1'],a2=q['a2']);u0,u1,v0,v1=q['u']-q['w']/2,q['u']+q['w']/2,q['v'],q['v']+q['h']
-        fern.add([F.p(u0,v0,.03),F.p(u1,v0,.03),F.p(u1,v1,.03),F.p(u0,v1,.03)],F.n,[(0,0),(1,0),(1,1),(0,1)],(q['w'],q['h']),(*hx(RAHMEN_P[q['a1']]),FENSTER_FERN),(int(sd*255),s.seed,q['b']&15,int(q['st']*255)),[[0,1,2],[0,2,3]])
+        fern.add([F.p(u0,v0,.03),F.p(u1,v0,.03),F.p(u1,v1,.03),F.p(u0,v1,.03)],F.n,[(0,0),(1,0),(1,1),(0,1)],(q['w'],q['h']),(*hx(RAHMEN_P[q['a1']]),FENSTER_FERN),(int(sd*255),s.seed,(q['b']&15)+kasten(0,q),int(q['st']*255)),[[0,1,2],[0,2,3]])
     # Wangen
     De=H_/(tn-td);C=(*col,lay)
     for sg in(-1,1):
@@ -1169,6 +1174,14 @@ def dachnetz(b,m,s,F,D,nah,dach,fern,lage,uv2,koll):
         for h_ in np.arange(yb+1.0,P2[1]-.3,1.9):nah.box(q.p(u,h_,.05),q.T,UP,q.n,.055,.012,.05,(*s.blechrohr,FARBE),(230,s.seed,0,200),skip='Z')
     # Flachdach: Attika / Randblende
     fl=[f for f in D if f['ty']==1 and s.k!='fahrsilo']
+    for f in [f for f in fl if np.ptp(f['V'][:,1])>.3]:          # flach geneigtes Hallendach: Randblende laeuft mit der Neigung (eine waagrechte Attika schwebte ueber der Wand)
+        for a,c,art_,pt,o in f['E']:
+            d=c-a;l=np.linalg.norm(d)
+            if art_ not in('traufe','ortgang','pult') or l<.3:continue
+            C_=(*s.attika,FARBE);q=[a+o*.06-UP*.30,c+o*.06-UP*.30,c+o*.06+UP*.12,a+o*.06+UP*.12];q=q if np.cross(q[1]-q[0],q[2]-q[0])@o>0 else [q[1],q[0],q[3],q[2]]
+            for bf in(nah,fern):bf.quad(q,o,[(0,0),(l,0),(l,.42),(0,.42)],C_,(250,s.seed,0,200))
+            q=[q[3],q[2],q[2]-o*.26,q[3]-o*.26];q=q if np.cross(q[1]-q[0],q[2]-q[0])[1]>0 else q[::-1];nah.quad(q,UP,[(0,0),(l,0),(l,.26),(0,.26)],C_,(255,s.seed,0,200));q=[q[0]-UP*.42,q[1]-UP*.42,q[2]-UP*.42,q[3]-UP*.42][::-1];nah.quad(q,-UP,[(0,0),(l,0),(l,.26),(0,.26)],C_,(150,s.seed,0,200))
+    fl=[f for f in fl if np.ptp(f['V'][:,1])<=.3]
     if fl:
         ys=[]
         for f in fl:
@@ -1289,6 +1302,7 @@ def haus(bi):
     if s.k=='dach':
         # Ueberdachung: Pfosten statt Waende
         P=W.fp[bi].buffer(-.18,join_style=2)
+        if b['e']>4.2 and any(W.fp[j].distance(W.fp[bi])<.4 and W.M[j]['a']>40 for j in W.fpt.query(W.fp[bi].buffer(.5)) if j!=bi):P=Polygon()      # hohes Dach am Haus: angehaengt, zwei Stockwerke hohe Pfosten gibt es dort nicht
         for q in polys(P):
             e=np.asarray(q.simplify(.2).exterior.coords)
             for a,c in zip(e,e[1:]):
@@ -1296,7 +1310,7 @@ def haus(bi):
                 for i in range(k):
                     p=a+(c-a)*i/k;y=dachhoehe(bi,p[0],p[1]);g=H(*p)
                     if y is None or y-g<1.2:continue
-                    hz=m['a']<45;dd=np.array([c[0]-a[0],0,c[1]-a[1]])/max(l,.01);nah.box((p[0],(y+g)/2-.15,p[1]),dd,UP,np.cross(dd,UP),.07 if hz else .10,(y-g)/2+.02,.07 if hz else .10,(*((110,84,60) if hz else (138,142,144)),BALKEN if hz else FARBE),(255,s.seed,127 if hz else 0,0));h_=(y+g)/2;w_=.12
+                    hz=m['a']<45 and s.kl<=2 and y-g<3.3;dd=np.array([c[0]-a[0],0,c[1]-a[1]])/max(l,.01);nah.box((p[0],(y+g)/2-.15,p[1]),dd,UP,np.cross(dd,UP),.07 if hz else .10,(y-g)/2+.02,.07 if hz else .10,(*((110,84,60) if hz else (138,142,144)),BALKEN if hz else FARBE),(255,s.seed,127 if hz else 0,0));h_=(y+g)/2;w_=.12
                     for n_ in(np.array([1.,0,0]),np.array([0,0,1.])):
                         for sg in(-1,1):
                             t_=np.cross(UP,n_*sg);o_=np.array([p[0],0,p[1]])+n_*sg*w_;A,B_,C_,D_=o_-t_*w_+UP*g,o_+t_*w_+UP*g,o_+t_*w_+UP*y,o_-t_*w_+UP*y;koll.append(np.array([[A,B_,C_],[A,C_,D_]]))
@@ -1322,6 +1336,7 @@ def haus(bi):
 SCHILD_OK=['Lidl','dm','Edeka','Sparkasse','Volksbank','Polizei','Stadtbücherei','Gasthaus Lamm','Restaurant Hirsch','Waldhorn','Adler',"McDonald's"]
 SCHILD_ART=dict(doctors=['Arztpraxis'],dentist=['Zahnarzt'],physiotherapist=['Physiotherapie'],veterinary=['Tierarzt'],alternative=['Naturheilpraxis'],pharmacy=['Apotheke'],bakery=['Bäckerei'],butcher=['Metzgerei'],hairdresser=['Friseur'],florist=['Blumen'],convenience=['Lebensmittel'],
     supermarket=['Supermarkt'],chemist=['Drogerie'],post_office=['Post'],toys=['Spielwaren'],bank=['Bank'],travel_agency=['Reisebüro'],medical_supply=['Sanitätshaus'],fast_food=['Imbiss'],restaurant=['Restaurant'],bar=['Bar'],car=['Autohaus'],car_parts=['Autoteile'],trade=['Baustoffe','Fachhandel'],sports=['Reitsport'],gift=['Geschenke'],garden_centre=['Gärtnerei'],gambling=['Spielhalle'],library=['Stadtbücherei'],police=['Polizei'])
+SCHILD_F={'Lidl':'1F4FA0','Edeka':'F2CE1B','dm':'ECECEA'}          # Grundfarbe bekannter Laeden, nur das Wort, kein Zeichen (Lidl: gelbe Schrift, Bit 1)
 def schildtext(p,i):
     n,a=p[0],p[1]
     for q in SCHILD_OK:

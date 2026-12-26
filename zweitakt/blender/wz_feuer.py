@@ -16,7 +16,7 @@ def feuerwehr():
         for i,f in enumerate(F):
             a,e=f['u']-bt/2,f['u']+bt/2;rahmen(b,ring(f),.10,-.02,.05,'lack_matt',ANT,False);y=.22
             if i in off_:
-                b.box(a,e,.3,.42,H-.32,H,'lack',RO)
+                b.box(a,e,.3,.42,H-.32,H,'lack',ANT)
                 # Innenraum
                 b.poly([(a-1,.36,.01),(e+1,.36,.01),(e+1,11.,.01),(a-1,11.,.01)],'beton',srgb('#9a9c9b'));b.poly([(a-1,11.,0),(e+1,11.,0),(e+1,11.,4.6),(a-1,11.,4.6)],'putz',HE);b.poly([(a-1,.36,4.5),(a-1,11.,4.5),(e+1,11.,4.5),(e+1,.36,4.5)],'putz',srgb('#c9c9c4'))
                 b.poly([(a-1,11.,0),(a-1,11.,4.5),(a-1,.36,4.5),(a-1,.36,0)],'putz',HE);b.poly([(e+1,.36,0),(e+1,.36,4.5),(e+1,11.,4.5),(e+1,11.,0)],'putz',HE)
@@ -29,20 +29,20 @@ def feuerwehr():
             m=5;h=(H-.0)/m
             for k in range(m):
                 z0,z1=k*h,(k+1)*h
-                if k in(2,3):                                            # Fenstersektion
-                    b.box(a,e,y,y+.05,z0+.005,z0+.14,'lack',RO,ohne='Y');b.box(a,e,y,y+.05,z1-.14,z1-.005,'lack',RO,ohne='Y')
-                    for q in range(5):x=a+(bt/4)*q;b.box(max(a,x-.07),min(e,x+.07),y,y+.05,z0+.14,z1-.14,'lack',RO,ohne='Y')
-                    b.poly([(a,y+.03,z0+.14),(e,y+.03,z0+.14),(e,y+.03,z1-.14),(a,y+.03,z1-.14)],'glas_fern',(.8,.8,.8))
+                if k>0:                                                  # Glas in dunklem Rahmen (Foto M9, Sommer 2025)
+                    b.box(a,e,y,y+.05,z0+.005,z0+.07,'lack',ANT,ohne='Y');b.box(a,e,y,y+.05,z1-.07,z1-.005,'lack',ANT,ohne='Y')
+                    for q in range(5):x=a+(bt/4)*q;b.box(max(a,x-.045),min(e,x+.045),y,y+.05,z0+.07,z1-.07,'lack',ANT,ohne='Y')
+                    b.poly([(a,y+.03,z0+.07),(e,y+.03,z0+.07),(e,y+.03,z1-.07),(a,y+.03,z1-.07)],'glas_fern',(.8,.8,.8))
                 else:
-                    b.box(a,e,y,y+.05,z0+.005,z1-.005,'lack',RO,ohne='Y')
-                    for q in range(3):zz=z0+h*(q+.5)/3;b.box(a+.02,e-.02,y-.008,y,zz-.10,zz+.10,'lack',RO,bev=.007)
+                    b.box(a,e,y,y+.05,z0+.005,z1-.005,'lack',ANT,ohne='Y')
+                    for q in range(3):zz=z0+h*(q+.5)/3;b.box(a+.02,e-.02,y-.008,y,zz-.10,zz+.10,'lack',ANT,bev=.007)
             tafel(b,f'zahl{i+1}',f['u']-.35,f['u']+.35,H+.32,H+1.02,-.03)
         for i in range(n_+1):                                            # Rammschutz an den Pfeilern
             x=i*(bt+st)+st/2
             for s in(-1,1):b.dreh([(.09,-.4),(.09,.9),(.06,.96),(0,.97)],'lack',srgb('#e8b400'),12,(x+s*(st/2-.12),-.28,0)) if 0<i<n_ else None
         b.text('FEUERWEHR',.62,'lack',RO,.10,'Inter-Bold',x=L*.26,y=-.02,z=ZS-.98) if 0 else None
         # Attika-Band mit Schriftzug
-        b.box(-.25,L+.25,-.45,.05,ZS-.05,ZS+.62,'lack',RO,bev=.02);b.text('FREIWILLIGE FEUERWEHR HEIMSHEIM',.34,'leucht_weich',srgb('#f6f4ee'),.05,'Inter-Bold',x=L/2,y=-.45,z=ZS+.12)
+        b.box(-.25,L+.25,-.45,.05,ZS-.05,ZS+.62,'metall_matt',srgb('#dfdeda'),bev=.02);b.text('FREIWILLIGE FEUERWEHR HEIMSHEIM',.34,'leucht_weich',RO,.05,'Inter-Bold',x=L/2,y=-.45,z=ZS+.12)
         for x in np.linspace(3.,L-3,6):b.box(x-.02,x+.02,-1.0,-.45,ZS+.5,ZS+.54,'lack_matt',ANT);b.box(x-.12,x+.12,-1.08,-.94,ZS+.44,ZS+.54,'lack_matt',ANT,bev=.01);b.box(x-.10,x+.10,-1.06,-.96,ZS+.43,ZS+.44,'leucht_nacht',srgb('#ffe9c6'));b.licht((x,-1.4,ZS+.2),'#ffe3ba',13,4.,'spot',(x,-1.6,0),70,'strahler')
         # Dach mit Solar (Suedseite flach), Nordseite
         yF=6.7;Ty=T_;W3=lambda x,y,z:(x,y,z);u=.35

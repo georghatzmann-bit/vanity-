@@ -31,7 +31,7 @@ void fragment() {
 		float fa = smoothstep(.60, .92, st) * exp(-max(e, 0.) * .7) * step(e, 19.);
 		float alg = smoothstep(.55, .9, fbm(UV * .8 + cu.g * 33.)) * smoothstep(3.5, .2, h);
 		alb *= mix(vec3(1.), vec3(.60, .53, .43), sp * .55);
-		alb *= mix(vec3(1.), vec3(.66, .64, .60), fa * .30);
+		alb *= mix(vec3(1.), vec3(.66, .64, .60), fa * .18);
 		alb = mix(alb, alb * vec3(.80, .84, .70), alg * .22);
 		ro = mix(ro, .97, .3 * sp);
 	}

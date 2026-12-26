@@ -182,4 +182,6 @@ def build(c):
         for u,v in rows:
             for i in range(n+1):ln(co[0]+e*(a*i/n+(.06 if i==0 else -.06 if i==n else 0))+f*u,co[0]+e*(a*i/n)+f*v)
         if 7.5<=b<13:ln(co[0]+f*b/2,co[0]+f*b/2+e*a)
+    for q in gn.BELEGT['parkplatz']['liste']:                                        # belegte Parkplaetze: Trennstriche der Stellplaetze
+        for a_,b_,c_,d_ in q['striche']:m.band([[a_,b_],[c_,d_]],.12,'B',.4)
     c.bg.log('Markierungen',m.nq,'Zebrastreifen',nz,'Parkflaechen',np_);return m.o

@@ -1,5 +1,5 @@
 """BODEN: Strassennetz -> saubere Flaechen, Bordsteine, Markierungen (nur von bake_ground.py benutzt)."""
-import json,math,pickle,re
+import json,math,os,pickle,re
 import numpy as np,shapely
 from shapely import LineString,Polygon,MultiPolygon,Point,box
 from shapely.ops import unary_union,linemerge
@@ -10,14 +10,17 @@ VEH=('motorway','motorway_link','secondary','tertiary','residential','living_str
 RANK=dict(motorway=9,motorway_link=8,secondary=7,tertiary=6,residential=5,unclassified=5,living_street=4,busway=4,rest_area=3,service=2,track=1,footway=0,path=0,steps=0)
 # Flaechenklassen
 ASPH,HWY,PAVE,GRAV,DIRT,WALK,PARKA,PARKP,FOOTA,FOOTG,ISLG,ISLP,DRIVE,CONC,TERR=1,2,3,4,5,6,7,8,9,10,11,12,15,14,0
-PAVER_ROADS={'Marktstraße','Kirchstraße','Schloßhof','Marktplatz','Kirchgässle','Schleglerstraße','Hirschgasse','Lerchenrain'}
-# von Hand aus dem Luftbild: Altstadtplaetze mit Pflaster (x,z)
+BELEGT=json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'daten','boden.json')))      # von Hand belegt: fehlende Gehwege, Pflaster, Parkplaetze
+# Gassen im Ortskern ohne eigenen Gehweg. Bis 0.2.1 lag hier ueberall Kopfstein, in echt ist es rotgrauer Asphalt mit Granitstreifen (Strassenfotos 2020)
+GASSEN={'Marktstraße','Kirchstraße','Schloßhof','Marktplatz','Kirchgässle','Schleglerstraße','Hirschgasse','Lerchenrain'}
+# Plaetze auf Fahrbahnhoehe (x,z), seit 0.2.2 Asphalt
 PLAZAS=[
- [(-51.4,986.9),(-19.7,986.5),(-8.6,993.3),(-3.4,999.5),(-9.4,1003.3),(-19.7,1002.3),(-35.1,1005.7),(-52.3,1006.6),(-55,1000)],      # Marktplatz mit Brunnen
+ [(-51.4,986.9),(-19.7,986.5),(-8.6,993.3),(-3.4,999.5),(-9.4,1003.3),(-9.3,1013.6),(-20.4,1014.8),(-21.6,1010),(-24.2,1006.4),(-35.1,1005.7),(-52.3,1006.6),(-55,1000)],      # Marktplatz mit Brunnen, bis an den Parkplatz
  [(-90,812),(-57,800),(-55,812),(-61,830),(-62,856),(-52,857),(-52,875),(-70,872),(-76,869),(-84,872),(-93,865),(-100,859),(-94,846)], # Schlosshof
+ [(-64.5,812.4),(-36,810.6),(-34.5,818),(-40,834),(-52,834),(-62,835),(-62,828)],                                                      # Hof vor der Zehntscheune
  [(-82,934),(-78,934),(-76,950),(-82,951)],
- [(-25.5,938),(-8,934.5),(-8,955.5),(-24,957)],                                                                                      # Parkplatz Marktstrasse
 ]
+STELL=[[(-25.5,938),(-8,934.5),(-8,955.5),(-24,957)]]                                                                                    # Parkplatz Marktstrasse, Betonstein
 def log(*a):print('   ',*a,flush=True)
 def geoms(g):
     if g is None or g.is_empty:return []
@@ -189,13 +192,24 @@ def ribbon(c,sel=None):
         if k<len(idx):out.append(Point(p[b]).buffer(w[b]/2*.999,quad_segs=8))
     return U(out)
 
-def build(m,bld,S,cache):
+def gehweg_fehlt(RD,N):
+    """{(Strassennummer, Seite)} der Gehwege, die es laut Stadtplan nicht gibt (Seite 1 links, 2 rechts, wie das Feld s in map.json)"""
+    o=set()
+    for na,x,z,sd in BELEGT['gehweg_fehlt']['liste']:
+        c=[(LineString(N[r['p']]).distance(Point(x,z)),j) for j,r in enumerate(RD) if r.get('n')==na and len(r['p'])>1]
+        if c and min(c)[0]<6:o.add((min(c)[1],sd))
+        else:log('Gehweg-Eintrag passt zu keiner Strasse',na,x,z)
+    return o
+def gehweg_bits(RD,N):
+    """dieselben Gehwege aus dem Feld s nehmen: fuer bake_life.py (Laufwege) und bake_props.py (Masten), damit niemand auf einem geloeschten Gehweg geht"""
+    for j,sd in gehweg_fehlt(RD,N):s=RD[j].get('s');RD[j]['s']=(3 if s is None else s)&~sd
+def build(m,bld,S,cache,hof=None):
     osm=load_osm(S);RD=m['roads'];N=np.array(m['nodes'],float)
     bc=np.array([b['c'] for b in bld]);bt=cKDTree(bc);BP=[Polygon(b['p']) for b in bld];BP=[b if b.is_valid else b.buffer(0) for b in BP]
     BT=shapely.STRtree(BP)
     town=lambda p:np.array([len(q) for q in bt.query_ball_point(p,48)])>=4
     ch=chains(m,town);log('Ketten',len(ch));enger(ch,RD,bld)
-    fi=lambda r:1 if (r.get('n') in PAVER_ROADS and r['k']!='secondary') else r['f']
+    fi=lambda r:r['f']
     # ---- Klassen je Kettensegment
     G={}  # klasse -> Liste Flaechen
     prim=[];deg={}
@@ -303,7 +317,7 @@ def build(m,bld,S,cache):
     ISL=U([ISLP_,ISLG_,DISC])
     P1=P1.difference(RAB);CL=CL.difference(RAB)
     # ---- Gehwege
-    raw=[]
+    raw=[];FEHLT=gehweg_fehlt(RD,N)                                              # (Strasse, Seite), wo es laut Stadtplan keinen gibt
     for c in ch:
         if not c['pr'].any():continue
         sw=np.zeros((2,len(c['seg'])))
@@ -312,13 +326,15 @@ def build(m,bld,S,cache):
             if not c['pr'][i] or k in('motorway','motorway_link','living_street'):continue
             s=r.get('s');t=c['town'][i] or c['town'][i+1];wd=2.0 if k=='secondary' else 1.55
             if s is None:
-                if not t or r['w']<4.2 or r.get('n') in PAVER_ROADS:continue
+                if not t or r['w']<4.2 or r.get('n') in GASSEN:continue
                 if k=='secondary' and (r.get('v',50)>50 or not c['dense'][i]):continue
                 s=3
             if r.get('n')=='Schleglerstraße' and s==0:continue
             l=bool(s&1);rr=bool(s&2)
             if rev:l,rr=rr,l
             if r['w']<=4.2:wd=1.25
+            if (j,1) in FEHLT:l,rr=(l,False) if rev else (False,rr)
+            if (j,2) in FEHLT:l,rr=(False,rr) if rev else (l,False)
             sw[0,i]=wd*l;sw[1,i]=wd*rr
         for sd in(0,1):
             v=sw[sd];i=0
@@ -335,7 +351,7 @@ def build(m,bld,S,cache):
     # separat kartierte Gehwege, die direkt an der Strasse liegen, dazunehmen
     fa=L.get((FOOTA,False),Polygon());near=fa.intersection(CL.buffer(3.2));SW=U([SW,near.difference(CL)]).buffer(.45).buffer(-.45).difference(CL) if not SW.is_empty else SW
     cand=BT.query(SW);BU=U([BP[i].buffer(.03,join_style=2) for i in range(len(BP))]);cache['BU']=BU
-    PZ=U([Polygon(p).buffer(0) for p in PLAZAS])
+    PZ=U([Polygon(p).buffer(0) for p in PLAZAS+STELL]);PA=U([Polygon(p).buffer(0) for p in PLAZAS]);PF=[(q['art'],Polygon(q['p']).buffer(0)) for q in BELEGT['pflaster']['liste']];PFU=U([g for _,g in PF]);PN=U([Polygon(q['p']).buffer(0) for q in BELEGT['parkplatz']['liste']])
     SW=SW.difference(BU).difference(PZ).difference(L.get((PAVE,True),Polygon()).buffer(.3))
     SW=U([p for p in polys(opening(SW,.38)) if p.area>2.5]);log('Gehweg m2',round(SW.area))
     # ---- Absenkungen (x,z,r)
@@ -418,11 +434,14 @@ def build(m,bld,S,cache):
     # ---- Prioritaeten -> disjunkte Flaechen
     TR=L.get((GRAV,False),Polygon());TD=L.get((DIRT,False),Polygon());order=[   # (Klasse, Flaeche, gehoert zur Fahrbahn = liegt unter Bordsteinniveau)
         (ISLP,ISLP_),(ISLG,U([ISLG_,DISC])),(ISLP,RING),
-        (HWY,HW,1),(PAVE,U([PZ.difference(U([L.get((ASPH,True))])),L.get((PAVE,True))]).intersection(U([PZ,CL])),1),
-        (ASPH,P1,1),(PARKP,SSP,1),(PARKA,SSA,1),(WALK,SW),
-        (PARKP,U(pp)),(PAVE,L.get((PAVE,False))),(ASPH,P2),(PARKA,U(pf)),(GRAV,TR),(GRAV,U(pg)),(DRIVE,DR),(FOOTA,fa),(DIRT,TD),(FOOTG,L.get((FOOTG,False)))]
+        (HWY,HW,1),(PAVE,U([PFU.difference(BU).intersection(U([PZ,P1,P2])),L.get((PAVE,True),Polygon()).intersection(CL)]),1),(PARKP,U([Polygon(p).buffer(0) for p in STELL]),1),
+        (ASPH,U([P1,PA]),1),(PARKP,SSP,1),(PARKA,SSA,1),(WALK,SW),
+        (PARKP,U(pp)),(PAVE,L.get((PAVE,False))),(ASPH,U([P2,PN.difference(BU)])),(PARKA,U(pf)),(GRAV,TR),(GRAV,U(pg)),(DRIVE,DR),(FOOTA,fa),(DIRT,TD),(FOOTG,L.get((FOOTG,False)))]
     CAR={id(x) for x in()};done=Polygon();R_=[];SEC=U([ribbon(c,(c['cl']==ASPH)&np.array([RD[j]['k']=='secondary' for j,_ in c['seg']])) for c in ch if c['k']=='secondary']).difference(RAB)
-    order.insert(4,(ASPH,SEC,1))
+    order.insert(5,(ASPH,SEC.difference(PFU),1))
+    HOF=[];HOFG=Polygon()
+    if hof:                                                                     # Einfahrten und Hoefe je Grundstueck; die Garageneinfahrten von oben gehen darin auf
+        HOF,HOFG=hof(dict(fest=U([g for k,g,*_ in order if k!=DRIVE and g is not None and not g.is_empty])));order.append((DRIVE,U([g for g,*_ in HOF])))
     for k,g,*cf in order:
         if g is None or g.is_empty:continue
         g=g.intersection(BOX).difference(done)
@@ -432,4 +451,4 @@ def build(m,bld,S,cache):
         R_.append((k,g,bool(cf)));done=U([done,g]).buffer(.004,join_style=2).buffer(-.004,join_style=2)
     out={}
     for k,g,_ in R_:out.setdefault(k,[]).append(g)
-    return dict(ch=ch,reg=R_,CL=CL,SW=SW,HW=HW,low=np.array(low),isl=ISL,ring=RING,disc=ISG,hatch=hatch,osm=osm,jn=[(n,tuple(p),deg[n]) for n,p in jn],ndx=ndx,cor=dict(COR=COR,CORD=CORD,DECK=DECK,A8=A8,line=cu['p'],s=cu['s'],s0=s0,s1=s1,hw=hwU),park=[(g,'') for g in pf+pp+pg]+[(g,'ss') for g,_ in ps],P2=P2)
+    return dict(ch=ch,reg=R_,CL=CL,SW=SW,HW=HW,low=np.array(low),isl=ISL,ring=RING,disc=ISG,hatch=hatch,osm=osm,jn=[(n,tuple(p),deg[n]) for n,p in jn],ndx=ndx,cor=dict(COR=COR,CORD=CORD,DECK=DECK,A8=A8,line=cu['p'],s=cu['s'],s0=s0,s1=s1,hw=hwU),park=[(g,'') for g in pf+pp+pg]+[(g,'ss') for g,_ in ps],P2=P2,hof=HOF,hofg=HOFG,pflaster=PF)

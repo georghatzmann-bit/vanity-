@@ -1,10 +1,12 @@
-"""McDonald's Heimsheim, Huelle nach Fotos der echten Filiale und Oberflaechenmodell (DOM 1 m):
-beiger Putz mit gelben Linien, geschwungenes Metalldach (Suedecke 5,85 m, laeuft wellenfoermig auf 3,9 m aus), zwei schlichte Metallportale durch das Vordach
-(Platz und Hoehe der echten Bauteile, ohne Bildmarke), Name ueberall als Wort in Inter, Holzblock an der Ecke, gruener McDrive-Galgen "Autoschalter", rundes weisses Dach am Bestellpunkt. Lokal: x entlang Parkplatzseite (SW->NO), Front = -y."""
+"""McDonald's Heimsheim, Huelle nach dem Foto vom 10.05.2023, Luftbild 05/2026 und Oberflaechenmodell (DOM 1 m). So sieht er laut Auftraggeber auch nach dem Umbau 09/2026 aus:
+dunkles Braungrau mit duennen gelben Linien, geschwungenes Metalldach (Suedecke 5,85 m, laeuft wellenfoermig auf 3,9 m aus), zwei schlichte gelbe Rahmen durch das Vordach
+(Platz, Farbe und Hoehe der echten Bauteile, eckig und ohne Bildmarke), Name ueberall als Wort in Inter, Holzblock an der Ecke ohne Schrift, gruener McDrive-Galgen "Autoschalter", rundes weisses Dach am Bestellpunkt. Lokal: x entlang Parkplatzseite (SW->NO), Front = -y."""
 from wz_teile import *
+from wz_garten import *
+WAND='#7B6C5B'                                           # Wandfarbe: diese EINE Zeile aendern, wenn der Laden umgestrichen wird
 from scipy.interpolate import PchipInterpolator
 WOOD=srgb('#b5803f');WOOD2=srgb('#a5713a');SOF=srgb('#c08a4c');PAN=srgb('#4b4d4f');GRAU=srgb('#8d9094');WARM='#ffcf9a'
-PUTZ=srgb('#b0977a');SOCKEL=srgb('#5a5753');LINIE=srgb('#e9b200');DACH=srgb('#c3c7ca');UNTER=srgb('#9da1a4');HPL=srgb('#c4793a');ALU=srgb('#7f8386');BRAUN=srgb('#7c4129');GRUEN=srgb('#1d4a36');PFOSTEN=srgb('#7a3a2b')
+PUTZ=srgb(WAND);SOCKEL=[q*.62 for q in PUTZ];LINIE=srgb('#d9b04a');DACH=srgb('#c3c7ca');UNTER=srgb('#6f6d6a');HPL=srgb('#bd7a42');ALU=srgb('#7f8386');BRAUN=srgb('#7c4129');GRUEN=srgb('#1d4a36');PFOSTEN=srgb('#7a4332');RAHMEN=srgb('#f0b90c')
 F0=.20                                                   # Oberkante Fussboden
 _Z=PchipInterpolator([-4,0,4,6,8,10,12,14,16,18,21,25,60],[5.88,5.85,5.76,5.64,5.40,5.02,4.66,4.40,4.22,4.11,3.99,3.92,3.92])
 zd=lambda x:float(_Z(x))                                 # Oberkante Dach, nur von x abhaengig (so auch im DOM)
@@ -27,7 +29,7 @@ def fassade(b,x0,x1,oben,loecher=(),linien=(1.12,2.24,3.36),d=.14):
     b.platte(W.difference(H),d,'putz',PUTZ)
     with b.at(T(0,-.03,0)):b.platte(sbox(x0-.03,-.5,x1+.03,.36).difference(H),.03,'putz',SOCKEL,rueck=False)
     for z in linien:
-        L=sbox(x0-.012,z,x1+.012,z+.055).difference(H.buffer(.10,join_style=2)).intersection(W.buffer(.02))
+        L=sbox(x0-.012,z,x1+.012,z+.035).difference(H.buffer(.10,join_style=2)).intersection(W.buffer(.02))
         with b.at(T(0,-.014,0)):b.platte(L,.014,'lack',LINIE,rueck=False)
 def fenster(b,a,e,u,o,teil=1.35,k=(2.35,),tuer=None):
     """Alufenster in der Laibung, innen Lamellenrollo oben"""
@@ -53,19 +55,15 @@ def blende(b,pf):
 def strahler(b,x,y,z=None,licht=None,ziel=None,w=62,e=2.6,r=8.):
     z=zd(x)-DD-.004 if z is None else z;b.dreh([(.105,z),(.11,z-.012),(.075,z-.012)],'metall',None,16,(x,y,0));b.poly([(x+.075*math.cos(t),y+.075*math.sin(t),z-.011) for t in np.linspace(0,-2*np.pi,13)[:-1]],'leucht_nacht',srgb('#ffe2b8'))
     if licht:b.licht((x,y,z-.08),WARM,r,e,'spot',ziel or (x,y,0),w,licht)
-def portal(b,cx,cy,rz,W=2.65,H=6.95,z0=.12,d=.46):
-    """Rechteckiges Portal vor dem Eingang, stoesst durch das Vordach: zwei Metallstuetzen mit warmer Lichtfuge, oben ein Leuchtkasten mit dem Namen (Front -Y)"""
-    XA=W*.94;B_=.52;ZK=H-1.02;AL=srgb('#8f9397')
+def portal(b,cx,cy,rz,H=7.35,z0=.12,d=.50):
+    """Schlichter gelber Rahmen vor der Fassade, stoesst durch das Vordach: zwei schraeg stehende gerade Stuetzen, oben ein gerader Balken (Front -Y)"""
+    XU,XO,B_,HB=2.62,1.55,.62,.62
     with b.at(T(cx,cy,z0,rz)@T(0,-d/2,0)):
-        for q in(-1,1):
-            x=q*XA
-            b.box(x-B_/2,x+B_/2,0,d,-.10,ZK,'metall_matt',AL,bev=.018);b.box(x-B_/2-.05,x+B_/2+.05,-.05,d+.05,-.3,.04,'metall_matt',GRAU,bev=.012)
-            b.box(x-.028,x+.028,-.004,.02,.22,ZK-.06,'lack_matt',ANT2);b.box(x-.016,x+.016,-.006,.0,.25,ZK-.09,'leucht_nacht',srgb('#ffdfb4'))                    # Lichtfuge vorn
-            for z in(1.55,3.05,4.55):b.box(x-B_/2-.002,x+B_/2+.002,-.002,d+.002,z,z+.012,'lack_matt',ANT2)                                                    # Stossfugen der Bleche
-        b.box(-XA-B_/2,XA+B_/2,-.02,d+.02,ZK,H,'lack',ANT,bev=.02);b.box(-XA-B_/2-.015,XA+B_/2+.015,-.035,d+.035,H-.03,H+.02,'metall',DACH,bev=.006)
-        b.box(-XA+.02,XA-.02,.05,d-.05,ZK-.05,ZK,'leucht_nacht',srgb('#ffe6c4'))
-        b.text("McDonald's",.50,'leucht_weich',(1,1,1),.05,'Inter-Bold',x=0,y=-.02,z=ZK+.27,seite='lack')
-        for q in(-1,1):kol(b,q*XA-B_/2-.03,q*XA+B_/2+.03,0,d,-.12,3.2)
+        P=Polygon([(-XU-B_/2,-.1),(-XU+B_/2,-.1),(-XO+B_*.42,H-HB),(XO-B_*.42,H-HB),(XU-B_/2,-.1),(XU+B_/2,-.1),(XO+B_/2,H),(-XO-B_/2,H)]);b.platte(P,d,'lack',RAHMEN)
+        for z in(1.55,3.05,4.55,6.05):                                       # Stossfugen der Bleche
+            k=(z+.1)/(H+.1);xm=XU+(XO-XU)*k
+            for q in(-1,1):b.box(q*xm-B_/2-.004,q*xm+B_/2+.004,-.003,d+.003,z,z+.012,'lack',[v*.72 for v in RAHMEN])
+        for q in(-1,1):b.box(q*XU-B_/2-.05,q*XU+B_/2+.05,-.05,d+.05,-.3,.03,'beton',srgb('#8d8a85'),bev=.012);kol(b,q*(XU-.2)-B_/2-.1,q*(XU-.2)+B_/2+.1,0,d,-.12,3.2)
 def schriftzug(b,x,y,z,h=.46):b.text('McCafé',h*.86,'leucht_weich',srgb('#fff3df'),.05,'Inter-Bold',x=x,y=y,z=z+.03,seite='lack',cs=ANT2)
 # ---------------------------------------------------------------- Gebaeude
 def gebaeude(b):
@@ -106,16 +104,15 @@ def gebaeude(b):
     xa,xe,ya,ye=-.46,1.72,-.56,2.10;b.poly([(xa,ya,-.4),(xe,ya,-.4),(xe,ya,.12),(xa,ya,.12)],'lack_matt',ANT2);HB=zd(0)-DD
     for M,l in((T(xa,ya,0),xe-xa),(T(xa,ye,0,-90),ye-ya),(T(xe,ya,0,90),-ya),(T(0,ye,0,180),-xa)):
         with b.at(M):paneel(b,0,l,.12,HB-.02,0,.74 if l>1 else l,1.33,HPL,'holz_glatt',.035);b.box(0,l,-.02,0,-.3,.12,'lack_matt',ANT2)
-    with b.at(T(xa,ye,0,-90)):
-        with b.at(T(1.62,-.036,1.05)@T(0,0,0,0,0,-90)):b.text("McDonald's",.40,'leucht_weich',srgb('#f2f3f3'),.05,'Inter-Bold',mitte=False,seite='metall')
+    b.box(xa-.03,xe+.03,ya-.03,ye+.03,HB-.10,HB-.02,'metall_matt',srgb('#b9bdc0'))
     kol(b,xa,xe,ya,ye,-.4,4.5)
     portal(b,4.85,-.62,0);portal(b,2.35,12.98,180)
     # Wand zwischen Eingang und Theke: Plakate, Radnische; NO-Stueck mit Plakaten und Personaltuer
     for k,x in enumerate((17.9,19.5,31.6,34.0)):
         b.box(x-.60,x+.60,-.13,-.0,1.0,2.72,'lack',ALU,bev=.012);tafel(b,f'mcd_plakat{k%3}',x-.53,x+.53,1.10,2.584,-.134,'schilder_licht')
     b.box(38.1,39.2,-.05,-.01,F0,2.35,'lack',srgb('#7d7467'),bev=.01);b.box(39.0,39.06,-.13,-.05,1.15,1.28,'chrom');b.box(38.5,38.8,-.12,-.0,2.62,2.70,'leucht_nacht',srgb('#fff0d8'))
-    schriftzug(b,10.0,-.02,3.62,.44)
-    b.text("McDonald's",.50,'leucht_weich',(1,1,1),.07,'Inter-Bold',x=27.75,y=-.02,z=4.33,seite='lack')      # ueber der Sichtlinie der Vordachkante (3,95 m)
+    schriftzug(b,10.2,-.02,3.42,.50)
+    b.text("McDonald's",.62,'leucht_weich',(1,1,1),.07,'Inter-Bold',x=27.75,y=-.02,z=4.24,seite='lack')      # ueber der Sichtlinie der Vordachkante (3,95 m)
     for k in range(3):b.box(35.9+k*.7,36.35+k*.7,-.11,-.0,.62,1.42,'lack_matt',srgb('#a9acad'),bev=.01) if k<2 else None             # Zaehlerkaesten
     b.zug([V(41.5,-.09,0),V(41.5,-.09,3.5)],.055,'metall_matt',GRAU,10)
     # Attika, Flachdach, Aufbau
@@ -125,17 +122,20 @@ def gebaeude(b):
     ax,bx,ay,by,ZT=33.2,41.0,.95,11.3,5.75
     for M,l in((T(ax,ay,0),bx-ax),(T(bx,ay,0,90),by-ay),(T(bx,by,0,180),bx-ax),(T(ax,by,0,-90),by-ay)):
         with b.at(M):b.poly([(0,0,4.3),(l,0,4.3),(l,0,ZT),(0,0,ZT)],'putz',PUTZ);b.poly([(l,.2,4.3),(0,.2,4.3),(0,.2,ZT),(l,.2,ZT)],'lack_matt',GRAU);b.box(-.05,l+.05,-.05,.25,ZT,ZT+.05,'lack',DACH)
-    for x,y,l,w,h in((35.4,3.,3.0,1.9,1.35),(38.9,3.2,2.4,2.2,1.5),(35.2,8.6,2.2,1.6,1.1),(38.6,8.8,3.,2.,1.4)):klima(b,x,y,4.35,l,w,h,r)
+    for x,y,l,w,h in((35.0,3.2,2.2,1.8,1.2),(34.9,8.8,1.9,1.6,1.1)):klima(b,x,y,4.35,l,w,h,r)
     for x,y in((29.4,8.),(30.8,9.2)):b.dreh([(.35,4.35),(.35,5.2),(.5,5.25),(.52,5.55),(.3,5.62),(0,5.62)],'metall',None,18,(x,y,0))
     def solar(x,y,z,ph):
         with b.at(T(x,y,z,0,0,ph)):b.poly([(0,0,.04),(1.7,0,.04),(1.7,1.0,.04),(0,1.0,.04)],'solar',uv=[(0,0),(0,1.7),(1,1.7),(1,0)]);b.box(0,1.7,0,1.,0,.036,'metall',ohne='Z')
     for k in range(4):
         for j in range(10):x=.4+k*2.35;solar(x,1.4+j*1.02,zd(x)+.12,math.degrees(math.atan2(zd(x)-zd(x+1.7),1.7)))
     for k in range(6):
-        for j in range(8 if k<3 else 5):solar(14.3+k*2.35,2.+j*1.02,4.44,-10)
+        for j in range(8 if k<3 else 5):x=11.9+k*2.5;solar(x,1.9+j*1.02,max(4.44,zd(x)+.12),6 if k==0 else -10)
+    for x0,y0 in((36.7,1.6),(37.0,7.9)):                                 # Aufbau
+        for k in range(2):
+            for j in range(3):solar(x0+k*1.95,y0+j*1.02,4.62,-10)
     # ---- Suedwest-Seite zur Terrasse (x' = 12.2-y)
     with b.at(T(0,12.2,0,-90)):
-        S_=[(.9,4.7,F0,H),(5.6,9.4,F0,H)];fassade(b,0,12.2,lambda x:zo(0),S_);fenster(b,.9,4.7,F0,H,1.27);fenster(b,5.6,9.4,F0,H,.95,(2.38,),(7.5,8.45,2.38));schriftzug(b,5.15,-.02,3.75,.50)
+        S_=[(.9,4.7,F0,H),(5.6,9.4,F0,H)];fassade(b,0,12.2,lambda x:zo(0),S_);fenster(b,.9,4.7,F0,H,1.27);fenster(b,5.6,9.4,F0,H,.95,(2.38,),(7.5,8.45,2.38));schriftzug(b,3.3,-.02,3.75,.56)
         b.zug([V(8.32,-.03,1.0),V(8.32,-.03,1.7)],.016,'chrom',None,8);b.rohr((8.32,-.03,1.05),(8.32,.06,1.05),.01,'chrom');b.rohr((8.32,-.03,1.65),(8.32,.06,1.65),.01,'chrom')
     # ---- Rueckseite zur McDrive-Spur (x' = 41.65-x)
     with b.at(T(41.65,12.2,0,180)):
@@ -249,12 +249,17 @@ def gelaender(b,pf,z,h=.98):
                 x0,x1=L*i/n+.07,L*(i+1)/n-.07;b.box(x0,x1,-.012,.012,.16,h-.10,'metall_matt',srgb('#d6d9db'));b.box(x0-.03,x1+.03,-.025,.025,h-.10,h-.04,'lack',PFOSTEN);b.box(x0-.03,x1+.03,-.02,.02,.12,.16,'lack',PFOSTEN)
                 for k in range(1,6):zz=.16+k*(h-.26)/6;b.box(x0+.02,x1-.02,-.0135,.0135,zz-.004,zz+.004,'lack_matt',GRAU)
             kol(b,0,L,-.05,.05,0,h)
+TX=-9.95                                                  # Westkante der Terrasse (Zaun)
 def terrasse(b,r):
-    G=srgb;h2=lambda x,y:.215;z=F0-.01
-    for x,y,c,rr in((-5.9,3.2,'#2f6b43',3.0),(-5.9,9.3,'#c4552b',3.0)):schirm(b,x,y,z,G(c),rr,2.95,4)
-    for x,y in((-7.2,1.7),(-4.6,1.7),(-7.2,4.8),(-4.6,4.8),(-7.2,7.8),(-4.6,7.8),(-7.2,10.8),(-4.6,10.8)):aussentisch(b,x,y,0,h2)
-    gelaender(b,[(-9.0,13.2),(-9.0,-.75),(-1.9,-.75)],z)
-    for x,y in((-9.0,6.),(-9.0,12.),(-5.4,-.75)):                         # Terrassenleuchten: rotbrauner Mast mit Lichtschale
-        b.rohr((x,y,z),(x,y,3.05),.045,'lack',PFOSTEN,12);b.dreh([(.05,2.95),(.12,3.02),(.34,3.22),(.36,3.25)],'metall_matt',GRAU,20,(x,y,0));b.dreh([(0,3.18),(.30,3.23)],'leucht_nacht',srgb('#ffe6c0'),20,(x,y,0)) if 0 else b.poly([(x+.31*math.cos(t),y+.31*math.sin(t),3.232) for t in np.linspace(0,2*np.pi,17)[:-1]],'leucht_nacht',srgb('#ffe6c0'))
-        b.rohr((x,y,3.2),(x,y,3.62),.02,'lack',PFOSTEN,8);b.dreh([(.0,3.60),(.40,3.62),(.42,3.65),(.0,3.70)],'metall_matt',GRAU,20,(x,y,0));b.licht((x,y,3.42),WARM,9.,3.6,name='terrasse')
-    for x,y in((-1.0,-.35),(-2.2,12.6)):kuebel(b,x,y,z,.6,.62,ANT,'bluete',int(y*7+99))
+    """Nach Luftbild 05/2026: Kletterwuerfel hinten (Nordwest), gruener Schirm vorn, beige Schirme geschlossen an der Wand"""
+    h2=lambda x,y:.13;z=.13
+    schirm(b,-7.5,3.4,z,srgb('#2f6147'),2.9,2.95,4)
+    for x,y in((-3.5,2.6),(-3.5,7.4)):schirm(b,x,y,z,srgb('#c2a47c'),2.2,2.8,8,False)
+    for x,y in((-8.7,2.1),(-6.2,2.1),(-8.7,4.9),(-6.2,4.9),(-3.4,1.2),(-3.4,4.9),(-3.4,9.4)):aussentisch(b,x,y,0,h2)
+    kletterwuerfel(b,-7.45,10.5,z,0)
+    gelaender(b,[(TX,13.3),(TX,-.75),(-1.9,-.75)],z)
+    for i,(x,y) in enumerate(((TX,7.9),(TX,3.6),(TX,-.75),(-5.9,-.75))):gabelleuchte(b,x,y,z,3.0,PFOSTEN,licht=WARM if i%2==0 else None)
+    # Banner am Zaun (auf dem Foto haengen dort zwei): nur einfache Worte
+    with b.at(T(TX-.05,3.55,z,-90)):
+        b.box(-1.85,1.85,-.012,.0,.98,1.86,'stoff',srgb('#efece6'));b.text('Jetzt bewerben.',.26,'lack_matt',srgb('#1d1d1d'),.006,'Inter-Bold',x=0,y=-.012,z=1.42);b.text('Wir suchen Leute',.13,'lack_matt',srgb('#5d5a55'),.006,'Inter-Medium',x=0,y=-.012,z=1.14)
+    with b.at(T(-3.95,-.80,z,0)):b.box(-1.8,1.8,-.012,.0,.98,1.80,'stoff',srgb('#2a2726'));b.text('Frisch vom Grill',.25,'lack_matt',srgb('#e8b93a'),.006,'Inter-Bold',x=0,y=-.012,z=1.28)

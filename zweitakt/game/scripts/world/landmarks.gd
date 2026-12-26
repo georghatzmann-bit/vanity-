@@ -37,10 +37,13 @@ const TABELLE: Array[Dictionary] = [
 	{"modell": "shop", "nah": 130, "innen": 85, "ersetzt": [], "zonen": {"haendler": ["Zweirad-Händler, Finkenweg", 16]}, "statt": "haendler"},
 	{"modell": "rathaus", "nah": 110, "innen": 0, "ersetzt": [], "zonen": {"rathaus": ["Rathaus", 14]}},
 	{"modell": "polizei", "nah": 110, "innen": 0, "ersetzt": [], "zonen": {"polizei": ["Polizei", 14]}},
+	{"modell": "lidl", "nah": 130, "innen": 0, "ersetzt": [1803], "zonen": {}},
+	{"modell": "dm", "nah": 130, "innen": 0, "ersetzt": [2229], "zonen": {}},
 ]
 const DIR := "res://assets/models/wahrzeichen/"
 const SH := "res://shaders/wz_%s.gdshader"
 const STUFE := {niedrig = .6, mittel = .85, hoch = 1.0, ultra = 1.5}
+var quelle := DIR                    ## Ordner der Modelle; dev/orte_studio.gd nimmt damit frisch gebaute .glb ohne Import
 var orte := {}                      ## id -> {id, name, pos, radius, xform, zone}
 var mats := {}
 var _lichter: Array = []            ## [Light3D, Energie, Taganteil]
@@ -101,10 +104,13 @@ func _materialien() -> void:
 		var bo := ShaderMaterial.new(); bo.shader = load("res://shaders/shop_boden.gdshader"); bo.set_shader_parameter("farbe", f.farbe); bo.set_shader_parameter("rausch", r); mats.shop_boden = bo
 	mats.fenster = _sh("fenster", {rausch = r}); mats.blatt = _sh("blatt", {bild = _tex("blatt.png")}); mats.stoff_d = _sh("stoff", {rausch = r}); mats.wasser = _sh("wasser", {nor = _tex("wasser_nor.jpg"), rausch = r})
 
+func _szene(n: String) -> Node3D:
+	if quelle == DIR: return (ResourceLoader.load_threaded_get(DIR + n + ".glb") as PackedScene).instantiate()
+	var g := GLTFDocument.new(); var st := GLTFState.new(); g.append_from_file(quelle + n + ".glb", st); return g.generate_scene(st)
 func _setzen(m: Dictionary) -> void:
 	var n: String = m.modell
-	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + n + ".daten.txt")); var o := Vector3(D.o[0], D.o[1], D.o[2])
-	var s: Node3D = (ResourceLoader.load_threaded_get(DIR + n + ".glb") as PackedScene).instantiate(); s.name = "wz_" + n; s.position = o; add_child(s)
+	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(quelle + n + ".daten.txt")); var o := Vector3(D.o[0], D.o[1], D.o[2])
+	var s := _szene(n); s.name = "wz_" + n; s.position = o; add_child(s)
 	for mi: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false):
 		var art := str(mi.name).get_slice("_", 0); var me := mi.mesh; mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC if art == "haupt" else GeometryInstance3D.GI_MODE_DISABLED
 		for i in me.get_surface_count():
@@ -122,7 +128,7 @@ func _setzen(m: Dictionary) -> void:
 
 func _kollision(s: Node3D, D: Dictionary, n: String) -> void:
 	if D.kol.is_empty(): return
-	var F := FileAccess.get_file_as_bytes(DIR + n + ".kol.txt").to_float32_array(); var i := 0
+	var F := FileAccess.get_file_as_bytes(quelle + n + ".kol.txt").to_float32_array(); var i := 0
 	for k in D.kol:
 		var P := PackedVector3Array(); P.resize(int(k[1]))
 		for v in int(k[1]): P[v] = Vector3(F[i], F[i + 1], F[i + 2]); i += 3

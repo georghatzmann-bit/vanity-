@@ -5,7 +5,7 @@ import os,sys,json,math,time
 import numpy as np,cv2
 from scipy import ndimage as nd
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-S=os.environ.get('ZT_RAW','/tmp/claude-0/s/774785565310/scratchpad')
+S=os.environ.get('ZT_RAW') or os.path.expanduser('~/zt_roh')            # Rohdaten, wie in ci_backen.sh
 B=S+'/boden';G=R+'/game';BK=G+'/baked'
 W,H=3072,4096;X0,Y0=488400,5404700
 for d in('ortho','mesh','tex'):os.makedirs(f'{B}/{d}',exist_ok=True)
@@ -53,7 +53,7 @@ import pickle
 def load_map():return json.load(open(G+'/data/map.json')),json.load(open(G+'/data/buildings_meta.json'))
 def st_net():
     sys.path.insert(0,R+'/tools');import ground_net as gn
-    m,b=load_map();c={};n=gn.build(m,b,S,c);n['BU']=c['BU'];pickle.dump(n,open(B+'/net.pkl','wb'));log('net',[(int(k),round(g.area)) for k,g,_ in n['reg']])
+    m,b=load_map();c={};import ground_hof as gh;dg=haus_glatt(np.load(S+'/out/dgm.npy')-380.,np.load(S+'/out/bm.npy'));n=gn.build(m,b,S,c,lambda n_:gh.hoefe(n_,b,B,S,log,dg));n['BU']=c['BU'];pickle.dump(n,open(B+'/net.pkl','wb'));log('net',[(int(k),round(g.area)) for k,g,_ in n['reg']])
 def st_netview():
     """Kontrollbild: netview x z r datei"""
 # ---------------------------------------------------------------- Rasterfelder (1 m): Hoehen, Farbton, Steuerkarte, Normalen
@@ -110,9 +110,18 @@ def underpass(dg,n):
     from scipy.spatial import cKDTree
     i=cKDTree(q).query(X)[1];sm=u[i];w=ss(s0-9,s0-6,sm)*(1-ss(s1+6,s1+9,sm));o=dg.copy();o[zz,xx]=dg[zz,xx]*(1-w)+pr[i]*w
     return o,m
+def haus_glatt(dg,bm):
+    """Das Laser-Gelaende ist an Hauswaenden aus dem Hausinneren hochgezogen: der Vorplatz waere ein Schutthaufen vor der Wand. Bis 2,5 m vor der Wand
+    gilt deshalb die Ebene, die weiter draussen liegt. Nur nach unten, und nie unter den Hausfuss."""
+    d,(iz,ix)=nd.distance_transform_edt(bm==0,return_indices=True);a,ok=llr(dg,((d>2.2)&(d<9)).astype(np.float32),2.4)
+    f=np.full((H,W),-1e3,np.float32)
+    for b in load_map()[1]:
+        if len(b['p'])>2:cv2.fillPoly(f,[ring(b['p'],1.)],float(b['y'])-.03,cv2.LINE_8,4)
+    fu=f[iz,ix];fu=np.maximum(fu,cv2.dilate(f,np.ones((5,5),np.uint8)));fu=np.where(fu<-900,1e3,fu)                # unbekannter Fuss: nichts aendern
+    w=(1-ss(2.2,3.6,d))*ok;n=np.minimum(dg,np.maximum(dg+(np.minimum(a,dg)-dg)*w,np.minimum(fu,dg)));g=(d>0)&(d<3.6);log('Buckel an Hauswaenden: %d m2 mehr als 0,3 m tiefer, Mittel %.2f m'%((((dg-n)>.3)&g).sum(),(dg-n)[g].mean()));return n
 def st_fields():
-    n=net();dg0=np.load(S+'/out/dgm.npy')-380.;dg,cm=underpass(dg0,n)
-    bm=np.load(S+'/out/bm.npy');H0=cv2.GaussianBlur(dg,(0,0),.6)
+    n=net();bm=np.load(S+'/out/bm.npy');dg0=haus_glatt(np.load(S+'/out/dgm.npy')-380.,bm);dg,cm=underpass(dg0,n)
+    H0=cv2.GaussianBlur(dg,(0,0),.6)
     cov_={};Z=np.zeros((H,W),np.float32);gm=[np.zeros((H,W),np.float32) for _ in range(4)]
     for k,g,_ in n['reg']:
         c=cov(g);cov_[k]=np.maximum(cov_.get(k,0),c);gm[GRP[k]]=np.maximum(gm[GRP[k]],c*(.35 if k in(6,11,12) else 1))
@@ -173,7 +182,12 @@ def st_fields():
         lv=float(np.percentile(dg0[c],25));dd=nd.distance_transform_edt(c);T[c]=np.minimum(T[c],lv-.15-np.minimum(dd[c]*.45,1.6));wat.append((g,lv-.02));log('Becken',p[0],round(lv,2),int(c.sum()))
     os.makedirs(B+'/f',exist_ok=True)
     for k,a in dict(H0=H0,T=T,SA=SG[0],SB=SG[1],SC=SG[2],SH=SG[3],dist=dist).items():np.save(f'{B}/f/{k}.npy',a.astype(np.float32));pickle.dump(dict(streams=st,water=wat),open(B+'/water.pkl','wb'))
+    np.savez(B+'/fields.npz',T=T.astype(np.float32))                                          # lesen bake_nature.py, bake_props.py und bake_life.py
     log('Hoehenfelder')
+def garten(c,n):
+    """Wohngrundstuecke: Was befestigt ist, steht als Flaeche im Netz (ground_hof.py). Alles andere ist Garten, also Rasen statt grauer Flaeche"""
+    if n.get('hofg') is None or n['hofg'].is_empty:return c
+    w=cov(n['hofg'],3)*.97;c=c.copy();pv=c[...,2].copy();c[...,0]+=pv*w;c[...,2]=pv*(1-w);log('Garten statt Hofgrau: %d m2'%(pv*w).sum());return c
 def streifen(c,seal,bm,T):
     """Im Luftbild blasse Streifen zwischen Gehweg und Garten sind kein Pflaster (Bildunschaerfe, trockener Rasen), steile Boeschungen auch nicht:
     schmaler als 5 m und ohne Haus daneben -> Rasen. Ohne das wachsen die Halme aus Pflastersteinen. c = [Gras, Erde, befestigt, Wald]"""
@@ -186,13 +200,19 @@ def streifen(c,seal,bm,T):
     _,lb,st,_=cv2.connectedComponentsWithStats(haus);gross=(st[:,4]>70)&(np.arange(len(st))>0);wohn=gross[lb]                 # Gartenhuetten zaehlen nicht
     fern=(cv2.distanceTransform((~wohn).astype(np.uint8),cv2.DIST_L2,5)>15)&(cv2.distanceTransform((~hart).astype(np.uint8),cv2.DIST_L2,5)>7)&(pv>.1);weg|=fern
     w=np.clip(cv2.GaussianBlur(cv2.dilate(weg.astype(np.uint8),el(3)).astype(np.float32),(0,0),.7)*1.25,0,1)*(1-np.clip(seal,0,1)*.5);log('Streifen zu Rasen: %d m2'%weg.sum())
-    c=c.copy();c[...,0]+=pv*w;c[...,2]=pv*(1-w);return c
+    c=c.copy();c[...,0]+=pv*w;c[...,2]=pv*(1-w)
+    # Strassenrand ausserhalb der Felder: Im Luftbild faerbt der graue Asphalt bis 1 m weit ab, dort stand 'Erde' und sah aus wie Schotter. In echt waechst Gras bis an die Kante
+    ac=np.zeros((H,W),np.uint8)
+    for k,p in load_map()[0]['areas']:
+        if k=='A':cv2.fillPoly(ac,[ring(p,1)],1,cv2.LINE_8,4)
+    nah=cv2.distanceTransform((~hart).astype(np.uint8),cv2.DIST_L2,5);w=np.clip((9-nah)/3,0,1)*np.where(ac>0,np.clip((2.2-nah)/.8,0,1),1);so=c[...,1].copy();c[...,0]+=so*w;c[...,1]=so*(1-w);log('Erde am Strassenrand zu Rasen: %d m2'%(so*w)[~hart].sum())
+    return c
 def st_ctrl():
     """nur die Steuerkarte nachbessern (streifen); danach dev/bake_ground.gd --stage=maps"""
     n=net();seal=np.zeros((H,W),np.float32)
     for k,g,_ in n['reg']:
         if k in(1,2,3,6,7,8,9,12,15):seal=np.maximum(seal,cov(g,3))
-    q=cv2.imread(B+'/tex/ctrl.png',-1).astype(np.float32)/255;c=streifen(q[...,[2,1,0,3]],seal,np.load(S+'/out/bm.npy'),np.load(B+'/f/T.npy'))
+    q=cv2.imread(B+'/tex/ctrl.png',-1).astype(np.float32)/255;c=streifen(garten(q[...,[2,1,0,3]],n),seal,np.load(S+'/out/bm.npy'),np.load(B+'/f/T.npy'))
     cv2.imwrite(B+'/tex/ctrl.png',np.clip(c[...,[2,1,0,3]]*255,0,255).astype(np.uint8))
 def st_maps(n=None,cov_=None,bm=None,T=None):
     """Farbton (entschattet), Steuerkarte, Makronormalen"""
@@ -233,7 +253,7 @@ def st_maps(n=None,cov_=None,bm=None,T=None):
         for q,_ in pickle.load(open(B+'/water.pkl','rb'))['streams']:cv2.polylines(bb,[ring(q,1)],False,255,2,cv2.LINE_AA,4)
         bb=(bb/255.*(seal<.3))[...,None].astype(np.float32);c=c*(1-bb)+bb*np.array([0,1,0,0],np.float32)
     c=np.stack([cv2.GaussianBlur(c[...,i],(0,0),.75) for i in range(4)],2)
-    c=streifen(c,seal,bm,T);
+    c=streifen(garten(c,n),seal,bm,T);
     cv2.imwrite(B+'/tex/ctrl.png',np.clip(c[...,[2,1,0,3]]*255,0,255).astype(np.uint8));cv2.imwrite(B+'/tex/ctrl_prev.png',np.clip(c[...,[2,1,0]]*255,0,255).astype(np.uint8)[::2,::2]);log('Steuerkarte')
     # ---- Farbton je Bodenart (2-m-Raster) aus sauberen Pixeln (ohne Schatten/Autos/Daecher/Kronen) fluten und nach Steuerkarte mischen
     grey=np.abs(f[...,1]-f[...,2])<.06;free=~(tree|bd|sh)&(seal<.05);okr=(seal>.9)&~tree&~sh&~bd&grey

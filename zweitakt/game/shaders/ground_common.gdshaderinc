@@ -28,25 +28,27 @@ vec3 grade(vec3 c) {
 vec3 tint_at(vec2 p) { return grade(texture(tint_tex, p / WORLD + .5).rgb); }
 struct Lay { vec3 a; float h; vec2 n; float r; float o; };
 // Kacheln ohne sichtbare Wiederholung: zwei versetzte Proben, Uebergang folgt niederfrequentem Rauschen
-Lay lay_st(vec2 p, int i, float sc) {
-	vec2 uv = p / (layer_mean[i].a * sc); vec2 dx = dFdx(uv), dy = dFdy(uv);
+// px, py = Ableitungen von p, VOR jeder Verzweigung gebildet (innerhalb von if sind sie an den Raendern der Verzweigung ungueltig: flimmernde Punkte)
+Lay lay_g(vec2 p, int i, float sc, vec2 px, vec2 py) {
+	float z = layer_mean[i].a * sc; vec2 uv = p / z; vec2 dx = px / z, dy = py / z;
 	float k = textureLod(crack_tex, p / 41.0, 1.0).a * 9.0; float f = fract(k), ia = floor(k), ib = ia + 1.0; vec4 a, na;
 	vec2 oa = sin(vec2(3.0, 7.0) * ia * 1.7) * .5, ob = sin(vec2(3.0, 7.0) * ib * 1.7) * .5;
-	if (f < .22) { a = textureGrad(tex_a, vec3(uv + oa, float(i)), dx, dy); na = textureGrad(tex_n, vec3(uv + oa, float(i)), dx, dy); }
-	else if (f > .78) { a = textureGrad(tex_a, vec3(uv + ob, float(i)), dx, dy); na = textureGrad(tex_n, vec3(uv + ob, float(i)), dx, dy); }
+	if (f < .39) { a = textureGrad(tex_a, vec3(uv + oa, float(i)), dx, dy); na = textureGrad(tex_n, vec3(uv + oa, float(i)), dx, dy); }
+	else if (f > .61) { a = textureGrad(tex_a, vec3(uv + ob, float(i)), dx, dy); na = textureGrad(tex_n, vec3(uv + ob, float(i)), dx, dy); }
 	else {
-		a = textureGrad(tex_a, vec3(uv + oa, float(i)), dx, dy); vec4 b = textureGrad(tex_a, vec3(uv + ob, float(i)), dx, dy); float w = smoothstep(.42, .58, f + clamp((b.a - a.a) * .3, -.2, .2));
+		a = textureGrad(tex_a, vec3(uv + oa, float(i)), dx, dy); vec4 b = textureGrad(tex_a, vec3(uv + ob, float(i)), dx, dy); float w = smoothstep(.44, .56, f + clamp((b.a - a.a) * .3, -.05, .05));
 		na = textureGrad(tex_n, vec3(uv + oa, float(i)), dx, dy); vec4 nb = textureGrad(tex_n, vec3(uv + ob, float(i)), dx, dy); a = mix(a, b, w); na = mix(na, nb, w);
 	}
 	return Lay(a.rgb, a.a, na.rg * 2.0 - 1.0, na.b, na.a);
 }
+Lay lay_st(vec2 p, int i, float sc) { return lay_g(p, i, sc, dFdx(p), dFdy(p)); }
 // Rasen/Feld: mit der Entfernung auf grosse Kachel ueberblenden, damit kein Raster sichtbar wird
-Lay lay_d(vec2 p, int i, float sc, float dist) {
-	float k = smoothstep(14.0, 55.0, dist) * .75; Lay a = lay_st(p, i, sc); if (k < .02) return a;
-	vec2 q = mat2(vec2(.8, .6), vec2(-.6, .8)) * p; vec2 uv = q / (layer_mean[i].a * sc * 5.7); vec4 b = texture(tex_a, vec3(uv, float(i))); a.a = mix(a.a, b.rgb, k); a.h = mix(a.h, b.a, k); a.n *= 1.0 - k * .5; return a;
+Lay lay_d(vec2 p, int i, float sc, float dist, vec2 px, vec2 py) {
+	float k = smoothstep(14.0, 55.0, dist) * .75; Lay a = lay_g(p, i, sc, px, py); if (k < .02) return a;
+	mat2 m = mat2(vec2(.8, .6), vec2(-.6, .8)); float z = layer_mean[i].a * sc * 5.7; vec4 b = textureGrad(tex_a, vec3(m * p / z, float(i)), m * px / z, m * py / z); a.a = mix(a.a, b.rgb, k); a.h = mix(a.h, b.a, k); a.n *= 1.0 - k * .5; return a;
 }
-Lay lay_1(vec2 p, int i, float sc) {
-	vec2 uv = p / (layer_mean[i].a * sc); vec4 a = texture(tex_a, vec3(uv, float(i))), n = texture(tex_n, vec3(uv, float(i)));
+Lay lay_1(vec2 p, int i, float sc, vec2 px, vec2 py) {
+	float z = layer_mean[i].a * sc; vec4 a = textureGrad(tex_a, vec3(p / z, float(i)), px / z, py / z), n = textureGrad(tex_n, vec3(p / z, float(i)), px / z, py / z);
 	return Lay(a.rgb, a.a, n.rg * 2.0 - 1.0, n.b, n.a);
 }
 vec3 recolor(Lay l, int i, vec3 target) { return l.a / max(layer_mean[i].rgb, vec3(.01)) * target; }

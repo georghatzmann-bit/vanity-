@@ -212,6 +212,17 @@ def raus(x,z,sd,ab,maxd):
         a,b=bil(gx,x[m],z[m]),bil(gz,x[m],z[m]);l=np.hypot(a,b)+1e-6;st=np.minimum(ab-d[m]+.1,.8);x[m]+=a/l*st;z[m]+=b/l*st
     return x,z,(bil(sd,x,z)>=ab-.15)&(np.hypot(x-x0,z-z0)<=maxd)
 
+def platzbaum(D,x,z,h):
+    """gemessener Baum (Hoehe passt zum Oberflaechenmodell) mitten im Belag, aber neben jeder Fahrspur und nicht auf einem schmalen Gehweg"""
+    sys.path.insert(0,R+'/tools');import freiflaechen
+    c=cv2.dilate(D['chm'],np.ones((3,3),np.uint8));m=(h>4.5)&(D_at(D['hart'],x,z)<.40)&(D_at(D['haus'],x,z)>1.4)&(D_at(c,x,z)>.6*h)&(D_at(D['forst'],x,z)<.3);i=np.nonzero(m)[0]
+    if not len(i):return m
+    P=shapely.points(x[i],z[i]);ab=freiflaechen.Fahrspur().abstand(P,3.);gw=[g for k,g in flaechen() if k in(6,9,10)];q=shapely.STRtree(gw).query(P,predicate='within')[0] if gw else [];weg=np.zeros(len(i),bool);weg[q]=True;m[i]=(ab>=.55+.022*h[i])&~weg;return m
+def D_at(m,x,z):return nd.map_coordinates(m,[z+H/2-.5,x+W/2-.5],order=1,mode='nearest')
+def kronenbreite(D,x,z,weit=8.):
+    """Halbmesser der Krone aus dem Oberflaechenmodell: jedes bewachsene Quadratmeter gehoert zum naechsten Stamm"""
+    m=np.ones((H,W),np.uint8);xi,zi=np.clip((x+W/2).astype(int),0,W-1),np.clip((z+H/2).astype(int),0,H-1);m[zi,xi]=0;d,l=cv2.distanceTransformWithLabels(m,cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL)
+    k=(D['chm']>2.2)&(d<weit)&(D['haus']>-.5);a=np.bincount(l[k],minlength=l.max()+1);return np.sqrt(a[l[zi,xi]]/math.pi)
 def freiflaeche(x,z,rand):
     """True = Grundstueck eines Wahrzeichens (tools/freiflaechen.py), dort waechst nichts"""
     sys.path.insert(0,R+'/tools');import freiflaechen;return np.asarray(freiflaechen.belegt(x,z,rand),bool)
@@ -228,20 +239,28 @@ def luecken(D,x,z,r,h):
             if cov[yy,xx]:continue
             hh=float(c[max(yy-1,0):yy+2,max(xx-1,0):xx+2].max());q=float(np.clip(min(hh*f+.5,dt[yy,xx]*1.25+.7),rmin*.8,5.2));O.append((xx+rng.random()-W/2,yy+rng.random()-H/2,hh,q));cv2.circle(cov,(int(xx),int(yy)),max(1,int(round(q*(.95 if lauf==0 else .85)))),1,-1)
     O=np.array(O);print("Luecken geschlossen:",len(O),"davon klein",int((O[:,3]<1.6).sum()),'Baeume, Deckung vorher/nachher',round(1-float(((m>0)&(cov==0)).sum())/max(m.sum(),1),3));return O
+FEST=R+'/daten/baeume_fest.json'
 def baeume_(which):
     D=standort();META=json.load(open(ASSET+'/arten.json'));K={m['name']:m for m in META};os.makedirs(BAKED,exist_ok=True);rng=np.random.default_rng(7)
     b=gzip.open(S+'/old/public/data/trees.bin.gz').read();n=len(b)//6;x=np.frombuffer(b,'<u2',n)/20.-W/2;z=np.frombuffer(b,'<u2',n,2*n)/16.-H/2;h=np.frombuffer(b,'u1',n,4*n)/5.;con=np.frombuffer(b,'u1',n,5*n)>0
     x,z,h=x.copy(),z.copy(),h.copy();n0=n
     # 1) Stammfuss von Fahrbahnen/aus Gebaeuden schieben (Kronenspitze haengt oft ueber die Strasse)
-    x,z,o1=raus(x,z,D['fahr'],.75,5.);x3,z3,o4=raus(x,z,D['hart'],.40,2.3);o4&=bil(D['haus'],x3,z3)>1.2;x,z=np.where(o4,x3,x),np.where(o4,z3,z);x,z,o2=raus(x,z,D['haus'],1.1,3.5);o3=bil(D['fahr'],x,z)>.35;sp=at(D['sport'],x,z);ok=o1&o2&o3&(sp!=2)&(sp!=4)&(np.abs(x)<W/2-1)&(np.abs(z)<H/2-1);ok&=~freiflaeche(x,z,1.2);x,z,h,con=x[ok],z[ok],h[ok],con[ok];n=len(x);print('Baeume',n0,'->',n,'entfernt',n0-n)
+    # Ausnahme: grosse Baeume auf Plaetzen, Hoefen und Parkplaetzen (Kirche, Schlosshof, Markt) stehen in echt mitten im Belag. Sie bleiben an der gemessenen Stelle, solange dort keine Fahrspur ist
+    xa,za=x.copy(),z.copy();pl=platzbaum(D,x,z,h)
+    # Grosse Ortsbaeume am Strassenrand: gleich auf das naechste Gruen (Verkehrsinsel, Zwickel, Vorgarten), nicht nur neben die Fahrbahn
+    x5,z5,o5=raus(x,z,D['hart'],.35,5.8);o5&=(bil(D['haus'],x5,z5)>1.2)&(h>6)&~pl&(bil(D['forst'],x,z)<.3)&(bil(D['ort'],x,z)>.22);x,z=np.where(o5,x5,x),np.where(o5,z5,z)
+    x,z,o1=raus(x,z,D['fahr'],.75,5.);x3,z3,o4=raus(x,z,D['hart'],.40,2.3);o4&=bil(D['haus'],x3,z3)>1.2;x,z=np.where(o4,x3,x),np.where(o4,z3,z);x,z,o2=raus(x,z,D['haus'],1.1,3.5);o3=bil(D['fahr'],x,z)>.35;x,z=np.where(pl,xa,x),np.where(pl,za,z);o1|=pl;o2|=pl;o3|=pl;sp=at(D['sport'],x,z);ok=o1&o2&o3&(sp!=2)&(sp!=4)&(np.abs(x)<W/2-1)&(np.abs(z)<H/2-1);ok&=~freiflaeche(x,z,1.2);x,z,h,con,pl=x[ok],z[ok],h[ok],con[ok],pl[ok];n=len(x);print('Baeume',n0,'->',n,'entfernt',n0-n,'auf Plaetzen stehen geblieben',int(pl.sum()))
     dd,_=cKDTree(np.c_[x,z]).query(np.c_[x,z],k=5);nn0=dd[:,1:].mean(1);G=luecken(D,x,z,np.clip(nn0*.72,h*.13,h*.46),h)
     if len(G):
         gx,gz=G[:,0].copy(),G[:,1].copy();gx,gz,g1=raus(gx,gz,D['hart'],.45,3.);gx,gz,g2=raus(gx,gz,D['haus'],1.3,3.);g=g1&g2&~freiflaeche(gx,gz,1.2)&(np.abs(gx)<W/2-1)&(np.abs(gz)<H/2-1);x,z,h,con=np.r_[x,gx[g]],np.r_[z,gz[g]],np.r_[h,G[g,2]],np.r_[con,np.zeros(g.sum(),bool)];zus=np.r_[np.full(n,-1.),G[g,3]];n=len(x)
     else:zus=np.full(n,-1.)
-    x,z=neben_linien(D,x,z)
+    x4,z4=neben_linien(D,x,z);pl=np.r_[pl,np.zeros(n-len(pl),bool)];x,z=np.where(pl,x,x4),np.where(pl,z,z4)
     # 2) Merkmale
     T=cKDTree(np.c_[x,z]);dd,_=T.query(np.c_[x,z],k=5);nn=dd[:,1:].mean(1);nn[:len(nn0)]=nn0;cnt=np.array([len(q) for q in T.query_ball_point(np.c_[x,z],20)]);forst=bil(D['forst'],x,z);ort=bil(D['ort'],x,z);wie=at(D['wiese'],x,z)>0
     ro=lambda s,k:vnoise(x,z,s,k);u=rng.random(n);st=np.clip(ro(55,1)*.75+ro(17,2)*.45-.1,0,1);wald=forst>.60;rand=~wald&(forst>.30);stadt=~wald&(ort>.22);k=np.empty(n,object);k[:]=''
+    # Baeume mit genauer Stelle von Fotos (daten/baeume_fest.json) ersetzen gemessene in ihrer Naehe
+    Fb=json.load(open(FEST))['baeume'];FX=np.array([(q['x'],q['z'],q['h'],q['r']) for q in Fb],float);q=cKDTree(FX[:,:2]).query(np.c_[x,z])[0]<4.;x,z=np.where(q,1e5,x),z      # weit weg, unten entfernt
+    kb=kronenbreite(D,x,z);breit=stadt&(h>5.5)&(kb>3.3)&~(con&(h>8))
     def pick(m,opts):
         """opts: [(Gewicht,Name)] ; Gewichte duerfen Felder sein"""
         i=np.nonzero(m&(k==''))[0]
@@ -253,13 +272,16 @@ def baeume_(which):
     ei=np.clip((ro(48,4)-.35)*2,.05,1);pick(wald&(h>=17),[(.36,'buche_w1'),(.30,'buche_w2'),(ei*.34,'eiche_w'),(.05,'ahorn_g'),(.03,'birke_1')]);pick(wald&(h>=10),[(.30,'buche_w2'),(.22,'buche_r'),(.2,'eiche_w'),(.14,'birke_1'),(.14,'ahorn_g')]);pick(wald&(h>=5.5),[(.35,'birke_2'),(.35,'ahorn_m'),(.3,'kirsche_2')]);pick(wald,[(1,'jung')])
     # Waldrand/Feldgehoelz: tief beastete Randbaeume
     pick(rand&con&(h>=9),[(.6,'fichte_2'),(.4,'kiefer_2')]);pick(rand&con,[(1,'fichte_3')]);pick(rand&(h>=13),[(.42,'buche_r'),(.30,'eiche_f'),(.12,'birke_1'),(.16,'ahorn_g')]);pick(rand&(h>=7),[(.26,'kirsche_1'),(.2,'birke_2'),(.24,'eiche_f'),(.3,'linde_m')]);pick(rand&(h>=4),[(.4,'kirsche_2'),(.3,'apfel_2'),(.3,'jung')]);pick(rand,[(.5,'busch_hasel'),(.5,'busch_wild')])
-    # Ort: Strassenbaeume, Gaerten
+    # Ort: Strassenbaeume, Gaerten. Breite Kronen am Markt, an der Kirche und am Schloss sind Linden und Ahorne, keine Kirschen
+    pick(breit&((kb>4.1)|(h>10)),[(.60,'linde_g'),(.40,'ahorn_g')]);pick(breit,[(.58,'linde_m'),(.42,'ahorn_m')])
     ko=con&(h>4)|(u>.93);pick(stadt&ko&(h>=11),[(.6,'fichte_2'),(.25,'kiefer_2'),(.15,'laerche')]);pick(stadt&ko&(h>=4),[(1,'fichte_3')])
     pick(stadt&(h>=11.5),[(.38,'linde_g'),(.30,'ahorn_g'),(.17,'birke_1'),(.15,'eiche_f')]);pick(stadt&(h>=6.6),[(.32,'linde_m'),(.26,'ahorn_m'),(.17,'birke_2'),(.25,'kirsche_1')]);pick(stadt&(h>=3.7),[(.26,'ahorn_m'),(.22,'kirsche_2'),(.24,'apfel_1'),(.12,'apfel_3'),(.16,'jung')]);pick(stadt,[(.36,'busch_hasel'),(.22,'busch_rund'),(.26,'busch_wild'),(.16,'jung')])
     # freie Flur: Streuobst (Heckengaeu)
     pick(con&(h>=8),[(.55,'fichte_2'),(.45,'kiefer_2')]);pick(h>=11,[(.32,'eiche_f'),(.26,'linde_g'),(.27,'kirsche_1'),(.15,'birke_1')]);pick(h>=7.4,[(.52,'kirsche_1'),(.33,'apfel_2'),(.15,'linde_m')]);pick(h>=3.4,[(.34,'apfel_1'),(.30,'apfel_2'),(.18,'apfel_3'),(.18,'kirsche_2')]);pick(h>=0,[(.45,'apfel_3'),(.35,'busch_wild'),(.2,'busch_hasel')])
     # 3) Groesse: Hoehe aus Oberflaechenmodell, Breite aus Nachbarabstand
-    mh=np.array([K[q]['h'] for q in k]);mw=np.array([K[q]['w'] for q in k]);sy=np.clip(h/mh,.42,1.75);rk=np.clip(nn*.72,h*.13,h*.46);rk=np.where(zus>0,np.maximum(zus,h*.16),rk);fd=bil(D['fahr'],x,z);nadel=np.array([q[:6] in('fichte','kiefer','laerch') for q in k]);frei=np.maximum(fd+h*np.where(nadel,.055,.18)-.2,1.3);eng=frei<rk;rk=np.minimum(rk,frei);sxz=np.clip(rk/mw,sy*np.where(eng,np.where(nadel,.34,.46),.72),sy*1.35);print('Kronen am Fahrbahnrand schmaler',int(eng.sum()));   # niedrige Kronen haengen nicht in Lenkerhoehe ueber die Fahrbahn
+    mh=np.array([K[q]['h'] for q in k]);mw=np.array([K[q]['w'] for q in k]);sy=np.clip(h/mh,.42,1.75);rk=np.clip(nn*.72,h*.13,h*.46);rk=np.where(zus>0,np.maximum(zus,h*.16),rk)
+    # Im Ort: Kronenbreite wirklich messen (Bewuchsflaeche ueber 2,2 m, die diesem Stamm am naechsten liegt), nicht aus dem Nachbarabstand schaetzen
+    m=stadt&(kb>1.2)&(h>5);rk=np.where(m,np.clip(kb*1.06,h*.17,h*.62),rk);print('Kronen gemessen',int(m.sum()),'im Mittel %.2f m'%rk[m].mean());fd=np.where(pl,np.maximum(bil(D['fahr'],x,z),h*.30),bil(D['fahr'],x,z));nadel=np.array([q[:6] in('fichte','kiefer','laerch') for q in k]);frei=np.maximum(fd+h*np.where(nadel,.055,np.where(h>8.5,.36,.18))-.2,1.3);eng=frei<rk;rk=np.minimum(rk,frei);sxz=np.clip(rk/mw,sy*np.where(eng,np.where(nadel,.34,.46),.72),sy*np.where(breit,1.75,1.35));print('Kronen am Fahrbahnrand schmaler',int(eng.sum()));   # niedrige Kronen haengen nicht in Lenkerhoehe ueber die Fahrbahn
     busch=np.array([q[:4]=='busc' for q in k]);sxz=np.where(busch,sy*rng.uniform(.9,1.25,n),sxz)
     # Farbe: Helligkeit/Farbton der Krone aus dem Luftbild relativ zur Umgebung gleicher Art
     lb=cv2.GaussianBlur(D['luft'].astype(np.float32)/255,(0,0),1.3);c=np.stack([bil(lb[...,i],x,z) for i in range(3)],1);lum=c.mean(1);warm=(c[:,0]-c[:,2])/(lum+.05);hue=np.full(n,.5);li=np.full(n,.5)
@@ -269,6 +291,7 @@ def baeume_(which):
             f=lambda v:np.clip((v-np.median(v))/(np.percentile(v,85)-np.percentile(v,15)+1e-4),-1,1);hue[m]=.5+.34*f(warm[m]);li[m]=.5+.26*f(lum[m])
     hue=np.clip(hue+rng.normal(0,.07,n),0,1);li=np.clip(li+rng.normal(0,.05,n),0,1);shade=np.where(wald,np.clip(1.15-.55*forst,.5,1),1.)
     L=[dict(k=k,x=x,z=z,sy=sy,sx=sxz,yaw=rng.uniform(0,6.283,n),hue=hue,li=li,sh=shade,b=np.zeros(n,bool))]
+    nf=len(Fb);kf=np.array([q['art'] for q in Fb],object);syf=np.array([q['h']/K[q['art']]['h'] for q in Fb]);L.append(dict(k=kf,x=FX[:,0],z=FX[:,1],sy=syf,sx=np.array([q['r']/K[q['art']]['w'] for q in Fb]),yaw=np.arange(nf)*2.1,hue=np.full(nf,.45),li=np.full(nf,.48),sh=np.ones(nf),b=np.zeros(nf,bool)))
     # 4) Hecken und Buesche aus dem Bewuchsraster in Ortsnaehe
     kr=np.zeros((H,W),np.uint8)
     for a,b_,q in zip(x,z,mw*sxz):cv2.circle(kr,(int(a+W/2),int(b_+H/2)),max(1,int(round(q*.8))),1,-1)
@@ -278,10 +301,16 @@ def baeume_(which):
         q=bo['k']==art
         if q.any():m=cKDTree(np.c_[bo['x'],bo['z']][q]).query(np.c_[u['x'],u['z']])[0]>R;u={a:v[m] for a,v in u.items()}
     L.append(u)
-    A={q:np.concatenate([np.asarray(p[q]) for p in L]) for q in L[0]};A['b'][:n]=busch;fm=freiflaeche(A['x'].astype(float),A['z'].astype(float),.5);print('auf Freiflaechen entfernt',int(fm.sum()));A={q:v[~fm] for q,v in A.items()}
+    A={q:np.concatenate([np.asarray(p[q]) for p in L]) for q in L[0]};A['b'][:n]=busch;fm=freiflaeche(A['x'].astype(float),A['z'].astype(float),.5)|(np.abs(A['x'].astype(float))>W/2);print('auf Freiflaechen entfernt',int(fm.sum()));A={q:v[~fm] for q,v in A.items()}
     # FESTE REGEL (tools/freiflaechen.py): kein Stamm in der Fahrspur, .5 m Rand
     import freiflaechen;r=np.array([META[K[q]['i']]['r'] for q in A['k']],float)*A['sy'].astype(float);fest=(r>.05)&(~A['b']|(A['k']=='stumpf'));ab=freiflaechen.Fahrspur().abstand(shapely.points(A['x'].astype(float),A['z'].astype(float)),1.6)
-    r=np.maximum(r,.07);fm=fest&(ab<r+.5);print('Staemme in der Fahrspur entfernt',int(fm.sum()),'davon auf der Fahrbahn',int((fest&(ab<=r)).sum()));A={q:v[~fm] for q,v in A.items()};A=fahrbahn_frei(A,K,D);schreiben(A,META,K,D)
+    r=np.maximum(r,.07)
+    # Grosse Ortsbaeume zu dicht an der Spur: erst wegruecken (hoechstens 1,6 m), nur wenn das nicht reicht weglassen
+    ha=nd.gaussian_filter(D['hart'],1.);gz,gx=np.gradient(ha);FS=freiflaechen.Fahrspur();i=np.nonzero(fest&(ab<r+.5)&(A['sy'].astype(float)*np.array([K[q]['h'] for q in A['k']])>5))[0];A['x'],A['z']=A['x'].astype(float),A['z'].astype(float)
+    for st in(.4,.8,1.2,1.6):
+        if not len(i):break
+        a,b_=bil(gx,A['x'][i],A['z'][i]),bil(gz,A['x'][i],A['z'][i]);l=np.hypot(a,b_)+1e-6;xn,zn=A['x'][i]+a/l*st,A['z'][i]+b_/l*st;d=FS.abstand(shapely.points(xn,zn),1.6);g=(d>=r[i]+.5)&(bil(D['haus'],xn,zn)>.9);A['x'][i[g]],A['z'][i[g]],ab[i[g]]=xn[g],zn[g],d[g];i=i[~g]
+    fm=fest&(ab<r+.5);print('Staemme in der Fahrspur entfernt',int(fm.sum()),'davon auf der Fahrbahn',int((fest&(ab<=r)).sum()));A={q:v[~fm] for q,v in A.items()};A=fahrbahn_frei(A,K,D);schreiben(A,META,K,D)
 def fahrbahn_frei(A,K,D):
     """FESTE REGEL: Hecken und Buesche stehen nie auf der Fahrbahn (die belegten Linien sind bis 1,5 m ungenau, die Strassenbreite kommt aus der Klasse): bis 1,8 m neben den Rand ruecken, sonst weglassen"""
     CL=pickle.load(open(S+'/boden/net.pkl','rb'))['CL'];x,z=A['x'].astype(float),A['z'].astype(float);he=np.array(['hecke' in q for q in A['k']]);w=np.where(he,.45,.38*np.array([K[q]['w'] for q in A['k']]))*A['sx'].astype(float);P=shapely.points(x,z)
@@ -302,12 +331,15 @@ def neben_linien(D,x,z,ab=1.1):
             e=np.array([c.x,c.y])+r*v*ab
             if bil(D['fahr'],e[:1],e[1:])[0]>.4 and bil(D['haus'],e[:1],e[1:])[0]>.6:x[i],z[i]=e;n+=1;break
     print('Staemme neben Mauer, Zaun oder Hecke gerueckt',n);return x,z
+def kronensaum(D):return (cv2.dilate((D['chm']>3.4).astype(np.uint8),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))>0)&(D['forst']<.45)
 def hecken(D,K,rng,krone=None):
     b=gzip.open(S+'/old/public/data/bushes.bin.gz').read();m=len(b)//5;x=np.frombuffer(b,'<u2',m)/20.-W/2;z=np.frombuffer(b,'<u2',m,2*m)/16.-H/2;h=np.frombuffer(b,'u1',m,4*m)/50.;x,z=x.copy(),z.copy()
     if krone is not None:      # niedriges Gartengruen, das in der Buschliste fehlt (0,8-2,6 m hoch, gruen im Luftbild)
         l=cv2.GaussianBlur(D['luft'].astype(np.float32)/255,(0,0),.8);ex=(2*l[...,1]-l[...,0]-l[...,2])/(l.sum(2)+.02);cv=krone.copy()
         for a,c in zip(x,z):cv2.circle(cv,(int(a+W/2),int(c+H/2)),1,1,-1)
-        q=(D['ort']>.12)&(D['haus']>.9)&(D['hart']>.3)&(D['chm']>.8)&(D['chm']<=2.6)&(ex>.035)&(cv==0);q&=nd.uniform_filter(q.astype(np.float32),3)>.40;ys,xs=np.nonzero(q);print('zusaetzliche Heckenpunkte',len(xs));x,z,h=np.r_[x,xs+.5-W/2],np.r_[z,ys+.5-H/2],np.r_[h,D['chm'][ys,xs]]
+        q=(D['ort']>.12)&(D['haus']>.9)&(D['hart']>.3)&(D['chm']>.8)&(D['chm']<=2.6)&(ex>.035)&(cv==0);q&=nd.uniform_filter(q.astype(np.float32),3)>.40;q&=~kronensaum(D);ys,xs=np.nonzero(q);print('zusaetzliche Heckenpunkte',len(xs));x,z,h=np.r_[x,xs+.5-W/2],np.r_[z,ys+.5-H/2],np.r_[h,D['chm'][ys,xs]]
+        # Was am Rand einer Baumkrone nur 1 bis 2 m hoch gemessen ist, ist die Krone selbst und kein Busch. Was auf Belag steht, ist ein Auto, ein Schild oder ein Kuebel
+        ks=kronensaum(D);g=~at(ks,x,z)&(bil(D['hart'],x,z)>-.35);print('Buesche unter Baumkronen und auf Belag weggelassen',int((~g).sum()),'von',len(g));x,z,h=x[g],z[g],h[g]
         m=len(x)
     T=cKDTree(np.c_[x,z]);P=np.c_[x,z]
     # Richtung aus Nachbarpunkten (Hauptachse), auf die Mittellinie ziehen
@@ -323,7 +355,7 @@ def hecken(D,K,rng,krone=None):
     i=np.array(keep);x,z,h,a,hd=cx[i],cz[i],hh[i],ang[i],hedge[i];x,z,o1=raus(x,z,D['hart'],.45,2.2);x,z,o2=raus(x,z,D['haus'],.55,1.8);ok=o1&o2&(bil(D['hart'],x,z)>.2);x,z,h,a,hd=[q[ok] for q in(x,z,h,a,hd)];n=len(x)
     # Heckenart je Grundstueck (Rauschzellen), Buesche gemischt
     v=vnoise(np.round(x/11)*11,np.round(z/11)*11,3.7,21);u=rng.random(n);k=np.where(hd,np.where(v<.40,'hecke_thuja',np.where(v<.70,'hecke_liguster','hecke_hain')),np.where(u<.40,'busch_rund',np.where(u<.72,'busch_wild','busch_hasel'))).astype(object)
-    k=np.where(~hd&(h>1.9),'busch_hasel',k);mh=np.array([K[q]['h'] for q in k]);sy=np.clip(np.maximum(h,.7)/mh,.45,1.6);sx=np.where(hd,1.,np.clip(sy*rng.uniform(.9,1.3,n),.55,1.6))
+    k=np.where(~hd&(h>1.9),'busch_hasel',k);mh=np.array([K[q]['h'] for q in k]);sy=np.clip(np.maximum(h,.7)/mh,.45,1.15);sx=np.where(hd,1.,np.clip(sy*rng.uniform(.85,1.15,n),.45,1.05))      # nicht groesser als gebaut, sonst werden aus Blaettern Teller
     # Hecken leben: Hoehe und Breite schwanken entlang der Hecke, einzelne Stuecke fehlen oder sind niedriger, trockene Stellen, neue Triebe
     w1=vnoise(x,z,2.6,61)-.5;w2=vnoise(x,z,9.,62)-.5;sy=np.where(hd,np.clip(sy*(1+.30*w1+.16*w2+rng.normal(0,.035,n)),.42,1.6),sy);sx=np.where(hd,np.clip(1+.34*w2+rng.normal(0,.07,n),.82,1.22),sx);lk=rng.random(n);weg=hd&(lk<.022);kl=hd&(lk>=.022)&(lk<.06);sy=np.where(kl,sy*rng.uniform(.58,.80,n),sy)
     fd=np.where(hd,.55*w1+.35*w2,0.)+np.where(hd&(vnoise(x,z,3.1,63)>.80),.30,0.);fh=np.where(hd,-.35*np.abs(w1),0.)
@@ -477,18 +509,25 @@ def karte(which):
     di=np.clip(gras*1.15,0,1)*(1-bef);di=np.where(kl==3,.85*(1-bef),di);row=np.zeros((H,W),np.uint8)
     for f in F:
         if f['k']!=2:fill(kl,f['g'],f['k'],1);fill(row,f['g'],int(round((f['a']%math.pi)/math.pi*255)),1)
+    # Was die Gemeinde und die Anwohner maehen: rund um Haeuser, an Gehwegen, Radwegen, Parkplaetzen und Inseln (14 m). Dort steht kurzer Rasen, nie hohes Gras
+    gw=np.zeros((H,W),np.uint8)
+    for k,g in flaechen():
+        if k in(6,7,8,9,11,12,15):fill(gw,g,1,1)
+    pflege=(cv2.distanceTransform(1-gw,cv2.DIST_L2,5)<14)|(D['haus']<45)&(D['ort']>.02);pflege&=(D['forst']<.45);kl[(kl==2)&pflege]=1
     # Boeschungen und Strassenraender im Ort: im Luftbild blass, aber begruent -> Halme bis an den Bordstein
     l=cv2.GaussianBlur(D['luft'].astype(np.float32)/255,(0,0),1.2);ex=(2*l[...,1]-l[...,0]-l[...,2])/(l.sum(2)+.02);bs=(kl<=2)&(D['hart']>.12)&(D['haus']>1.2)&(D['sport']==0)&(ex>.018)&(bef<.45);di=np.where(bs,np.maximum(di,np.clip((ex-.012)/.03,0,1)*.8),di)
     # steile Boeschungen (Strassendaemme, Bachufer) werden nicht gemaeht: hohes, dichtes Gras statt Zierrasen
-    gz,gx=np.gradient(nd.gaussian_filter(D['hoehe'],1.2));hang=(np.hypot(gx,gz)>.29)&(D['hart']>-.05)&(D['haus']>2.2)&(D['sport']==0)&(kl<=2)&(D['ort']>.03)&(bef<.6);hang&=nd.uniform_filter(hang.astype(np.float32),3)>.42;kl[hang]=11;di[hang]=np.maximum(di[hang],.92)
+    gz,gx=np.gradient(nd.gaussian_filter(D['hoehe'],1.2));hang=(np.hypot(gx,gz)>.29)&(D['hart']>-.05)&(D['haus']>2.2)&(D['sport']==0)&(kl<=2)&(D['ort']>.03)&(bef<.6);hang&=nd.uniform_filter(hang.astype(np.float32),3)>.42;kl[hang]=np.where(pflege[hang],2,11);di[hang]=np.maximum(di[hang],.92)
     fe=(kl>=4);di=np.where(fe,1.,di);kl[(kl==2)&(acker>.5)]=11;di=np.where((kl==11)&(acker>.5),.55,di)
     # Rain: ungemaehter Streifen an Wegen, Feldraendern und um Baeume in der Flur
-    rand=cv2.dilate(fe.astype(np.uint8),np.ones((5,5),np.uint8))>0;rain=(kl==2)&(((D['hart']<1.9)&(D['ort']<.3))|rand|(cv2.dilate((D['chm']>2.).astype(np.uint8),np.ones((3,3),np.uint8))>0)&(D['forst']>.12));kl[rain]=11;di[rain]=np.maximum(di[rain],.85)
+    rand=cv2.dilate(fe.astype(np.uint8),np.ones((5,5),np.uint8))>0;rain=(kl==2)&~pflege&(((D['hart']<1.9)&(D['ort']<.3))|rand|(cv2.dilate((D['chm']>2.).astype(np.uint8),np.ones((3,3),np.uint8))>0)&(D['forst']>.12));kl[rain]=11;di[rain]=np.maximum(di[rain],.85)
+    # Bis an die Kante: der Streifen neben Belag ist im Luftbild vom Asphalt grau gefaerbt, in echt aber Gras
+    kante=pflege&(D['hart']>-.2)&(D['hart']<2.4)&(D['haus']>.5)&(kl>0)&(kl<=2)&(D['sport']!=2)&(D['sport']!=4)&(bef<.6);di[kante]=np.maximum(di[kante],.9)
     # Wegraender im Wald: Licht faellt herein, dort waechst Gras
     sr=(kl==3)&(D['hart']<2.6)&(D['hart']>-.4);kl[sr]=11;di[sr]=np.maximum(di[sr],(.30+.62*np.clip((2.6-D['hart'][sr])/2.2,0,1)))
     kl[(D['sport']==2)|(D['sport']==4)]=0;hart=np.minimum(D['hart'],D['haus']-.12);di=np.where(hart<-.3,0,di)
     # Wuchshoehe: gross- und kleinraeumig, feuchte Senken hoeher, maehwiesen kurz
-    yy,xx=np.mgrid[0:H,0:W].astype(np.float32);hv=.55*vnoise(xx,yy,47,51)+.45*vnoise(xx,yy,11,52);hv=np.clip((hv-.5)*1.6+.5,0,1);hv=np.where(fe,.35+.3*hv,hv);hv=np.where(fe,row/255.,hv)
+    yy,xx=np.mgrid[0:H,0:W].astype(np.float32);hv=.55*vnoise(xx,yy,47,51)+.45*vnoise(xx,yy,11,52);hv=np.clip((hv-.5)*1.6+.5,0,1);hv=np.where(pflege&~fe,hv*np.where(kl==2,.30,.55),hv);hv=np.where(fe,.35+.3*hv,hv);hv=np.where(fe,row/255.,hv)
     rg=lambda a:np.clip(a*255+.5,0,255).astype(np.uint8);K=np.dstack([np.clip(128+hart*32,0,255).astype(np.uint8),kl*16,rg(di),rg(hv)])
     T=np.clip(D['hoehe']+20,0,200)/200*65535;gb=lambda a,f:raw(f,a.tobytes());jobs=[dict(kind='roh',file=gb(K,'karte'),w=W,h=H,fmt='rgba8',out='res://baked/natur/karte.res'),dict(kind='roh',file=gb(T.astype(np.uint16),'hoehe'),w=W,h=H,fmt='r16',out='res://baked/natur/hoehe.res')]
     # 4-m-Belegung fuer die CPU: Bit0 Gras/Wiese, Bit1 Feldfrucht mit Halmen, Bit2 Wald, Bit3 dichter Bestand (volles Halmnetz)

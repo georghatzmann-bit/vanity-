@@ -1,42 +1,39 @@
 extends "res://scripts/ui/schirm.gd"
-## Hauptmenue ueber der laufenden Stadt.
+## HAUPTMENUE. Dein Moped steht als Buehne rechts im Bild (main.gd, mopedschau.gd), links nur Schriftzug und wenige grosse Worte direkt auf dem Bild.
 const Logo := preload("res://scripts/ui/logo.gd")
-var _logo: Control; var _liste: VBoxContainer; var _erkl: Label; var _links: VBoxContainer; var _karte: Control; var _platz: Control; var _war_da := false
-func _init() -> void: super(); vorhang = 0.0
-func hinweise() -> Array: return [["rauf_runter", "Wählen"], ["ui_accept", "Öffnen"]]
+var _logo: Control; var _liste: VBoxContainer; var _platz: Control; var _info: Control; var _klein: B.MenueZeile; var _war_da := false
+func _init() -> void: super(); vorhang = -1.0
+func hinweise() -> Array: return []
 func bauen() -> void:
-	grundriss(); var r := B.reihe(40); r.size_flags_vertical = SIZE_EXPAND_FILL; inhalt.add_child(r); _links = B.spalte(0); _links.custom_minimum_size.x = 640; r.add_child(_links); r.add_child(B.fuell())
-	_platz = B.luft(150, 520); _links.add_child(_platz); _logo = Logo.new(112, false); _platz.add_child(_logo); _links.add_child(B.fuell()); _liste = B.spalte(2); _links.add_child(_liste)
-	var da := Game.has_save(); _war_da = da; var g := 42
-	if da: _punkt("Weiterspielen", "%s · %s · %s km gefahren" % [_moped(), Stil.geld(int(Game.state.get("money", 0))), Stil.komma(float(Game.state.get("km", 0.0)))], _los.bind("continue_game"), "los", g)
-	_punkt("Neues Spiel", "Fang von vorne an: dein Moped, 20 € und ganz Heimsheim.", _neu, "moped", g)
-	_punkt("Online", "Fahr mit Freunden durch den Ort. Spiel aufmachen oder mit Code beitreten.", func() -> void: ui.open_lobby(), "leute", g); if not ui.gibt("lobby"): (_liste.get_child(-1) as Button).disabled = true
-	if ui.gibt("garage"): _punkt("Werkstatt", "Schau dir dein Moped an und bau es um.", func() -> void: ui.open_garage(), "werkzeug", g)
-	_punkt("Einstellungen", "Grafik, Ton, Steuerung, Spielregeln und Anzeige.", func() -> void: ui.open_settings(), "zahnrad", g); _punkt("Mitwirkende", "Woher Karten, Bilder und Klänge kommen.", func() -> void: ui.open_credits(), "buch", g); _punkt("Beenden", "Zurück zu Windows. Dein Stand ist gespeichert.", _ende, "tuer", g)
-	_links.add_child(B.luft(14)); _erkl = Stil.label("", "text", Stil.TEXT2, true); _erkl.custom_minimum_size = Vector2(600, 54); _links.add_child(_erkl); _links.add_child(B.fuell()); (_links.get_child(-1) as Control).size_flags_stretch_ratio = .5
-	if da: _karte = _moped_karte(); _karte.size_flags_vertical = SIZE_SHRINK_END; r.add_child(_karte)
-	_fuss = B.reihe(28); _fuss.custom_minimum_size.y = 32; inhalt.add_child(_fuss); fuss_neu(); _fuss.add_child(B.fuell()); _fuss.add_child(Stil.label("Version " + str(ProjectSettings.get_setting("application/config/version_anzeige", ProjectSettings.get_setting("application/config/version", "1.0"))), "hinweis", Stil.TEXT2))
-func _passe() -> void: super(); if _platz: var eng := size.y < 960.0; _logo.scale = Vector2.ONE * (.8 if eng else 1.0); _platz.custom_minimum_size.y = 118.0 if eng else 150.0
-func _punkt(t: String, h: String, tu: Callable, sym: String, g: int) -> void:
-	var m := B.MenueZeile.new(t, h, g, sym); m.size_flags_horizontal = SIZE_SHRINK_BEGIN; m.pressed.connect(tu); m.focus_entered.connect(func() -> void: _erkl.text = h if not m.disabled else "Geht gerade nicht."); _liste.add_child(m)
+	_war_da = Game.has_save(); _logo = Logo.new(); add_child(_logo); grundriss(); breite_max = 9999.0; _platz = B.luft(280); inhalt.add_child(_platz); inhalt.add_child(B.fuell()); _liste = B.spalte(0); inhalt.add_child(_liste); inhalt.add_theme_constant_override("separation", 0)
+	if _war_da: _punkt("Weiter", _los.bind("continue_game"))
+	_punkt("Online", func() -> void: ui.open_lobby()); if not ui.gibt("lobby"): (_liste.get_child(-1) as Button).disabled = true
+	if ui.gibt("garage"): _punkt("Werkstatt", func() -> void: ui.open_garage())
+	_punkt("Neues Spiel", _neu); if not _war_da: _liste.move_child(_liste.get_child(-1), 0)
+	_punkt("Einstellungen", func() -> void: ui.open_settings()); _punkt("Beenden", _ende)
+	var u := B.reihe(0); u.custom_minimum_size.y = 40; _klein = B.MenueZeile.new("Mitwirkende", "", 26); _klein.auf_bild = true; _klein.bis_rand = true; _klein.size_flags_horizontal = SIZE_SHRINK_BEGIN; _klein.pressed.connect(func() -> void: ui.open_credits()); u.add_child(_klein); inhalt.add_child(B.luft(14)); inhalt.add_child(u)
+	_info = Info.new(_moped_zeilen() if _war_da else []); _info.set_anchors_preset(PRESET_FULL_RECT); add_child(_info)
+func _punkt(t: String, tu: Callable) -> void: var m := B.MenueZeile.new(t, "", 58); m.auf_bild = true; m.size_flags_horizontal = SIZE_SHRINK_BEGIN; m.pressed.connect(tu); _liste.add_child(m)
+func _passe() -> void:
+	super(); if _logo == null: return
+	var q := Logo.platz(size); _logo.position = q.position; _logo.scale = q.size; var g := 58 if size.y > 950.0 else 46; _platz.custom_minimum_size.y = _logo.position.y + _logo.g * 1.46 * _logo.scale.y - float(aussen.get_theme_constant("margin_top")) + 12.0
+	for m: B.MenueZeile in _liste.get_children(): if m.gross != g: m.groesse(g)
 func auf(d: Dictionary) -> void:
 	if not d.get("erst", false): _staffel(); return
-	for c: Control in [_logo, _liste, _erkl, _fuss, _karte]: if c: c.modulate.a = 0.0
+	for c: Control in [_logo, _liste, _info, _klein]: c.modulate.a = 0.0
 func logo_ort() -> Rect2: return Rect2(_logo.global_position, Vector2(_logo.weite, _logo.g) * _logo.scale.x)
 func logo_da() -> void: _logo.modulate.a = 1.0; _liste.modulate.a = 1.0; _staffel()
-func _staffel() -> void: Stil.staffel(_liste, Vector2(-34, 0), .035); for c: Control in [_erkl, _fuss, _karte]: if c: Stil.herein(c, Vector2(0, 12), .22)
+func _staffel() -> void: Stil.staffel(_liste, Vector2(-60, 0), .03); for c: Control in [_info, _klein]: Stil.herein(c, Vector2.ZERO, .2)
 func wieder() -> void:
-	if Game.has_save() != _war_da: ui.show_menu.call_deferred(); return          # im Mehrspieler gerade ein Moped gewaehlt: jetzt gibt es "Weiterspielen"
+	if Game.has_save() != _war_da: ui.show_menu.call_deferred(); return          # online gerade ein Moped gewaehlt: jetzt gibt es "Weiter"
 	_staffel()
 func fokus_start() -> Control: return _liste.get_child(0)
-func _moped() -> String: return str(Game.catalog.get("bikes", {}).get(Game.state.current, {}).get("name", "Moped"))
-func _moped_karte() -> Control:
-	var k := B.Glas.new(22); k.custom_minimum_size.x = 340; var v := B.spalte(6); k.add_child(v); v.add_child(Stil.label("DEIN MOPED", "klein", Stil.AKZENT)); v.add_child(Stil.label(_moped(), "kopf")); var st := {}
+func _moped_zeilen() -> Array:
+	var n := str(Game.catalog.get("bikes", {}).get(Game.state.current, {}).get("name", "Moped")); var st := {}
 	if ResourceLoader.exists("res://scripts/bike/dyno.gd"): st = load("res://scripts/bike/dyno.gd").stats(Game.config())
-	for q: Array in [["Leistung", Stil.komma(float(st.get("ps", 0.0))) + " PS"], ["Spitze", "%d km/h" % roundi(float(st.get("vmax", 0.0)))], ["Tuningteile", str((Game.state.get("owned", {}).get(Game.state.current, {}) as Dictionary).size())], ["Mopeds in der Garage", str((Game.state.bikes as Dictionary).size())]]: var r := B.reihe(); r.add_child(Stil.label(q[0], "hinweis")); r.add_child(B.fuell()); r.add_child(Stil.label(q[1], "zahl2")); v.add_child(r)
-	return k
+	return [n, "%s PS, %d km/h" % [Stil.komma(float(st.get("ps", 0.0))), roundi(float(st.get("vmax", 0.0)))], "%s km gefahren, %s" % [Stil.komma(float(Game.state.get("km", 0.0))), Stil.geld(int(Game.state.get("money", 0)))]]
 func _neu() -> void:
-	if Game.has_save(): ui.frage("Neu anfangen?", "Dein alter Spielstand wird überschrieben: Mopeds, Teile und Geld sind dann weg.", [["Ja, neu anfangen", "gefahr", _los.bind("start_new")], ["Lieber nicht", "normal", Callable()]])
+	if Game.has_save(): ui.frage("Neu anfangen?", "Dein alter Spielstand wird überschrieben: Mopeds, Teile und Geld sind dann weg.", [["Neu anfangen", "gefahr", _los.bind("start_new")], ["Lieber nicht", "normal", Callable()]])
 	else: _los("start_new")
 ## Neues Spiel oder Spielstand aus 0.1: erst "Welches Moped faehrst du in echt?". Vor der allerersten Fahrt einmal fragen, wie viel das Spiel helfen soll. Danach nie wieder
 func _los(sig: String) -> void:
@@ -45,3 +42,12 @@ func _los(sig: String) -> void:
 	elif Game.settings.get("hilfe_gefragt", false): ui.los(ui.get(sig))
 	else: ui.oeffne("fahrhilfe", {weiter = sig})
 func _ende() -> void: ui.frage("Spiel beenden?", "", [["Beenden", "haupt", func() -> void: get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)], ["Bleiben", "normal", Callable()]])
+
+## Unten rechts: welches Moped da steht. Darunter ganz klein die Version
+class Info extends Control:
+	var l: Array
+	func _init(z: Array) -> void: l = z; mouse_filter = MOUSE_FILTER_IGNORE; resized.connect(queue_redraw)
+	func _draw() -> void:
+		var r := size.x - 64.0; var y := size.y - 56.0; Z.auf_bild(self, "Version " + str(ProjectSettings.get_setting("application/config/version_anzeige", ProjectSettings.get_setting("application/config/version", "1.0"))), Vector2(r, y), Stil.satz(), 22, Stil.PAPIER, 2)
+		if l.is_empty(): return
+		Z.auf_bild(self, l[2], Vector2(r, y - 44), Stil.satz(), 28, Stil.PAPIER, 2); Z.auf_bild(self, l[1], Vector2(r, y - 80), Stil.satz(), 28, Stil.PAPIER, 2); Z.auf_bild(self, l[0], Vector2(r, y - 124), Stil.titel(), 52, Stil.PAPIER, 2)

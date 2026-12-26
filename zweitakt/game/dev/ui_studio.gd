@@ -52,10 +52,14 @@ func b_karte(n: String) -> void:
 	elif n == "karte3": k._zz = .8; k._mitte = Vector2(480, -1230); k._hilfsmaus = false; k.fuss_neu()
 	else: k._zz = 1.5; k._hilfsmaus = false; k._waehle(k._orte.filter(func(o: Dictionary) -> bool: return o.id == "edeka")[0]); b.ui.hud.setze_ziel(k._wahl.pos, k._wahl.name); k._tafel()
 	await knips(n, 1.8); b.ui.schliesse_alle()
-func b_pause(n: String) -> void: await _fahrt(); b.ui.pause(); await knips(n); b.ui.schliesse_alle()
+func b_pause(n: String) -> void:
+	await _fahrt(); b.stelle(-104, 690); if n == "pause2": b.ui.hud.setze_ziel(Vector2(-91, 814), "Rathaus"); await b.warte(1.0)
+	b.ui.pause(); if n == "pause3": await b.warte(.3); b.ui.oberster()._pf.grab_focus()
+	await knips(n); b.ui.schliesse_alle()
 func b_einst(n: String) -> void:
 	if not b.ui.im_spiel: b.ui.start_game()
-	b.ui.oeffne("einstellungen", {reiter = int(n.right(1))}); await knips(n); b.ui.schliesse_alle(); await b.warte(.4)
+	b.ui.oeffne("einstellungen", {reiter = int(n.right(1))}); await b.warte(.3); if n.right(1) in ["1", "3"]: b.ui.oberster().erster(b.ui.oberster()._liste).grab_focus()
+	await knips(n); b.ui.schliesse_alle(); await b.warte(.4)
 func b_quellen(n: String) -> void: b.ui.open_credits(); await knips(n); b.ui.schliesse_alle()
 func b_ort(n: String) -> void: await _fahrt(); b.ui.open_place(a.get("ort", "edeka")); await knips(n); b.ui.schliesse_alle()
 func b_frage(n: String) -> void: await _fahrt(); b.ui.pause(); await b.warte(.5); b.ui.frage("Neu anfangen?", "Dein alter Spielstand wird überschrieben: Mopeds, Teile und Geld sind dann weg.", [["Ja, neu anfangen", "gefahr", Callable()], ["Lieber nicht", "normal", Callable()]]); await knips(n); b.ui.schliesse_alle()

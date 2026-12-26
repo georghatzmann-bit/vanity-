@@ -108,14 +108,21 @@ class Knopf extends Druck:
 class MenueZeile extends Druck:
 	var titel := "": set = _t
 	var hilfe := ""; var gross := 40; var symbol := ""; var breit_bis := 0.0; var bis_rand := true      ## hilfe, symbol: alte Namen, werden nicht mehr gezeichnet
+	var spalte: Spalte = null; var auf_bild := false; var hier := false: set = _h      ## spalte: Balken endet genau an ihrer schraegen Kante. auf_bild: Wort liegt direkt auf dem Bild (Schatten). hier = diese Seite ist gerade offen, der Fokus ist aber woanders
+	func _h(b: bool) -> void: hier = b; queue_redraw()
+	func groesse(g: int) -> void: gross = g; _t(titel)
 	func _init(t := "", hi := "", g := 40, sym := "") -> void: super(); hilfe = hi; gross = g; symbol = sym; titel = t; accessibility_description = hi
 	func _t(t: String) -> void: titel = t; accessibility_name = t; custom_minimum_size = Vector2(maxf(300, Z.breite(t, Stil.titel(), gross) + 60), roundf(gross * 1.5)); queue_redraw()
 	func _draw() -> void:
 		var e := weich(); var an := e > .45; var f := Stil.titel() if an else Stil.liste(); var y := size.y * .5 + gross * .345
-		if e > .003:
-			var x0 := -get_global_transform().origin.x / maxf(.01, get_global_transform().get_scale().x) if bis_rand else -18.0; var ende := breit_bis if breit_bis > 0.0 else Z.breite(titel, Stil.titel(), gross) + 30.0 + size.y * Stil.SCHRAEGE
-			Z.balken(self, Rect2(x0, 0, lerpf(0.0, ende - x0, e), size.y), Color(Stil.PAPIER, minf(1.0, e * 3.0)))
-		Z.schreibe(self, titel, Vector2(0, y), f, gross, Stil.TEXT3 if disabled else (Stil.RUSS if an else Stil.TEXT))
+		if e > .003 or hier:
+			var o := get_global_transform().origin / maxf(.01, get_global_transform().get_scale().x); var x0 := -o.x if bis_rand else -18.0; var ende := breit_bis if breit_bis > 0.0 else Z.breite(titel, Stil.titel(), gross) + 30.0 + size.y * Stil.SCHRAEGE
+			if spalte: ende = spalte.kante(o.y - spalte.get_global_transform().origin.y) - o.x
+			if hier and e < 1.0: Z.balken(self, Rect2(x0, 0, ende - x0, size.y), Stil.FLAECHE3)
+			if e > .003: Z.balken(self, Rect2(x0, 0, lerpf(0.0, ende - x0, e), size.y), Color(Stil.PAPIER, minf(1.0, e * 3.0)))
+		var fa := Stil.TEXT3 if disabled else (Stil.RUSS if an else Stil.TEXT)
+		if auf_bild and not an: Z.auf_bild(self, titel, Vector2(0, y), f, gross, Color(Stil.TEXT, Stil.AUS if disabled else 1.0))
+		else: Z.schreibe(self, titel, Vector2(0, y), f, gross, fa)
 
 ## Liste mit Wert rechts: Teile mit Preis, Spielstaende, Leute. Gewaehlt = Papierbalken ueber die ganze Breite
 class Listenzeile extends Druck:
@@ -164,6 +171,8 @@ class Zeile extends Druck:
 	var _zieht := false; var _lauf := 0.0; var _da := -1.0
 	var mit_ton := false; var stumm := false: set = _s                          ## Lautstaerkeregler: Lautsprecher links vom Regler schaltet stumm
 	var flach := false; var _rad_ms := -9999; static var _rolle_ms := -9999
+	var still := false                                                         ## ohne Satz unter dem Namen: den zeigt der Bildschirm an einer Stelle (satz() der Zeile, die gerade dran ist)
+	func satz() -> String: return gesperrt if gesperrt != "" else _satz()
 	signal stumm_neu(an: bool)
 	func _s(an: bool) -> void: stumm = an; _wach()
 	func _satz() -> String: return str(optionen[index()][2]) if typ == "auswahl" and not optionen.is_empty() and (optionen[index()] as Array).size() > 2 else hilfe
@@ -227,6 +236,7 @@ class Zeile extends Druck:
 		var e := weich(); var an := e > .45; var f := _feld(); var m := size.y * .5; var zu := gesperrt != "" or disabled; var x0 := 20.0; var vf := Stil.RUSS if an else Stil.TEXT; var vf2 := Color(Stil.RUSS, .72) if an else Stil.TEXT2
 		if e > .003: Z.balken(self, Rect2(Vector2.ZERO, size), Color(Stil.PAPIER, minf(1.0, e * 1.6)))
 		var schiene := Color(Stil.RUSS, .26) if an else Stil.FLAECHE3; var tf := vf if not zu else Color(vf, .45); var ende := size.x - 20.0 - size.y * Stil.SCHRAEGE * .5
+		if still: _male_still(e, an, f, m, zu, schiene, tf, ende, x0); return
 		var hilfe := _satz(); var bt := (f.position.x if typ != "aktion" or rechts != "" else size.x - 40) - x0 - 20; var hi := gesperrt if gesperrt != "" else hilfe
 		Z.schreibe(self, titel, Vector2(x0, m - 3 if hi != "" else m + 8), Stil.satz(), 24, tf, 0, bt)
 		if hi != "": Z.schreibe(self, hi, Vector2(x0, m + 22), Stil.satz(), 18, (Stil.ROT if an else Stil.WARNUNG) if gesperrt != "" else vf2, 0, bt)
@@ -246,6 +256,23 @@ class Zeile extends Druck:
 			_:
 				if rechts != "": Z.schreibe(self, rechts, Vector2(ende - 24, m + 8), Stil.schmal(), 22, tf, 2, f.size.x - 26)
 				if gesperrt == "": Sym.male(self, "pfeil_r", Vector2(ende - 6, m), 20, Color(tf, tf.a * .7))
+
+	## Nur Name links und Wert rechts, gross genug zum Lesen vom Sofa
+	func _male_still(_e: float, an: bool, f: Rect2, m: float, zu: bool, schiene: Color, tf: Color, ende: float, x0: float) -> void:
+		var g := 28; var y := m + g * .345; var w := Stil.schmal(); var bt := (f.position.x if typ != "aktion" or rechts != "" else size.x - 40) - x0 - 24; Z.schreibe(self, titel, Vector2(x0, y), Stil.titel() if an else Stil.liste(), g, tf, 0, bt)
+		match typ:
+			"schalter":
+				var r := Rect2(ende - 60, m - 9, 54, 18); Z.schraege(self, r, schiene); Z.schraege(self, Rect2(lerpf(r.position.x, r.end.x - 24, _da), m - 14, 24, 28), Color(tf, tf.a * lerpf(.5, 1.0, _da))); Z.schreibe(self, "An" if wert else "Aus", Vector2(r.position.x - 18, y), w, g, tf, 2)
+			"regler":
+				if mit_ton: tf = Color(tf, .45) if stumm else tf; Lautsprecher.male(self, _tonfeld().get_center(), 26, stumm or float(wert) < .005, tf)
+				var r := _schiene(); var x := r.position.x + r.size.x * _da; draw_rect(r, schiene)
+				if _da > .01: draw_rect(Rect2(r.position, Vector2(r.size.x * _da, r.size.y)), tf)
+				Z.schraege(self, Rect2(x - 7, m - 14, 10, 28), tf); Z.schreibe(self, "Stumm" if mit_ton and stumm else form.call(wert) if form.is_valid() else "%d %%" % roundi(float(wert) * 100), Vector2(ende, y), w, g, tf, 2)
+			"auswahl":
+				var pf := Color(tf, tf.a * (.35 if zu else 1.0)); Sym.male(self, "pfeil_l", Vector2(f.position.x + 14, m), 24, pf); Sym.male(self, "pfeil_r", Vector2(ende - 8, m), 24, pf)
+				Z.schreibe(self, str(optionen[index()][1]) if not optionen.is_empty() else "–", Vector2((f.position.x + ende) * .5, y), w, g, tf, 1, ende - f.position.x - 62)
+			_:
+				if rechts != "": Z.schreibe(self, rechts, Vector2(ende - 6, y), w, g, tf, 2, f.size.x - 26)
 
 static func _zeile(typ: String, titel: String, hilfe: String) -> Zeile: var z := Zeile.new(); z.typ = typ; z.titel = titel; z.hilfe = hilfe; z.accessibility_name = titel; z.accessibility_description = hilfe; z.size_flags_horizontal = Control.SIZE_EXPAND_FILL; return z
 static func _an(s: Signal, tu: Callable, z: Zeile) -> Zeile:
@@ -349,13 +376,16 @@ class Reiter extends Control:
 		for k in _r.size(): Z.schreibe(self, namen[k], Vector2(_r[k].position.x, m + g * .345), Stil.liste(), g, Stil.RUSS if k == i else (Stil.TEXT if k == _maus else Stil.TEXT2))
 
 class Taste extends Control:
-	var aktion := ""; var text := ""; var hoehe := 28.0; var farbe := Stil.TEXT
+	var aktion := ""; var text := ""; var hoehe := 28.0; var farbe := Stil.TEXT; var auf_bild := false
 	func _init(a := "", t := "", hoch := 28.0) -> void: aktion = a; text = t; hoehe = hoch; mouse_filter = Control.MOUSE_FILTER_IGNORE; neu()
 	func _enter_tree() -> void: add_to_group("zt_tasten")
 	func _g() -> int: return maxi(20, int(hoehe * .78))
 	func neu() -> void: custom_minimum_size = Vector2(Z.kappenbreite(Z.taste_name(aktion), hoehe) + (Z.breite(text, Stil.satz(), _g()) + hoehe * .38 if text != "" else 0.0), hoehe); queue_redraw()
 	func _draw() -> void:
-		var b := Z.taste(self, Z.taste_name(aktion), Vector2(0, (size.y - hoehe) * .5), hoehe); if text != "": Z.schreibe(self, text, Vector2(b + hoehe * .38, size.y * .5 + _g() * .31), Stil.satz(), _g(), farbe)
+		var b := Z.taste(self, Z.taste_name(aktion), Vector2(0, (size.y - hoehe) * .5), hoehe); if text == "": return
+		var p := Vector2(b + hoehe * .38, size.y * .5 + _g() * .31)
+		if auf_bild: Z.auf_bild(self, text, p, Stil.satz(), _g(), farbe)
+		else: Z.schreibe(self, text, p, Stil.satz(), _g(), farbe)
 
 ## Wert vorher -> nachher in echten Zahlen, darunter der Balken. Kein Unterschied: nur ein Wert
 class Vergleich extends Control:

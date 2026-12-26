@@ -42,6 +42,10 @@ class Ctx:
                 for r in [g.exterior,*g.interiors]:
                     if r.length>1:o.append(shapely.get_coordinates(shapely.segmentize(r,.4)))
             return np.vstack(o)
+        # Gehweg: Abstand zum hinteren Rand (Tiefbord). Hoefe: Belag und Richtung. Belegte Bereiche aus daten/boden.json
+        gw=[p for p,k in zip(P,K) if k==WALK];q=dens(gw);cl=s.n['CL'];q=q[~shapely.contains_xy(cl.buffer(.3),q[:,0],q[:,1])];s.eW=cKDTree(q)
+        bp=lambda k:unary_union([Polygon(f).buffer(0) for f in gn.BELEGT[k]['flaechen']]);s.gp,s.rinne,s.rot=bp('gehweg_pflaster'),bp('rinne'),bp('rot');s.hof=s.n.get('hof') or [];s.HT=shapely.STRtree([g for g,*_ in s.hof]) if s.hof else None
+        for g in(s.gp,s.rinne,s.rot):shapely.prepare(g)
         s.eA=cKDTree(dens(prim));s.eP=cKDTree(dens([p for p,k,ca in zip(P,K,C) if ca and k==ASPH]));s.link=np.concatenate([np.full(len(c['p']),c['k']!='motorway') for c in ch]);s.eB=cKDTree(dens(sealed))
         J=s.n['jn'];jw=[]
         for n,p,d in J:
@@ -240,6 +244,11 @@ def quads(A,B_,C_,D):
 def make_tile(c,col,row):
     v,t,kl,cr,L=tile(c,col,row);b=heights(c,L,v,t,kl,cr);x0,z0=-W/2+col*TS,-H/2+row*TS
     pi,k,ca,y,iv=b['pi'],b['k'],b['ca'],b['y'],b['iv'];P=v[pi];V3=np.c_[P[:,0],y,P[:,1]];N3=grad_normals(c,L,P,k,ca);B=[Buf() for _ in range(5)];ts=np.array([SURF.get(q,S_CURB) for q in range(16)])[kl]
+    # Gehwege sind Asphalt, nur im belegten Bereich Pflaster; Hoefe je nach Grundstueck gepflastert oder asphaltiert
+    ce=v[t].mean(1);gpf=(kl==WALK)&shapely.contains_xy(c.gp,ce[:,0],ce[:,1]);ts[(kl==WALK)&~gpf]=S_ROAD;ha=np.zeros(len(t),int);hr=np.full(len(t),-1.);m=np.nonzero(kl==DRIVE)[0]
+    if len(m) and c.HT is not None:
+        i,j=c.HT.query_nearest(shapely.points(ce[m]),max_distance=6.,all_matches=False);ha[m[i]]=[c.hof[q][1] for q in j];hr[m[i]]=[c.hof[q][2] for q in j]
+    ts[(kl==DRIVE)&(ha==4)]=S_ROAD
     def sub(sel):
         w=iv[sel];u,i=np.unique(w,return_inverse=True);return u,i.reshape(-1,3)
     # ---- Gelaende inkl. Schotter-/Erdwege
@@ -256,15 +265,17 @@ def make_tile(c,col,row):
     # ---- Asphalt
     u,i=sub(ts==S_ROAD)
     if len(u):
-        nr=np.where(ca[u][:,None],near(c,P[u],c.kA,c.iA),near(c,P[u],c.kB,np.arange(len(c.cq))));jf=jfac(c,P[u]);ty=np.select([k[u]==HWY,ca[u],k[u]==FOOTA,k[u]==PARKA],[.33,0,1.,.8],.66);jf=np.where(k[u]==PARKA,1,jf)
-        dg,jn=c.kB.query(P[u]);tn=c.ctn[jn]&ca[u];de=np.where(ca[u]|(k[u]==HWY),b['dA'][pi[u]],b['dB'][pi[u]]);oth=nr[:,4]>nr[:,2]*1.3;jf=np.where(oth,1,jf)
+        nr=np.where(ca[u][:,None],near(c,P[u],c.kA,c.iA),near(c,P[u],c.kB,np.arange(len(c.cq))));jf=jfac(c,P[u]);ty=np.select([k[u]==HWY,(k[u]==ASPH)&shapely.contains_xy(c.rot,P[u][:,0],P[u][:,1]),ca[u]&shapely.contains_xy(c.rinne,P[u][:,0],P[u][:,1]),ca[u],k[u]==FOOTA,k[u]==WALK,k[u]==PARKA],[.33,.16,.08,0,1.,.9,.8],.66);jf=np.where((k[u]==PARKA)|(k[u]==DRIVE),1,jf)
+        dg,jn=c.kB.query(P[u]);tn=c.ctn[jn]&ca[u];de=np.where(ca[u]|(k[u]==HWY)|(k[u]==WALK),b['dA'][pi[u]],b['dB'][pi[u]]);de=np.where(k[u]==DRIVE,12,de);gw=k[u]==WALK;tn=tn.astype(float);tn[gw]=np.minimum(c.eW.query(P[u][gw])[0]/2,1);oth=nr[:,4]>nr[:,2]*1.3;jf=np.where(oth,1,jf);jf=np.where(gw,0,jf)
         B[1].add(V3[u],N3[u],nr[:,:2],np.c_[np.minimum(de,12),nr[:,2]],np.c_[c.age[nr[:,3].astype(int)],jf,ty,tn],i)
     # ---- Pflaster (Richtung je Dreieck)
     m=ts==S_PAVE
     if m.any():
-        ce=v[t[m]].mean(1);nr=near(c,ce,c.kA,c.iA,8,25.);far=nr[:,4]>30;nr2=near(c,ce,c.kB,np.arange(len(c.cq)),6,30.);d,j=c.kB.query(ce);j=np.minimum(j,len(c.cq)-2);dd=c.cq[np.minimum(j+1,len(c.cq)-1)]-c.cq[j];dA,jA=c.kA.query(ce);jA=c.iA[jA];jA=np.where(jA+1<c.off[c.ci[jA]+1],jA,jA-1);e=c.cq[jA+1]-c.cq[jA];an=np.arctan2(e[:,1],e[:,0]);q=np.round(an/(np.pi/16))%16
-        w=iv[m];ky=(q[:,None].astype(np.int64)*(1<<32)+w).ravel();u,i=np.unique(ky,return_inverse=True);an=(u>>32)/16.;u=(u&0xffffffff).astype(int)
-        ty=np.select([k[u]==WALK,k[u]==PAVE,k[u]==PARKP,k[u]==ISLP],[0,.25,.5,.75],1.);B[2].add(V3[u],N3[u],np.c_[np.minimum(b['dA'][pi[u]],12),np.minimum(b['dB'][pi[u]],12)],np.zeros((len(u),2)),np.c_[ty,np.full(len(u),.5),an,np.ones(len(u))],i.reshape(-1,3))
+        ce=v[t[m]].mean(1);dA,jA=c.kA.query(ce);jA=c.iA[jA];jA=np.where(jA+1<c.off[c.ci[jA]+1],jA,jA-1);e=c.cq[jA+1]-c.cq[jA];an=np.arctan2(e[:,1],e[:,0]);an=np.where(hr[m]>=0,hr[m],an);q=np.round(an/(np.pi/16))%16;fa=ha[m].copy();pa=np.zeros(len(ce),int)      # fa Belag des Hofs, pa belegtes Pflaster (1 Porphyr, 2 Platten, 3 Ocker)
+        for a_,g_ in c.n.get('pflaster',[]):
+            if g_.intersects(box(x0,z0,x0+TS,z0+TS)):pa[(kl[m]==PAVE)&shapely.contains_xy(g_,ce[:,0],ce[:,1])]=a_
+        w=iv[m];ky=((q+16*(fa+8*pa))[:,None].astype(np.int64)*(1<<32)+w).ravel();u,i=np.unique(ky,return_inverse=True);an=((u>>32)%16)/16.;fa=((u>>32)//16)%8;pa=(u>>32)//128;u=(u&0xffffffff).astype(int)
+        ty=np.select([k[u]==WALK,pa==2,pa==3,k[u]==PAVE,k[u]==PARKP,k[u]==ISLP],[0,.5,.75,.25,.5,.75],1.);fg=np.where(pa==3,1.,fa/8.);B[2].add(V3[u],N3[u],np.c_[np.minimum(b['dA'][pi[u]],12),np.minimum(b['dB'][pi[u]],12)],np.zeros((len(u),2)),np.c_[ty,fg,an,np.ones(len(u))],i.reshape(-1,3))
     # ---- Beton (Widerlager, Flaeche unter der Bruecke)
     m=ts==S_CURB
     if m.any():
@@ -320,6 +331,7 @@ def build_curbs(c):
             if len(q)<4:continue
             q=q[:-1];d=np.roll(q,-1,0)-q;ln=np.hypot(*d.T);ok=ln>.01;q=q[ok];d=np.roll(q,-1,0)-q;ln=np.hypot(*d.T);d/=ln[:,None];nx=np.c_[d[:,1],-d[:,0]];a=np.roll(nx,1,0)+nx;m=np.hypot(*a.T);a=a/np.maximum(m,.3)[:,None];co=np.clip(np.einsum('ij,ij->i',a,nx),.55,1);a=a/co[:,None]
             mid=q+d*ln[:,None]*.5+nx*.28;mx,mz=mid.T;iw=shapely.contains_xy(wk,mx,mz);ii=shapely.contains_xy(isl,mx,mz);io=shapely.contains_xy(oth,mx,mz);ih=shapely.contains_xy(hw,mx,mz);g,j=c.kB.query(q);tn=c.ctn[j];ipv=shapely.contains_xy(pav,*(q-nx*.3).T)
+            gr=shapely.contains_xy(c.rinne,mx,mz)|shapely.contains_xy(c.rot,mx,mz)                 # Granitbord nur, wo auch die Rinne aus Granit ist
             seg=np.where(iw,1,np.where(ii,2,np.where(tn&~ipv,3,0)));seg[ih]=0
             # Bordsteinhoehe an den Punkten
             lf=L.lf(q[:,0],q[:,1]);kh=c.bg.CURB_LOW+(c.bg.CURB-c.bg.CURB_LOW)*lf;y=samp(c.f['SA'],q[:,0],q[:,1]);s=np.r_[0,np.cumsum(ln)];n=len(q);nxt=(np.arange(n)+1)%n
@@ -343,7 +355,7 @@ def build_curbs(c):
                         n0=fn[f]+(fn[f-1] if f in(2,3) else 0)*1.;n1=fn[f]+(fn[f+1] if f in(1,2) else 0)*1.;n0=n0/np.linalg.norm(n0,axis=1,keepdims=True);n1=n1/np.linalg.norm(n1,axis=1,keepdims=True)
                         vq,iq=quads(A[f][z],E[f][z],E[f+1][z],A[f+1][z]);N=np.stack([n0,n0,n1,n1],1).reshape(-1,3);tr_=iq.reshape(-1,3);gg=np.cross(vq[tr_[:,1]]-vq[tr_[:,0]],vq[tr_[:,2]]-vq[tr_[:,0]]);bad=np.einsum('ij,ij->i',-gg,N[tr_[:,0]])<0;tr_[bad]=tr_[bad][:,[0,2,1]]
                         k_=z.sum();sa,se=s[m][z]%1000,s[m][z]%1000+ln[m][z];U_=np.stack([np.c_[sa,np.full(k_,pl[f])],np.c_[se,np.full(k_,pl[f])],np.c_[se,np.full(k_,pl[f+1])],np.c_[sa,np.full(k_,pl[f+1])]],1).reshape(-1,2)
-                        out.setdefault(cc,[]).append((vq,N,U_,np.tile([.115 if ty==1 else .03,0],(len(vq),1)),np.tile([0.,ty/4,0,1],(len(vq),1)),tr_));tot+=len(tr_)
+                        out.setdefault(cc,[]).append((vq,N,U_,np.tile([.115 if ty==1 else .03,0],(len(vq),1)),np.c_[np.zeros(len(vq)),np.full(len(vq),ty/4),np.tile(gr[m][z],4).reshape(4,-1).T.ravel().astype(float),np.ones(len(vq))],tr_));tot+=len(tr_)
     c.bg.log('Randsteine Dreiecke',tot);return out
 # ------------------------------------------------------------------ A8-Bruecke (eigenes Netz ueber der Unterfuehrung)
 def build_bridge(c):

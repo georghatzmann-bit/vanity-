@@ -77,8 +77,30 @@
    "laden": 1,
    "rahmen": 0
   },
+  "1993": {
+   "putz": "CDBFA8",
+   "rahmen": 1,
+   "sockel": "A89E8E"
+  },
+  "2055": {
+   "putz": "E9E4D2",
+   "rahmen": 0,
+   "gaube": [
+    "BRETT_S",
+    "4F3626"
+   ]
+  },
+  "1984": {
+   "putz": "D9CDA6",
+   "rahmen": 0
+  },
+  "1987": {
+   "putz": "D9CDA6",
+   "rahmen": 0
+  },
   "625": {
-   "putz": "E4D5CA",
+   "putz": "E6DEDA",
+   "giebel": "CDB487",
    "laden": 1,
    "rahmen": 0,
    "ohne_laden": 1,
@@ -107,12 +129,12 @@
   "384": {
    "art": "scheune",
    "putz": "CFCBBE",
-   "tor": 7
+   "tor": 11
   },
   "381": {
    "art": "scheune",
-   "putz": "DBDAD2",
-   "tor": 8
+   "putz": "D3D0C2",
+   "tor": 11
   },
   "136": {
    "putz": "D2D5D9",
@@ -170,7 +192,7 @@
    ]
   },
   "154": {
-   "putz": "E8E3D3",
+   "putz": "EADFB4",
    "sockel": "74797D",
    "rahmen": 0
   },
@@ -213,6 +235,13 @@
     "E9E9E6",
     "9A9FA1",
     2.9
+   ]
+  },
+  "1805": {
+   "halle": [
+    "DDDEDC",
+    "C9CCCB",
+    3.4
    ]
   },
   "2229": {

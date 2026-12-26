@@ -1,0 +1,5 @@
+{"_": "Grosse Ortsbaeume, die auf Fotos klar zu sehen sind, in der Baumliste aber fehlen oder an der falschen Stelle standen. x, z = Stamm (Spielkoordinaten), h = Hoehe in m, r = Halbmesser der Krone in m (Oberflaechenmodell). tools/bake_nature.py setzt sie genau hier hin und laesst gemessene Baeume im Umkreis von 4 m weg.",
+ "baeume": [
+  {"x": -86.4, "z": 880.6, "h": 10.6, "r": 5.2, "art": "linde_g", "beleg": "Foto Strasse an der Kirche und Bewuchshoehe 2020"},
+  {"x": -93.7, "z": 889.8, "h": 9.0, "r": 3.4, "art": "linde_m", "beleg": "Bewuchshoehe 2020, Luftbild"}
+ ]}

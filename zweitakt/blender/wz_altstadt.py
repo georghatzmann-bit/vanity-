@@ -1,7 +1,7 @@
 """Altstadt: Schleglerschloss, Graevenitz'sches Schloss (Rathaus), Stadtkirche, Zehntscheune, Backhaeuser, Friedhoftuermle."""
 from wz_alt import *
 def schlegler():
-    o=(-102.73,34.42,848.78);b=Bau(o);r=random.Random(3);SO=np.array([4.4,-9.6]);NO=np.array([11.4,11.]);NW=np.array([-2.1,15.5]);SW=np.array([-9.4,-4.9]);Q=srgb('#a2685a');OCK=srgb('#c9a56a')
+    o=(-102.73,34.42,848.78);b=Bau(o);r=random.Random(3);SO=np.array([4.4,-9.6]);NO=np.array([11.4,11.]);NW=np.array([-2.1,15.5]);SW=np.array([-9.4,-4.9]);Q=srgb('#a2685a');OCK=srgb('#cab18d')
     ZF=16.7;ZO=20.35
     g2=lambda u,z,w=1.0,h=1.55,n=2:dict(u=u,z=z,w=w,h=h,art='gotik',n=n)
     sl=lambda u,z,h=1.2:dict(u=u,z=z,w=.26,h=h,art='gotik',n=1,band=.2)
@@ -72,7 +72,8 @@ def schlegler():
     with b.at(None,'kol'):b.prisma([SO,NO,NW,SW],-2.5,20.4,'k')
     weltspot(b,'schloss',-88.,846.,(-.3,-.95));return schreibe(b,'994')
 def graevenitz():
-    o=(-89.68,34.82,814.67);b=Bau(o);r=random.Random(8);B=np.array([.4,-21.4]);A=np.array([9.5,6.5]);E=np.array([8.7,16.2]);D=np.array([-4.2,15.4]);C=np.array([-14.5,-16.6]);PU=srgb('#ede4cc');Q=srgb('#a8675c');RO=srgb('#b98476');ZT=9.8
+    # Farben nach Foto: cremeweiss, breite rosa Sandsteinrahmen, Portal beige, Tuer graugruen
+    o=(-89.68,34.82,814.67);b=Bau(o);r=random.Random(8);B=np.array([.4,-21.4]);A=np.array([9.5,6.5]);E=np.array([8.7,16.2]);D=np.array([-4.2,15.4]);C=np.array([-14.5,-16.6]);PU=srgb('#f0ece1');Q=srgb('#bd8474');RO=srgb('#c48c7d');PO=srgb('#cdc2ac');ZT=9.8
     S=[(B,A,'o'),(A,E,'n1'),(E,D,'n'),(D,C,'w'),(C,B,'s')]
     for A_,B_,k in S:
         L=float(np.hypot(*(B_-A_)));n={'o':9,'n1':3,'n':4,'w':10,'s':5}[k];d=(L-4.5)/(n-1);F=[]
@@ -85,33 +86,33 @@ def graevenitz():
         if k=='w':F=[f for f in F if not(abs(f['u']-(2.25+4*d))<.1 and f['z']<3)]+[dict(u=2.25+4*d,z=0,w=1.3,h=2.4,art='tuer',form='k',c=srgb('#2f5a45'),cs=RO,mat='lack')]
         fassade(b,A_,B_,-1.5,ZT,'putz',F,r,PU,.22,'putz',PU)
         with b.at(frame((*A_,0),(*(B_-A_),0))):
-            b.box(-.05,L+.05,-.06,.02,-1.5,.95,'sandstein',Q,ohne='Yz') if k!='o' else None
+            b.box(-.05,L+.05,-.05,.02,.83,.95,'sandstein',Q,ohne='Y') if k!='o' else None
             b.box(-.10,L+.10,-.10,.02,5.18,5.36,'sandstein',RO,bev=.02) if 0 else None
-            for j,(v,z0,z1) in enumerate(((.10,9.35,9.5),(.18,9.5,9.66),(.28,9.66,9.84))):b.box(-v,L+v,-v,.02,z0,z1,'sandstein',srgb('#c9a795'),ohne='Y')
+            for j,(v,z0,z1) in enumerate(((.10,9.35,9.5),(.18,9.5,9.66),(.28,9.66,9.84))):b.box(-v,L+v,-v,.02,z0,z1,'sandstein',srgb('#a9695b'),ohne='Y')
         i=[q[2] for q in S].index(k);P0=S[i-1][0];eckquader(b,A_,B_-A_,P0-A_,.95 if k!='n1' else -1.,9.35,r,Q,.38,.72,.42,.035)
         eckquader(b,A_,B_-A_,P0-A_,-1.2,.95,r,Q,.42,.8,.5,.07) if k!='n1' else None
     with b.at(frame((*B,0),(*(A-B),0))):                                # Ostfront
         L=float(np.hypot(*(A-B)));d=(L-4.5)/8;u=2.25+4*d
-        for a,e in((0,2.25+d-.75),(2.25+d+.75,u-3.6),(u+3.6,L)):b.box(a,e,-.06,.02,-1.5,.95,'sandstein',Q,ohne='Yz')
+        for a,e in((0,2.25+d-.75),(2.25+d+.75,u-3.6),(u+3.6,L)):b.box(a,e,-.05,.02,.83,.95,'sandstein',Q,ohne='Y')
         # Kellertuer
         f=dict(u=2.25+d,z=-.1,w=1.05,h=1.75,form='k');rahmen(b,ring(f),.2,-.08,.12,'sandstein',RO,False);tuer(b,f,r,.2,srgb('#2f5a45'),6,RO,0,'lack')
         # Portal
-        f=dict(u=u,z=1.55,w=1.5,h=3.05,form='b');R_=ring(f);rahmen(b,R_,.20,-.16,.2,'sandstein',RO,False);y=.14
+        f=dict(u=u,z=1.55,w=1.5,h=3.05,form='b');R_=ring(f);rahmen(b,R_,.20,-.16,.2,'sandstein',PO,False);y=.14
         for s in(-1,1):
-            x=u+s*1.18;b.box(x-.2,x+.2,-.30,.02,1.55,1.95,'sandstein',RO,bev=.02);b.box(x-.15,x+.15,-.24,.02,1.95,4.55,'sandstein',RO,bev=.03);b.box(x-.22,x+.22,-.32,.02,4.55,4.80,'sandstein',RO,bev=.03);b.box(x-.10,x+.10,-.262,-.2,2.15,4.35,'sandstein',srgb('#c79a8b'),bev=.02)
-        b.box(u-1.55,u+1.55,-.38,.02,4.80,5.02,'sandstein',RO,bev=.03);b.box(u-1.42,u+1.42,-.28,.02,5.02,5.14,'sandstein',RO);b.box(u-.16,u+.16,-.36,-.1,4.42,4.85,'sandstein',RO,bev=.03)
-        for i in range(11):x=u-1.25+i*.25;b.dreh([(.05,0),(.05,.04),(.025,.07),(.06,.20),(.03,.36),(.05,.40),(.05,.44)],'sandstein',RO,10,(x,-.2,5.14))
-        for s in(-1,1):b.box(u+s*1.42-.12,u+s*1.42+.12,-.32,-.08,5.14,5.68,'sandstein',RO,bev=.02);b.dreh([(.07,0),(.13,.10),(.13,.18),(.05,.28),(0,.30)],'sandstein',RO,12,(u+s*1.42,-.2,5.68))
-        b.box(u-1.45,u+1.45,-.32,-.08,5.56,5.68,'sandstein',RO,bev=.02)
+            x=u+s*1.18;b.box(x-.2,x+.2,-.30,.02,1.55,1.95,'sandstein',PO,bev=.02);b.box(x-.15,x+.15,-.24,.02,1.95,4.55,'sandstein',PO,bev=.03);b.box(x-.22,x+.22,-.32,.02,4.55,4.80,'sandstein',PO,bev=.03);b.box(x-.10,x+.10,-.262,-.2,2.15,4.35,'sandstein',srgb('#d8cfbb'),bev=.02)
+        b.box(u-1.55,u+1.55,-.38,.02,4.80,5.02,'sandstein',PO,bev=.03);b.box(u-1.42,u+1.42,-.28,.02,5.02,5.14,'sandstein',PO);b.box(u-.16,u+.16,-.36,-.1,4.42,4.85,'sandstein',PO,bev=.03)
+        for i in range(11):x=u-1.25+i*.25;b.dreh([(.05,0),(.05,.04),(.025,.07),(.06,.20),(.03,.36),(.05,.40),(.05,.44)],'sandstein',PO,10,(x,-.2,5.14))
+        for s in(-1,1):b.box(u+s*1.42-.12,u+s*1.42+.12,-.32,-.08,5.14,5.68,'sandstein',PO,bev=.02);b.dreh([(.07,0),(.13,.10),(.13,.18),(.05,.28),(0,.30)],'sandstein',PO,12,(u+s*1.42,-.2,5.68))
+        b.box(u-1.45,u+1.45,-.32,-.08,5.56,5.68,'sandstein',PO,bev=.02)
         for s in(-1,1):
-            a,e=(u-.74,u-.02) if s<0 else (u+.02,u+.74);b.box(a,e,y,y+.06,1.6,3.75,'lack',srgb('#2b5140'),bev=.01)
-            for z0,z1 in((1.75,2.35),(2.5,3.6)):b.box(a+.12,e-.12,y-.03,y,z0,z1,'lack',srgb('#35624d'),bev=.02)
+            a,e=(u-.74,u-.02) if s<0 else (u+.02,u+.74);b.box(a,e,y,y+.06,1.6,3.75,'lack',srgb('#5f8b79'),bev=.01)
+            for z0,z1 in((1.75,2.35),(2.5,3.6)):b.box(a+.12,e-.12,y-.03,y,z0,z1,'lack',srgb('#6f9b88'),bev=.02)
         b.dreh([(.0,-.0)],'gold') if 0 else None;b.rohr((u+.10,y-.08,2.6),(u+.10,y,2.6),.025,'gold');b.poly([(p[0],y+.05,p[1]) for p in R_ if p[1]>3.75]+[(u-.75,y+.05,3.8),(u+.75,y+.05,3.8)][::1],'glas_fern',(.6,.6,.6)) if 0 else None
         q=[(u+.74*math.cos(t),y+.05,3.83+.74*math.sin(t)) for t in np.linspace(0,math.pi,13)];b.poly([(u+.74,y+.05,3.76)]+q+[(u-.74,y+.05,3.76)],'fenster',(.9,.4,.2),uv=[(p[0]-u+.8,p[2]-3.76) for p in [(u+.74,0,3.76)]+q+[(u-.74,0,3.76)]])
         for i in range(7):t=math.pi*(i+.5)/7;b.rohr((u,y,3.86),(u+.72*math.cos(t),y,3.86+.70*math.sin(t)),.013,'lack_matt',EI,5)
         for rr in(.28,.5):b.zug([V(u+rr*math.cos(t),y-.01,3.85+rr*math.sin(t)) for t in np.linspace(0,math.pi,12)],.013,'lack_matt',EI,5)
         # Doppeltreppe mit Podest
-        g_=min(b.boden((u+dx,-6.5)) for dx in(-5,0,5));Y0,Y1=-1.75,-.06;n=10;h=(1.53-g_)/n;tr=.30;ST=srgb('#a98577')
+        g_=min(b.boden((u+dx,-6.5)) for dx in(-5,0,5));Y0,Y1=-1.75,-.06;n=10;h=(1.53-g_)/n;tr=.30;ST=srgb('#a8705f')
         b.box(u-1.15,u+1.15,Y0,.02,g_-.6,1.53,'sandstein',ST,ohne='z');b.box(u-1.2,u+1.2,Y0-.05,.02,1.45,1.54,'sandstein',RO,bev=.015)
         for s in(-1,1):
             for i in range(n-1):

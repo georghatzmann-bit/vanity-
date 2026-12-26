@@ -32,7 +32,7 @@ schritt boden_steine    boden       baked  "1 min"  "Randsteine ueber den Gehweg
 # ---- 3 Wahrzeichen: vor Gebaeuden und Natur, weil ersetzt.json und freiflaechen.json gebraucht werden
 schritt wz_bilder       wahrzeichen modell "1 min"  "Plakate und Regalware fuer Moped-Laden und Edeka"                                             "python3 blender/wz_shop_bilder.py"
 schritt wz_boden        wahrzeichen modell "20 s"   "Bodenhoehen am Edeka und am Laden messen (nur nach neuem Boden noetig)"                       "$G res://dev/shop_boden.gd"
-schritt wz_alle         wahrzeichen modell "12 min" "McDonald's, Tankstellen, Altstadt, Feuerwehr, Haendler, Platz, Ladenschilder, JVA"             "python3 blender/wahrzeichen.py speisen tex pack schilder mcd tank altstadt feuerwehr haendler platz"
+schritt wz_alle         wahrzeichen modell "12 min" "McDonald's, Tankstellen, Altstadt, Feuerwehr, Haendler, Platz, Ladenschilder, JVA, Lidl, dm"   "python3 blender/wahrzeichen.py speisen tex pack schilder mcd tank altstadt feuerwehr haendler platz einkauf"
 schritt wz_edeka        wahrzeichen modell "1 min"  "Edeka mit Parkplatz, Polizeiposten, Rathaus-Stele"                                            "python3 blender/wz_edeka.py"
 schritt wz_shop         wahrzeichen modell "3 min"  "Moped-Laden und die Tuecher ueber den Podesten"                                               "python3 blender/wz_shop.py && python3 blender/wz_shop_huelle.py"
 schritt wz_spaet        wahrzeichen modell "3 min"  "SPAETSCHICHT: Schuppen, Aufzug, Raum, Kleinteile, Klaenge"                                    "python3 blender/wz_spaetschicht.py"

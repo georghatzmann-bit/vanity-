@@ -9,12 +9,14 @@ extends Control
 ##   func taste(e: InputEvent) -> bool freie Tasten; true = verbraucht
 ##   func hinweise() -> Array          Fusszeile: [["ui_accept", "Auswählen"], ["ui_cancel", "Zurück"]]
 ##   func fokus_start() -> Control     erstes Element fuer Tastatur/Gamepad (sonst das erste fokussierbare)
+## SPALTENBILD (Menues): spaltenbild("Einstellungen") legt links die feste Spalte mit schraeger Kante an und gibt den Behaelter fuer ihre Zeilen zurueck, punkt("Weiter", tu) macht eine Zeile.
+##   sp_rechts (= inhalt) neben der Spalte, sp_unten ganz unten in der Spalte, Tasten unten rechts. grund = true: rechts eine ruhige Flaeche statt Spielbild. Rubriken = Zeilen, die rechts die Seite wechseln (wie B.Reiter)
 ## Eigenschaften: haelt_an (Spiel anhalten), vorhang (1 = unscharf + dunkel, 0 = Verlauf links, -1 = keiner, fuer 3D-Bildschirme), hud_an
 const Stil := preload("res://scripts/ui/stil.gd")
 const Sym := preload("res://scripts/ui/symbole.gd")
 const Z := preload("res://scripts/ui/zeichnen.gd")
 const B := preload("res://scripts/ui/bausteine.gd")
-const RAND := 88
+const RAND := 64
 var ui: Node                              ## ui.gd
 var haelt_an := true
 var vorhang := 1.0
@@ -40,9 +42,23 @@ func fokus_start() -> Control: return null
 
 func grundriss() -> VBoxContainer:
 	aussen = B.rand(RAND, 56, RAND, 40); aussen.set_anchors_preset(PRESET_FULL_RECT); add_child(aussen); inhalt = B.spalte(20); aussen.add_child(inhalt); resized.connect(_passe); _passe.call_deferred(); return inhalt
+var spalte: B.Spalte = null; var sp_zeilen: VBoxContainer; var sp_unten: VBoxContainer; var sp_rechts: VBoxContainer; var _sp_links: VBoxContainer; var sp_breit := 1240.0          ## sp_breit: so breit wird der Bereich rechts hoechstens
+func spaltenbild(titel := "", breit := 640.0, grund := false) -> VBoxContainer:
+	if grund: var g := ColorRect.new(); g.color = Stil.FLAECHE; g.set_anchors_preset(PRESET_FULL_RECT); g.mouse_filter = MOUSE_FILTER_IGNORE; add_child(g)
+	spalte = B.Spalte.new(breit); add_child(spalte); aussen = B.rand(RAND, 48, RAND, 40); aussen.set_anchors_preset(PRESET_FULL_RECT); add_child(aussen); var r := B.reihe(56); aussen.add_child(r)
+	_sp_links = B.spalte(0); _sp_links.custom_minimum_size.x = breit - RAND - 8; r.add_child(_sp_links); if titel != "": _sp_links.add_child(Stil.label(titel, "titel")); _sp_links.add_child(B.luft(22))
+	sp_zeilen = B.spalte(0); _sp_links.add_child(sp_zeilen); _sp_links.add_child(B.fuell()); sp_unten = B.spalte(4); _sp_links.add_child(sp_unten)
+	var v := B.spalte(16); v.size_flags_horizontal = SIZE_EXPAND_FILL; r.add_child(v); sp_rechts = B.spalte(16); sp_rechts.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(sp_rechts); inhalt = sp_rechts
+	_fuss = B.reihe(32); _fuss.alignment = BoxContainer.ALIGNMENT_END; _fuss.custom_minimum_size.y = 34; v.add_child(_fuss); _fuss_bild = not grund; fuss_neu(); resized.connect(_passe); _passe.call_deferred(); return sp_zeilen
+## Eine Zeile in der Spalte. Der helle Balken endet genau an der schraegen Kante
+func punkt(t: String, tu: Callable, g := 42) -> B.MenueZeile: var m := B.MenueZeile.new(t, "", g); m.spalte = spalte; m.size_flags_horizontal = SIZE_SHRINK_BEGIN; m.pressed.connect(tu); sp_zeilen.add_child(m); return m
+func _passe_spalte() -> void:
+	var eng := size.y < 950.0; aussen.add_theme_constant_override("margin_left", RAND); aussen.add_theme_constant_override("margin_top", 34 if eng else 48); aussen.add_theme_constant_override("margin_bottom", 28 if eng else 40)
+	aussen.add_theme_constant_override("margin_right", maxi(RAND, int(size.x - spalte.breit - 48.0 - sp_breit)))
 func _passe() -> void:
+	if spalte: _passe_spalte(); return
 	if aussen == null: return
-	var r := maxi(RAND if size.x > 1500 else 56, int((size.x - breite_max) * .5)); aussen.add_theme_constant_override("margin_left", r); aussen.add_theme_constant_override("margin_right", r)
+	var r := maxi(RAND if size.x > 1500 else 48, int((size.x - breite_max) * .5)); aussen.add_theme_constant_override("margin_left", r); aussen.add_theme_constant_override("margin_right", r)
 	aussen.add_theme_constant_override("margin_top", 56 if size.y > 950 else 36); aussen.add_theme_constant_override("margin_bottom", 40 if size.y > 950 else 26)
 ## Kopfzeile (Titel, rechts Geld) + Inhalt + Fusszeile mit Tasten. rechts: Zusatz-Element in der Kopfzeile
 func kopf(titel: String, unter := "", mit_geld := false, rechts: Control = null) -> VBoxContainer:
@@ -56,10 +72,33 @@ func kopf(titel: String, unter := "", mit_geld := false, rechts: Control = null)
 func _geld_neu(w: int, _d: int) -> void: if is_instance_valid(_geld): _geld.text = Stil.geld(w)
 func fuss_neu() -> void:
 	if _fuss == null: return
-	B.leeren(_fuss); for h: Array in hinweise(): _fuss.add_child(B.Taste.new(h[0], h[1], 27))
+	B.leeren(_fuss)
+	for h: Array in hinweise(): var t := B.Taste.new(h[0], h[1], 28); t.auf_bild = _fuss_bild; _fuss.add_child(t)
+var _fuss_bild := false                   ## Tasten liegen direkt auf dem Spielbild: Schrift mit Schatten
 func erster(n: Node = self) -> Control:
 	for c in n.get_children():
 		if c is Control and not c.visible: continue
 		if c is Control and c.focus_mode == FOCUS_ALL and not (c is BaseButton and c.disabled): return c
 		var r := erster(c); if r: return r
 	return null
+
+## Die Maus wechselt das Kapitel erst mit einem Klick, sonst springt die Seite schon beim Drueberfahren
+class Rubrik extends B.MenueZeile:
+	func aktiv() -> bool: return not disabled and has_focus()
+## Zeilen in der Spalte, die rechts die Seite wechseln: Fokus auf eine Zeile zeigt sie sofort, Enter (Signal hinein) geht nach rechts. Aufrufe wie bei B.Reiter: i, setze, blaettern, gewechselt
+class Rubriken extends VBoxContainer:
+	signal gewechselt(i: int)
+	signal hinein
+	var namen: Array = []; var i := 0; var g := 42; var sp: Control
+	func _init(n: Array, s: Control, gr := 42) -> void: g = gr; sp = s; add_theme_constant_override("separation", 0); mouse_filter = MOUSE_FILTER_IGNORE; namen = n; neu()
+	func neu() -> void:
+		B.leeren(self); i = clampi(i, 0, maxi(0, namen.size() - 1))
+		for k in namen.size(): var m := Rubrik.new(str(namen[k]), "", g); m.spalte = sp; m.folgt_maus = false; m.size_flags_horizontal = SIZE_SHRINK_BEGIN; m.hier = k == i; m.focus_entered.connect(_auf.bind(k)); m.pressed.connect(func() -> void: hinein.emit()); add_child(m)
+	func _auf(k: int) -> void: if k != i: setze(k)
+	func setze(n: int, melden := true) -> void:
+		if namen.is_empty(): return
+		var alt := i; i = posmod(n, namen.size()); for k in get_child_count(): (get_child(k) as B.MenueZeile).hier = k == i
+		if melden and alt != i: gewechselt.emit(i)
+	func blaettern(d: int) -> void: setze(i + d); Stil.ton("ui_klick")
+	func zeile() -> Control: return get_child(i) if i < get_child_count() else null
+	func groesse(gr: int) -> void: g = gr; for m: B.MenueZeile in get_children(): m.groesse(gr)

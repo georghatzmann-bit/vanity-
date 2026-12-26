@@ -11,7 +11,8 @@ void fragment() {
 	vec3 ratio = a.rgb / max(layer_mean[15].rgb, vec3(.01)); vec4 c1 = texture(crack_tex, vec2(wp.x + wp.z, wp.y + wp.x - wp.z) / 12.0); vec3 alb; float ro = m.b, ao = 1.0, sp = .4; vec2 d = m.rg * 2.0 - 1.0; vec3 nn = normalize(n + vec3(d.x, 0.0, -d.y) * .5 * w.y + vec3(0.0, d.y, d.x) * .4 * w.x + vec3(d.x, d.y, 0.0) * .4 * w.z); float pool = 0.0;
 	if (COLOR.r < .5) {
 		float id = floor(UV.x), f = abs(fract(UV.x) - .5) * 2.0; float j = smoothstep(1.0 - .016 - fwidth(UV.x) * 1.5, 1.0 - .006, f) * (1.0 - smoothstep(25.0, 60.0, len)); float h = hash12(vec2(id, floor(wp.x / 40.0)));
-		alb = ratio * mix(vec3(.225, .220, .205), vec3(.285, .278, .26), h); alb *= .9 + .2 * c1.b; float low = 1.0 - smoothstep(.02, .10, UV.y - .03); alb = mix(alb, alb * vec3(.66, .62, .56), low * .8); alb = mix(alb, vec3(.03, .028, .024), j * .85); ao = 1.0 - .5 * j - .12 * low;
+		alb = ratio * (COLOR.b > .5 ? mix(vec3(.170, .165, .160), vec3(.265, .252, .240), h) * (.78 + .44 * smoothstep(.3, .7, a.a)) : mix(vec3(.205, .200, .186), vec3(.262, .255, .238), h));   // Granit oder Beton
+		 alb *= .9 + .2 * c1.b; float low = 1.0 - smoothstep(.02, .10, UV.y - .03); alb = mix(alb, alb * vec3(.66, .62, .56), low * .8); alb = mix(alb, vec3(.03, .028, .024), j * .85); ao = 1.0 - .5 * j - .12 * low;
 		float rub = smoothstep(.72, .85, c1.b) * w.y; alb *= 1.0 - .4 * rub; pool = c1.a * .4;
 	} else {
 		alb = ratio * vec3(.27, .262, .245); float run = texture(crack_tex, vec2((wp.x + wp.z) / 6.0, wp.y / 40.0)).b; alb *= mix(.72, 1.08, run); alb = mix(alb, vec3(.075, .078, .055), smoothstep(.62, .85, c1.b * .6 + run * .5) * .5 * (1.0 - w.y * .5));

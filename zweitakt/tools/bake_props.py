@@ -13,7 +13,7 @@ S=os.environ.get('ZT_RAW','/tmp/claude-0/s/774785565310/scratchpad');G=R+'/game'
 W,H,X0,Y0=3072,4096,488400,5404700;CELL=32;T0=time.time();PI=math.pi
 def log(*a):print(f'[{time.time()-T0:5.1f}s]',*a,flush=True)
 m=json.load(open(G+'/data/map.json'));BM=json.load(open(G+'/data/buildings_meta.json'));N=np.array(m['nodes'],float);RD=m['roads']
-import ground_net as gn
+import ground_net as gn;gn.gehweg_bits(RD,N)                    # Gehwege, die es laut Stadtplan nicht gibt
 def netz():
     f=S+'/boden/net.pkl'
     if os.path.exists(f):return pickle.load(open(f,'rb'))

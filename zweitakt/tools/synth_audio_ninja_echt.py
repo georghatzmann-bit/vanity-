@@ -180,6 +180,16 @@ def tiefen(y, i, last):
 def dichter(y, fs, kraft, ziel):
     """Laut durch Dichte: Ausklingen zwischen den Schlaegen etwas anheben, Spitzen weich fassen. Nur wenig, das Handy hat schon verdichtet"""
     f = np.fft.rfftfreq(len(y), 1 / fs); e = np.fft.irfft(np.fft.rfft(y * y) * np.exp(-(f / 60.) ** 2), len(y)); e = np.sqrt(np.maximum(e, 0) + .02 * np.mean(y * y)); return norm(y * (e / e.mean()) ** -kraft, fs, ziel)
+def fett(y, fs, abstand, kraft=.45):
+    """Ohrenbetaeubend ohne Uebersteuern: vier Baender einzeln verdichten (jedes Band behaelt seine Kraft, die Hoehen bekommen etwas dazu wie nah am Rohr), dann weich saettigen,
+    bis zwischen Spitze und Lautheit nur noch abstand dB liegen. Alles im Kreis gerechnet (Naht bleibt), Saettigung mit 4-facher Rate (nichts faltet zurueck)"""
+    n = len(y); f = np.fft.rfftfreq(n, 1 / fs); Y = np.fft.rfft(y); m = [1 / (1 + (f / c) ** 4) for c in (170., 800., 3000.)]; M = [m[0], m[1] - m[0], m[2] - m[1], 1 - m[2]]; z = np.zeros(n)
+    for H, ms, g in zip(M, (12., 7., 4., 3.), (0., 0., 1.5, 3.)):
+        b = np.fft.irfft(Y * H, n); q = np.mean(b * b); e = np.maximum(np.fft.irfft(np.fft.rfft(b * b) * np.exp(-(np.pi * f * ms / 1000.) ** 2), n), 0) / q + .03; v = np.clip(e ** (-kraft / 2), .35, 2.2); b = b * v; z += b * np.sqrt(q / np.mean(b * b)) * db(g)
+    z /= np.sqrt(np.mean(z * z)); Z = np.fft.rfft(z); u = np.fft.irfft(np.pad(Z, (0, 2 * n + 1 - len(Z))), 4 * n) * 4; a, c = .05, 4.
+    for _ in range(14):
+        k = np.sqrt(a * c); w = np.fft.irfft(np.fft.rfft(np.tanh(u * k))[:n // 2 + 1], n) / 4; d = 20 * np.log10(np.abs(w).max()) - lufs(w, fs); a, c = (k, c) if d > abstand else (a, k)
+    return w / np.abs(w).max() * .89
 def dampf(f): return lp(f, 950, 1) * lp(f, 3200, 2) * bell(f, 160, 5, .8) * bell(f, 480, -5, 1.4) * bell(f, 1100, 3, 1.5) * hp(f, 45)
 LANG = [(2, 5), (3, 6), (4, 9), (5, 11), (6, 13), (7, 16), (8, 18), (9, 20)]      # Laenge der zusammenhaengenden Stuecke in Arbeitsspielen
 def roh(last, i, seed=0):
@@ -214,7 +224,7 @@ def motor():
     def saug(i):
         y = roh("zug", i, 7)[0]; f = np.fft.rfftfreq(len(y), 1 / fs[i]); y = np.fft.irfft(np.fft.rfft(y) * bell(f, 190, 6, .9) * bell(f, 520, 5, 1.2) * bell(f, 1350, 3, 1.2) * lp(f, 2600, 2) * hp(f, 90, 2), len(y)); e = np.sqrt(np.maximum(np.fft.irfft(np.fft.rfft(y * y) * np.exp(-(f / 120.) ** 2), len(y)), 0) + .02 * np.mean(y * y)); return decim(norm(np.roll(y * (e / e.mean()) ** -.4, int(.6 * SPR[i])), fs[i], -17.), 2)
     w = lambda n, L: (schreib(os.path.join(D, n + ".wav"), np.concatenate(L), SR, 0), print(n, "%.2f MB, Spitze %.2f" % (sum(map(len, L)) * 2 / 1e6, max(np.abs(x).max() for x in L)), flush=True))
-    w("ninja_offen", [O[(l, i)] for l in LAST for i in range(N)] + [O["begr"]]); w("ninja_topf", [topf(l, i) for l in ("zug", "schub") for i in range(N)]); w("ninja_motor", [mech(i) for i in range(N)] + [saug(i) for i in range(N)])
+    ENG = {"zug": [9.5, 8.6] + [7.8] * 6, "teil": [11.] * 3 + [9.8] * 5, "schub": [11.5] * 3 + [10.5] * 5}; w("ninja_offen", [fett(O[(l, i)], fs[i], ENG[l][i]) for l in LAST for i in range(N)] + [fett(O["begr"], fs[-1], 7.8)]); w("ninja_topf", [topf(l, i) for l in ("zug", "schub") for i in range(N)]); w("ninja_motor", [mech(i) for i in range(N)] + [saug(i) for i in range(N)])
     w("ninja_hall", [norm(A.hall(O[("zug", i)], fs[i], 4), fs[i] / 4, -17.) for i in range(N)] + [norm(A.hall(O["begr"], fs[-1], 4), fs[-1] / 4, -17.)])
     t = ["extends RefCounted", "## ERZEUGT von tools/synth_audio_ninja_echt.py - nicht von Hand aendern. Schleifen aus echten Aufnahmen einer Ninja 125 ohne Endtopf.", "## Lage der Schleifen: ninja_offen = 8x Zug, 8x Teillast, 8x Schub, Begrenzer; ninja_topf (halbe Rate) = 8x Zug, 8x Schub;",
          "## ninja_motor = 8x Mechanik, 8x Ansaugen (halbe Rate); ninja_hall (Viertelrate) = 8x Zug, Begrenzer. Umdrehungszahlen immer gerade (Viertakt).", "const REF := %.1f           ## Umdrehungen/s bei pitch_scale 1" % REF, "const RPM: Array[float] = %s" % [float(r) for r in RPM], "const SPR: Array[int] = %s" % SPR, "const REV: Array[int] = %s" % REV,

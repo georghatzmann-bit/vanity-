@@ -8,8 +8,9 @@ def tabelle():
     L=[json.loads(z.strip().rstrip(',')) for z in open(R+'/game/scripts/world/landmarks.gd',encoding='utf-8') if z.startswith('\t{"modell"')];assert L,'TABELLE in landmarks.gd nicht gefunden';return L
 def main():
     T=tabelle();da={os.path.basename(f)[:-10]:json.load(open(f)) for f in sorted(glob.glob(OUT+'/*.daten.txt'))}
-    json.dump({q['modell']:q['ersetzt'] for q in T if q['ersetzt']},open(OUT+'/ersetzt.json','w'))
-    json.dump({n:q['frei'] for n,q in da.items() if 'frei' in q},open(OUT+'/freiflaechen.json','w'))
+    for f,d in(('ersetzt.json',{q['modell']:q['ersetzt'] for q in T if q['ersetzt']}),('freiflaechen.json',{n:q['frei'] for n,q in da.items() if 'frei' in q})):
+        with open(OUT+'/'+f+'.neu','w') as h:json.dump(d,h)
+        os.replace(OUT+'/'+f+'.neu',OUT+'/'+f)      # nie in die geteilte Datei schreiben (Hardlinks)
     N={q['modell'] for q in T};print('Tabelle:',len(T),'Modelle | fehlen auf der Platte:',sorted(N-set(da)) or '-','| nicht in der Tabelle:',sorted(set(da)-N) or '-')
     for q in T:
         s=set(da.get(q['modell'],{}).get('spots',{}))|set(q.get('spots',{}))

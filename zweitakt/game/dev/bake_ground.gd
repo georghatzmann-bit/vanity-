@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless-Bakeskript BODEN: godot --headless --path . --script res://dev/bake_ground.gd -- --stage=ortho|tex|mesh [--raw=/pfad/boden]
 ## Liest Zwischenstaende aus tools/bake_ground.py, komprimiert (BC1/BC7) und schreibt nach res://baked/.
-var raw := "/tmp/claude-0/s/774785565310/scratchpad/boden"
+var raw := OS.get_environment("HOME") + "/zt_roh/boden"
 func _initialize() -> void:
 	var a := {}
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else "1"

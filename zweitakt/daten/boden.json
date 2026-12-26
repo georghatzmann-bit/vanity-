@@ -1,0 +1,145 @@
+{
+ "_": "Was am Boden belegt ist und nicht aus map.json kommt (gelesen von tools/ground_net.py, ground_mesh.py, ground_marks.py). Koordinaten x,z in Metern. Quellen: Plan der Stadt 02/2025, Strassenfotos 2020 (KartaView), Fotos Sommer 2025, Luftbild.",
+ "gehweg_fehlt": {
+  "_": "Gehwege, die es laut Stadtplan nicht gibt: Name, Mitte des Abschnitts, Seite in Laufrichtung der Strasse (1 links, 2 rechts)",
+  "liste": [
+   ["Bloßenbergstraße", 328, 636, 2],
+   ["Gartenstraße", 244, 540, 1],
+   ["Gartenstraße", 244, 540, 2],
+   ["Rosenstraße", 292, 523, 1],
+   ["Schloßgartenweg", -176, 865, 2],
+   ["Graf-Eberhard-Straße", -228, 746, 1],
+   ["Uhlandstraße", -296, 814, 1],
+   ["Uhlandstraße", -296, 814, 2],
+   ["Mühlrain", -144, 1036, 2],
+   ["Haydnstraße", 9, 1250, 1],
+   ["Haydnstraße", 9, 1250, 2],
+   ["Schulstraße", -213, 669, 1],
+   ["Schulstraße", -213, 669, 2],
+   ["Steinstraße", 423, 817, 1],
+   ["Steinstraße", 423, 817, 2],
+   ["Am Klaffstein", 462, 991, 1],
+   ["Am Klaffstein", 327, 1077, 1],
+   ["Erlenweg", 535, 827, 1],
+   ["Erlenweg", 535, 827, 2],
+   ["Bloßenbergstraße", 559, 737, 1],
+   ["Dornröschenweg", 616, 891, 2]
+  ]
+ },
+ "gehweg_pflaster": {
+  "_": "Hier ist der Gehweg aus Betonstein mit Bord und Rinne aus Granit, ueberall sonst aus Asphalt",
+  "flaechen": [
+   [
+    [-385, 1040], [-352, 1052], [-300, 995], [-240, 985], [-125, 988], [-122, 955], [-250, 955], [-330, 968], [-372, 1008]
+   ],
+   [
+    [-64, 978], [-64, 992], [-30, 1001], [-26, 993], [-55, 982]
+   ]
+  ]
+ },
+ "rinne": {
+  "_": "Rinne aus drei Reihen Granit am Fahrbahnrand: Pforzheimer Strasse, Kirchstrasse, Fronmuehlenweg",
+  "flaechen": [
+   [
+    [-425, 1050], [-405, 1075], [-352, 1052], [-300, 995], [-240, 985], [-125, 988], [-122, 955], [-250, 955], [-330, 968], [-372, 1008]
+   ]
+  ]
+ },
+ "rot": {
+  "_": "rotgrauer Asphalt mit Granitstreifen am Rand (Kirchstrasse, Schlosshof, Gassen rund um die Kirche)",
+  "flaechen": [
+   [
+    [-133, 966], [-114, 964], [-104, 935], [-84, 893], [-90, 960], [-62, 972], [-55, 948], [-8, 936], [-14, 905], [-20, 870], [-30, 846], [-36, 800], [-46, 798], [-47, 845], [-66, 846], [-60, 800], [-78, 790], [-100, 800], [-112, 860], [-118, 905]
+   ]
+  ]
+ },
+ "pflaster": {
+  "_": "Pflaster auf Fahrbahnhoehe: Art 1 Porphyr-Kleinpflaster, 2 graue Platten, 3 ockerfarbener Streifen",
+  "liste": [
+   {
+    "was": "vor der Zehntscheune, graue Platten",
+    "art": 2,
+    "p": [
+     [-72, 824.5], [-62, 827.5], [-57.5, 820.2], [-35, 818.4], [-35.6, 811], [-60, 812.6], [-71.5, 806]
+    ]
+   },
+   {
+    "was": "vor der Zehntscheune, Rand aus Porphyr",
+    "art": 1,
+    "p": [
+     [-74, 824], [-62, 829.3], [-56.8, 821.2], [-34.8, 819.4], [-35, 818.4], [-57.5, 820.2], [-62, 827.5], [-72, 824.5], [-71.5, 806], [-73.5, 806]
+    ]
+   },
+   {
+    "was": "Durchfahrt am Schloss",
+    "art": 1,
+    "p": [
+     [-79, 768], [-62, 768], [-62, 777], [-79, 777]
+    ]
+   },
+   {
+    "was": "Marktplatz, heller Gehstreifen an der Strasse",
+    "art": 2,
+    "p": [
+     [-57, 981], [-52.8, 983], [-46.6, 986.5], [-38, 990.2], [-31.8, 993.2], [-32.3, 995.2], [-38.6, 992.9], [-46.9, 989.2], [-53.2, 985.8], [-57, 984]
+    ]
+   },
+   {
+    "was": "Marktplatz Streifen",
+    "art": 3,
+    "p": [
+     [-54, 989.2], [-34, 995.4], [-34.15, 995.9], [-54.15, 989.7]
+    ]
+   },
+   {
+    "was": "Marktplatz Streifen",
+    "art": 3,
+    "p": [
+     [-41, 993.3], [-46.2, 1005.4], [-46.7, 1005.2], [-41.5, 993.1]
+    ]
+   },
+   {
+    "was": "Marktplatz Streifen",
+    "art": 3,
+    "p": [
+     [-36, 995], [-32.6, 1005.6], [-33.1, 1005.8], [-36.5, 995.2]
+    ]
+   },
+   {
+    "was": "Marktplatz Streifen",
+    "art": 3,
+    "p": [
+     [-26, 994.2], [-20.6, 1002.6], [-21.0, 1002.9], [-26.4, 994.5]
+    ]
+   },
+   {
+    "was": "Marktplatz Streifen",
+    "art": 3,
+    "p": [
+     [-52.5, 1000], [-36, 1001.6], [-12, 1000.6], [-12, 1001.1], [-36, 1002.1], [-52.55, 1000.5]
+    ]
+   },
+   {
+    "was": "Kirchstrasse Querstreifen",
+    "art": 1,
+    "p": [
+     [-101, 884.5], [-92, 888.5], [-92.4, 889.4], [-101.4, 885.4]
+    ]
+   }
+  ]
+ },
+ "parkplatz": {
+  "_": "Parkplaetze, die in der Karte fehlen: Flaeche, dazu Trennstriche der Stellplaetze [x,z,x,z]",
+  "liste": [
+   {
+    "was": "Marktplatz, frueher Haus 717 (Luftbild 2025: rund 6 Autos nebeneinander)",
+    "p": [
+     [-36, 1016.5], [-9, 1013.5], [-8.3, 1026.4], [-36, 1028.4]
+    ],
+    "striche": [
+     [-34.6, 1017.6, -34.2, 1022.4], [-31.9, 1017.3, -31.5, 1022.1], [-29.2, 1017, -28.8, 1021.8], [-26.5, 1016.7, -26.1, 1021.5], [-23.8, 1016.4, -23.4, 1021.2], [-21.1, 1016.1, -20.7, 1020.9], [-18.4, 1015.8, -18, 1020.6]
+    ]
+   }
+  ]
+ }
+}

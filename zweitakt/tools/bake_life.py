@@ -9,6 +9,7 @@ from shapely.affinity import rotate,translate
 from shapely.ops import unary_union
 R_=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/game/';OUT=R_+'baked/leben/';os.makedirs(OUT,exist_ok=True)
 MAP=json.load(open(R_+'data/map.json'));N=np.array(MAP['nodes'],float);RD=MAP['roads'];BM=json.load(open(R_+'data/buildings_meta.json'));rng=np.random.default_rng(71296)
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import ground_net;ground_net.gehweg_bits(RD,N)                    # Gehwege, die es laut Stadtplan nicht gibt
 # DIE GEBAUTE FAHRBAHN: der Bodenbauer rundet Kurven (ground_net.smooth), die Rohpunkte der Karte liegen dort bis 8 m daneben. Spuren, Gehwege und Parker laufen darum
 # auf derselben Linie wie die gebaute Strasse. Vorher fuhren Autos und Streife in Kurven neben der Fahrbahn durch Zaeune (Adlerweg, Falkenweg, Uhuweg, Am Klaffstein ...).
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import bake_linie
