@@ -56,8 +56,8 @@ func _lage(nick: float, roll: float, v: Vector3, dreh: Vector3, hoch := 0.0) -> 
 	var gi := b.global_rotation.y; var B := Basis(Vector3.UP, gi) * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, nick); var L2 := float(b.p.radstand) * .5; var tief := 9.0
 	for z: float in [-L2, L2]: tief = minf(tief, (B * Vector3(0, .29, z)).y - .29)
 	tief = minf(tief, (B * Vector3(0, 1.45, .1)).y - .14)          # auch der Kopf darf nicht im Boden anfangen
-	var o := Vector3(b.global_position.x, b.global_position.y - tief + hoch, b.global_position.z); b._tele_x = Transform3D(B, o); b._tele = true; b.global_transform = b._tele_x; b.st.transform = b._tele_x; b.reset_physics_interpolation(); await physics_frame; await physics_frame
-	b.linear_velocity = v; b.angular_velocity = dreh; b._v_set = v; b._w_set = dreh; b._v = v; b._w = dreh; b.st.velocity = v; for wh in [b.wf, b.wr]: wh.w = absf(v.dot(-b.global_basis.z)) / wh.R
+	var o := Vector3(b.global_position.x, b.global_position.y - tief + hoch, b.global_position.z); b._tele_x = Transform3D(B, o); b._tele = true; b.global_transform = b._tele_x; b.st.transform = b._tele_x; b.reset_physics_interpolation(); b._tick = 0; await physics_frame; b._tick = 0; await physics_frame      # _tick unter 20: beim Hinstellen zaehlt noch keine Beruehrung als Sturz (sonst faellt er mit 0 km/h herunter und das Moped faehrt allein weiter)
+	b._tick = 30; b.linear_velocity = v; b.angular_velocity = dreh; b._v_set = v; b._w_set = dreh; b._v = v; b._w = dreh; b.st.velocity = v; for wh in [b.wf, b.wr]: wh.w = absf(v.dot(-b.global_basis.z)) / wh.R
 
 ## --rig: die echte Spielkamera laeuft mit. Gemessen wird, wie ruhig sie ist und ob der Fahrer im Bild bleibt
 var rig: Node; var _rl: Array = []
@@ -211,7 +211,7 @@ func _verfolge(was: Dictionary) -> void:
 			spur.append({p = e, b = bm, z = f.zustand})
 		if bild and k < zeiten.size() and t >= float(zeiten[k]) - .001: _kamera(gp[0], o.origin, was) if rig == null else rig.cam.make_current(); RenderingServer.render_loop_enabled = true; await RenderingServer.frame_post_draw; RenderingServer.render_loop_enabled = false; var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); bilder.append(im); k += 1; if a.has("einzeln"): im.save_png(str(a.out).replace("%", "%s_%02d" % [str(was.name), k])); print("   Bild %d bei %.2f s (%d s)" % [k, t, Time.get_ticks_msec() / 1000])
 		if bild and k >= zeiten.size(): break
-		if not bild and not a.has("spur") and auf >= 0.0 and mruhe >= 0.0 and t > auf + (.3 if mit == null else 1.4): break
+		if not bild and not a.has("spur") and auf >= 0.0 and mruhe >= 0.0 and t > auf + (.3 if mit == null else 1.4) and (absf(b.global_basis.x.y) > .7 or t > auf + 4.0): break      # ein Moped, das gerade noch umkippt, darf ausliegen
 		await physics_frame
 	if p0 == Vector3.INF: print("%-12s kein Fahrer" % was.name); return
 	var wf_ := Vector2(pe.x - p0.x, pe.z - p0.z).length(); var wm := Vector2(mende.x - m0.x, mende.z - m0.z).length(); var vv := Vector2(v1.x, v1.z).length(); zahl += 1
@@ -258,7 +258,8 @@ func _fehl(z: Dictionary) -> Array[String]:
 	var o: Array[String] = []
 	if z.hoch > 4.0: o.append("ZU HOCH")
 	if z.vmax > maxf(1.5 * z.v + 9.0, 12.0): o.append("ZU SCHNELL")
-	if z.ruhe < 0.0 or z.ruhe > 7.0: o.append("KEINE RUHE")
+	if z.ruhe < 0.0 or z.ruhe > 3.5 + z.v / (.45 * 9.81): o.append("KEINE RUHE")      # so lange rutscht man bei 0,45 g wirklich, dazu Flug und Ausrollen
+	if z.v < .5 and z.moped > 4.0: o.append("OHNE SCHWUNG")
 	if z.btief < -.30 or z.btief_n > 12: o.append("FUSS IM BODEN")          # Bild: Kopf, Haende oder Fuesse
 	if z.tief < -.12: o.append("IM BODEN")
 	if z.gelenk > .30 or z.gel_n > 24: o.append("GELENK")           # nur im Rechner: das Bild haengt an den Drehungen, da klafft nichts (puppe.gezeigt). Mehr als 0,4 s waere trotzdem ein kaputtes Gelenk

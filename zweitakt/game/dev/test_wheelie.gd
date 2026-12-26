@@ -344,7 +344,7 @@ func t_scrape() -> void:
 		for i in 10:
 			await bau(x[0], teile(x[0], x[1])); await warte(0.4); var r := await ein_scrape(0.25, i + 1); gut += int(r.sc >= 2.0 and r.sturz == ""); wieder += int(r.wieder); z.append("%.1f%s" % [r.sc, "x" if r.sturz != "" else ""])
 		ok("%s %s: kratzt 2 s und kommt heil herunter" % x, gut >= 6, "%d/10 %s" % [gut, " ".join(z)]); ok("%s %s: S holt sie zurueck in den Wheelie" % x, wieder >= 6, "%d/10" % wieder)
-		await bau(x[0], teile(x[0], x[1])); await warte(0.4); var v := await ein_scrape(0.25, 1, false, true); ok("%s %s: nur Vollgas fliegt nach hinten" % x, v.sturz == "ueberschlag" and v.sc < 1.6, "%.1f s gekratzt" % v.sc)
+		await bau(x[0], teile(x[0], x[1])); await warte(0.4); var v := await ein_scrape(0.25, 1, false, true); ok("%s %s: nur Vollgas fliegt nach hinten" % x, v.sturz == "ueberschlag" and v.sc < 4.5, "%.1f s gekratzt" % v.sc)      # Nacht 0.2.2 Teil 2a: bis weit ueber 90 Grad bleibt sie fahrbar, erst Dauer-Vollgas wirft ihn ab. Das Heck setzt bei der S51 schon mit 54 Grad auf, darum mehr als die alten 1,6 s
 	var arten := []; var horch := func(k: String, p: int, txt: String) -> void: arten.append([k, p, txt])
 	root.get_node("Events").stunt.connect(horch); await bau("s51", teile("s51", "voll")); await warte(0.4); await ein_scrape(0.25, 2); b.drive = {gas = 0.2}; await warte(2.5); root.get_node("Events").stunt.disconnect(horch)
 	ok("Scrape zaehlt als eigener Trick", arten.any(func(q: Array) -> bool: return q[0] == "scrape" and q[1] > 100 and str(q[2]).begins_with("Scrape ")), str(arten))

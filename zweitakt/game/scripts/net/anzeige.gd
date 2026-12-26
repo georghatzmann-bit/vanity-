@@ -112,10 +112,11 @@ func ergebnis(art: String, st: Array, geld: int) -> void:
 ## Heller Zettel oben links (ui/meldungen.gd)
 func _zettel(d: Dictionary, sek: float) -> void: var u := _ui(); if u and u.get("meldungen") != null: u.meldungen.zeige(u.meldungen.Zettel.new(d), sek)
 ## Nach dem Beitritt: Welche Regeln gelten hier?
-func _regeln_zeigen() -> void: var un: Array = Regeln.unterschied(Game.REGELN, Game.runden_regeln); _zettel({titel = str(net.runde.name) if net.runde.name != "" else "Online", vor = ["Hier gelten die normalen Regeln."] if un.is_empty() else ["Hier ist etwas anders:"], zeilen = un.map(func(q: Array) -> Dictionary: return {l = str(q[0]), r = str(q[1])}), saetze = ["Alle Regeln: Pause, dann „Online“."]}, KARTE - 2.0)
+func _regeln_zeigen() -> void: var un: Array = Regeln.unterschied(Game.REGELN, Game.runden_regeln) if not Game.runden_regeln.is_empty() else []; _zettel({titel = str(net.runde.name) if net.runde.name != "" else "Online", vor = ["Hier gelten die normalen Regeln."] if un.is_empty() else ["Hier ist etwas anders:"], zeilen = un.map(func(q: Array) -> Dictionary: return {l = str(q[0]), r = str(q[1])}), saetze = ["Alle Regeln: Pause, dann „Online“."]}, KARTE - 2.0)
 ## Wo ist Platz? Chat ueber allem, was die Fahranzeige links unten hat; Freundeskarte unter der Meldung oben links
 func _plaetze() -> void:
 	var hud := get_tree().get_first_node_in_group("hud"); var h := _b.size.y; unten = h - 72.0; chat_oben = 0.0
+	if hud is Control: hud._z.modulate.a = 1.0 - _an          # Tafel offen: Strasse, Geld und Hinweise machen Platz
 	if hud is Control and hud.visible:
 		unten = hud.links_oben() - 14.0; for r: Rect2 in hud.flaechen: if r.position.x < 160.0 and r.position.y > h * .35: unten = minf(unten, r.position.y - 14.0)
 		if is_instance_valid(hud.get("_hilfe")): chat_oben = h * .40 + 280.0

@@ -1,6 +1,6 @@
 """Mitte der gebauten Fahrbahn fuer die Wegsuche -> game/data/strassen_linie.json   (nach jeder Aenderung an map.json oder an smooth() in ground_net.py neu rechnen: python3 tools/bake_linie.py)
-Der Bodenbauer rundet Strassenkurven. Die Rohpunkte in map.json liegen in weiten Kurven bis 8 m neben der gebauten Fahrbahn, dort fuehrte die Weglinie in Zaeune (Steinkauzweg, Uhuweg, Falkenweg ...).
-Stellenweise schwingt die gebaute Fahrbahn so weit aus, dass ein Haus darauf steht (Uhuweg, Steinkauzweg, Elfenweg). Dort biegt frei() die Weglinie um das Haus. Geht das nicht, meldet das Werkzeug "ZU": Stelle dann in ZUGEBAUT (strecke.gd) eintragen.
+Der Bodenbauer rundet Strassenkurven. Seit 0.2.2 bleibt sie dabei hoechstens rund 0,7 m neben den Rohpunkten aus map.json (vorher bis 8 m: Steinkauzweg, Uhuweg, Falkenweg liefen durch Haeuser).
+Wo trotzdem ein Haus auf der Linie steht (Hofzufahrten, Garagenreihen), biegt frei() die Weglinie um das Haus. Geht das nicht, meldet das Werkzeug "ZU": Stelle dann in ZUGEBAUT (strecke.gd) eintragen.
 {"kleiner Knoten,grosser Knoten": [x, z, x, z, ...]}  Zwischenpunkte vom kleinen zum grossen Knoten, nur wo die gerade Verbindung mehr als AB Meter danebenliegt"""
 import heapq,json,math,os
 import numpy as np

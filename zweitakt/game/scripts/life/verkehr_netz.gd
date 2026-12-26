@@ -475,8 +475,8 @@ func scharf(t: int, s: float, weit: float) -> bool:
 	return false
 func haus_nah(p: Vector2) -> bool: return _haus.has(Vector2i((p / 16.0).floor()))
 ## Steht ein Haus so weit in der Strasse, dass auch nach dem Versetzen kein Auto vorbeikommt, faehrt dort kein Verkehr (samt Spuren, die dann ins Leere fuehren)
-## Hier steht eine Baustellen-Absperrung quer auf der Spur (Steinkauzweg): kein Durchgangsverkehr
-const ZU: Array[Vector2] = [Vector2(-810.4, 729.4)]
+## Stellen, an denen von Hand gesperrt wird. Bis 0.2.1 stand hier die Baustelle im Steinkauzweg; seit 0.2.2 ist sie weg und die Strasse frei
+const ZU: Array[Vector2] = []
 func _sperren(n: Netz, schub: Dictionary) -> void:
 	var zu := false
 	for s in ZU:

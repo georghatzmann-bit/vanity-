@@ -18,7 +18,7 @@ static func schild(id: String, hoch := 120.0) -> Control:
 	var k: Dictionary = Game.state.bikes[id].get("kennzeichen", {}) if Game.state.bikes[id].get("kennzeichen") is Dictionary else {}; var s := Zul.status(id); return T2.Schild.new(str(k.get("text", "")), str(k.get("farbe", "blau")), s.art == "gross", hoch)
 static func oben(v: Control, id: String, folgen := true) -> void:
 	var s := Zul.status(id); var r := B.reihe(20); v.add_child(r); r.add_child(schild(id)); var t := B.spalte(4); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(t)
-	t.add_child(T2.Marke.new("LEGAL" if s.legal else "NICHT LEGAL", Stil.gut() if s.legal else Stil.schlecht(), 22)); t.add_child(Stil.label(ARTNAME.get(s.art, "?"), "kopf2")); t.add_child(Stil.label("Gilt noch %d Tage" % s.tage if s.art != "keine" and s.tage > 0 else ("Abgelaufen" if s.art != "keine" else "Kein Kennzeichen, keine Gebühren"), "leise"))
+	t.add_child(Stil.label("Legal" if s.legal else "Nicht legal", "titel2", Stil.gut() if s.legal else Stil.schlecht())); t.add_child(Stil.label(ARTNAME.get(s.art, "?"), "kopf2")); t.add_child(Stil.label("Gilt noch %d Tage" % s.tage if s.art != "keine" and s.tage > 0 else ("Abgelaufen" if s.art != "keine" else "Kein Kennzeichen, keine Gebühren"), "leise"))
 	for g: String in s.gruende: v.add_child(T2.punkt("zu", g, Stil.schlecht()))
 	for h: String in s.hinweise: v.add_child(T2.punkt("info", h, Stil.WARNUNG))
 	if s.gruende.is_empty(): v.add_child(T2.punkt("haken", "Alles in Ordnung.", Stil.gut()))

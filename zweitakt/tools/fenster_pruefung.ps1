@@ -86,7 +86,7 @@ foreach ($modus in 'voll', 'fenster', 'exklusiv') { foreach ($lage in 'allein', 
     if ($modus -eq 'exklusiv' -and $lage -eq 'freunde') { continue }
     $n = "$modus $lage"; Write-Host "== $n"; $zahl++; $s = Starte "$modus`_$lage" "--modus=$modus --zahl=$zahl $(if ($lage -eq 'freunde') { '--freunde' })"
     if (-not $s.da) { Pruefe "$n`: startet" $false; if (-not $s.p.HasExited) { $s.p.Kill() }; continue }
-    $alt = @(Zeilen $s.log | Where-Object { $_ -match '^\[P\] geladen (\d+)' }); Pruefe "$n`: Spielstand vom letzten Mal ist da" ($alt.Count -gt 0 -and $alt[0] -eq "[P] geladen $($zahl - 1)") ($alt -join ' ')
+    $frueher = @(Zeilen $s.log | Where-Object { $_ -match '^\[P\] geladen (\d+)' }); Pruefe "$n`: Spielstand vom letzten Mal ist da" ($frueher.Count -gt 0 -and $frueher[0] -eq "[P] geladen $($zahl - 1)") ($frueher -join ' ')
     Pruefe "$n`: beim Fahren ist die Maus gefangen" ((InFahrt $s) -and ($modus -ne 'fenster' -or -not (Frei))) "$((Stand $s).maus)"
     $r = [W+R]::new(); $null = [W]::GetWindowRect($s.hwnd, [ref]$r); Write-Host "  Fenster $($r.L),$($r.T) bis $($r.Re),$($r.U)"; $ziel = @(@(($vx + $vb - 5), ($vy + $vh - 5)), @(($vx + $vb - 5), ($vy + 5)), @(($vx + 5), ($vy + $vh - 5)), @(($vx + 5), ($vy + 5)))
     if ($modus -eq 'fenster') { $null = [W]::SetCursorPos($ziel[0][0], $ziel[0][1]); $p = [W+P]::new(); $null = [W]::GetCursorPos([ref]$p); Pruefe "$n`: Gegenprobe, solange gefangen kommt sie nicht hinaus" ($p.X -lt $r.Re -and $p.Y -lt $r.U) "$($p.X),$($p.Y)" }

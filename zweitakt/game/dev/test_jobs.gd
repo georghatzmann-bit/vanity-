@@ -197,9 +197,9 @@ func t_linie() -> void:
 				var pp: Array = geo.map.roads[r.road].p; var u1 := int(pp[r.seg]); var u2 := int(pp[r.seg + 1])
 				if a.are_points_connected(u1, u2, false) or a.are_points_connected(u2, u1, false): getroffen = true; hs.append("%s %s" % [r.name, (r.pos as Vector2).round()])
 	ok("kein Haus auf der Weglinie", hs.is_empty() and nh > 3000, "%d Haeuser, %d im Weg %s" % [nh, hs.size(), str(hs)])
-	var sued := Vector2(-814, 756); var nord := Vector2(-805, 727); var um := Strecke.route(sued, nord); var rueck := Strecke.route(nord, sued); var nah: float = 99.0; for q: Vector2 in um.pts: nah = minf(nah, q.distance_to(Vector2(-809.8, 742)))
+	var sued := Vector2(-814, 756); var nord := Vector2(-805, 727); var um := Strecke.route(sued, nord); var rueck := Strecke.route(nord, sued); var nah: float = 99.0; for i in um.pts.size() - 1: nah = minf(nah, Geometry2D.get_closest_point_to_segment(Vector2(-809.8, 742), um.pts[i], um.pts[i + 1]).distance_to(Vector2(-809.8, 742)))
 	# Bis 0.2.1 lief die gebaute Fahrbahn hier durch ein Haus, der Weg musste 300 m aussen herum. Seit 0.2.2 liegt sie auf der echten Strasse (ground_net.py smooth): Der Steinkauzweg ist frei, und es gibt weniger Boegen, weil sie enger an der Karte bleiben. Weniger Zaeune (n), weil die geratenen weg sind.
-	ok("Steinkauzweg ist frei: der Weg geht gerade durch", um.ok and rueck.ok and um.m < 60.0 and absf(um.m - rueck.m) < 5.0 and nah < 10.0, "%.0f m, zurueck %.0f m" % [um.m, rueck.m])
+	ok("Steinkauzweg ist frei: der Weg geht gerade durch", um.ok and rueck.ok and um.m < 60.0 and absf(um.m - rueck.m) < 5.0 and nah < 5.0, "%.0f m, zurueck %.0f m" % [um.m, rueck.m])
 	var zu := 0; for z: Vector2 in Strecke.ZUGEBAUT: var n2 := Strecke.naechste(z, 1.5); if not n2.is_empty() and Strecke._seite(n2) == 0: zu += 1; print("     nicht gesperrt: ", z, " ", n2)
 	ok("zugebaute Stellen sind gesperrt", zu == 0 and Strecke._sperre.size() >= 12, "%d" % (Strecke._sperre.size() / 2))
 

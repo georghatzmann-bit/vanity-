@@ -214,7 +214,7 @@ func _umfallen(b: RigidBody3D, dt: float) -> void:
 	if absf(rechts.y) < 0.12:
 		seite = 1.0; var pu: Variant = b.rider.get("puppe") if b.rider else null
 		if pu and not pu.koerper.is_empty() and is_instance_valid(pu.koerper[0]) and (pu.koerper[0].global_position - b.global_position).dot(rechts) < 0.0: seite = -1.0
-	b._dw += rechts.cross(Vector3.UP * seite).normalized() * 9.0 * dt
+	b._dw += rechts.cross(Vector3.UP * seite).normalized() * (9.0 + 7.0 * _kipp_t) * dt      # der breite Lenker haelt dagegen, darum mit der Zeit mehr
 
 func _spark(b: RigidBody3D) -> void:
 	if DisplayServer.get_name() == "headless": return

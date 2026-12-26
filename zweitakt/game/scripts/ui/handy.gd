@@ -15,30 +15,59 @@ const TABS := {jobs = ["Brett", "Kunden", "Wetten", "Sponsor", "Betrieb"], markt
 const KM_ART := {fahrt = "Fahrten", laden = "Einkäufe", markt = "Markt", trinkgeld = "Trinkgeld", sonstiges = "Sonstiges", kunden = "Kunden", sponsor = "Sponsor", wette = "Wetten", betrieb = "Betrieb", werkstatt = "Werkstatt", strafe = "Strafen", ziel = "Meilensteine"}
 var app := ""; var _tab := {}; var _g: Geraet; var _kopf: HBoxContainer; var _reiterplatz: MarginContainer; var _reiter: B.Reiter; var _rolle: ScrollContainer; var _l: VBoxContainer; var _d: B.Glas; var _dr: ScrollContainer; var _dv: VBoxContainer; var _du: VBoxContainer; var _ziel: Control; var _text: Label; var _mt := 0.0; var _wahl := ""; var _z: Node; var _neu := false; var _gebot := 0; var _erst := true; var _fertig := ""
 
-## Gehaeuse: runde Ecken, schmaler Rand, Statuszeile
+## Das Handy ist ein Gegenstand, darum hat es als einziges runde Ecken. Kasten mit Radius, einmal gebaut und gemerkt
+static var _rk := {}
+static func rund(f: Color, r: int) -> StyleBoxFlat:
+	var k := "%s%d" % [f.to_html(), r]; if not _rk.has(k): var s := StyleBoxFlat.new(); s.bg_color = f; s.set_corner_radius_all(r); s.corner_detail = 12; _rk[k] = s
+	return _rk[k]
+## Gehaeuse: Metallrand, schwarzer Rahmen, Kamera, Statuszeile
 class Geraet extends PanelContainer:
 	var uhr := 0.0; var tag := 1
-	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE; var s := Stil.leer(26, 60, 26, 34); add_theme_stylebox_override("panel", s)
+	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE; var s := Stil.leer(28, 74, 28, 40); add_theme_stylebox_override("panel", s)
 	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size); draw_style_box(Stil.box(Color("#05070a"), 46), r.grow(3)); draw_style_box(Stil.box(Color("#2a2f38"), 44), r); draw_style_box(Stil.box(Color("#0b0d11"), 42), r.grow(-3)); draw_style_box(Stil.box(Color("#12151b"), 34), r.grow(-11)); draw_style_box(Stil.rahmen(Color(1, 1, 1, .07), 34, 1), r.grow(-11))
-		draw_style_box(Stil.box(Color("#0b0d11"), 13), Rect2(size.x * .5 - 52, 20, 104, 26)); draw_circle(Vector2(size.x * .5 + 34, 33), 5.0, Color("#1b2734"), true, -1, true)
-		Z.schreibe(self, Stil.uhr(uhr), Vector2(38, 42), Stil.inter_zahl(640), 18, Stil.TEXT); Z.schreibe(self, "Tag %d" % tag, Vector2(96, 42), Stil.inter(500), 15, Stil.TEXT2)
-		for i in 4: draw_style_box(Stil.box(Stil.TEXT if i < 3 else Color(Stil.TEXT, .3), 1), Rect2(size.x - 104 + i * 7, 40 - i * 3 - 5, 4.5, 6 + i * 3))
-		draw_style_box(Stil.rahmen(Color(Stil.TEXT, .6), 4, 1), Rect2(size.x - 68, 28, 27, 13)); draw_style_box(Stil.box(Stil.TEXT, 2), Rect2(size.x - 66, 30, 18, 9)); draw_style_box(Stil.box(Color(Stil.TEXT, .6), 1), Rect2(size.x - 40, 32, 2.5, 5))
-		draw_style_box(Stil.box(Color(Stil.TEXT, .5), 2), Rect2(size.x * .5 - 62, size.y - 22, 124, 4))
+		var H := (load("res://scripts/ui/handy.gd") as GDScript); var r := Rect2(Vector2.ZERO, size); draw_style_box(H.rund(Color("#6d695f"), 62), r.grow(4)); draw_style_box(H.rund(Color("#2b2924"), 60), r.grow(2.5)); draw_style_box(H.rund(Color("#050504"), 58), r); draw_style_box(H.rund(Color("#171612"), 46), r.grow(-12))
+		draw_rect(Rect2(size.x + 3, 190, 4, 96), Color("#4b4840")); draw_rect(Rect2(-7, 170, 4, 54), Color("#4b4840")); draw_rect(Rect2(-7, 240, 4, 54), Color("#4b4840"))
+		draw_style_box(H.rund(Color("#050504"), 17), Rect2(size.x * .5 - 62, 24, 124, 34)); draw_circle(Vector2(size.x * .5 + 42, 41), 6.0, Color("#16202b"), true, -1, true)
+		Z.schreibe(self, Stil.uhr(uhr), Vector2(50, 50), Stil.satz(), 25, Stil.TEXT); var x := size.x - 52.0
+		draw_style_box(H.rund(Color(Stil.TEXT, .5), 6), Rect2(x - 34, 33, 34, 17)); draw_style_box(H.rund(Color("#171612"), 5), Rect2(x - 32.5, 34.5, 31, 14)); draw_style_box(H.rund(Stil.TEXT, 3), Rect2(x - 31, 36, 21, 11)); draw_rect(Rect2(x + 1.5, 38, 2.5, 7), Color(Stil.TEXT, .5))
+		for i in 4: draw_rect(Rect2(x - 72 + i * 7, 50 - 5 - i * 4, 5, 5 + i * 4), Stil.TEXT if i < 3 else Color(Stil.TEXT, .3))
+		draw_style_box(H.rund(Color(Stil.TEXT, .7), 3), Rect2(size.x * .5 - 76, size.y - 27, 152, 5))
+## App auf der Startseite: runde Kachel, Name darunter, rote Zahl fuer Neues. Gewaehlt = heller Rand
+class App extends T2.Kachel:
+	func _init(s := "", t := "", f := Stil.AKZENT, z := 0) -> void: super(s, t, f, z); custom_minimum_size = Vector2(126, 138)
+	func _draw() -> void:
+		var H := (load("res://scripts/ui/handy.gd") as GDScript); var e := weich(); var g := 88.0 - 4.0 * gedr; var c := Vector2(size.x * .5, 52); var r := Rect2(c - Vector2(g, g) * .5, Vector2(g, g)); if e > .01: draw_style_box(H.rund(Color(Stil.PAPIER, snappedf(e, .1)), 26), r.grow(5)); draw_style_box(H.rund(Color("#171612"), 23), r.grow(2))
+		draw_style_box(H.rund(farbe, 21), r); Sym.male(self, symbol, c, 46, Stil.PAPIER); Z.schreibe(self, titel, Vector2(size.x * .5, 125), Stil.satz(), 22, Stil.PAPIER if e > .5 else Stil.TEXT, 1)
+		if zahl > 0: var p := r.position + Vector2(g - 6, 6); draw_circle(p, 15, Stil.ROT, true, -1, true); Z.schreibe(self, str(mini(zahl, 99)), p + Vector2(0, 8), Stil.satz(), 22, Stil.PAPIER, 1)
+## Zeile in einer App. In Ruhe nur Schrift auf dem Bildschirm, gewaehlt ein heller Balken mit dunkler Schrift
+class Zeile extends T2.Posten:
+	func _draw() -> void:
+		var H := (load("res://scripts/ui/handy.gd") as GDScript); var e := weich(); var m := size.y * .5; var g := .5 if gesperrt else 1.0; var x := 16.0 + einzug; var re := size.x - 16.0; var tx := Stil.TEXT.lerp(Stil.RUSS, e); var leise := Stil.TEXT2.lerp(Color(Stil.RUSS, .78), e)
+		if e > .003: draw_style_box(H.rund(Color(Stil.PAPIER, snappedf(minf(1.0, e * 1.6), .05)), 14), Rect2(Vector2.ZERO, size))
+		else: draw_rect(Rect2(x + (52.0 if symbol != "" or farbe.a > 0.0 else 0.0), size.y - 1, size.x, 1).intersection(Rect2(Vector2.ZERO, size)), Stil.LINIE)
+		if an and e < .5: draw_rect(Rect2(0, 12, 4, size.y - 24), Stil.PAPIER)
+		if farbe.a > 0.0 and symbol != "": draw_style_box(H.rund(Color(farbe, g), 11), Rect2(x - 2, m - 20, 40, 40)); Sym.male(self, symbol, Vector2(x + 18, m), 27, Stil.RUSS if farbe.get_luminance() > .3 else Stil.PAPIER); x += 54
+		elif farbe.a > 0.0: draw_circle(Vector2(x + 16, m), 15, farbe, true, -1, true); x += 48
+		elif symbol != "": Sym.male(self, symbol, Vector2(x + 18, m), 30, Color(tx, g)); x += 54
+		if kopfzeile or pfeil: Sym.male(self, ("pfeil_o" if offen else "pfeil_u") if kopfzeile else "pfeil_r", Vector2(re - 9, m), 20, leise); re -= 30
+		if rechts != "": re -= Z.schreibe(self, rechts, Vector2(re, m + 9), Stil.schmal(), 27, Color(rechts_farbe.lerp(Stil.RUSS, e), g), 2) + 14
+		if marke != "": re -= Z.schreibe(self, marke, Vector2(re, m + 8), Stil.satz(), 22, marke_farbe.lerp(Stil.RUSS, e), 2) + 14
+		var hat := unter != "" or balken >= 0.0; Z.schreibe(self, titel, Vector2(x, m - 4 if hat else m + 9), Stil.satz(), 26, Color(tx, g), 0, re - x)
+		if unter != "": Z.schreibe(self, unter, Vector2(x, m + 22), Stil.satz_leise(), 21, Color(unter_farbe.lerp(Color(Stil.RUSS, .78), e), g), 0, re - x)
+		if balken >= 0.0: var br := Rect2(x, size.y - 9 if unter != "" else m + 12, re - x, 4); draw_rect(br, Color(tx, .2)); if balken > .01: draw_rect(Rect2(br.position, Vector2(br.size.x * balken, 4)), Stil.verlust() if balken < .35 else tx)
 
 ## Schwierigkeit als drei Balken
 class Schwer extends Control:
 	var n := 1
-	func _init(x := 1) -> void: n = x; custom_minimum_size = Vector2(54, 20); mouse_filter = Control.MOUSE_FILTER_IGNORE; size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	func _draw() -> void: for i in 3: draw_style_box(Stil.box(Stil.AKZENT if i < n else Color(1, 1, 1, .14), 2), Rect2(i * 18, 6, 14, 8))
+	func _init(x := 1) -> void: n = x; custom_minimum_size = Vector2(66, 22); mouse_filter = Control.MOUSE_FILTER_IGNORE; size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	func _draw() -> void: for i in 3: Z.schraege(self, Rect2(i * 22, 6, 16, 11), Stil.PAPIER if i < n else Color(Stil.PAPIER, .2))
 
 func hinweise() -> Array: return [["ui_accept", "Wählen"], ["ui_cancel", "Zurück"]] + ([["blaettern", "Bereich"]] if TABS.has(app) else [])
 func bauen() -> void:
-	var g := grundriss(); var r := B.reihe(28); r.alignment = BoxContainer.ALIGNMENT_CENTER; r.size_flags_vertical = SIZE_EXPAND_FILL; g.add_child(r); _g = Geraet.new(); _g.custom_minimum_size.x = 580; r.add_child(_g); var v := B.spalte(12); _g.add_child(v); _kopf = B.reihe(12); v.add_child(_kopf); _reiterplatz = B.rand(0, 0, 0, 0); v.add_child(_reiterplatz)
+	var g := grundriss(); var r := B.reihe(28); r.alignment = BoxContainer.ALIGNMENT_CENTER; r.size_flags_vertical = SIZE_EXPAND_FILL; g.add_child(r); _g = Geraet.new(); _g.custom_minimum_size.x = 620; r.add_child(_g); var v := B.spalte(12); _g.add_child(v); _kopf = B.reihe(12); v.add_child(_kopf); _reiterplatz = B.rand(0, 0, 0, 0); v.add_child(_reiterplatz)
 	_rolle = B.rolle(); v.add_child(_rolle); var m := B.rand(0, 2, 10, 8); m.size_flags_horizontal = SIZE_EXPAND_FILL; _rolle.add_child(m); _l = B.spalte(8); m.add_child(_l)
 	_d = B.Glas.new(26); _d.custom_minimum_size.x = 640; r.add_child(_d); var dv := B.spalte(14); _d.add_child(dv); _dr = B.rolle(); dv.add_child(_dr); var dm := B.rand(0, 0, 10, 0); dm.size_flags_horizontal = SIZE_EXPAND_FILL; _dr.add_child(dm); _dv = B.spalte(12); dm.add_child(_dv); _text = Stil.label("", "fett", Stil.AKZENT, true); _text.custom_minimum_size.x = 588; _text.visible = false; dv.add_child(_text); _du = B.spalte(10); dv.add_child(_du)
-	_l.child_entered_tree.connect(_fest.bind(514.0)); _dv.child_entered_tree.connect(_fest.bind(576.0)); _du.child_entered_tree.connect(_fest.bind(588.0)); _fuss = B.reihe(28); _fuss.custom_minimum_size.y = 32; g.add_child(_fuss); fuss_neu()
+	_l.child_entered_tree.connect(_fest.bind(544.0)); _dv.child_entered_tree.connect(_fest.bind(576.0)); _du.child_entered_tree.connect(_fest.bind(588.0)); _fuss = B.reihe(28); _fuss.custom_minimum_size.y = 32; g.add_child(_fuss); fuss_neu()
 static func _fest(n: Node, b: float) -> void:
 	if n is Label and n.autowrap_mode != TextServer.AUTOWRAP_OFF: n.custom_minimum_size.x = b
 	elif n is HBoxContainer: for c in n.get_children(): if c is Label and c.autowrap_mode != TextServer.AUTOWRAP_OFF: c.custom_minimum_size.x = b - 34.0
@@ -96,7 +125,7 @@ func _brich_ab() -> void: _fertig = ""; _tu("abbrechen", "", null, "Abgebrochen.
 
 # ------------------------------------------------------------------ Bausteine
 func _posten(k: String, sym: String, t: String, u := "", re := "", f: Variant = null, zeige := Callable(), hoch := 70) -> T2.Posten:
-	var p := T2.Posten.new(sym, t, u, re, hoch); p.schluessel = k; if f is Color: p.farbe = f
+	var p := Zeile.new(sym, t, u, re, hoch); p.schluessel = k; if f is Color: p.farbe = f
 	p.focus_entered.connect(func() -> void:
 		if _wahl == k and _dv.get_child_count() > 0 and _dv.get_meta("k", "") == k: return
 		_wahl = k; _fertig = ""; _leer_rechts(); _dv.set_meta("k", k); if zeige.is_valid(): zeige.call())
@@ -116,8 +145,8 @@ func _zeige(a: String, neu := true) -> void:
 	_reiter = null; _leer_rechts(); _rolle.scroll_vertical = 0; _g.tag = int(_z.tag) if is_instance_valid(_z) else 1; _g.queue_redraw(); _reiterplatz.visible = TABS.has(a); fuss_neu()
 	if a == "": _start()
 	else:
-		var i := APPS.filter(func(x: Array) -> bool: return x[0] == a)[0] as Array; var k := B.Knopf.new("", "leise", "pfeil_l"); k.accessibility_name = "Zurück"; k.pressed.connect(zurueck); k.focus_mode = FOCUS_NONE; _kopf.add_child(k); var t := Stil.label(i[1], "titel2"); t.size_flags_vertical = SIZE_SHRINK_CENTER; _kopf.add_child(t); _kopf.add_child(B.fuell()); var g := Stil.label(Stil.geld(int(Game.state.get("money", 0))), "zahl2", Stil.AKZENT); g.size_flags_vertical = SIZE_SHRINK_CENTER; _kopf.add_child(g)
-		if TABS.has(a): _reiter = B.Reiter.new(TABS[a], 19); _reiterplatz.add_child(_reiter); _reiter.setze(int(_tab.get(a, 0)), false); _reiter.gewechselt.connect(func(n: int) -> void: _tab[a] = n; _zeige(a))
+		var i := APPS.filter(func(x: Array) -> bool: return x[0] == a)[0] as Array; var k := B.Knopf.new("", "leise", "pfeil_l"); k.accessibility_name = "Zurück"; k.pressed.connect(zurueck); k.focus_mode = FOCUS_NONE; _kopf.add_child(k); var t := Stil.label(i[1], "titel2"); t.size_flags_vertical = SIZE_SHRINK_CENTER; _kopf.add_child(t); _kopf.add_child(B.fuell()); var g := Stil.label(Stil.geld(int(Game.state.get("money", 0))), "zahl2", Stil.TEXT); g.size_flags_vertical = SIZE_SHRINK_CENTER; _kopf.add_child(g)
+		if TABS.has(a): _reiter = B.Reiter.new(TABS[a], 24); _reiterplatz.add_child(_reiter); _reiter.setze(int(_tab.get(a, 0)), false); _reiter.gewechselt.connect(func(n: int) -> void: _tab[a] = n; _zeige(a))
 		if not Api.da(): _nichts("Starte erst ein Spiel. Dann ist hier mehr los.")
 		else: call("_a_" + a)
 	if erster(_l) == null: var zk := B.Knopf.new("Zur Startseite", "normal", "handy"); zk.size_flags_horizontal = SIZE_SHRINK_BEGIN; zk.pressed.connect(zurueck); _l.add_child(zk)
@@ -128,12 +157,12 @@ func _zeige(a: String, neu := true) -> void:
 	_erst = false
 func _start() -> void:
 	var t := Stil.label(Stil.uhr(float(Game.state.get("hour", 12.0))), "riesig"); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _l.add_child(t); var j: Dictionary = Api.jobs().ruf; var u := Stil.label("%s, Tag %d" % [str(j.get("tageszeit", "Schöner Tag")).capitalize(), int(j.get("tag", 1))], "leise"); u.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _l.add_child(u); _l.add_child(B.luft(10))
-	var zahl := Api.zahlen(); var g := GridContainer.new(); g.columns = 4; g.size_flags_horizontal = SIZE_SHRINK_CENTER; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 14); _l.add_child(g)
-	for a: Array in APPS: var k := T2.Kachel.new(a[2], a[1], Color(a[3]), int(zahl.get(a[0], 0))); k.set_meta("app", a[0]); k.pressed.connect(_zeige.bind(a[0])); g.add_child(k)
+	var zahl := Api.zahlen(); var g := GridContainer.new(); g.columns = 4; g.size_flags_horizontal = SIZE_SHRINK_CENTER; g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 14); _l.add_child(g)
+	for a: Array in APPS: var k := App.new(a[2], a[1], Color(a[3]), int(zahl.get(a[0], 0))); k.set_meta("app", a[0]); k.pressed.connect(_zeige.bind(a[0])); g.add_child(k)
 	_l.add_child(B.luft(14)); if not Api.da(): _heute(); return
 	var c := Api.laeuft(); var br: Array = Api.jobs().brett.filter(func(o: Dictionary) -> bool: return o.dabei); br.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.lohn) > int(y.lohn)); var w: Dictionary = c if not c.is_empty() else (br[0] if not br.is_empty() else {})
-	if not w.is_empty(): _wort("Läuft gerade" if not c.is_empty() else "Bestes Angebot"); var p := T2.Posten.new(str(w.get("symbol", "ziel")), str(w.get("titel", "")), str(w.get("hinweis", "")) if not c.is_empty() else "%s · %s km" % [w.art_name, Stil.komma(w.km)], Stil.geld(int(w.lohn)) if int(w.get("lohn", 0)) > 0 else "", 72); p.farbe = w.get("farbe", Stil.AKZENT); p.rechts_farbe = Stil.AKZENT; p.pressed.connect(func() -> void: _tab.jobs = 0; _zeige("missionen" if c.get("von", "") == "mission" else "jobs"); _ziel = _finde("aktuell" if not c.is_empty() else "j:" + str(w.id))); _l.add_child(p)
-	for x: Dictionary in Api.mopeds(): if x.aktiv: _wort("Dein Moped"); var q := T2.Posten.new("moped", x.name, x.papiere.text if (x.defekte as Array).is_empty() else "%d Sachen sind kaputt" % (x.defekte as Array).size(), "", 72); q.balken = x.zustand; q.unter_farbe = Stil.gut() if x.papiere.legal and (x.defekte as Array).is_empty() else Stil.WARNUNG; q.pressed.connect(_zeige.bind("mopeds")); _l.add_child(q)
+	if not w.is_empty(): _wort("Läuft gerade" if not c.is_empty() else "Bestes Angebot"); var p := Zeile.new(str(w.get("symbol", "ziel")), str(w.get("titel", "")), str(w.get("hinweis", "")) if not c.is_empty() else "%s · %s km" % [w.art_name, Stil.komma(w.km)], Stil.geld(int(w.lohn)) if int(w.get("lohn", 0)) > 0 else "", 72); p.farbe = w.get("farbe", Stil.AKZENT); p.rechts_farbe = Stil.AKZENT; p.pressed.connect(func() -> void: _tab.jobs = 0; _zeige("missionen" if c.get("von", "") == "mission" else "jobs"); _ziel = _finde("aktuell" if not c.is_empty() else "j:" + str(w.id))); _l.add_child(p)
+	for x: Dictionary in Api.mopeds(): if x.aktiv: _wort("Dein Moped"); var q := Zeile.new("moped", x.name, x.papiere.text if (x.defekte as Array).is_empty() else "%d Sachen sind kaputt" % (x.defekte as Array).size(), "", 72); q.balken = x.zustand; q.unter_farbe = Stil.gut() if x.papiere.legal and (x.defekte as Array).is_empty() else Stil.WARNUNG; q.pressed.connect(_zeige.bind("mopeds")); _l.add_child(q)
 	_heute()
 ## Rechte Seite der Startseite: Ruf, laufender Auftrag, Tagesziele
 func _heute() -> void:
@@ -244,7 +273,7 @@ func _wrack(w: Dictionary) -> void:
 	var k := _knopf("Kaufen und liefern lassen" if abh > 0 else "Kaufen", "haupt", func() -> void: _tu("kaufen", w.id, null, "Gekauft. Du findest es hier unter „In deiner Werkstatt“."), "einkauf", Stil.geld(int(w.preis) + abh)); k.disabled = int(Game.state.money) < int(w.preis) + abh; _handeln(w, int(w.preis)); _knopf("Hinfahren", "leise", _hin.bind(w.ort, w.name), "ziel")
 func _mein_wrack(w: Dictionary) -> void:
 	_titel(w.name, "Bezahlt: %s. %s" % [Stil.geld(int(w.bezahlt)), "Alles dran, es läuft." if w.fertig else "Bestell die fehlenden Teile, dann läuft es wieder."]); _dv.add_child(T2.zeile("Wert jetzt", Stil.geld(int(w.wert)), Stil.AKZENT)); if not w.fertig: _dv.add_child(Stil.label("Es fehlt noch", "kopf"))
-	for f: Dictionary in w.fehlt: var p := T2.Posten.new(str(f.slot), f.name, "Neues Serienteil bestellen und einbauen", Stil.geld(int(f.preis)), 62); p.disabled = int(Game.state.money) < int(f.preis); p.gesperrt = p.disabled; p.pressed.connect(func() -> void: var ok: bool = _z.markt.wrack_teil(w.id, f.slot); Stil.ton("schlagschrauber" if ok else "ui_fehler"); _melde("Eingebaut: %s." % f.name if ok else str(_z.markt.meldung), ok); _neu = true); _dv.add_child(p)
+	for f: Dictionary in w.fehlt: var p := Zeile.new(str(f.slot), f.name, "Neues Serienteil bestellen und einbauen", Stil.geld(int(f.preis)), 62); p.disabled = int(Game.state.money) < int(f.preis); p.gesperrt = p.disabled; p.pressed.connect(func() -> void: var ok: bool = _z.markt.wrack_teil(w.id, f.slot); Stil.ton("schlagschrauber" if ok else "ui_fehler"); _melde("Eingebaut: %s." % f.name if ok else str(_z.markt.meldung), ok); _neu = true); _dv.add_child(p)
 	var k := _knopf("Behalten", "haupt", func() -> void: _tu("wrack_behalten", w.id, null, "Gehört jetzt zu deinen Mopeds. Denk ans Anmelden.", "ui_erfolg"), "moped"); k.disabled = not (w.fertig and w.behaltbar); _knopf("Verkaufen", "normal", func() -> void: _tu("wrack_verkaufen", w.id, null, "Verkauft."), "geld", Stil.geld(int(w.wert))); if w.fertig and not w.behaltbar: _du.add_child(Stil.label("So eins hast du schon. Du kannst es nur verkaufen.", "hinweis", null, true))
 func _gesuch(g: Dictionary) -> void: _titel(g.name, "„%s“" % g.text); _dv.add_child(T2.zeile("Kunde", g.kunde, null, "text")); _dv.add_child(T2.zeile("Zahlt", Stil.geld(g.preis), Stil.AKZENT)); var k := T2.Kartchen.new(230); _dv.add_child(k); k.zeige([{ort = g.ort, farbe = Color("#7fe0c0"), symbol = "suche"}] + _ich()); var a := _knopf("Hinbringen", "haupt", _nimm.bind("gesuch", g.id, "Du bringst das Teil zu %s." % g.kunde), "haken", Stil.geld(g.preis)); a.disabled = not g.moeglich; if not g.moeglich: _du.add_child(Stil.label("Dafür brauchst du das Teil ausgebaut und in gutem Zustand.", "hinweis", Stil.WARNUNG, true))
 func _verkauf(t: Dictionary) -> void:

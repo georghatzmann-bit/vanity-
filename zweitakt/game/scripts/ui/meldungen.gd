@@ -157,6 +157,7 @@ class Zettel extends Control:
 		d = was; titel = str(d.get("titel", "")); mouse_filter = Control.MOUSE_FILTER_IGNORE; for s: String in d.get("vor", []): vor.append_array(Z.zeilen(s, Stil.satz(), 32, 470.0, 3))
 		for s: String in d.get("saetze", []): nach.append_array(Z.zeilen(s, Stil.satz(), 28, 460.0, 2))
 		var h := 92.0 + vor.size() * 42.0 + (48.0 if int(d.get("sterne", -1)) >= 0 else 0.0) + (d.get("zeilen", []) as Array).size() * 44.0 + nach.size() * 36.0 + (92.0 if not (d.get("schilder", []) as Array).is_empty() else 0.0) + 26.0
+		for q: Dictionary in d.get("zeilen", []): br = maxf(br, X + Z.breite(q.l, Stil.satz(), 30) + 44.0 + Z.breite(q.r, Stil.satz(), 31) + (h + 14.0) * Stil.SCHRAEGE + 34.0)          # lange Zeilen: Zettel breiter statt Text aufeinander
 		size = Vector2(br, h); custom_minimum_size = size
 	func _draw() -> void:
 		Z.balken(self, Rect2(-2, 0, br + 2, size.y), Stil.PAPIER); var g := Z.passend(titel, Stil.titel(), int(d.get("g", 52)), br - X - 70.0, 32); Z.schreibe(self, titel, Vector2(X, 34.0 + g * .72), Stil.titel(), g, Stil.RUSS, 0, br - X - 60.0); var y := 92.0
@@ -167,7 +168,7 @@ class Zettel extends Control:
 		var re: float = rand.call(size.y)
 		for q: Dictionary in d.get("zeilen", []):
 			y += 44.0; var ich: bool = q.get("ich", false); if ich: Z.balken(self, Rect2(0, y - 34, re + 30, 42), Stil.RUSS)
-			var f := Stil.PAPIER if ich else (Stil.verlust() if q.get("rot", false) else Stil.RUSS); Z.schreibe(self, q.l, Vector2(X, y - 3), Stil.satz(), 30, Stil.PAPIER if ich else Stil.RUSS, 0, re - X - 150.0); Z.schreibe(self, q.r, Vector2(re, y - 3), Stil.satz(), 31, f, 2)
+			var f := Stil.PAPIER if ich else (Stil.verlust() if q.get("rot", false) else Stil.RUSS); Z.schreibe(self, q.l, Vector2(X, y - 3), Stil.satz(), 30, Stil.PAPIER if ich else Stil.RUSS, 0, re - X - 24.0 - Z.breite(q.r, Stil.satz(), 31)); Z.schreibe(self, q.r, Vector2(re, y - 3), Stil.satz(), 31, f, 2)
 		for s: String in nach: y += 36.0; Z.schreibe(self, s, Vector2(X, y), Stil.satz(), 28, Color(Stil.RUSS, .72))
 		var x := X; y += 26.0; for s: Array in d.get("schilder", []): x += Z.schild(self, s[0], Vector2(x, y), 62.0, s[1]) + 10.0
 		if str(d.get("neben", "")) != "": Z.schreibe(self, d.neben, Vector2(re, y + 42), Stil.satz(), 28, Stil.RUSS, 2)
