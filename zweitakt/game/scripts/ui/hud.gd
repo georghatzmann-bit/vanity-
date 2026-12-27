@@ -29,7 +29,7 @@ var ziel := Vector2.INF; var ziel_name := ""  ## eigenes Ziel von der Karte (set
 var rest := 0.0                            ## Meter bis zum Ziel auf der Strasse
 const ZIEL_GENAU := 4.5          ## m. Kleiner als die 5 m, in denen das Tor der Spaetschicht die Hupe hoert
 var _ziel_tu := ""; var _halt := Vector2.INF; var _marke: Node3D; var _weg := Weg.new(); var _ziel_a := 0.0; var _weg_t := 0.0; var _t := 0.0; var _st_t := 0.0; var _stunde := 15.0; var _sturz := 0.0
-var _strasse := ""; var _str_n := 0; var _limit := 0; var _str_t := 0.0; var _str_a := 0.0; var _defekt: Array = []; var _ein := {}; var _def_t := 0.0; var _def_seit := {}; var _tat := {}; var _polizei := 0.0; var _pol_t := 0.0; var _stufe := 0
+var _strasse := ""; var _str_n := 0; var _limit := 0; var _str_t := 0.0; var _str_a := 0.0; var _defekt: Array = []; var _def_t := 0.0; var _def_seit := {}; var _tat := {}; var _polizei := 0.0; var _pol_t := 0.0; var _stufe := 0
 var _aa := 0.0; var _letzt := {}; var _auf_t := 0.0; var _auf_k := ""        ## Auftrag: Deckkraft, letzter Stand, seit wann, welcher Schritt
 var _geld := 0.0; var _geld_von := 0.0; var _geld_z := 1.0; var _geld_t := 0.0; var _delta := 0; var _delta_t := 0.0
 var _za := 0.0; var _tu := {}; var _ta := 1.0; var _malt := true               ## _tu = der eine Hinweis mit Taste, _za seine Deckkraft, _ta Deckkraft von Tempo und Gang
@@ -88,7 +88,7 @@ func _process(dt: float) -> void:
 	if zf or art == "aus": tipps.bild.modulate.a = 0.0          # die Tipps gehoeren zum Fahren
 	elif da: tipps.takt(dt, b)
 	if is_instance_valid(_hilfe): _hilfe_takt()
-	var lebt := _za > .0 or fl or art != "aus" and (_aa > .0 or _geld_t > 0.0 or _stufe > 0 or _pol_t > 0.0 or not _defekt.is_empty() or not _ein.is_empty() or _modus_an() or art == "wenig" and _ziel_a > 0.0); var sn := hash([_str_a, _strasse, _limit, zu_schnell(), mini.visible, Stil.kontrast]); if lebt or _malt or sn != _str_n: _malt = lebt; _str_n = sn; _z.queue_redraw()          # meistens ist hier nichts zu malen; der Strassenname steht still und wird nur neu gemalt, wenn er sich aendert
+	var lebt := _za > .0 or fl or art != "aus" and (_aa > .0 or _geld_t > 0.0 or _stufe > 0 or _pol_t > 0.0 or not _defekt.is_empty() or _modus_an() or art == "wenig" and _ziel_a > 0.0); var sn := hash([_str_a, _strasse, _limit, zu_schnell(), mini.visible, Stil.kontrast]); if lebt or _malt or sn != _str_n: _malt = lebt; _str_n = sn; _z.queue_redraw()          # meistens ist hier nichts zu malen; der Strassenname steht still und wird nur neu gemalt, wenn er sich aendert
 ## Wohin es gerade geht (Vector2.INF = nirgends), wie der Punkt heisst und wo er an der Strasse liegt
 func ziel_ort() -> Vector2:
 	if ziel != Vector2.INF: return ziel
@@ -106,7 +106,6 @@ func _umgebung(b: Node3D, dt: float) -> void:
 	if _def_t <= 0.0:
 		_def_t = .25; var v: Variant = b.get("verschleiss"); if not is_instance_valid(v): v = get_tree().get_first_node_in_group("verschleiss")
 		_defekt = v.anzeige() if is_instance_valid(v) and v.has_method("anzeige") else []; _tat = v.aktion() if is_instance_valid(v) and v.has_method("aktion") else {}
-		_ein = v.einfahren() if is_instance_valid(v) and v.has_method("einfahren") else {}
 		var da := {}; for d: Dictionary in _defekt: var k := str(d.name) + str(d.stufe); da[k] = _def_seit.get(k, _t)
 		_def_seit = da
 	if ziel != Vector2.INF and (p.distance_to(ziel) < ZIEL_GENAU if _ziel_tu != "" else p.distance_to(ziel) < 14.0 or p.distance_to(_halt) < 10.0): Events.toast.emit("Angekommen", Heim.hupen() if _ziel_tu != "" else "Hier steht dein Moped." if ziel_name == "deinem Moped" else ziel_name, "ok"); setze_ziel(Vector2.INF)
@@ -173,7 +172,7 @@ func _male() -> void:
 	var y := RAND - 8.0; y = _polizei_malen(y); _geld_malen(y); if _aa > .01: _auftrag()
 	if art == "voll": _strasse_malen()
 	elif _ziel_a > .01: var b := Z.schildbreite(mini.ziel_text + "  " + mini.ziel_weit, 48.0); Z.schild(_z, mini.ziel_text + "  " + mini.ziel_weit, Vector2(RAND, size.y - UNTEN - 48.0), 48.0, Stil.SCHILD, 0, _ziel_a); flaechen.append(Rect2(RAND, size.y - UNTEN - 48.0, b, 48))
-	_hinweis(); _einfahren(); _defekte(); _trick(); Fuss.fremd(self, _z)
+	_hinweis(); _defekte(); _trick(); Fuss.fremd(self, _z)
 ## Geld nur, wenn es sich aendert: Summe, darunter das Schildchen mit dem Unterschied
 func _geld_malen(y: float) -> void:
 	if _geld_t <= 0.0: return
@@ -220,14 +219,6 @@ func _strasse_malen() -> void:
 		x += 84
 	else: x += 8
 	var mb := clampf(size.x - x - Tacho.BREIT - RAND - 60.0, 300.0, 560.0); var b := Z.auf_bild(_z, _strasse, Vector2(x, y), Stil.satz(), Z.passend(_strasse, Stil.satz(), 34, mb, 24), Color(Stil.PAPIER, a), 0, mb); flaechen.append(Rect2(Mini.G.x + 6.0, y - 44, x + b - Mini.G.x - 6.0, 60))
-## Neuer Kolben oder Zylinder: Restzeit und ein duenner Balken ueber dem Tempo, bis er eingefahren ist. Zu hohe Drehzahl: rot und ein Satz
-func _einfahren() -> void:
-	if _ein.is_empty() or not tacho.visible or _stufe > 0: return
-	var x := size.x - RAND; var y := _rechts_y; var s := int(_ein.stufe); var f := Stil.schlecht() if s > 1 else Stil.PAPIER; var b := 236.0; var r := Rect2(x - b, y - 12.0, b - 2.4, 10.0)
-	Z.schraege(_z, r, Color(Stil.PAPIER, .32)); if float(_ein.anteil) > .01: Z.schraege(_z, Rect2(r.position, Vector2(r.size.x * clampf(_ein.anteil, 0, 1), 10.0)), f)
-	b = maxf(b, Z.auf_bild(_z, "Einfahren " + Stil.dauer(_ein.rest), Vector2(x, y - 24.0), Stil.satz(), 30, Stil.PAPIER, 2)); var h := 54.0
-	if s > 0: b = maxf(b, Z.auf_bild(_z, "Weniger Gas" if s == 1 else "Gas weg!", Vector2(x, y - 60.0), Stil.liste(), 36, f, 2)); h = 94.0
-	flaechen.append(Rect2(x - b, y - h, b, h)); _rechts_y = y - h - 14.0
 ## Kaputtes ueber dem Tempo. Fast kaputt: sechs Sekunden lang ein Satz. Ganz kaputt: rotes Schild, bis es heil ist
 func _defekte() -> void:
 	if _defekt.is_empty() or not tacho.visible: return

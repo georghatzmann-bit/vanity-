@@ -57,7 +57,6 @@ schritt leben_edeka     leben       baked  "10 s"   "Parkende Autos am Edeka in 
 # ---- 8 Figuren
 schritt figuren         figuren     modell "20 min" "Der Fahrer (Rohdaten laden, Stoff, bauen)"                                                   "python3 blender/figuren.py laden stoff bau"
 schritt figuren_mehr    figuren     modell "35 min" "Verkaeufer, Crew der Werkstatt, Beamter (brauchen die Rohdaten von 'figuren')"                "python3 blender/shop_figur.py stoff bau && python3 blender/figuren_crew.py stoff bau && python3 blender/polizei_figur.py"
-schritt gaeste          figuren     modell "6 min"  "Gaeste im McDonald's (dieselben Leute wie die Passanten, mit Fingern und Gesicht)"          "python3 blender/gaeste.py"
 # ---- 9 Mopeds: erst Texturen, dann S51 (Grundlage der anderen), dann Anbauteile
 schritt moped_tex       mopeds      modell "3 min"  "Texturen, Schriftzuege, Schilder und Muster"                                                  "python3 blender/moped_tex.py && python3 blender/moped_teile_tex.py"
 schritt mopeds          mopeds      modell "10 min" "Alle Mopeds: jede Datei blender/moped_{s51,s50,s51e,schwalbe,star,habicht,sr50}.py, die es gibt" 'for m in s51 s50 s51e schwalbe star habicht sr50; do [ -f blender/moped_$m.py ] || continue; echo "-- $m"; python3 blender/moped_$m.py || exit 1; done'

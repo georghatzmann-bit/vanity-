@@ -15,8 +15,6 @@ signal meilenstein(m: Dictionary)
 
 const Motor := preload("res://scripts/bike/engine.gd")
 const W := preload("res://scripts/jobs/wirtschaft.gd")
-const U := preload("res://scripts/ui/umbau.gd")
-const Satz := preload("res://scripts/bike/motorsatz.gd")
 const PUNKT_GELD := 0.008                 ## Euro je Kombopunkt; dazu Obergrenze je Minute, damit niemand mit Donuts reich wird
 const MINUTE_MAX := [6.0, 8.0, 11.0, 15.0, 20.0]   ## Euro Trickgeld je Minute, je Ruf-Stufe
 const KM_GELD := 1.0                      ## Euro je gefahrenem km (Spritgeld der Fans)
@@ -129,7 +127,6 @@ func pruefe(id: String, bike := "") -> Dictionary:
 	if p.is_empty() or not hat(bike): r.grund = "Das gibt es nicht."; return r
 	r.besitzt = besitzt(id, bike); r.eingebaut = eingebaut(p.slot, bike) == id; var f: Array = p.get("fits", []); r.fehlt = _fehlt(p, bike)
 	if not f.is_empty() and not bike in f: r.grund = "Passt nicht an dieses Moped."
-	elif not Satz.passt(id, Game.state.bikes[bike]): r.grund = "Passt nicht zu deinem Zylinder."
 	elif not r.fehlt.is_empty(): r.grund = "Braucht zuerst: " + ", ".join(r.fehlt.map(func(q: Dictionary) -> String: return " oder ".join(q.teile.slice(0, 2).map(func(t: String) -> String: return str(teil(t).name)))))
 	elif not r.besitzt and int(Game.state.money) < r.preis: r.grund = "Dir fehlen %d €." % (r.preis - int(Game.state.money))
 	r.ok = r.grund == ""; return r
@@ -143,22 +140,15 @@ func kaufen(id: String, bike := "", rabatt := 0.0) -> bool:
 	Game.state.owned[bike][id] = true; load("res://scripts/bike/verschleiss.gd").vergiss(bike, id); Game.save(); return true
 func einbauen(id: String, bike := "") -> bool:
 	bike = _b(bike); var p := teil(id); if not besitzt(id, bike): return _nein("Das Teil hast du noch nicht.")
-	if not Satz.passt(id, Game.state.bikes[bike]): return _nein("Passt nicht zu deinem Zylinder.")
-	var hab := U.hat(self, bike); var f := _fehlt(p, bike).filter(func(q: Dictionary) -> bool: return p.slot != "zylinder" or not q.slot in Satz.PLATZ.values() or not besitzt(U._nimm(teil(q.teile[0]), Game.state.bikes[bike], hab), bike)); if not f.is_empty(): return _nein(pruefe(id, bike).grund)          # was schon im Regal liegt, kommt gleich mit hinein (_abhaengige)
+	var f := _fehlt(p, bike); if not f.is_empty(): return _nein(pruefe(id, bike).grund)
 	var alt := eingebaut(p.slot, bike); if alt != id and alt != "" and not ist_serie(alt, bike): if not Game.state.owned.has(bike): Game.state.owned[bike] = {}
 	if alt != id and alt != "" and not ist_serie(alt, bike) and not gratis(alt, bike): Game.state.owned[bike][alt] = true                                         # ausgebaut = liegt im Regal
 	Game.state.bikes[bike].parts[p.slot] = id; _abhaengige(bike); _melde(bike); return true
 func serie(slot: String, bike := "") -> bool: bike = _b(bike); var s := str(Game.catalog.bikes.get(bike, {}).get("stock", {}).get(slot, "")); return einbauen(s, bike) if s != "" else _nein("Kein Serienteil bekannt.")
 ## Faellt eine Voraussetzung weg, gehen die abhaengigen Teile zurueck auf Serie (und bleiben im Regal)
 func _abhaengige(bike: String) -> void:
-	var c: Dictionary = Game.state.bikes[bike]; if c.get("baustelle", false) and not Satz.fehlt(c).is_empty(): return          # bewusst unfertig: bleibt so, bis alles da ist oder "Zurueck auf Original"
-	c.erase("baustelle"); if not Game.state.owned.has(bike): Game.state.owned[bike] = {}
 	for lauf in 4:
 		var neu := false
-		for q: Dictionary in Satz.zum_zylinder(c, Satz.zylinder(c)):                                             # Kolben, Kopf und Welle in der richtigen Groesse aus dem Regal
-			var e: String = U._nimm(q, c, U.hat(self, bike)); var weg := str(c.parts.get(q.slot, "")); if not besitzt(e, bike) or e == weg: continue
-			if weg != "" and not ist_serie(weg, bike) and not gratis(weg, bike): Game.state.owned[bike][weg] = true
-			c.parts[q.slot] = e; neu = true
 		for s: String in (Game.state.bikes[bike].parts as Dictionary).keys():
 			var id := str(Game.state.bikes[bike].parts[s]); if ist_serie(id, bike) or _fehlt(teil(id), bike).is_empty(): continue
 			var st := str(Game.catalog.bikes.get(bike, {}).get("stock", {}).get(s, "")); if st == "" or st == id: continue

@@ -24,12 +24,11 @@ const Einst := preload("res://scripts/ui/einstellungen.gd")
 const Fassung := preload("res://scripts/net/fassung.gd")
 const P := "res://scripts/ui/%s.gd"
 const SCHIRME := {menue = "menue", pause = "pause", einstellungen = "einstellungen", quellen = "quellen", karte = "karte", ort = "ort", garage = "garage", dealer = "dealer", handy = "handy", rathaus = "rathaus", lobby = "lobby", startwahl = "startwahl", neuversion = "neuversion"}
-## Zone -> [Bildschirm, Text auf der Taste]. Der McDonald's hat keine Taste mehr: man geht hinein und bestellt an der Saeule
-const ZONEN := {werkstatt = ["garage", "Werkstatt öffnen"], haendler = ["dealer", "Zum Händler"], rathaus = ["rathaus", "Zur Zulassung"], edeka = ["ort", "Einkaufen"], tankstelle = ["ort", "Zur Kasse"]}
+## Zone -> [Bildschirm, Text auf der Taste]
+const ZONEN := {werkstatt = ["garage", "Werkstatt öffnen"], haendler = ["dealer", "Zum Händler"], rathaus = ["rathaus", "Zur Zulassung"], edeka = ["ort", "Einkaufen"], mcdonalds = ["ort", "Bestellen"], tankstelle = ["ort", "Zur Kasse"]}
 const Fokus := preload("res://scripts/core/fokus.gd")
 var fokus: Node                            ## core/fokus.gd, setzt main.gd
 var im_spiel := false
-var fremd: Node                            ## Bildschirm in der Welt, der gerade alle Tasten hat (ui/mcd_saeule.gd): Maus frei, Pause und Karte zu
 var stapel: Array[Control] = []
 var hud: Control
 var meldungen: Control
@@ -123,15 +122,15 @@ func _zustand() -> void:
 	var halt := false; var vh := -1.0; for s in stapel: halt = halt or s.haelt_an
 	if oberster(): vh = oberster().vorhang
 	_va = 1.0 if vh >= 0.0 else 0.0; if vh >= 0.0: _vv = vh
-	hud.visible = im_spiel and (stapel.is_empty() and not is_instance_valid(fremd) or oberster() != null and oberster().hud_an)
+	hud.visible = im_spiel and (stapel.is_empty() or oberster().hud_an)
 	if im_spiel:
 		if halt != _angehalten: _angehalten = halt; Events.request_pause.emit(halt)
-		if is_instance_valid(Game.player) and Game.player.has_method("set_input_enabled"): Game.player.set_input_enabled(stapel.is_empty() and not is_instance_valid(fremd))
+		if is_instance_valid(Game.player) and Game.player.has_method("set_input_enabled"): Game.player.set_input_enabled(stapel.is_empty())
 	else: _angehalten = false
 	_maus()
 func _maus() -> void:
 	if DisplayServer.get_name() == "headless": return
-	var frei := not im_spiel or not stapel.is_empty() or _dialog != null or is_instance_valid(fremd); if frei: Fokus.frei = false          # Menue offen: Maus frei, sie darf auch auf den zweiten Bildschirm (core/fokus.gd)
+	var frei := not im_spiel or not stapel.is_empty() or _dialog != null; if frei: Fokus.frei = false          # Menue offen: Maus frei, sie darf auch auf den zweiten Bildschirm (core/fokus.gd)
 	Input.mouse_mode = (Input.MOUSE_MODE_HIDDEN if Z.gamepad else Input.MOUSE_MODE_VISIBLE) if frei or not Fokus.darf_fangen() else Input.MOUSE_MODE_CAPTURED
 func _process(dt: float) -> void:
 	dt = minf(dt / maxf(Engine.time_scale, .05), .05); var a: float = _mv.get_meta("a", 0.0); var v: float = _mv.get_meta("v", _vv); var n := move_toward(a, _va, dt / Stil.LANG)
@@ -165,7 +164,7 @@ func _input(e: InputEvent) -> void:
 	if get_viewport().gui_get_focus_owner() == null: for a in ["ui_up", "ui_down", "ui_left", "ui_right", "ui_accept"]: if e.is_action_pressed(a): _fokus(s, null); get_viewport().set_input_as_handled(); return
 func _druck(e: InputEvent, a: String) -> bool: return InputMap.has_action(a) and e.is_action_pressed(a)
 func _unhandled_input(e: InputEvent) -> void:
-	if not im_spiel or _laden or _gesperrt or _dialog or not stapel.is_empty() or is_instance_valid(fremd): return
+	if not im_spiel or _laden or _gesperrt or _dialog or not stapel.is_empty(): return
 	if _druck(e, "pause"): pause()
 	elif _druck(e, "karte"): open_map()
 	elif _druck(e, "handy"): open_phone()

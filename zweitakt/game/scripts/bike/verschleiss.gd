@@ -17,8 +17,6 @@ extends Node3D
 ## Im Auftrag (_schuetzt(), nicht endlos: SCHUTZ_S) und in den ersten SCHON_S Sekunden mit einem neuen Moped faengt nichts Neues an. Nur wer den Motor ueberhitzt, ist selbst schuld.
 ## TEILE TAUSCHEN heilt nichts: ein ausgebautes Teil nimmt seinen Schaden mit ins Regal (_weglegen(), Fach "regal") und bringt ihn beim Einbauen wieder mit. Garage: nach jedem Umbau umgebaut(moped) rufen, regal_schaden(moped, teil) sagt, was ein Teil im Regal hat.
 ## PREIS eines Ersatzteils (_preis()): bis zum Serienpreis voll, darueber stark gebremst. Ein teurer Tuning-Zylinder wird im Tausch neu geschliffen, nicht neu gekauft.
-## EINFAHREN (0.2.3): neuer Kolben oder Zylinder = EIN_S Fahrzeit ohne hohe Drehzahl. Restzeit je Teil in pannen.ein {id: s}, 0 = eingefahren. Kurz hochdrehen macht nichts, erst langes Uebertreiben klemmt (_ein_takt). einfahren(moped) -> {} oder {rest, anteil, stufe 0..2, text}
-## UNFERTIG (0.2.3): fehlt dem Motor ein Teil (bike/motorsatz.gd, conf.baustelle), springt er nicht an. baustelle() -> [Teil, ...]. Gilt auch, wenn der Ersteller der Lobby Schaeden ausgeschaltet hat
 ##
 ## LESEN    zustand(slot) 0..1 · defekte() [{id, slot, name, text, schwere 1-3, symptom, erklaerung, stufe "warnung"|"defekt"|"geflickt", rest (s bzw. km), flicken (Text), flicken_s, geht (am Rand zu flicken), selbst, wieder (Flicken hat aufgegeben)}]
 ##          faktor {...} siehe NEUTRAL · anzeige() [{gruppe, name, stufe 1 gelb | 2 rot, text, id}] fuers HUD, leer wenn alles gut ist · temperatur() {grad, teil, stufe 0-3, anteil 0..1, text, rest s} · teile() Liste fuer Werkstatt/Handy · aktion() Fortschritt beim Flicken
@@ -76,13 +74,6 @@ const SPUR := {kratzer = 0.0, lenker = 0.0, hebel = 0.0, raste = 0.0, auspuff = 
 const NULLEN := {aus = "an", kein_gas = "gas", kein_hebel = "hebel"}
 const HUD := {zuendung = "motor", gemisch = "motor", hitze = "motor", motor = "motor", gross = "motor", zug = "zug", auspuff = "auspuff", kupplung = "antrieb", kette = "antrieb", reifen = "reifen", raeder = "reifen",
 	bremse = "bremse", fahrwerk = "fahrwerk", licht = "licht", sturz = "rahmen", kennzeichen = "kennzeichen"}
-const EIN_S := 600.0                                           ## so lange dauert das Einfahren (s Fahrzeit)
-const EIN_HOCH := 0.72                                         ## Anteil der Drehzahl, die die Kurbelwelle aushaelt: darueber ist es fuer einen neuen Kolben zu viel. S51: 53 km/h im letzten Gang
-const EIN_ZU := [25.0, 55.0, 85.0]                             ## Konto in s: erste Warnung, letzte Warnung, ab hier kann er klemmen. Vollgas auf der Geraden zaehlt gut halb, der Begrenzer voll
-const EIN_AB := 0.6                                            ## so schnell baut es sich wieder ab
-const EIN_KRAFT := 0.97                                        ## so viel Kraft hat er ganz am Anfang
-const EIN_PLATZ := ["kolben", "zylinder"]
-const Satz := preload("res://scripts/bike/motorsatz.gd")
 const Krumm := preload("res://scripts/bike/krumm.gd")
 const Schrauben := preload("res://scripts/bike/schrauben.gd")
 const CREW := ["Toni", "Jessi", "Olaf"]
@@ -106,7 +97,6 @@ var _rng := RandomNumberGenerator.new()
 var _landung := {}; var _klemmte := false; var _gang := -1; var _durch_v := false; var _durch_h := false; var _kante := 0.0; var _smax_v := 0.0; var _smax_h := 0.0
 var _mission := false; var _gesucht := 0; var _schraub := Schrauben.new(); var _brems_alt := 1.0; var _brems_warn := false; var _krumm_v: Node; var _frz := 0.0; var _zonen := {}
 var _flick := ""; var _losgelassen := true; var _hinweis_t := 0.0
-var _baut: Array = []; var _bau_t := 0.0; var _ein_zu := 0.0; var _ein_warn := 0; var _ein_z := 0.0; var _ein_teil := false
 var _licht_war := true; var _licht_gemerkt := false; var _flacker := 0.0; var _heck_aus := false
 var _sagt_t := 0.0; var _gesagt: Array = []
 var _frng := RandomNumberGenerator.new()
@@ -214,9 +204,8 @@ func _binde(conf: Dictionary) -> void:
 			if z0 < 0.97 and not _conf.zustand.has(x.slot): _conf.zustand[x.slot] = snappedf(clampf(z0 + _rng.randf_range(-0.12, 0.10), 0.3, 1.0), 0.001)
 			_f.last[x.id] = float(x.get("start", _rng.randf_range(0.0, 0.32))) * float(_f.schwelle[x.id]) if x.get("art", "") != "sturz" else _rng.randf_range(0.0, 0.8) * float(_f.schwelle[x.id])
 			_alt_start(x)
-	_ein_start(neu)
 	for k: String in _punkte(moped): if not (_f.pflege.get(k) is float or _f.pflege.get(k) is int): _f.pflege[k] = 0.0
-	_quaal = 0.0; _ein_zu = 0.0; _ein_warn = 0; _bau_t = 0.0; _teile_pruefen(); _rechne(); _krumm_v = null
+	_quaal = 0.0; _teile_pruefen(); _rechne(); _krumm_v = null
 
 ## gebrauchte Teile starten nicht bei null
 func _alt_start(x: Dictionary) -> void:
@@ -241,11 +230,10 @@ func _teile_pruefen() -> void:
 		_weglegen(s, echt); _f.weg.erase(s); _f.teile[s] = id
 		var z := clampf(float(m.get(moped + "/" + id, 1.0)) if im_markt else float(_f.lager.get(id, 1.0)), 0.05, 1.0)
 		if ab != "" and id == ab: z = 1.0
-		if s in EIN_PLATZ and _f.get("ein") is Dictionary and not _f.ein.has(id): _f.ein[id] = EIN_S; _ein_zu = 0.0; _ein_warn = 0; _ein_teil = false
 		_conf.zustand[s] = z; _qual.clear(); _hervorholen(s, id)
 		for x: Dictionary in _meine: if x.slot == s: _f.last[x.id] = 0.0; _alt_start(x)
 		repariert.emit(s)
-	_f.teile = (_conf.get("parts", {}) as Dictionary).duplicate(); _baut = Satz.baustelle(_conf)
+	_f.teile = (_conf.get("parts", {}) as Dictionary).duplicate()
 
 const RIEFEN := "zylinder_riefen"
 ## Plaetze, an denen dieser Schaden mit repariert werden muss (Fresser: Kolben und Zylinder). mit_ok = dort steckt inzwischen ein anderes Teil
@@ -272,7 +260,7 @@ func _hervorholen(s: String, id: String) -> void:
 func umgebaut(m := "") -> void:
 	var c := _fach_von(m); if c.is_empty() or not c.get("pannen") is Dictionary or not c.pannen.has("teile"): return
 	if is_same(c, _conf):
-		if c.parts != _f.teile or not _baut.is_empty(): _teile_pruefen(); _rechne(); geaendert.emit()
+		if c.parts != _f.teile: _teile_pruefen(); _rechne(); geaendert.emit()
 	elif c.parts != c.pannen.teile: var v: Node3D = (get_script() as GDScript).new(); v.stumm = true; v.process_mode = PROCESS_MODE_DISABLED; add_child(v); v._binde(c); v.free()
 ## Hat ein ausgebautes Teil einen Schaden? {} oder wie in defekte()
 func regal_schaden(m: String, id: String) -> Dictionary:
@@ -282,14 +270,14 @@ func regal_schaden(m: String, id: String) -> Dictionary:
 ## Neu gekauft: von einem frueheren Teil gleicher Art haengt nichts mehr daran
 static func vergiss(m: String, id: String) -> void:
 	var g := _spiel(); var f: Variant = g.state.get("bikes", {}).get(m, {}).get("pannen") if g else null
-	if f is Dictionary: for k: String in ["regal", "lager", "ein"]: if f.get(k) is Dictionary: f[k].erase(id)
+	if f is Dictionary: for k: String in ["regal", "lager"]: if f.get(k) is Dictionary: f[k].erase(id)
 	var z: Variant = g.state.get("jobs", {}).get("markt", {}).get("zustand") if g else null; if z is Dictionary: z.erase(m + "/" + id)
 
 func _teil(slot: String) -> Dictionary: return katalogteil(str(_f.get("weg", {}).get(slot, _conf.get("parts", {}).get(slot, ""))))
 ## Wie lange haelt ein Teil? 1 = wie Serie. Kommt aus parts.json (Feld haltbar), sonst aus defekte.json, sonst nach Stufe. Genau damit rechnet takt()
 static func haltbarkeit(id: String) -> float:
 	var t := katalogteil(id); if t.has("haltbar"): return clampf(float(t.haltbar), 0.2, 5.0)
-	return float(daten().haltbar.get(Satz.grund(id), HALTBAR[clampi(int(t.get("level", 0)), 0, 6)]))
+	return float(daten().haltbar.get(id, HALTBAR[clampi(int(t.get("level", 0)), 0, 6)]))
 ## Grobe Kilometer bis zum Wechsel, gepflegt und normal gefahren, in der Stufe Normal (fuer die Werkstatt). 0 = nutzt sich nicht ab
 static func haelt_km(id: String) -> int:
 	var t := katalogteil(id); var k := 0.0; for x: Dictionary in daten().defekte: if x.slot == t.get("slot", "") and x.ursachen.has("km") and float(x.reparatur.teil) > 0.5 and (k == 0.0 or float(x.ursachen.km) < k): k = float(x.ursachen.km)
@@ -312,12 +300,11 @@ func _physics_process(dt: float) -> void:
 	if b.geparkt: b.kuehlt(z)
 	if not laeuft():
 		if _an_war: _ruhe()
-		_unfertig(); if not _baut.is_empty(): _bau_hinweis(z)
 		return
 	var c: Dictionary = _spiel().state.bikes[b.cfg.bike]
 	if not is_same(c, _conf) or not _an_war: _an_war = true; _binde(c)
 	elif c.parts != _f.teile: _teile_pruefen(); _rechne()
-	_wirke(z); takt(z, _messen(z)); var mr: bool = mo.running and not mo.aus and not mo.tot; _ein_takt(z, mr and absf(b.st.speed) > 1.5 and not b.st.crashed, mo.rpm() / maxf(float(b.p.n_welle), 1.0) if mr else 0.0)
+	_wirke(z); takt(z, _messen(z))
 	_flicken(z); _licht(z); _liegen(z); _sagt_t -= z; _rede_t -= z
 
 ## Pause (Menue, Leihmoped, Vorfuehrung): faehrt heil, der Spielstand bleibt, wie er ist
@@ -325,64 +312,11 @@ func _ruhe() -> void:
 	_an_war = false; moped = ""
 	_flick = ""; fortschritt = 0.0; faktor = NEUTRAL.duplicate(); if b.has_method("faktoren"): b.faktoren(faktor)
 	if _licht_gemerkt: b.st.headlight = _licht_war; _licht_gemerkt = false
-	_heck_aus = false; _conf = {}; _f = {}; _baut = []; geaendert.emit()
-
-## Runde ohne Schaeden (oder Pruefstand): nichts geht kaputt, aber ein Motor ohne Kolben laeuft auch dort nicht
-func _unfertig() -> void:
-	var g := _spiel(); var c: Variant = g.state.get("bikes", {}).get(b.cfg.get("bike", "")) if g and is_same(g.player, b) and not b.remote and (immer or (b.drive as Dictionary).is_empty()) and not _geliehen() else null
-	var l: Array = Satz.baustelle(c) if c is Dictionary and c.get("baustelle", false) else []; if l.is_empty() == _baut.is_empty(): return
-	_baut = l; _bau_t = 0.0; faktor = NEUTRAL.duplicate(); faktor.an = 1.0 if l.is_empty() else 0.0; if b.has_method("faktoren"): b.faktoren(faktor)
-func _bau_hinweis(dt: float) -> void:
-	_bau_t -= dt
-	if b._gas > 0.3 and _bau_t <= 0.0: _bau_t = 25.0; _melde("Springt nicht an", baustelle_satz(_baut) + " Das baust du in der Werkstatt ein.", "warn")
-## Teile, die zum Fahren noch fehlen. m = anderes Moped
-func baustelle(m := "") -> Array: return _baut if m == "" or m == moped else Satz.baustelle(_fach_von(m))
-static func baustelle_satz(l: Array) -> String:
-	var n := l.map(func(q: Dictionary) -> String: return str(q.name)); return "" if n.is_empty() else "Es fehlt: %s." % (n[0] if n.size() == 1 else ", ".join(n.slice(0, -1)) + " und " + n[-1])
-
-# ------------------------------------------------------------------------------------------------ Einfahren
-## Was schon da ist, ist eingefahren: das Startmoped, alte Spielstaende, Gebrauchte. Neu ist nur, was danach dazukommt
-func _ein_start(neu: bool) -> void:
-	if _f.get("ein") is Dictionary: return
-	_f.ein = {}; var g := _spiel(); var st: Dictionary = g.catalog.get("bikes", {}).get(moped, {}).get("stock", {}) if g else {}; var frisch: bool = neu and not _von_hand and not _conf.has("original") and not _conf.get("ein_alt", false) and _markt_moped() >= 0.97
-	for s: String in EIN_PLATZ:
-		if st.has(s): _f.ein[str(st[s])] = 0.0
-		var id := str(_conf.get("parts", {}).get(s, "")); if id != "" and not _f.ein.has(id): _f.ein[id] = EIN_S if frisch else 0.0
-	if not frisch and g and not _von_hand: for id: Variant in g.state.get("owned", {}).get(moped, {}): if katalogteil(str(id)).get("slot", "") in EIN_PLATZ: _f.ein[str(id)] = 0.0
-	_conf.erase("ein_alt")
-static func _ein_rest(c: Dictionary) -> float:
-	var e: Variant = c.get("pannen", {}).get("ein") if c.get("pannen") is Dictionary else null; var r := 0.0; if not e is Dictionary: return r
-	for s: String in EIN_PLATZ: var x: Variant = e.get(str(c.get("parts", {}).get(s, "")), 0.0); if (x is float or x is int) and is_finite(float(x)): r = maxf(r, clampf(float(x), 0.0, EIN_S))
-	return r
-## {} = eingefahren (oder Runde ohne Schaeden), sonst {rest s, anteil 0..1, stufe 0 gut | 1 zu hoch | 2 gleich klemmt er, text}
-func einfahren(m := "") -> Dictionary:
-	var c := _fach_von(m); if modus() == "aus" or (m == "" or m == moped) and not _von_hand and b != null and not laeuft(): return {}
-	var r := _ein_rest(c); if r <= 0.0: return {}
-	var s := _ein_warn if is_same(c, _conf) else 0; return {rest = r, anteil = 1.0 - r / EIN_S, stufe = s, text = ["Fahr noch ohne Vollgas.", "Zu hohe Drehzahl. Geh etwas vom Gas.", "Gas weg, sonst klemmt der Kolben!"][s]}
-## Ein repariertes Teil ist wieder neu. Gebrauchte aus dem Regal sind schon gelaufen
-static func _ein_neu(c: Dictionary, slot: String, z: float) -> void:
-	if slot in EIN_PLATZ and z > 0.97 and c.get("pannen") is Dictionary and c.pannen.get("ein") is Dictionary and c.get("parts", {}).has(slot): c.pannen.ein[str(c.parts[slot])] = EIN_S
-func _ein_wieder_neu(c: Dictionary) -> void: if is_same(c, _conf): _ein_zu = 0.0; _ein_warn = 0; _ein_teil = false
-## faehrt = Motor laeuft und das Moped rollt · x = Drehzahl durch das, was die Kurbelwelle aushaelt
-func _ein_takt(dt: float, faehrt: bool, x: float) -> void:
-	var r := _ein_rest(_conf); if r <= 0.0: _ein_zu = 0.0; _ein_warn = 0; return
-	if not faehrt: _ein_zu = maxf(0.0, _ein_zu - EIN_AB * dt); _ein_stufe(); return
-	if r >= EIN_S and not _ein_teil: _ein_teil = true; _melde("Neuer Kolben und Zylinder" if _f.ein.get(str(_conf.parts.get("kolben", "")), 0.0) > 0.0 and _f.ein.get(str(_conf.parts.get("zylinder", "")), 0.0) > 0.0 else "Neuer Zylinder" if _f.ein.get(str(_conf.parts.get("zylinder", "")), 0.0) > 0.0 else "Neuer Kolben", "Fahr ihn 10 Minuten ohne Vollgas ein. Dann hält er lange.", "info")
-	for s: String in EIN_PLATZ: var id := str(_conf.parts.get(s, "")); if _f.ein.has(id): _f.ein[id] = maxf(0.0, float(_f.ein[id]) - dt)
-	var viel := clampf((x - EIN_HOCH) / (1.0 - EIN_HOCH), 0.0, 1.0); _ein_zu = maxf(0.0, _ein_zu + (dt * (0.3 + viel) if viel > 0.0 else -EIN_AB * dt)); _ein_stufe()
-	_ein_z += dt; if _ein_z > 20.0: _ein_z = 0.0; _rechne()
-	if _ein_rest(_conf) <= 0.0: _ein_zu = 0.0; _ein_warn = 0; _rechne(); _melde("Eingefahren", "Jetzt darfst du Vollgas geben. Er zieht ein bisschen besser als vorher.", "ok"); return
-	var tempo: float = {locker = 1.6, realistisch = 0.75}.get(modus(), 1.0)
-	if b and _ein_zu > EIN_ZU[2] * tempo and viel > 0.0 and not sperre and not _schuetzt() and _gesucht <= 0 and float(b.klemmer) <= 0.0 and _frng.randf() < dt * (0.3 + viel) / 25.0:
-		_ein_zu = 0.0; _ein_warn = 0; b.klemmen(klemm_s()); _melde("Kolben geklemmt", "Er war noch neu und hat zu viel Vollgas bekommen. Lass ihn kurz abkühlen.", "bad")
-func _ein_stufe() -> void:
-	var tempo: float = {locker = 1.6, realistisch = 0.75}.get(modus(), 1.0); var s := 2 if _ein_zu > EIN_ZU[1] * tempo else 1 if _ein_zu > EIN_ZU[0] * tempo else 0
-	if s > _ein_warn: _melde(["", "Nicht so hoch drehen", "Gas weg!"][s], ["", "Der neue Kolben ist noch nicht eingefahren. Schalte hoch oder fahr etwas langsamer.", "Sonst klemmt der neue Kolben. Fahr kurz gemütlich."][s], "warn"); _ein_warn = s; _rechne()
-	elif s < _ein_warn and _ein_zu < EIN_ZU[_ein_warn - 1] * tempo * 0.5: _ein_warn = s; _rechne()
+	_heck_aus = false; _conf = {}; _f = {}; geaendert.emit()
 
 ## Neu aufgebautes Moped (bike.setup): Faktoren gelten weiter
 func neu() -> void:
-	_qual.clear(); _rohr = null; if (_an_war or not _baut.is_empty()) and b and b.has_method("faktoren"): b.faktoren(faktor)
+	_qual.clear(); _rohr = null; if _an_war and b and b.has_method("faktoren"): b.faktoren(faktor)
 
 ## Was ist in den letzten dt Sekunden passiert? Einheiten siehe defekte.json "_hilfe"
 ## Gedrosselt ab Werk: Der Begrenzer greift weit unter dem, was der Motor aushaelt. Der Tacho blinkt dann auch nicht
@@ -652,8 +586,6 @@ func _rechne() -> void:
 			"wasser", "oel": f.hitze += 0.04 * a
 			"strom": f.aussetzer = maxf(f.aussetzer, 0.01 * a)
 	f.zieht += float(_f.spur.lenker) * (0.35 if float(_f.spur.krumm) > 0.0 else 0.04)                                # grob gerade merkt man fast nicht
-	var er := _ein_rest(_conf); if er > 0.0: f.leistung *= lerpf(1.0, EIN_KRAFT, er / EIN_S); f.hitze += 0.02 + 0.06 * _ein_warn          # neu = sitzt noch stramm, wird waermer
-	if not _baut.is_empty(): f.an = 0.0
 	faktor = f; if b and not _von_hand and b.has_method("faktoren"): b.faktoren(f)
 	geaendert.emit()
 
@@ -750,7 +682,6 @@ func anzeige() -> Array[Dictionary]:
 		if d.art == "sturz": continue                                              # Spiegel und Blinker stoeren beim Fahren nicht
 		var s := 2 if d.stufe == "defekt" else 1; if d.id.begins_with("kolben_klemmer"): s = 1
 		if not g.has(d.gruppe) or int(g[d.gruppe].stufe) < s: g[d.gruppe] = {gruppe = d.gruppe, name = d.name, stufe = s, text = d.text, id = d.id}
-	if not _baut.is_empty(): g.motor = {gruppe = "motor", name = "Nicht fertig", stufe = 2, text = baustelle_satz(_baut), id = "unfertig"}
 	var t := temperatur(); if int(t.stufe) > 0: g.motor = {gruppe = "motor", name = "Zu heiß" if int(t.stufe) > 1 else "Heiß", stufe = 2 if int(t.stufe) > 1 else 1, text = t.text, id = "hitze"}
 	var o: Array[Dictionary] = []; o.assign(g.values()); return o
 ## Fuers HUD: stufe 0 normal (nichts zeigen), 1 heiss, 2 gleich ist Schluss, 3 geklemmt oder abgeschaltet (rest = Sekunden, bis es weitergeht)
@@ -807,8 +738,8 @@ func reparieren(slot: String, art := "werkstatt", m := "") -> bool:
 	var preis := kosten(slot, art, m); var not_dienst := l.any(func(e: Dictionary) -> bool: var x := def(e.id); return x.get("liegenbleiber", false) or int(x.schwere) == 3 or x.gruppe == "bremse")
 	if not _zahle(preis, ("Reparatur: " if art == "werkstatt" else "Neues Teil: " if neu else "Einstellen: ") + slot_name(slot), art == "werkstatt", not_dienst): return false
 	var g := _nimm(c, slot) if neu else []; if neu: _schrotten(slot, m)
-	if mit != "" and mit != slot and hat_slot(str(c.get("bike", m)), mit): var g2 := _nimm(c, mit); _schrotten(mit, m); _heile(c, mit, float(g2[1])); _guete(c, mit, float(g2[0])); _ein_neu(c, mit, float(g2[1]))
-	_heile(c, slot, float(g[1]) if neu else maxf(zustand(slot, m), 0.9) if slot in KLEINKRAM or l.is_empty() else clampf(zustand(slot, m) + 0.3, 0.6, 1.0)); if neu: _guete(c, slot, float(g[0])); _ein_neu(c, slot, float(g[1])); _ein_wieder_neu(c)
+	if mit != "" and mit != slot and hat_slot(str(c.get("bike", m)), mit): var g2 := _nimm(c, mit); _schrotten(mit, m); _heile(c, mit, float(g2[1])); _guete(c, mit, float(g2[0]))
+	_heile(c, slot, float(g[1]) if neu else maxf(zustand(slot, m), 0.9) if slot in KLEINKRAM or l.is_empty() else clampf(zustand(slot, m) + 0.3, 0.6, 1.0)); if neu: _guete(c, slot, float(g[0]))
 	if slot == "rahmen" or slot == "lenker" or slot == "fussrasten": _glatt(c, slot)
 	if slot in ["kolben", "zylinder", "regler", "controller"] and c.has("pannen"): c.pannen.klemmt = 0.0
 	if art == "werkstatt" and c.has("pannen"): c.pannen.gut = EINGESTELLT_KM
@@ -1045,11 +976,10 @@ func _liegen(dt: float) -> void:
 	if faktor.ruettelt > 0.0 and b.st.engine_on: b.rumble(float(faktor.ruettelt) * clampf(b.st.rpm / 6000.0, 0.2, 1.0) * 0.6)
 	var ei: float = b.wf.eiert * float(b.wf.contact) + b.wr.eiert * float(b.wr.contact); if ei > 0.0 and v > 2.0: b.rumble(clampf(ei * 60.0, 0.0, 0.5) * (0.5 + 0.5 * sin(b.wf.angle)))      # eierndes Rad im Lenker
 	if not liegen() or b.st.crashed: _steht = 0.0; _schob = 0.0; return
-	if not _baut.is_empty(): _bau_hinweis(dt)
 	if v < 0.6 and _flick == "": _steht += dt
 	if faktor.an < 0.5 and v < 0.6 and b._gas > 0.5 and _kick_t <= 0.0: _kick_t = 1.7; _klang("kick", -2.0, _frng.randf_range(0.92, 1.05))
 	if v > 0.8 and v < 3.2 and b._gas > 0.5: _schob += dt; if _schob > 2.5: _schob = -90.0; _sprich("schieben")
-	if _steht > 7.0 and _steht < 100.0: _steht = 100.0; b._hinweis("schieben", 3, "Keine Lust zu schrauben?" if _baut.is_empty() else "Es fährt noch nicht", "Gas halten = schieben. Oder ruf mit dem Handy [%s] die Spätschicht, die holt dich ab." % b._taste("handy"))
+	if _steht > 7.0 and _steht < 100.0: _steht = 100.0; b._hinweis("schieben", 3, "Keine Lust zu schrauben?", "Gas halten = schieben. Oder ruf mit dem Handy [%s] die Spätschicht, die holt dich ab." % b._taste("handy"))
 
 func _melde(titel: String, text: String, art: String) -> void:
 	if stumm or not is_inside_tree(): return

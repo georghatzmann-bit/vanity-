@@ -1,22 +1,89 @@
-"""McDonald's Heimsheim: Gebaeude (Gastraum: wz_mcd_innen.py), McDrive, Terrasse, Parkplatz, 60-m-Pylon. Lokal: x entlang Parkplatzseite (SW->NO), Front = -y."""
+"""McDonald's Heimsheim: Gebaeude mit Innenraum, McDrive, Terrasse, Parkplatz, 60-m-Pylon. Lokal: x entlang Parkplatzseite (SW->NO), Front = -y."""
 from wz_mcd_huelle import *
-def verschluss(b):
-    """Was man durch Fenster sieht, die NICHT zum Gastraum gehoeren: dunkle Rollos und zwei flache Nischen hinter den McDrive-Schaltern. Der Gastraum selbst ist ein eigenes Modell (wz_mcd_innen.py, geladen von scripts/shop/mcd.gd)"""
-    RO=srgb('#3d3e41');KA=srgb('#c9c6bf')
+def innenraum(b):
+    r=random.Random(11);W1=srgb('#e8e2d6');GR=srgb('#54575a')
     with b.at(None,'innen'):
-        def rollo(a,e,y,s):                                         # s=+1: Raum liegt bei +y (Front), -1: Rueckseite
-            n=max(1,round((e-a)/1.25))
-            for i in range(n):
-                x0,x1=a+(e-a)*i/n+.012,a+(e-a)*(i+1)/n-.012
-                b.poly([(x0,y,F0+.03),(x1,y,F0+.03),(x1,y,3.02),(x0,y,3.02)][::1 if s>0 else -1],'stoff',RO);b.box(x0,x1,y-.012,y+.012,F0+.01,F0+.04,'lack_matt',ANT2)
-            b.box(a-.05,e+.05,y-.05,y+.05,3.0,3.10,'lack_matt',ANT2);b.box(a-.05,e+.05,y+.02*s,y+.06*s,F0-.02,3.1,'lack_matt',ANT2)
-        rollo(20.7,24.6,.24,1);rollo(25.3,29.,.24,1);rollo(.55,4.15,11.94,-1);rollo(5.75,8.95,11.94,-1);rollo(9.55,12.75,11.94,-1)
-        for xa,xe in((17.42,20.1),(27.6,30.6)):                      # Nische hinter dem Schalter: helle Fliesen, Regal, Deckenlicht
-            y0,y1,zo=11.05,12.06,3.2;W=srgb('#dcdad4')
-            b.poly([(xa,y0,.9),(xe,y0,.9),(xe,y0,zo),(xa,y0,zo)][::-1],'lack',W);b.poly([(xa,y1,.9),(xa,y0,.9),(xa,y0,zo),(xa,y1,zo)][::-1],'lack',W);b.poly([(xe,y0,.9),(xe,y1,.9),(xe,y1,zo),(xe,y0,zo)][::-1],'lack',W)
-            b.poly([(xa,y0,1.0),(xe,y0,1.0),(xe,y1,1.0),(xa,y1,1.0)],'metall',KA);b.poly([(xa,y1,zo-.05),(xe,y1,zo-.05),(xe,y0,zo-.05),(xa,y0,zo-.05)],'lack_matt',srgb('#8b8d92'));b.box((xa+xe)/2-.5,(xa+xe)/2+.5,11.35,11.75,zo-.075,zo-.05,'leucht',srgb('#fff0dc'))
-            for z in(1.55,1.95):b.box(xa+.1,xe-.1,y0+.01,y0+.28,z,z+.025,'metall')
-        b.box(17.08,17.42,11.9,12.05,.9,3.25,'lack_matt',ANT2)
+        b.poly([(0.05,.08,F0),(27.,.08,F0),(27.,12.12,F0),(.05,12.12,F0)],'parkett',srgb('#c7a47a'))
+        b.poly([(2.6,3.2,F0+.004),(10.8,3.2,F0+.004),(10.8,8.9,F0+.004),(2.6,8.9,F0+.004)],'fliesen',srgb('#8d8a86'))
+        # Waende
+        zw=lambda x:zd(x)-.40
+        def wa(p,q,z0,z1,mat,c):b.poly([(*p,z0),(*q,z0),(*q,z1),(*p,z1)],mat,c)
+        wa((27.,3.),(27.,.1),F0,3.5,'putz',W1);wa((29.,.12),(20.6,.12),3.45,3.5,'lack_matt',ANT)
+        wa((27.,8.2),(27.,3.),F0,3.5,'putz',W1)
+        wa((16.5,8.2),(20.4,8.2),F0,3.5,'lack',srgb('#dedad2'));wa((23.8,8.2),(27.,8.2),F0,3.5,'lack',srgb('#dedad2'));wa((20.4,8.2),(23.8,8.2),2.35,3.5,'lack',srgb('#dedad2'))
+        wa((20.4,10.6),(23.8,10.6),F0,2.6,'lack',srgb('#dedad2'));wa((20.4,8.2),(20.4,10.6),F0,2.6,'lack',srgb('#dedad2'));wa((23.8,10.6),(23.8,8.2),F0,2.6,'lack',srgb('#dedad2'));b.poly([(20.4,10.6,2.6),(23.8,10.6,2.6),(23.8,8.2,2.6),(20.4,8.2,2.6)],'leucht',srgb('#fff6e8'),flip=False)
+        for i in range(3):b.box(20.7,23.5,10.1,10.55,.9+i*.5,.94+i*.5,'metall')
+        for i in range(9):b.box(20.8+i*.3,21.02+i*.3,10.15,10.5,.94+(i%3)*.5,1.22+(i%3)*.5,'kunststoff',[srgb('#c9b38b'),srgb('#efeee9'),srgb('#b3262b')][i%3])
+        # WC-Block mit Wandbild
+        with b.at(T(13.45,12.1,0,-90)):b.poly([(0,0,F0),(4.6,0,F0),(4.6,0,4.05),(0,0,4.05)],'putz',W1);tafel(b,'mcd_wand',.35,4.35,1.05,2.72,-.02);b.box(.31,4.39,-.018,0,1.01,2.76,'holz_lamelle',WOOD)
+        wa((13.45,7.5),(16.5,7.5),F0,3.5,'holz_lamelle',srgb('#c89a63'));wa((16.5,7.5),(16.5,8.2),F0,3.5,'putz',W1)
+        for x in(14.2,15.5):b.box(x-.45,x+.45,7.44,7.5,F0,2.3,'lack',ANT,bev=.01);b.box(x+.30,x+.36,7.38,7.44,1.2,1.34,'chrom')
+        # Decken
+        b.poly([(13.45,12.1,3.5),(27.,12.1,3.5),(27.,.12,3.5),(13.45,.12,3.5)],'lack_matt',srgb('#dcd8d0'));wa((13.5,.15),(13.5,7.5),3.5,4.06,'lack_matt',srgb('#dcd8d0'))
+        lamellen_y=np.arange(.6,6.0,.30)
+        for y in lamellen_y:b.box(17.2,26.6,y-.03,y+.03,3.22,3.40,'holz_lamelle',[q*r.uniform(.85,1.1) for q in SOF],ohne='xX')
+        for x in(18.6,21.4,24.2,26.):
+            for y in(1.4,3.6):b.box(x-.55,x+.55,y+.10,y+.16,3.24,3.27,'leucht',srgb('#ffe9cc'))
+        for x in(14.3,15.9):
+            for y in(1.8,4.,6.2):b.poly([(x+.16*math.cos(t),y+.16*math.sin(t),3.49) for t in np.linspace(0,-2*np.pi,17)[:-1]],'leucht',srgb('#ffe9cc'))
+        # Theke
+        b.box(18.,26.2,6.0,6.62,F0,1.12,'holz_lamelle',WOOD);b.box(17.94,26.26,5.92,6.70,1.12,1.17,'granit',srgb('#e6e3dc'),bev=.01);b.box(18.,26.2,5.975,6.0,.30,.34,'leucht_warm',srgb('#ffc36a'));b.box(18.,26.2,5.985,6.,F0,F0+.10,'lack',ANT2)
+        b.box(16.55,18.,6.0,6.62,F0,1.17,'lack_matt',ANT)
+        for x in(19.2,21.4,23.6):
+            b.box(x-.2,x+.2,6.42,6.46,1.22,1.52,'lack',ANT2,bev=.008)
+            with b.at(T(x,6.47,1.24,180)):tafel(b,'mcd_terminal',-.18,.18,0,.26,-.003,'schilder_an')
+            b.rohr((x,6.44,1.17),(x,6.44,1.25),.02,'metall');b.box(x+.35,x+.75,6.05,6.38,1.17,1.19,'kunststoff',srgb('#5b3a22'),bev=.006)
+        b.box(24.7,25.9,6.12,6.55,1.17,1.62,'glas_klar');b.box(24.7,25.9,6.12,6.55,1.62,1.65,'metall')
+        for i in range(8):b.dreh([(.0,.0),(.055,0),(.075,.035),(.05,.07),(0,.08)],'stoff',[srgb('#8a5426'),srgb('#4d2713'),srgb('#c98a4b')][i%3],10,(24.85+i%4*.28,6.22+i//4*.2,1.19))
+        # Menuetafeln
+        b.box(17.6,26.6,6.78,6.86,2.38,3.38,'lack',ANT2,bev=.01)
+        for k in range(5):tafel(b,f'mcd_menu{k}',17.72+k*1.77,17.72+k*1.77+1.68,2.41,3.355,6.775,'schilder_an')
+        # hinter der Theke: Waermeregal, Kaffee, Getraenke
+        b.box(18.2,20.2,7.55,8.15,F0,.92,'metall');b.box(18.2,20.2,7.55,8.15,.92,.95,'metall',bev=.008);b.box(24.,26.6,7.55,8.15,F0,.92,'metall');b.box(24.,26.6,7.55,8.15,.92,.95,'metall')
+        for x,w,h,c in((18.55,.55,.62,ANT2),(19.3,.6,.72,srgb('#b9bcc0')),(24.4,.7,.78,ANT2),(25.3,.7,.62,srgb('#b9bcc0')),(26.1,.6,.5,srgb('#9a1b20'))):b.box(x-w/2,x+w/2,7.62,8.08,.95,.95+h,'lack' if c is ANT2 else 'metall',c,bev=.02);b.box(x-w*.3,x+w*.3,7.608,7.62,.95+h*.62,.95+h*.85,'leucht',srgb('#8fd0ff') if c is ANT2 else srgb('#ffd9a0'))
+        b.box(20.7,23.5,7.4,7.9,1.35,1.38,'metall');b.box(20.7,23.5,7.4,7.9,1.75,1.80,'metall');b.box(20.75,23.45,7.5,7.8,1.735,1.75,'leucht_warm',srgb('#ff9a3c'))
+        for i in range(10):b.cbox(20.9+i*.27,7.62,1.38,.16,.16,.12,'kunststoff',[srgb('#d9b25f'),srgb('#efeee9'),srgb('#b3262b')][i%3],bev=.012)
+        for x in(20.72,23.48):b.box(x-.02,x+.02,7.42,7.88,F0,1.8,'metall')
+        # Bestellterminals
+        for x in(18.8,20.7,22.6,24.5):
+            with b.at(T(x,2.7,F0)):
+                b.box(-.34,.34,-.09,.09,.0,2.05,'lack',srgb('#ece9e3'),bev=.02);b.box(-.36,.36,-.13,.13,0,.05,'lack',ANT)
+                for rz in(0,180):
+                    with b.at(T(0,0,0,rz)):tafel(b,'mcd_kiosk',-.30,.30,.78,1.846,-.094,'schilder_an');b.box(-.12,.12,-.16,-.09,.52,.70,'lack',ANT2,bev=.01)
+                b.box(-.34,.34,-.085,.085,2.05,2.09,'plastik_licht',GOLD)
+        # ---- Gastraum
+        G=srgb('#d9a227');RO=srgb('#a63a2a');GN=srgb('#5f7350');BL=srgb('#3f5560');HO=srgb('#c7a06b');cs=[G,GN,BL,RO]
+        b.box(1.4,11.4,.42,.86,1.08,1.13,'holz_glatt',HO,bev=.01)                                          # Hochtisch am Suedfenster
+        for x in(1.7,4.9,8.1,11.1):b.box(x-.03,x+.03,.5,.8,F0,1.08,'lack',ANT2)
+        for i in range(13):hocker(b,1.9+i*.75,1.22,.78,[BL,G,BL,GN][i%4],F0)
+        for i in range(4):                                                                                 # Bankabteile Westseite
+            y=2.2+i*2.45
+            sitzbank(b,.85,y-.62,1.3,180,srgb('#7a3b22'),HO,F0,1.15) if i==0 else None
+            sitzbank(b,1.05,y+.78,1.5,0,[srgb('#7a3b22'),srgb('#4a5a3a')][i%2],HO,F0,1.2)
+            if i<3:sitzbank(b,1.05,y+1.02,1.5,180,[srgb('#4a5a3a'),srgb('#7a3b22')][i%2],HO,F0,1.2)
+            tisch(b,1.05,y+(-.0 if i else .05),0,1.25,.72,.74,HO,z=F0)
+        # Mitte: Lamellen-Insel
+        b.box(4.2,8.6,5.92,6.18,F0,F0+.95,'holz_glatt',HO,bev=.01);b.box(4.24,8.56,5.95,6.15,F0+.95,F0+.955,'erde')
+        for i in range(26):grasbusch(b,4.4+i*.16,6.05+r.uniform(-.05,.05),F0+.93,r.uniform(.32,.5),r,3,'laub')
+        for x in(4.22,8.58):b.box(x-.04,x+.04,5.95,6.15,F0+.95,zw(x),'lack',ANT2)
+        for i in range(20):b.box(4.35+i*.215,4.39+i*.215,5.98,6.12,F0+1.9,zw(6.4)-.02,'holz_lamelle',[q*r.uniform(.85,1.1) for q in WOOD],ohne='zZ')
+        sitzbank(b,6.4,5.72,4.3,0,srgb('#7a3b22'),HO,F0,1.05);sitzbank(b,6.4,6.38,4.3,180,srgb('#4a5a3a'),HO,F0,1.05)
+        for i in range(4):
+            x=4.85+i*1.05
+            tisch(b,x,4.72,0,.68,.68,.74,HO,z=F0);stuhl(b,x,4.02,0,cs[i%4],F0);tisch(b,x,7.4,0,.68,.68,.74,HO,z=F0);stuhl(b,x,8.1,180,cs[(i+2)%4],F0)
+        for x,y in((10.6,3.4),(10.6,5.9),(10.6,8.6),(3.3,10.6),(6.1,10.6),(8.9,10.6)):
+            tisch(b,x,y,0,.8,.8,.74,HO,rund_=True,z=F0)
+            for k in range(3 if y<10 else 4):a=k*2*math.pi/(3 if y<10 else 4)+.4;stuhl(b,x+.78*math.cos(a),y+.78*math.sin(a),math.degrees(a)+90+r.uniform(-14,14),cs[(k+int(x))%4],F0)
+        for x,y in((4.9,4.6),(6.4,4.6),(7.9,4.6),(4.9,7.5),(6.4,7.5),(7.9,7.5),(10.6,3.4),(10.6,5.9),(10.6,8.6),(3.3,10.6),(6.1,10.6),(8.9,10.6)):pendel(b,x,y,zw(x),2.35,ANT2 if y<9 else srgb('#8c2f22'),.2)
+        for i in range(4):pendel(b,1.05,2.3+i*2.45,zw(1.),2.2,G,.16)
+        for i in range(6):pendel(b,2.2+i*1.7,.64,zw(2.2+i*1.7),2.3,ANT2,.1,1)
+        for y in(9.2,):muelleimer(b,12.75,y-1.9,-90,F0,ANT,1.3,innen=True);muelleimer(b,12.75,y-2.5,-90,F0,ANT,1.3,innen=True)
+        # Sachen auf den Tischen: Tabletts, Becher
+        for x,y,z in((1.05,2.25,.74),(1.05,7.1,.74),(5.9,4.72,.74),(6.95,7.4,.74),(10.6,5.9,.74),(6.1,10.6,.74),(4.2,.64,.93),(8.6,.64,.93)):
+            with b.at(T(x,y,F0+z,r.uniform(-20,20))):
+                b.box(-.21,.21,-.15,.15,0,.012,'kunststoff',srgb('#4a2d1a'),bev=.004);b.box(-.19,.19,-.13,.13,.012,.0135,'lack_matt',srgb('#e9e4d8'));b.dreh([(.032,.013),(.044,.15),(.046,.152),(0,.156)],'kunststoff',srgb('#c4121c'),12,(.13,.05,0));b.rohr((.13,.05,.15),(.145,.055,.22),.004,'kunststoff',(1,1,1),5);b.box(-.10,.0,-.09,.01,.013,.075,'kunststoff',srgb('#d9b25f'),bev=.012);b.box(-.02,.05,.05,.09,.013,.10,'kunststoff',srgb('#c4121c'))
+    for x,y,z,rr,e in((3.4,3.,3.4,8.5,1.5),(3.4,9.2,3.4,8.5,1.5),(9.6,3.4,3.3,8.5,1.5),(9.6,9.,3.3,8.5,1.5),(15.2,4.,3.0,7.,1.2),(20.,3.4,3.0,8.5,1.7),(25.,3.4,3.0,8.5,1.7),(22.1,7.3,2.3,5.5,1.6)):b.licht((x,y,z),'#ffcf98',rr,e,name='innen',tag=.75)
+    q=b.M@V(13.4,6.1,2.2,1);b.extra['sonde']=[round(q[0],2),round(q[2],2),round(-q[1],2),27.4,5.6,12.4,round(math.atan2(.6194,.785),4)]
 def gelaende(b,hz):
     r=random.Random(5);Bx=sbox(0,0,41.65,12.2)
     spur=LineString(rund([(41.,-9.3),(44.2,-9.1),(48.1,-4.3),(47.4,16.3),(38.5,16.3),(-11.,16.3)],4.2,8))
@@ -55,12 +122,6 @@ def gelaende(b,hz):
     hg=lambda x,y:hz(x,y)+.12
     TER=sbox(TX-.25,-.9,-.05,13.6).difference(HOF.buffer(.12));GEH=GEH.union(TER);belag(b,GEH,'platten',hg,srgb('#a8a298'))
     with b.at(None,'kol_concrete'):belag(b,GEH,'k',hg,raster=4.,kante=.3)
-    # Eingang 1: Pflaster steigt auf 1,4 m sanft bis zum Fussboden (kein Absatz), auch fuer die Fuesse
-    for tl,mt in((None,'platten'),('kol_concrete','k')):
-        with b.at(None,tl):
-            y0,y1=-1.45,.165;z0=hg(4.9,y0)-.004;z1=F0-.006;zs=lambda y:z0+(z1-z0)*min(1.,(y-y0)/1.35);YY=[y0,-.10,y1]
-            for ya,ye in zip(YY[:-1],YY[1:]):b.poly([(3.0,ya,zs(ya)),(6.8,ya,zs(ya)),(6.8,ye,zs(ye)),(3.0,ye,zs(ye))],mt,srgb('#a8a298'))
-            b.poly([(3.0,-.10,z1),(3.0,y0,z0),(2.72,y0,z0-.01),(2.72,-.10,hg(2.72,-.1)-.004)],mt,srgb('#a8a298'));b.poly([(6.8,y0,z0),(6.8,-.10,z1),(7.08,-.10,hg(7.08,-.1)-.004),(7.08,y0,z0-.01)],mt,srgb('#a8a298'))
     b.teil='nah'
     for g_ in geoms(GEH):
         q=[p for p in np.array(g_.exterior.coords)[:-1]];q=q if not g_.exterior.is_ccw else q[::-1];bord(b,[p for p in q][::-1],lambda x,y:hz(x,y),.13,.122,'bordstein',srgb('#b0ada6'),1.0,zu=True)
@@ -128,7 +189,7 @@ def gelaende(b,hz):
     for x,y,rz,a in((3.,-19.2,180,1),(20.2,-19.2,180,1),(37.5,-19.2,180,1),(-13.3,-1.5,90,1),(50.9,8.5,-90,1),(50.2,-8.6,-90,1)):
         z=hz(x,y);lampe(b,x,y,z,6.5,rz,a,srgb('#8d9396'),name='parkplatz',e=38.,r=22.);zylkol(b,x,y,z,.12,5.)
     for x in(-4.,10.,36.):z=hz(x,19.4);lampe(b,x,19.4,z,4.6,0,1,srgb('#8d9396'),name='spur',e=20.,r=15.);zylkol(b,x,19.4,z,.12,4.)
-    spots={'mcdonalds':(6.15,-4.3,(0,1)),'mcdonalds_2':(3.65,-4.3,(0,1)),'mcdonalds_3':(8.65,-4.3,(0,1)),'mcdrive':(33.,16.3,(-1,0)),'schuppen':(48.6,1.3,(1,0))}
+    spots={'mcdonalds':(11.2,-4.3,(0,1)),'mcdonalds_2':(13.7,-4.3,(0,1)),'mcdonalds_3':(8.7,-4.3,(0,1)),'mcdrive':(33.,16.3,(-1,0)),'schuppen':(48.6,1.3,(1,0))}
     for k,(x,y,d) in spots.items():b.spot(k,(x,y,hz(x,y)),d)
 def leiter(b):
     for k in range(105):
@@ -170,7 +231,7 @@ def bauen():
         k=(round(x,3),round(y,3))
         if k not in C:q=m@V(x,y,0,1);x_,z_=q[0]+o[0],-q[1]+o[2];C[k]=float(hoehe(x_,z_))-o[1]+.07+beule(x_,z_,[(470.6,-1213.4,7.,.19),(500.,-1232.8,6.,.05)])
         return C[k]
-    with b.at(M0):gebaeude(b);verschluss(b);gelaende(b,hz);pylon(b,hz)
+    with b.at(M0):gebaeude(b);innenraum(b);gelaende(b,hz);pylon(b,hz)
     return schreibe(b,'3613')
 if __name__=='__main__':
     import time;t=time.time();bauen();print('%.0f s'%(time.time()-t))

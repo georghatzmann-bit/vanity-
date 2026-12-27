@@ -12,7 +12,6 @@ const W := preload("res://scripts/jobs/wirtschaft.gd")
 const T := preload("res://scripts/jobs/kunden_texte.gd")
 const Dyno := preload("res://scripts/bike/dyno.gd")
 const Motor := preload("res://scripts/bike/engine.gd")
-const Satz := preload("res://scripts/bike/motorsatz.gd")
 const FARBE := {rot = "Rot", orange = "Orange", gelb = "Gelb", gruen = "Grün", blau = "Blau", lila = "Lila", rosa = "Rosa", weiss = "Weiß", grau = "Grau", schwarz = "Schwarz", braun = "Braun"}
 const ZIEL := {ps = ["mindestens %s PS", "PS", 1], vmax = ["mindestens %s km/h Spitze", "km/h", 0], wheelie = ["Wheelie-Zug mindestens %s von 100", "von 100", 0], bremsweg50 = ["Bremsweg aus 50 km/h höchstens %s m", "m", 1], gelaende_n = ["Gelände-Wert mindestens %s von 100", "von 100", 0]}
 const LACK_PREIS := 15
@@ -84,9 +83,8 @@ func _leistung(bike: String, c: Dictionary, r: RandomNumberGenerator) -> Diction
 		var alle := neu_.duplicate(); alle.sort_custom(func(a: String, e: String): return W.teil_neu(a) > W.teil_neu(e))
 		for id: String in alle:                                      # sparen, solange das Ziel haelt
 			var p := W.teil(id); var t := b.duplicate(true); t.parts[p.slot] = c.parts.get(p.slot, "")
-			var mit_: Array = [id] if p.slot != "zylinder" else neu_.filter(func(q: String): return q == id or W.teil(q).slot in Satz.PLATZ.values()); for q: String in mit_: t.parts[W.teil(q).slot] = c.parts.get(W.teil(q).slot, "")          # Zylinder raus: Kolben, Kopf und Welle dazu auch
-			if neu_.any(func(q: String): return not q in mit_ and not Motor.missing(t, q).is_empty()) or not Satz.zum_zylinder(t, Satz.zylinder(t)).is_empty(): continue
-			var x := wert(t, stat); if (x <= ziel) if klein else (x >= ziel): b = t; for q: String in mit_: neu_.erase(q)
+			if neu_.any(func(q: String): return q != id and not Motor.missing(t, q).is_empty()): continue
+			var x := wert(t, stat); if (x <= ziel) if klein else (x >= ziel): b = t; neu_.erase(id)
 		var kosten := 0.0; for id: String in neu_: kosten += W.teil_neu(id)
 		if kosten > deckel or kosten < 25.0: continue
 		neu_ = _reihenfolge(c, neu_); if neu_.is_empty(): continue
@@ -103,10 +101,8 @@ func _reihenfolge(c: Dictionary, teile: Array) -> Array:
 	return aus
 
 func _rein(b: Dictionary, id: String, liste: Array, tiefe := 0) -> void:
-	if not Satz.ist_groesse(id): id = Satz.fuer(id, b)
 	var p := W.teil(id); if p.is_empty() or tiefe > 4: return
 	var alt: String = str(b.parts.get(p.slot, "")); liste.erase(alt); b.parts[p.slot] = id; if not id in liste: liste.append(id)
-	var w: Dictionary = Satz.angleichen(b); for s: String in w: liste.erase(w[s][0]); if not w[s][1] in liste: liste.append(w[s][1])
 	for q: Dictionary in Motor.missing(b, id): if W.passt(q, b.bike): _rein(b, q.id, liste, tiefe + 1)
 
 func _gibt(bike: String, slot: String, vis: Array) -> Array:
@@ -214,8 +210,8 @@ func _zahle(o: Dictionary, preis: int, text: String) -> bool:
 
 func einbauen(id: String, teil: String, quelle := "neu") -> bool:
 	var o := _dran(id); if o.is_empty(): return false
-	var c: Dictionary = o.moped; if not Satz.ist_groesse(teil): teil = Satz.fuer(teil, c)
-	var p := W.teil(teil); if p.is_empty() or not W.passt(p, c.bike): return _nein("Das Teil passt nicht an dieses Moped.")
+	var p := W.teil(teil); var c: Dictionary = o.moped
+	if p.is_empty() or not W.passt(p, c.bike): return _nein("Das Teil passt nicht an dieses Moped.")
 	if str(c.parts.get(p.slot, "")) == teil and not (o.typ == "reparatur" and not o.get("repariert", false)): return _nein("Das Teil ist schon dran.")
 	var fehlt := Motor.missing(c, teil); if not fehlt.is_empty(): return _nein("Dazu brauchst du erst: %s." % fehlt[0].name)
 	var preis := int(p.get("price", 0)); if preis == 0: preis = W.ersatz(p.slot)
@@ -224,25 +220,20 @@ func einbauen(id: String, teil: String, quelle := "neu") -> bool:
 		if Game.state.bikes.get(c.bike, {}).get("parts", {}).get(p.slot, "") == teil: return _nein("Das Teil ist gerade in deinem eigenen Moped.")
 		eigen.erase(teil); if j.markt: j.markt.zustand_weg(c.bike, teil)
 		preis = 0
-	if o.typ != "reparatur": ausbauen(id, p.slot, true, teil)
-	if not _zahle(o, preis, p.name):
-		if o.typ != "reparatur": c.parts[p.slot] = o.anfang.get(p.slot, ""); _haltlos(id, p.slot)
-		return false
+	if o.typ != "reparatur": ausbauen(id, p.slot, true)
+	if not _zahle(o, preis, p.name): return false
 	c.parts[p.slot] = teil; o.gezahlt[p.slot] = {teil = teil, preis = preis, quelle = quelle}; _defekt_weg(o, p.slot); j._klang("teil_einbau"); j.melden(); return true
 
-## neu = kommt gleich an dieselbe Stelle: dann faellt nur heraus, was auch damit nicht geht
-func ausbauen(id: String, slot: String, still := false, neu := "") -> bool:
+func ausbauen(id: String, slot: String, still := false) -> bool:
 	var o := _hol(id); if o.is_empty() or not o.gezahlt.has(slot): return false if still else _nein("Hier hast du nichts eingebaut.")
 	if o.typ == "reparatur": return _nein("Das Ersatzteil bleibt drin.")
-	var g: Dictionary = o.gezahlt[slot]; o.gezahlt.erase(slot); o.moped.parts[slot] = neu if neu != "" else o.anfang.get(slot, "")
+	var g: Dictionary = o.gezahlt[slot]; o.gezahlt.erase(slot); o.moped.parts[slot] = o.anfang.get(slot, "")
 	if g.quelle == "lager": var e: Dictionary = Game.state.owned.get(o.moped.bike, {}); e[g.teil] = true; Game.state.owned[o.moped.bike] = e
 	else: _zurueck(o, int(g.preis))
-	_haltlos(id, slot)
+	# Teile, die darauf aufbauen, fallen mit heraus
+	for s: String in o.gezahlt.keys(): if o.gezahlt.has(s) and not Motor.missing(o.moped, o.gezahlt[s].teil).is_empty() and s != slot: ausbauen(id, s, true)
 	if not still: j.melden()
 	return true
-## Teile, die darauf aufbauen, fallen mit heraus. Ist der Zylinder weg, auch Kolben, Kopf und Welle in seiner Groesse
-func _haltlos(id: String, slot: String) -> void:
-	var o := _hol(id); for s: String in o.gezahlt.keys(): if o.gezahlt.has(s) and s != slot and (not Motor.missing(o.moped, o.gezahlt[s].teil).is_empty() or slot == "zylinder" and not Satz.passt(o.gezahlt[s].teil, o.moped)): ausbauen(id, s, true)
 func _zurueck(o: Dictionary, preis: int) -> void:
 	var frei := int(o.budget) - int(o.rest); var z := mini(preis, frei); o.rest = int(o.rest) + z
 	if preis > z: j.konto.buche(preis - z, "Kundenteil zurückgegeben", "kunden")

@@ -5,18 +5,17 @@ const Eingabe := preload("res://scripts/core/input_setup.gd")
 ## Werte, die Game.default_settings() noch nicht kennt
 const STANDARD := {fps_grenze = -1, lenkung = "normal", wheelie_gas = true, wheelie_selbst = false, auto_shift = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, fov_innen = 72.0, zeitlupe = true, kamera_umkehren = false, tipps = "selten",
 	hud = "voll", karte_dreht = true, untertitel = true, untertitel_g = "normal", ui_skala = 1.0, farben = "normal", kontrast = false, ruhig = false}
-const REITER := ["Grafik", "Ton", "Steuerung", "Fahren", "Anzeige", "Kamera", "So geht’s", "Sprechen"]          ## die ersten sechs Nummern benutzen andere (Tests, Handy), Neues hinten anhaengen
+const REITER := ["Grafik", "Ton", "Steuerung", "Fahren", "Anzeige", "Kamera", "So geht’s"]          ## die ersten sechs Nummern benutzen andere (Tests, Handy), Neues hinten anhaengen
 ## Fahrhilfe in drei Stufen: Wert fuer Game.settings.assist, Name, was dann passiert, Symbol (auch fahrhilfe.gd)
 const HILFEN := [[1.0, "Leicht", "Du kippst beim Wheelie nie nach hinten um. Fehler fängt das Spiel für dich ab.", "gesicht"], [.6, "Normal", "So ist das Spiel gedacht. Du balancierst selbst, und zu viel Gas wirft dich nach hinten.", "moped"], [.1, "Echt", "Nichts hilft dir. Das Vorderrad steigt sofort, und jeder Fehler wirft dich ab.", "pokal"]]
-const Reden := preload("res://scripts/ui/einst_sprechen.gd")
-const TON := [["vol_master", "Gesamt", "Alles zusammen."], ["vol_music", "Musik", "Radio beim Fahren und die Musik im Menü."], ["vol_engine", "Motor", "Dein Moped: Motor, Auspuff und Nitro."], ["vol_umgebung", "Umgebung", "Autos, Wind, Regen, Vögel und Glocken."], ["vol_fx", "Geräusche", "Reifen, Stürze und Funken."], ["vol_reden", "Stimmen", "So laut hörst du die anderen, wenn sie mit dir reden."], ["vol_stimmen", "Hinweise und Funk", "Töne bei Meldungen, Polizeifunk und Publikum."], ["vol_ui", "Menü", "Klicks in den Menüs."]]
+const TON := [["vol_master", "Gesamt", "Alles zusammen."], ["vol_music", "Musik", "Radio beim Fahren und die Musik im Menü."], ["vol_engine", "Motor", "Dein Moped: Motor, Auspuff und Nitro."], ["vol_umgebung", "Umgebung", "Autos, Wind, Regen, Vögel und Glocken."], ["vol_fx", "Geräusche", "Reifen, Stürze und Funken."], ["vol_stimmen", "Hinweise und Funk", "Töne bei Meldungen, Polizeifunk und Publikum."], ["vol_ui", "Menü", "Klicks in den Menüs."]]
 const GASTGEBER := "Das legt der Gastgeber fest."
 ## Ansichten wie in camera_rig.gd (F1 bis F7)
 const ANSICHTEN := [["verfolger", "Verfolger", "Hinter dir. Beim Wheelie geht sie runter und wird weiter."], ["nah", "Nah dran", "Dicht hinter dir, wirkt schneller."], ["tief", "Tief am Hinterrad", "Knapp über dem Boden: Reifen, Qualm und Funken ganz groß."], ["seite", "Von der Seite", "Fährt neben dir her. So siehst du den Wheelie-Winkel am besten."], ["lenker", "Am Lenker", "Tacho und Vorderrad im Blick."], ["helm", "Helmkamera", "Durch deine eigenen Augen."], ["kino", "Kino", "Kameras am Straßenrand, wie im Film."]]
 ## Die ersten sechs braucht man wirklich, alles andere steht unter "Mehr"
 const WICHTIG := ["gas", "bremse", "links", "rechts", "kupplung", "springen"]
-const GRUPPEN := [["Schalten und Tricks", ["hoch", "runter", "schaltmodus", "gewicht_hinten", "gewicht_vorn", "handbremse", "vorderbremse", "nitro", "trick1", "trick2", "trick3"]], ["Sonstiges", ["interagieren", "handy", "karte", "kamera", "musik", "radio", "licht", "hupe", "reset", "foto", "sprechen", "pause"]]]
-var _reiter: Rubriken; var _rolle: ScrollContainer; var _liste: VBoxContainer; var _satz: Label; var _warte := -1.0; var _wartet: Array = []; var _takt := 0.0; var _merken := -1.0; var _reden: Reden; var _ab := -1; var _knopf: Control; var _offen := {}          ## Zugeklapptes: ab welcher Zeile, Knopf, welche Reiter offen sind
+const GRUPPEN := [["Schalten und Tricks", ["hoch", "runter", "schaltmodus", "gewicht_hinten", "gewicht_vorn", "handbremse", "vorderbremse", "nitro", "trick1", "trick2", "trick3"]], ["Sonstiges", ["interagieren", "handy", "karte", "kamera", "musik", "radio", "licht", "hupe", "reset", "foto", "pause"]]]
+var _reiter: Rubriken; var _rolle: ScrollContainer; var _liste: VBoxContainer; var _satz: Label; var _warte := -1.0; var _wartet: Array = []; var _takt := 0.0; var _merken := -1.0; var _ab := -1; var _knopf: Control; var _offen := {}          ## Zugeklapptes: ab welcher Zeile, Knopf, welche Reiter offen sind
 
 static func ergaenzen() -> void:
 	var g: Node = (Engine.get_main_loop() as SceneTree).root.get_node("Game"); for k: String in STANDARD: if not g.settings.has(k): g.settings[k] = STANDARD[k]
@@ -98,7 +97,7 @@ func _zeige(i: int) -> void:
 		1:
 			for q: Array in TON.slice(0, 5): _dazu(B.TonZeile.new(q[0], q[1], q[2]))
 			var m := get_tree().get_first_node_in_group("music"); if m: _dazu(B.RadioZeile.new())
-			_mehr("Sender, Stimmen, Hinweise und Klicks im Menü.")
+			_mehr("Sender, Hinweise und Klicks im Menü.")
 			if m: _dazu(B.auswahl("Sender", "Beim Fahren wechselst du ihn mit der Taste %s." % Belegung.name_von("radio", 0), m.station if m.radio_an() else int(S.get("radio_vor", 0)), range(m.AUS).map(func(k: int) -> Array: return [k, m.STATIONS[k][0]]), func(v: Variant) -> void: m.waehle(int(v))))
 			for q: Array in TON.slice(5): _dazu(B.TonZeile.new(q[0], q[1], q[2]))
 		2: _steuerung()
@@ -126,7 +125,6 @@ func _zeige(i: int) -> void:
 			_titel("Etwas klappt nicht?"); _dazu(B.aktion("Protokoll zeigen", "Öffnet den Ordner mit den Protokolldateien. Schick uns die neueste, dann finden wir den Fehler.", func() -> void: load("res://scripts/core/startklar.gd").ordner())); _dazu(B.aktion("Rechnerdaten kopieren", "Grafikkarte, Treiber und Einstellungen in die Zwischenablage. Keine Namen, keine Passwörter.", func() -> void: DisplayServer.clipboard_set("\n".join(load("res://scripts/core/startklar.gd").rechner())); Events.toast.emit("Kopiert", "Mit Strg und V fügst du die Angaben ein.", "ok")))
 		5: _kamera()
 		6: _anleitungen()
-		7: _reden = Reden.new(); _reden.bauen(self)
 	mehr(_offen.get(i, false)); _nachbarn()
 	_fokus_neu.call_deferred()
 func _kamera() -> void:
@@ -166,7 +164,6 @@ func _stand() -> String:
 			if _fremd: return "Du fährst gerade in der Runde von jemand anderem. Was ein Schloss hat, bestimmt er."
 			var p: float = {aus = 0.0, locker = .6, normal = 1.4, hart = 2.6}.get(Game.regel("polizei"), .6) + {aus = 0.0, locker = .3, normal = .7, realistisch = 1.8}.get(Game.regel("verschleiss"), .7) + (1.0 - float(Game.regel("assist"))) * 2.4 + (.5 if not S.auto_shift else 0.0); return "So wie es jetzt steht, ist das Spiel " + ("entspannt." if p < 1.4 else ("ausgewogen." if p < 3.0 else ("fordernd." if p < 5.0 else "knüppelhart.")))
 		5: return "%s wechselt die Ansicht, länger halten schaut nach hinten. Direkt geht es mit F1 bis F%d." % [Belegung.name_von("kamera", 0), ANSICHTEN.size()]
-		7: return _reden.stand() if is_instance_valid(_reden) else ""
 	return ""
 func _process(dt: float) -> void:
 	_takt -= dt
@@ -212,15 +209,13 @@ func _steuerung() -> void:
 		if g[0] != "": _titel(g[0])
 		for a: String in g[1]:
 			if not Eingabe.DEFAULT.has(a): continue
-			_liste.add_child(_tastenzeile(a, Eingabe.name_fuer(a)))
+			var r := B.reihe(10); r.custom_minimum_size.y = 56; var l := Stil.label(Eingabe.name_fuer(a), "satz"); l.size_flags_horizontal = SIZE_EXPAND_FILL; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; r.add_child(B.luft(0, 10)); r.add_child(l); r.set_meta("aktion", a)
+			for s in 3: var b := Belegung.new(a, s); b.accessibility_name = "%s, %s" % [Eingabe.name_fuer(a), ["Taste", "zweite Taste", "Gamepad"][s]]; b.pressed.connect(_warten.bind(b)); b.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(b)
+			_liste.add_child(r)
 	_titel("Alles auf Anfang"); _dazu(B.aktion("Standard wiederherstellen", "Setzt alle Tasten zurück.", func() -> void: ui.frage("Tasten zurücksetzen?", "Deine eigene Belegung geht verloren.", [["Zurücksetzen", "gefahr", func() -> void: Eingabe.reset_keys(); _zeige(2)], ["Behalten", "normal", Callable()]])))
 	var hi := "Am Gamepad schalten Gang hoch und Gang runter zusammen die Automatik an oder aus."
 	if "key:Shift" in Game.settings.keys.get("kupplung", Eingabe.DEFAULT.kupplung) + Game.settings.keys.get("gewicht_hinten", Eingabe.DEFAULT.gewicht_hinten): hi += "\nFragt Windows nach der Einrastfunktion? Das kommt, wenn du oft schnell Shift tippst. Klick auf Nein. Ganz abschalten: Windows-Einstellungen, Barrierefreiheit, Tastatur, Einrastfunktion."
 	var hm := B.rand(20, 14, 0, 0); hm.add_child(Stil.label(hi, "satz_leise", null, true)); _liste.add_child(hm)
-func _tastenzeile(a: String, t: String) -> Control:
-	var r := B.reihe(10); r.custom_minimum_size.y = 56; var l := Stil.label(t, "satz"); l.size_flags_horizontal = SIZE_EXPAND_FILL; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; r.add_child(B.luft(0, 10)); r.add_child(l); r.set_meta("aktion", a)
-	for s in 3: var b := Belegung.new(a, s); b.accessibility_name = "%s, %s" % [Eingabe.name_fuer(a), ["Taste", "zweite Taste", "Gamepad"][s]]; b.pressed.connect(_warten.bind(b)); b.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(b)
-	return r
 func _warten(b: Belegung) -> void: if _wartet.is_empty(): _wartet = [b]; b.wartet = true; b.folgt_maus = false; b.queue_redraw()
 func taste(e: InputEvent) -> bool:
 	if _wartet.is_empty(): return false

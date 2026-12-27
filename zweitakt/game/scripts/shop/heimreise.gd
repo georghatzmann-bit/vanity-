@@ -34,12 +34,25 @@ static func grund() -> String:
 	if Vector2(p.global_position.x, p.global_position.z).distance_to(ort()) < 30.0: return "Du bist schon da."
 	if int(Game.state.get("money", 0)) < preis(): return "Dafür fehlt dir das Geld."
 	return ""
+## Werkstatt aus dem Pausenmenue: geht ueberall, auch online (vorher musste man dafuer ins Hauptmenue, und die Runde war zu Ende). "" = ja, sonst ein Satz fuer den Spieler
+static func werkstatt() -> String:
+	var p: Variant = Game.player; if not is_instance_valid(p) or not (p as Node3D).is_inside_tree(): return "Das geht gerade nicht."
+	if p.st.crashed: return "Steh erst wieder auf."
+	if Game.zu_fuss(): return "Steig erst auf dein Moped."
+	if p.st.airborne: return "Komm erst wieder auf den Boden."
+	var h := _baum().get_first_node_in_group("hud"); var w: Variant = Game.world; var pol: Variant = w.sys.get("police") if is_instance_valid(w) and w.get("sys") is Dictionary else null
+	if h and int(h._stufe) > 0 or is_instance_valid(pol) and pol.has_method("aktiv") and pol.aktiv(): return "Nicht, solange die Polizei etwas von dir will."
+	var a: Dictionary = h.auftrag if h else {}; if a.is_empty(): return ""
+	if a.has("leih") or str(a.get("quelle", "")) == "probefahrt" or str(a.get("quelle", "")) == "jobs" and load("res://scripts/jobs/arten.gd").art(str(a.get("art", ""))).has("leih"): return "Bring erst das Leihmoped zurück."
+	return "Fahrt erst eure Runde zu Ende." if str(a.get("quelle", "")) == "netz" else ""
+## Rollt das Moped noch, wird es gleich hier hingestellt: Umbauen geht nur im Stand
+static func abstellen() -> void:
+	var p: Variant = Game.player; if absf(p.st.speed) > 0.4: p.teleport(p.global_position + Vector3.UP * .05, atan2(p.global_basis.z.x, p.global_basis.z.z))
 ## "" = das Moped faehrt, sonst warum nicht und was hilft
 static func panne() -> String:
 	var p: Variant = Game.player; if not is_instance_valid(p): return ""
 	if float(p.st.tank) == 0.0: return "Dein Tank ist leer."
-	var v: Variant = p.get("verschleiss"); if is_instance_valid(v) and v.has_method("baustelle") and not v.baustelle().is_empty(): return "Dein Moped ist noch nicht fertig."
-	if not is_instance_valid(v) or not v.has_method("laeuft") or not v.laeuft(): return ""
+	var v: Variant = p.get("verschleiss"); if not is_instance_valid(v) or not v.has_method("laeuft") or not v.laeuft(): return ""
 	if float(p.klemmer) > 0.0: return "Der Motor klemmt. Lass ihn erst abkühlen."
 	return "Dein Moped fährt nicht." if v.liegen() else ""
 ## Statt der Schnellreise: abschleppen lassen. {} = hier nicht noetig oder nicht moeglich, sonst {preis}. Ohne fahrbereites Moped und zu Fuss, dich nehmen sie mit

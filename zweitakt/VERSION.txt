@@ -1,5 +1,10 @@
-0.2.2
-Neu in 0.2.2:
+0.2.2.1
+Neu in 0.2.2.1 (27.12.2026):
+- Die Lenkung schlägt jetzt richtig ein. Der Lenker dreht sichtbar mit, die Kurven werden viel enger, und Antippen bleibt trotzdem ruhig.
+- Beim Lenken kannst du immer Gas geben. Das Moped nimmt dir das Gas nicht mehr weg.
+- Die Werkstatt ist jetzt direkt im Pausenmenü. Online fliegt dafür niemand mehr raus.
+- Enter kauft und baut in der Werkstatt jetzt immer das Teil, das unten rechts steht. Auch wenn du es mit der Maus ausgesucht hast.
+Neu in 0.2.2 (27.12.2026):
 - Jetforce und Kawasaki Ninja 125 sind dabei. Hast du schon einen Spielstand, darfst du dir einmal das Moped gratis aussuchen, das du in echt fährst.
 - Die Lenkung ist neu und viel ruhiger, die Kamera auch. Im Stand drehst du dich nicht mehr, nur weil du A oder D drückst.
 - Wheelies gehen jetzt auch über 90 Grad, und das Heck kann auf der Straße schleifen. Die Anzeige zeigt nur noch Meter und Sekunden.

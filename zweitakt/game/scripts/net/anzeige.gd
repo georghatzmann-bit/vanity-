@@ -63,7 +63,6 @@ func _ready() -> void:
 	_lt.layer = 21; add_child(_lt); _bt = Bild.new(); _bt.a = self; _bt.set_anchors_preset(Control.PRESET_FULL_RECT); _bt.mouse_filter = Control.MOUSE_FILTER_IGNORE; _lt.add_child(_bt)
 	_feld = LineEdit.new(); _feld.placeholder_text = "Schreib etwas"; _feld.max_length = 120; _feld.visible = false; _feld.add_theme_font_override("font", Stil.satz()); _feld.add_theme_font_size_override("font_size", 30); for s: String in ["normal", "focus"]: var bx := Stil.box(Stil.PAPIER); bx.content_margin_left = 32; bx.content_margin_right = 20; bx.content_margin_top = 6; bx.content_margin_bottom = 6; _feld.add_theme_stylebox_override(s, bx)
 	for q: Array in [["font_color", Stil.RUSS], ["caret_color", Stil.RUSS], ["font_placeholder_color", Color(Stil.RUSS, .55)], ["selection_color", Color(Stil.RUSS, .25)], ["font_selected_color", Stil.RUSS]]: _feld.add_theme_color_override(q[0], q[1])
-	add_child(load("res://scripts/net/stimme_zeichen.gd").new(net))
 	add_child(_feld); _feld.size = Vector2(620, 54); _feld.text_submitted.connect(func(t: String) -> void: net.chat(t); _schreiben(false))
 	net.chat_neu.connect(func(nr: int, t: String) -> void: zeilen.append({name = net.name_von(nr), text = t, farbe = net.players[nr].farbe if net.players.has(nr) else Color.WHITE, alter = 0.0}); if zeilen.size() > 8: zeilen.pop_front())
 	net.player_joined.connect(func(nr: int) -> void:

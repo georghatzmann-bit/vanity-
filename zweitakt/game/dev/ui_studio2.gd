@@ -45,23 +45,6 @@ func b_garage(n: String, m := "s51") -> void:
 	while s._rtask >= 0 and Time.get_ticks_msec() - t < 120000: await process_frame
 	await knips(n, 1.6); await _zu(); g.state.current = "s51"
 
-## Motorteile einzeln (0.2.3): bau0 Laden 70er Zylinder (sagt, was noch dazu muss), bau1 70er im Regal, bau2 Startseite unfertig (Zylinder drin, Kolben und Kopf fehlen), bau3 unfertig, alles im Regal, bau4 Laden Satz mit Kolben, bau5 Motorplaetze unfertig, bau6 kein Geld, bau7 Zylinder heute nicht im Laden
-func b_bau(n: String) -> void:
-	var g: Node = b.g; var i := int(n.right(1)); g.state.current = "s51"; g.state.money = 12 if i == 6 else 640; g.state.bikes.s51 = g.stock_config("s51"); g.state.owned.s51 = {}; g.state.erase("bestellung"); g.state.lager = {tag = load("res://scripts/law/zulassung.gd").tag(), weg = {zyl_70 = 99 if i == 7 else -9, kol_stock_45 = -9}}
-	var U: GDScript = load("res://scripts/ui/umbau.gd"); var Raum: GDScript = load("res://scripts/ui/raum3d.gd"); Raum._merke(Raum._datei("s51")); for id: String in ["zyl_70", "zyl_125gp", "kol_stock_45", "kpf_stock_45"]: for p: String in Raum._dateien("s51", str(g.part(id).get("slot", "")), id): Raum._teile_da[p] = load(p)
-	if i in [1, 2, 3, 5, 6]: g.state.owned.s51.zyl_70 = true
-	var s := await _auf("garage", {moped = "s51", seite = "Laden" if i in [0, 4, 7] else "Werkstatt"})
-	if i in [2, 3, 5, 6]: U.baue_ein(s.eco, "s51", ["zyl_70"])
-	if i == 3: g.state.owned.s51.kol_stock_45 = true; g.state.owned.s51.kpf_stock_45 = true
-	if i in [2, 3, 5, 6]: s._alles_neu()
-	match i:
-		0, 7: s._zum_teil("zyl_70")
-		1: s._gruppe_an("motor"); s._platz_an("zylinder"); await _voll(s); s._finde("t:zyl_70").grab_focus()
-		4: s._zum_teil("zyl_125gp")
-		5: s._gruppe_an("motor")
-	await _voll(s); var t := Time.get_ticks_msec(); while not s.ruhig() and Time.get_ticks_msec() - t < 90000: await process_frame
-	await knips(n, 1.6); await _zu()
-
 ## Kaputt, bestellen, auspacken, anbauen, pflegen: bestell0 Pflege mit kaputter Kupplung, 1 unterwegs, 2 Paket da, 3 anbauen, 4 Kette ueberfaellig, 5 Laden: Teil nur auf Bestellung, 6 Laden: Pflege und Ersatzteile, 7 Handy Startseite, 8 Handy Teile, 9 Handy: Paket da
 func b_bestell(n: String) -> void:
 	var g: Node = b.g; var i := int(n.right(1)); g.state.current = "s51"; g.state.money = 340; g.state.hour = 17.4; g.state.bikes.s51 = g.stock_config("s51"); g.state.owned.s51 = {}; g.state.erase("bestellung"); var Ver: GDScript = load("res://scripts/bike/verschleiss.gd"); var c: Dictionary = g.state.bikes.s51

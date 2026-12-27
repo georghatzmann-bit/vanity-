@@ -389,7 +389,7 @@ func t_klemmer() -> void:
 	while v.fahrbereit() and n < 8: b.klemmer = 0.5; await sim(1.0, {gas = 0.5}); n += 1
 	ok("Nach 4 bis 5 Klemmern ist der Kolben fest", n in [4, 5] and v.liegen() and v.defekte().any(func(d: Dictionary) -> bool: return d.id in ["kolben_fresser", "kolben_loch"]), "nach %d: %s" % [n, v.defekte().map(func(d: Dictionary) -> String: return d.id)])
 	ok("Am Strassenrand nichts zu machen, der Text sagt was hilft", v.aktion().is_empty() and str(rufe[-1][1]).contains("abschleppen") or rufe.any(func(q: Array) -> bool: return str(q[1]).contains("abschleppen")))
-	game.state.money = 1000; ok("Neuer Kolben und Zylinder: wieder volle Kraft, bis auf die 3 % vor dem Einfahren (0.2.3)", v.reparieren("kolben", "selbst") and v.faktor.leistung >= 0.965 and v.defekte().is_empty() and not v.einfahren().is_empty(), "%.3f" % v.faktor.leistung)
+	game.state.money = 1000; ok("Neuer Kolben und Zylinder: wieder volle Kraft", v.reparieren("kolben", "selbst") and v.faktor.leistung >= 1.0 and v.defekte().is_empty())
 	for bk: String in ["beta", "ninja", "jet", "eride"]:
 		await frisch(bk); n = 0
 		while v.fahrbereit() and n < 9: b.klemmer = 0.4; await sim(0.8, {gas = 0.3}); n += 1

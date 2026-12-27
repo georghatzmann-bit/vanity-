@@ -6,7 +6,6 @@ extends Node3D
 ## Ausserdem: dumpf bei Pause und Zeitlupe, und im Helm (Ansicht "helm"): Hoehen weg, Droehnen dazu. Am Lenker klingt es normal.
 const DIRS := 8
 static var klar_bis := 0                   ## ms: solange kein Pausenfilter (Hoerprobe in den Einstellungen)
-static var drinnen := 0.0                  ## 0..1: das Ohr ist in einem Gastraum (scripts/shop/mcd_klang.gd): kleiner, weicher Raum statt langem Tunnelhall
 static var helm := 0.0                     ## 0..1: der Kopf steckt im Helm (lesen engine_audio.gd und roll_audio.gd)
 const HELM_DB := [1.5, 3.0, 1.0, -2.5, -7.0, -12.0]                ## Baender 32, 100, 320, 1000, 3200, 10000 Hz
 var _eq: AudioEffectEQ; var _hv := -1.0
@@ -68,12 +67,11 @@ func _process(dt: float) -> void:
 	var near := 0; var width := 99.0
 	for i in DIRS: near += int(_d[i] < 14.0)
 	for i in DIRS / 2: width = minf(width, _d[i] + _d[i + DIRS / 2])
-	var tt := (1.0 - drinnen) * clampf((11.0 - _up) / 5.0, 0.0, 1.0) * clampf((near - 1) / 3.0, .25, 1.0); var tg := (1.0 - drinnen) * clampf((17.0 - width) / 9.0, 0.0, 1.0) * clampf(near / 5.0, 0.0, 1.0)
+	var tt := clampf((11.0 - _up) / 5.0, 0.0, 1.0) * clampf((near - 1) / 3.0, .25, 1.0); var tg := clampf((17.0 - width) / 9.0, 0.0, 1.0) * clampf(near / 5.0, 0.0, 1.0)
 	var k := 1.0 - exp(-dt * 5.0); tunnel = lerpf(tunnel, tt, k); gasse = lerpf(gasse, tg, k); orts = lerpf(orts, _orts_z, 1.0 - exp(-dt * 2.0))
-	var wet := lerpf(maxf(maxf(tunnel * .40, gasse * .17), orts * .065), .10, drinnen); AudioServer.set_bus_effect_enabled(_bus, 1, wet > .006)
+	var wet := maxf(maxf(tunnel * .40, gasse * .17), orts * .065); AudioServer.set_bus_effect_enabled(_bus, 1, wet > .006)
 	if wet > .006:
 		var m := tunnel / maxf(tunnel + gasse + orts * .3, .001); var weit := orts * .3 / maxf(gasse + orts * .3, .001); _hall.wet = wet; _hall.room_size = lerpf(lerpf(.42, .62, weit), .78, m); _hall.damping = lerpf(lerpf(.55, .70, weit), .22, m); _hall.predelay_msec = lerpf(lerpf(20.0, 48.0, weit), 24.0, m)      # Strasse: spaeter und dumpfer, Gasse: dicht, Unterfuehrung: hell und lang
-		if drinnen > .01: _hall.room_size = lerpf(_hall.room_size, .24, drinnen); _hall.damping = lerpf(_hall.damping, .62, drinnen); _hall.predelay_msec = lerpf(_hall.predelay_msec, 9.0, drinnen)
 	# Echo: naechste Wand links/rechts der Blickrichtung
 	var c := get_viewport().get_camera_3d(); var any := false; _helm(c, dt)
 	if c:
@@ -82,7 +80,6 @@ func _process(dt: float) -> void:
 			var a := TAU * i / DIRS; var s := cos(a) * b.x + sin(a) * b.z
 			if s > .35: dr = minf(dr, _d[i])
 			elif s < -.35: dl = minf(dl, _d[i])
-		if drinnen > .5: dl = 60.0; dr = 60.0
 		any = _echo_tap(0, dl, dt) or any; any = _echo_tap(1, dr, dt) or any
 	AudioServer.set_bus_effect_enabled(_bus, 0, any)
 	# Pause und Zeitlupe

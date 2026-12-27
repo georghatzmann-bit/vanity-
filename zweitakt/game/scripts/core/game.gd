@@ -17,12 +17,11 @@ func f_belegt() -> bool: return fuss != null and is_instance_valid(fuss) and fus
 var world: Node3D = null
 var camera: Camera3D = null
 var in_menu := true: set = _menue_wechsel
-const Motorsatz := preload("res://scripts/bike/motorsatz.gd")                              ## Kolben, Koepfe und Wellen in allen Groessen dazu
 const FASSUNG := 6                         ## Stand der Einstellungsdatei; aeltere ziehen in _einstellungen() um
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if FileAccess.file_exists("res://data/parts.json"): catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/parts.json")); Motorsatz.erweitere(catalog)
+	if FileAccess.file_exists("res://data/parts.json"): catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/parts.json"))
 	settings = _einstellungen()
 	state = _heile(_lade_stand())
 	if state.is_empty(): leer()
@@ -31,12 +30,12 @@ func _enter_tree() -> void:
 
 func default_settings() -> Dictionary:
 	return {preset = "hoch", stufe_auto = false, vsync = true, fov = 72.0, render_scale = 1.0, fullscreen = true, camera = "verfolger", assist = .6, shake = .25, motion_blur = true, name = "Fahrer", metric = true, keys = {}, traffic = .7,
-		fassung = FASSUNG, vol_master = .9, vol_music = .45, vol_engine = .9, vol_umgebung = .9, vol_fx = .9, vol_stimmen = .8, vol_ui = .8, vol_reden = .8, stimme_an = false, stimme_art = "druecken", stimme_geraet = "", stumm = {}, radio = 0, polizei = "normal", verschleiss = "normal", pannen = true, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt",
+		fassung = FASSUNG, vol_master = .9, vol_music = .45, vol_engine = .9, vol_umgebung = .9, vol_fx = .9, vol_stimmen = .8, vol_ui = .8, stumm = {}, radio = 0, polizei = "normal", verschleiss = "normal", pannen = true, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt",
 		auto_shift = true, lenkung = "normal", wheelie_gas = true, wheelie_selbst = false, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, kamera_ansichten = ["verfolger", "nah", "tief", "seite", "lenker", "helm", "kino"],
 		kamera_abstand = "normal", kamera_mitlegen = .5, kamera_empf = 1.0, kamera_fassung = 1, gelernt = []}                    ## gelernt: Tasten, die das Spiel schon erklaert hat (ui/tipps.gd)
 
 func new_state() -> Dictionary:
-	return {version = 1, motorsatz = 1, money = 20, bikes = {s51 = stock_config("s51")}, current = "s51", km = 0.0, stats = {wheelie_m = 0.0, wheelie_s = 0.0, flips = 0, top = 0.0, crashes = 0, air_s = 0.0}, missions = {}, found = [], hour = 15.0, weather = "klar", pos = [], owned = {s51 = {}}}
+	return {version = 1, money = 20, bikes = {s51 = stock_config("s51")}, current = "s51", km = 0.0, stats = {wheelie_m = 0.0, wheelie_s = 0.0, flips = 0, top = 0.0, crashes = 0, air_s = 0.0}, missions = {}, found = [], hour = 15.0, weather = "klar", pos = [], owned = {s51 = {}}}
 
 func stock_config(bike: String) -> Dictionary:
 	var c := {bike = bike, parts = {}, colors = {}}
@@ -80,7 +79,7 @@ func kaufbar(bike: String) -> bool: return runden_regeln.is_empty() or not (cata
 func start_config(bike: String) -> Dictionary:
 	var c := stock_config(bike); var t: Variant = catalog.get("bikes", {}).get(bike, {}).get("start", {}); t = t.get("klein", {}).get("parts", {}) if t is Dictionary else {}
 	for slot: String in t: if c.parts.has(slot) and part(str(t[slot])).get("slot", "") == slot: c.parts[slot] = t[slot]
-	Motorsatz.angleichen(c); return c
+	return c
 ## Startmopeds sind Einzelstuecke: Feld original am Moped ("" = meins). Kein Haendler nimmt sie
 func ist_original(bike: String) -> bool: var c: Variant = state.get("bikes", {}).get(bike); return c is Dictionary and c.has("original")
 func original_von(bike: String) -> String: return "" if not ist_original(bike) else str(state.bikes[bike].original) if str(state.bikes[bike].original) != "" else str(settings.get("name", "Fahrer"))
@@ -135,7 +134,7 @@ func _umzug_welt() -> void:
 ##   nur in Runden: tuning alles|serie · nitro bool (Nitro, Rakete, Duese) · stoss bool (Mitspieler stossen zusammen); setzt net/net.gd durch
 ## Lobby: beim Gastgeber setze_runde(regeln, true), beim Gast setze_runde(regeln), beim Verlassen setze_runde({}). Uhr und Wetter von vorher kommen dann zurueck. Signal regeln_neu meldet jede Aenderung.
 signal regeln_neu
-const REGELN := {polizei = "normal", verschleiss = "normal", pannen = true, traffic = .7, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt", assist_max = 1.0, tuning = "alles", nitro = true, stoss = true, tanken = true, sprechen = true}
+const REGELN := {polizei = "normal", verschleiss = "normal", pannen = true, traffic = .7, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt", assist_max = 1.0, tuning = "alles", nitro = true, stoss = true, tanken = true}
 const WERTE := {polizei = ["aus", "locker", "normal", "hart"], verschleiss = ["aus", "locker", "normal", "realistisch"], tageszeit = ["laeuft", "morgen", "mittag", "abend", "nacht"], wetter = ["wechselt", "klar", "wolkig", "regen", "nebel", "gewitter"], tuning = ["alles", "serie"]}
 const UHRZEIT := {morgen = 7.6, mittag = 13.0, abend = 19.4, nacht = 23.0}          ## feste Tageszeiten
 var runden_regeln := {}                    ## leer = eigene Regeln. Nur ueber setze_runde() fuellen
@@ -228,7 +227,6 @@ func _erstattung() -> void:
 ## Alte oder beschaedigte Spielstaende so herrichten, dass jedes Modul damit rechnen kann. Alles Brauchbare bleibt.
 func _heile(s: Dictionary) -> Dictionary:
 	if s.is_empty() or not catalog.has("bikes"): return s
-	var vor_satz := not s.has("motorsatz")            # vor 0.2.3 passte jeder Kolben ueberall
 	var n := new_state(); for k: String in n: if not s.has(k) or not _passt(s[k], n[k]): s[k] = n[k]
 	for k: String in n.stats: if not _passt(s.stats.get(k), n.stats[k]): s.stats[k] = n.stats[k]
 	_entfallen(s); (load("res://scripts/law/verwahrung.gd") as GDScript).heilen(s); s.money = maxi(0, int(s.money)); s.km = maxf(0.0, float(s.km)); s.hour = fposmod(float(s.hour), 24.0)
@@ -251,10 +249,6 @@ func _heile(s: Dictionary) -> Dictionary:
 	if not s.bikes.has(s.current): s.current = s.bikes.keys()[0]
 	for id: Variant in s.owned.keys(): if not s.owned[id] is Dictionary: s.owned.erase(id)
 	for id: String in s.bikes: if not s.owned.has(id): s.owned[id] = {}
-	for id: String in s.bikes:
-		if vor_satz: Motorsatz.schenke(s.bikes[id], s.owned[id])
-		elif not s.bikes[id].get("baustelle", false): Motorsatz.angleichen(s.bikes[id])
-	if vor_satz: Motorsatz.angleichen_alle(s.get("jobs"))
 	for id: String in s.bikes: if s.bikes[id].has("original") and not s.bikes[id].original is String: s.bikes[id].erase("original")
 	if s.has("start") and not (s.start is Dictionary and catalog.bikes.has(s.start.get("moped"))): s.start = {moped = s.current, schild = "klein", alt = true}
 	s.erase("passenger"); for k: Variant in s.missions.keys(): if s.missions[k] is Dictionary and s.missions[k].keys() == ["laune"]: s.missions.erase(k)          # Reste aus 0.1, die niemand mehr liest

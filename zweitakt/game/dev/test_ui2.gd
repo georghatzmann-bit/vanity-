@@ -69,7 +69,7 @@ func _lager_voll(l: Array) -> void:
 ## E Ride (0.2.2, Befund der Schlusspruefung): 8399 Euro fuer 0,1 PS ohne ein Wort. Jetzt steht es vor dem Kauf da, der Rat nennt das Paar, und wer ihm folgt, wird schneller
 func _rat_paar(s: Control) -> void:
 	var g: Node = b.g; var D: GDScript = load("res://scripts/bike/dyno.gd"); _frisch("eride"); s.moped = "eride"; s.gruppe = ""; s.offen = ""; s._besitz_.clear(); g.state.money = 60000; s._alles_neu(); await _voll(s); _lager_voll(["er_con_aetos"])
-	await _hin(s, "motor", "er_mot_ryuga81"); await _ruhig(s); ok("Ryuga-Rennmotor allein: Warnung steht da", _satz_da(s, "Dazu brauchst du noch") and (_satz_da(s, "Zusammen mit") or _satz_da(s, "Bringt dir jetzt nichts")), str(s._fertig.get(s._schl("er_mot_ryuga81"), {}).get("nicht")))
+	await _hin(s, "motor", "er_mot_ryuga81"); await _ruhig(s); ok("Ryuga-Rennmotor allein: Warnung steht da", _satz_da(s, "Braucht zuerst") and (_satz_da(s, "Zusammen mit") or _satz_da(s, "Bringt dir jetzt nichts")), str(s._fertig.get(s._schl("er_mot_ryuga81"), {}).get("nicht")))
 	await _hin(s, "controller", "er_con_aetos"); await _ruhig(s); var w: Array = s._fertig.get(s._schl("er_con_aetos"), {}).get("rat", []); ok("Controller allein: sagt, was dazugehoert", _satz_da(s, "Zusammen mit") and not w.is_empty(), str(w))
 	var c: Dictionary = g.state.bikes.eride; c.parts.kettenrad = "er_kra_44"; c.parts.bremsen = "er_bre_vier"; s._besitz_.clear(); g.state.money = 900000; s.gruppe = ""; s.offen = ""; s._alles_neu(); await _voll(s); _oben(s, 0); await _voll(s); await _ruhig(s); while s._rtask >= 0: await process_frame
 	var r: Dictionary = s._rat; ok("E Ride: der Rat nennt mehrere Teile zusammen", not r.is_empty() and r.teile.size() > 1 and str(r.satz).begins_with("Zusammen"), str(r)); if r.is_empty(): return
@@ -124,20 +124,19 @@ func _ablauf_garage() -> void:
 	for q: Dictionary in U.gruppen("s51"):
 		for sl: String in q.slots:
 			if sl in ["design", "ritzel"]: continue
-			var l: Array = U.karten(sl, "s51", g.state.bikes.s51).filter(func(i: String) -> bool: return int(U.teil(i).price) > 0 and U.drin(g.state.bikes.s51, sl) != i); if l.is_empty(): continue
+			var l: Array = U.karten(sl, "s51").filter(func(i: String) -> bool: return int(U.teil(i).price) > 0 and U.drin(g.state.bikes.s51, sl) != i); if l.is_empty(): continue
 			var id: String = l[-1]; _lager_voll([id]); var noetig: Array = U.braucht(g.state.bikes.s51, id, s._habe)
 			if not noetig.is_empty():
-				await _hin(s, sl, id); ok("%s: sagt mit Preis, was dazu gehoert, und holt alles zusammen" % id, _satz_da(s, "Dazu brauchst du noch") and _knopf_wort(s) in ["Alles kaufen", "Alles bestellen", "Trotzdem alles kaufen"] and s._t_preis.text != "", _knopf_wort(s)); var z: Array = s._t_zeilen.get_children().filter(func(c: Node) -> bool: return c.has_meta("zeig")); ok("%s: ein Knopf zeigt es" % id, z.size() == 1)
+				await _hin(s, sl, id); ok("%s: sagt, was zuerst dran ist" % id, _satz_da(s, "Braucht zuerst") and _knopf_wort(s) == "", _knopf_wort(s)); var z: Array = s._t_zeilen.get_children().filter(func(c: Node) -> bool: return c.has_meta("zeig")); ok("%s: ein Knopf zeigt es" % id, z.size() == 1)
 				if z.size() == 1: z[0].pressed.emit(); await _voll(s); ok("%s: %s ist jetzt gewaehlt" % [id, noetig[0]], s.teil == noetig[0] and s.offen == U.teil(noetig[0]).slot and U.drin(g.state.bikes.s51, sl) != id, s.teil)
 				ok("... und nichts heimlich gekauft", noetig.all(func(i: String) -> bool: return not s._habe(i))); for i in 4: U.montiere(s.eco, "s51", U.braucht(g.state.bikes.s51, id, s._habe))
 				s._alles_neu(); await _voll(s)
 			await _hin(s, sl, id); await _knopf_an(s); await _knopf_an(s); max_k = maxi(max_k, s.klicks); ok("UI: %s an" % id, U.drin(g.state.bikes.s51, sl) == id, "%s statt %s, Knopf %s" % [U.drin(g.state.bikes.s51, sl), id, _knopf_wort(s)])
 			if U.abnehmbar(g.state.bikes.s51, sl): ok("Knopf Abnehmen: " + id, _knopf_wort(s) == "Abnehmen", _knopf_wort(s)); await _knopf_an(s); ok("UI: %s ab" % id, U.drin(g.state.bikes.s51, sl).ends_with("_ohne"), U.drin(g.state.bikes.s51, sl))
 	ok("Jedes Teil mit hoechstens 5 Klicks", max_k <= 5, str(max_k)); print("  Klicks vom Oeffnen bis gekauft und eingebaut: hoechstens ", max_k)
-	await _motor_einzeln(s)
 	# --- zu wenig Geld, nicht auf Lager, lohnt sich nicht
 	_frisch("s51"); s._alles_neu(); g.state.money = 3; _lager_voll(["zyl_70"]); await _hin(s, "zylinder", "zyl_70"); ok("Ohne Geld geht der Knopf nicht", s._tun_.disabled and _satz_da(s, "Dir fehlen"), _knopf_wort(s)); s._tu_es(); ok("Ohne Geld kein Kauf", int(g.state.money) == 3 and not s.eco.besitzt("zyl_70"))
-	g.state.money = 5000; g.state.lager = {tag = load("res://scripts/law/zulassung.gd").tag(), weg = {zyl_70 = 99}}; await _hin(s, "zylinder", "zyl_70"); ok("Heute nicht im Laden: nur auf Bestellung, mit Versand; Kolben und Kopf gibt es dazu im Laden", _satz_da(s, "70er Zylinder ist heute nicht im Laden") and _satz_da(s, "Versand") and _knopf_wort(s) == "Alles kaufen", _knopf_wort(s)); ok("... auch nicht ueber die Regel", not U.kaufe(s.eco, "s51", "zyl_70").ok and int(g.state.money) == 5000)
+	g.state.money = 5000; g.state.lager = {tag = load("res://scripts/law/zulassung.gd").tag(), weg = {zyl_70 = 99}}; await _hin(s, "zylinder", "zyl_70"); ok("Heute nicht im Laden: nur auf Bestellung, mit Versand", _satz_da(s, "Heute nicht im Laden") and _knopf_wort(s) == "Bestellen", _knopf_wort(s)); ok("... auch nicht ueber die Regel", not U.kaufe(s.eco, "s51", "zyl_70").ok and int(g.state.money) == 5000)
 	_lager_voll(["zyl_70", "aus_reso"]); await _hin(s, "auspuff", "aus_reso"); var tw := Time.get_ticks_msec(); while not s.ruhig() and Time.get_ticks_msec() - tw < 9000: await process_frame
 	var x: Dictionary = s._fertig.get(s._schl("aus_reso"), {}); ok("Werte sind gerechnet, nicht geschaetzt", x.has("b") and is_equal_approx(float(x.b.vmax), float(load("res://scripts/bike/dyno.gd").stats(U.mit(g.state.bikes.s51, U.kette(g.state.bikes.s51, ["aus_reso"], s._habe))).vmax)))
 	if x.has("nicht") and not (x.nicht as Dictionary).is_empty(): ok("Lohnt sich nicht: steht vor dem Kauf da", _satz_da(s, str(x.nicht.satz)))
@@ -199,25 +198,23 @@ func _bedienung_garage() -> void:
 		f = root.gui_get_focus_owner(); ok(art + ": Fokus bleibt an der Zeile", f != null and str(f.get("schluessel")) == "t:" + id, str(f))
 	b.ui.schliesse_alle(); await b.warte(.4); _frisch("s51"); g.state.money = 5000; _lager_voll(["ver_19"]); var s: Control = b.ui.oeffne("garage", {seite = "Laden"}); await _voll(s); await b.warte(.5); await _klick(s._finde("g:motor")); await _voll(s); await b.warte(.3); ok("Maus: Gruppe", s.gruppe == "motor", s.gruppe); await _klick(s._finde("s:vergaser")); await _voll(s); ok("Maus: Platz", s.offen == "vergaser", s.offen); var z: Control = s._finde("t:ver_19"); if z: await _klick(z); await _voll(s)
 	ok("Maus: Klick waehlt nur, kauft nicht", s.teil == "ver_19" and int(g.state.money) == 5000, "%s %s" % [s.teil, g.state.money]); await _klick(s._tun_); await _voll(s); ok("Maus: Kaufen", s.eco.besitzt("ver_19")); await _klick(s._tun_); await _voll(s); ok("Maus: Einbauen", str(g.state.bikes.s51.parts.vergaser) == "ver_19" and s.klicks <= 5, "%s nach %d" % [g.state.bikes.s51.parts.vergaser, s.klicks]); await b.warte(1.0)
+	await _enter_nach_maus()
+	b.ui.schliesse_alle(); await b.warte(.4); s = b.ui.oeffne("garage", {seite = "Laden"}); await _voll(s); await b.warte(.5)
 	var mi: Vector2 = s._mitte(); var m := Vector2((mi.x + mi.y) * .5, s.size.y * .55) * (root.get_visible_rect().size / s.size); var w: float = s.raum.schau._zg; _zeig(m); _maus(m, true); for i in 8: _zeig(m + Vector2(12 * i, 0), Vector2(12, 0), true); await b.bilder(1)
 	_maus(m + Vector2(96, 0), false); ok("Maus dreht das Moped", absf(s.raum.schau._zg - w) > .2, str(s.raum.schau._zg - w)); g.state.money = g0; _frisch("s51")
-## 0.2.3 Motorteile einzeln: alles zusammen kaufen, halb einbauen, "Das fehlt noch" auf der Startseite, zurueck auf Original, ohne Geld nie eine Sackgasse
-func _knopf_mit(s: Control, t: String) -> Button:
-	for c: Node in s._t_zeilen.get_children(): if c is Button and str(c.get("titel")) == t: return c
-	return null
-func _motor_einzeln(s: Control) -> void:
-	var g: Node = b.g; var satz: Array = ["zyl_70", "kol_stock_45", "kpf_stock_45"]; var c := func() -> Dictionary: return g.state.bikes.s51
-	_frisch("s51"); s._alles_neu(); g.state.money = 1000; _lager_voll(satz); await _hin(s, "zylinder", "zyl_70"); ok("70er: Kolben und Kopf stehen mit Preis da", _satz_da(s, "Kolben 45") and _satz_da(s, "39") and _satz_da(s, "Zylinderkopf 45"), str(s._t_zeilen.get_children().size())); s._tun_.pressed.emit(); await _voll(s)
-	ok("Ein Klick kauft alles drei", satz.all(func(i: String) -> bool: return s.eco.besitzt(i)) and int(g.state.money) == 1000 - satz.reduce(func(x: int, i: String) -> int: return x + _pr(i), 0), str(g.state.money)); ok("... danach heisst der Knopf Einbauen", _knopf_wort(s) == "Einbauen", _knopf_wort(s)); s._tun_.pressed.emit(); await _voll(s); ok("... und baut alles zusammen ein", satz.all(func(i: String) -> bool: return i in c.call().parts.values()) and not c.call().has("baustelle"), str(c.call().parts))
-	s._gruppe_an("motor"); await _voll(s); if s.seite != "Werkstatt": s._reiter.setze(0); await _voll(s); s._gruppe_an("motor"); await _voll(s)
-	ok("Zeile Zurueck auf Original", s._finde("original") != null); if s._finde("original"): s._finde("original").grab_focus(); await _voll(s); ok("... Knopf geht", _knopf_wort(s) == "Zurückbauen", _knopf_wort(s)); s._tun_.pressed.emit(); await _voll(s); ok("... alter Motor drin, Teile im Regal", U.motor_original(c.call()) and satz.all(func(i: String) -> bool: return s.eco.besitzt(i)))
-	_frisch("s51"); g.state.owned.s51.zyl_70 = true; g.state.money = 60; _lager_voll(satz); s._alles_neu(); await _hin(s, "zylinder", "zyl_70", 0); ok("Zylinder im Regal, Geld reicht nicht fuer beides", s._tun_.disabled and _satz_da(s, "Dir fehlen"), _knopf_wort(s)); var k := _knopf_mit(s, "Schon mal einbauen"); ok("Schon mal einbauen", k != null); if k == null: return
-	k.pressed.emit(); await _voll(s); ok("... unfertig", c.call().get("baustelle", false) and c.call().parts.zylinder == "zyl_70"); _oben(s, 0); await _voll(s); ok("Startseite sagt, was fehlt", s._finde("bau") != null and s._finde("rat") == null and _satz_da(s, "Kolben 45") and _satz_da(s, "Zylinderkopf 45")); await _seite(s, "Unfertig", false)
-	g.state.money = 0; _oben(s, 0); await _voll(s); k = _knopf_mit(s, "Zurück auf Original"); ok("Ohne Geld geht Zurueck auf Original", k != null and not k.disabled); if k: k.pressed.emit(); await _voll(s); ok("... faehrt wieder", U.motor_original(c.call()) and not c.call().has("baustelle") and s._finde("bau") == null and s.eco.besitzt("zyl_70"))
-	_frisch("s51"); g.state.money = 500; g.state.lager = {tag = load("res://scripts/law/zulassung.gd").tag(), weg = {zyl_70 = 99}}; s._alles_neu(); await _hin(s, "zylinder", "zyl_70"); s._tun_.pressed.emit(); await _voll(s); var best: Node = s.Best.hol(); ok("Zylinder nicht im Laden: bestellt, Kolben und Kopf gleich gekauft", best.unterwegs().size() == 1 and _satz_da(s, "unterwegs") and s.eco.besitzt("kol_stock_45") and s.eco.besitzt("kpf_stock_45") and not s.eco.besitzt("zyl_70"), str(best.unterwegs().size()))
-	for q in 700: best.weiter(1.0)
-	for e: Dictionary in best.da(): best.ausgepackt(e.nr)
-	s._alles_neu(); await _hin(s, "zylinder", "zyl_70", 0); ok("... ausgepackt: Einbauen", _knopf_wort(s) == "Einbauen", _knopf_wort(s)); s._tun_.pressed.emit(); await _voll(s); ok("... fertig, der 70er laeuft", not c.call().has("baustelle") and satz.all(func(i: String) -> bool: return i in c.call().parts.values()) and s._finde("bau") == null)
+## 27.12.: Mit der Maus waehlen und dann Enter druecken, wie es unten rechts steht. Dazwischen huscht die Maus ueber andere Knoepfe, und waehrend Enter gedrueckt ist, wackelt sie
+func _enter_nach_maus() -> void:
+	var g: Node = b.g
+	for fall: String in ["ruhige Hand", "Maus huscht ueber die Reiter", "Maus wackelt beim Druecken", "Klick ins Leere"]:
+		b.ui.schliesse_alle(); await b.warte(.4); _frisch("s51"); g.state.money = 5000; _lager_voll(["ver_19"]); var s: Control = b.ui.oeffne("garage", {seite = "Laden", slot = "vergaser"}); await _voll(s); await b.warte(.5)
+		await _klick(s._finde("t:ver_19")); await _voll(s); await b.bilder(3); var vor := int(g.state.money)
+		for schritt: String in ["kauft", "baut ein"]:
+			if fall.begins_with("Maus huscht"): _zeig(s._reiter.get_global_rect().position + Vector2(40, 14)); await b.bilder(3); _zeig(Vector2(s.size.x * .5, s.size.y * .5)); await b.bilder(2)
+			elif fall.begins_with("Klick"): root.gui_release_focus(); await b.bilder(2)
+			var e := InputEventKey.new(); e.keycode = KEY_ENTER; e.physical_keycode = KEY_ENTER; e.pressed = true; root.push_input(e); await b.bilder(2)
+			if fall.begins_with("Maus wackelt"): _zeig(s._finde("t:" + s.teil).get_global_rect().get_center() if s._finde("t:" + s.teil) else Vector2(300, 400), Vector2(2, 1)); await b.bilder(1)
+			var l := e.duplicate(); l.pressed = false; root.push_input(l); await b.bilder(2); await _voll(s); await b.warte(.4)
+			ok("Enter %s (%s)" % [schritt, fall], (s.eco.besitzt("ver_19") and int(g.state.money) < vor) if schritt == "kauft" else str(g.state.bikes.s51.parts.vergaser) == "ver_19", "%s, %s, %d Euro" % [s.teil, g.state.bikes.s51.parts.vergaser, g.state.money])
 ## Kundenmopeds: Teile an und ab, Lohn, Rueckgabe
 func _kunden_garage(s: Control) -> void:
 	s._reiter.setze(4); await _voll(s); var l: Array = b.j.kunden.orders(); ok("Kunden da", not l.is_empty()); b.g.state.money = 90000

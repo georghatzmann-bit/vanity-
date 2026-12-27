@@ -28,7 +28,7 @@ func _start() -> void:
 	root.get_node("Game").state.angebot_022 = true      # 0.2.2 fragt beim ersten Mal nach einem der neuen Mopeds (prueft test_jet), hier ist das schon beantwortet
 	var neu := [0]; b.ui.continue_game.connect(func() -> void: neu[0] += 1); await taste(KEY_ENTER); await b.warte(.8); ok("Weiterspielen sendet continue_game", neu[0] == 1, str(neu[0])); b.ui.start_game(); await b.warte(.7); ok("Spiel laeuft, HUD an", b.ui.im_spiel and b.ui.hud.visible and not b.ui.offen())
 func _schirme() -> Array:
-	var l := [["pause", {}], ["karte", {}], ["quellen", {}], ["ort", {id = "edeka"}], ["ort", {id = "mcdonalds"}], ["ort", {id = "tankstelle"}]]; b.g.settings.stimme_an = true; for i: int in [0, 1, 2, 3, 4, 5, 7]: l.append(["einstellungen", {reiter = i}])
+	var l := [["pause", {}], ["karte", {}], ["quellen", {}], ["ort", {id = "edeka"}], ["ort", {id = "mcdonalds"}], ["ort", {id = "tankstelle"}]]; for i in 6: l.append(["einstellungen", {reiter = i}])
 	for n in ["garage", "dealer", "handy", "rathaus", "lobby"]: if b.ui.gibt(n): l.append([n, {}])
 	return l
 func _groessen() -> void:
@@ -127,7 +127,7 @@ func _belegen() -> void:
 	kn[0].pressed.emit(); await b.bilder(2); await taste(OS.find_keycode_from_string(gas.get_slice(":", 1))); ok("Tausch mit Gas", kn[0].text_() != "J" and (b.g.settings.keys.gas as Array).has("key:J"), "%s / %s" % [kn[0].text_(), b.g.settings.keys.get("gas")]); load("res://scripts/core/input_setup.gd").reset_keys(); ok("Standard wieder da", kn[0].text_() == alt, kn[0].text_()); await b.bilder(2); kn[2].pressed.emit(); await b.bilder(2); await knopf(JOY_BUTTON_LEFT_STICK); ok("Gamepad-Taste L3", kn[2].text_() == "L3", kn[2].text_()); load("res://scripts/core/input_setup.gd").reset_keys(); u.schliesse_alle(); await b.warte(.3)
 func _werte() -> void:
 	print("== Einstellungen durchschalten"); var u: Node = b.ui
-	for i in [0, 1, 3, 4, 5, 7]:
+	for i in [0, 1, 3, 4, 5]:
 		var s: Control = u.oeffne("einstellungen", {reiter = i}); s.mehr(true); await b.bilder(2); var z: Array = s._liste.get_children().filter(func(x: Node) -> bool: return x.get("typ") != null)
 		# 0.2.2: Manche Zeilen (Grafik, Voreinstellung) bauen die Seite danach neu auf. Darum jedes Mal neu nach dem Namen suchen; so kommen auch die Zeilen danach dran
 		var such := func(t: String) -> Control: var l: Array = s._liste.get_children().filter(func(x: Node) -> bool: return not x.is_queued_for_deletion() and x.get("typ") != null and x.get("titel") == t); return l[0] if l.size() == 1 else null

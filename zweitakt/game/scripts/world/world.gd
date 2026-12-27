@@ -4,13 +4,13 @@ signal progress(text: String, frac: float)
 const SYSTEMS := {
 	sky = ["res://scripts/world/sky.gd", "Himmel"], ground = ["res://scripts/world/ground.gd", "Gelände und Straßen"],
 	buildings = ["res://scripts/world/buildings.gd", "3756 Gebäude"], nature = ["res://scripts/world/nature.gd", "44 515 Bäume"],
-	landmarks = ["res://scripts/world/landmarks.gd", "McDonald's und Altstadt"], mcd = ["res://scripts/shop/mcd.gd", "McDonald's innen"], showroom = ["res://scripts/shop/showroom.gd", "Moped-Laden"], spaetschicht = ["res://scripts/shop/spaetschicht.gd", "Nichts Besonderes"],
+	landmarks = ["res://scripts/world/landmarks.gd", "McDonald's und Altstadt"], showroom = ["res://scripts/shop/showroom.gd", "Moped-Laden"], spaetschicht = ["res://scripts/shop/spaetschicht.gd", "Nichts Besonderes"],
 	props = ["res://scripts/world/props.gd", "Schilder und Laternen"],
 	life = ["res://scripts/life/life.gd", "Verkehr"], fx = ["res://scripts/fx/fx.gd", "Effekte"],
 }
 ## Stehen still oder werden je Bild gesetzt: ohne Zwischenbilder der Physik. Sonst blendet Godot beim Nachladen zwischen dem alten und dem neuen Baum auf demselben Platz,
 ## und Baeume, Buesche und Gras fliegen bei mehr als 60 Bildern je Sekunde alle paar Meter quer durchs Bild (dev/test_zittern.gd). props und life haben bewegte Koerper und regeln das selbst.
-const STILL := ["sky", "ground", "buildings", "nature", "landmarks", "mcd", "showroom"]
+const STILL := ["sky", "ground", "buildings", "nature", "landmarks", "showroom"]
 const ZL := preload("res://scripts/core/zeitlinie.gd")
 var sys := {}
 var _strom: Array[Node3D] = []            ## Teilsysteme mit stream(), in Baureihenfolge

@@ -15,7 +15,6 @@ extends RefCounted
 ##   uebersetzungen(bike, cfg) · abgestimmt(cfg)                           "Fuer Profis"
 const Motor := preload("res://scripts/bike/engine.gd")
 const Dyno := preload("res://scripts/bike/dyno.gd")
-const Satz := preload("res://scripts/bike/motorsatz.gd")
 const Zul := preload("res://scripts/law/zulassung.gd")
 
 ## Baugruppen, wie man sie am Moped sieht (Vorgabe 0.2.2: jemand ohne Ahnung findet sich zurecht). Reihenfolge der Plaetze = was am meisten bringt, zuerst
@@ -113,13 +112,7 @@ static func _passende(slot: String, bike: String) -> Array:
 static func ohne(slot: String, bike: String) -> String:
 	for id: String in passende(slot, bike): if id.ends_with("_ohne"): return id
 	return ""
-## Kolben, Koepfe und Wellen gibt es in vielen Groessen (bike/motorsatz.gd). Ohne cfg kommt jede Sorte einmal, mit cfg in der Groesse, die der eingebaute Zylinder braucht
-static func karten(slot: String, bike: String, cfg := {}) -> Array:
-	var l := passende(slot, bike).filter(func(id: String) -> bool: return not id.ends_with("_ohne") and not Satz.ist_groesse(id)); if cfg.is_empty() or not slot in Satz.PLATZ.values(): return l
-	var o := []; var da := drin(cfg, slot); var x := {bike = bike, parts = cfg.get("parts", {})}
-	for id: String in l: var n: String = Satz.fuer(id, x); if (Satz.passt(n, x) or n == da) and not n in o: o.append(n)
-	if da != "" and not da in o: o.push_front(da)
-	return o
+static func karten(slot: String, bike: String) -> Array: return passende(slot, bike).filter(func(id: String) -> bool: return not id.ends_with("_ohne"))
 ## Kann man das, was dran ist, einfach abnehmen?
 static func abnehmbar(cfg: Dictionary, slot: String) -> bool: var o := ohne(slot, str(cfg.bike)); return o != "" and drin(cfg, slot) != o
 static func ist_leistung(slot: String) -> bool:
@@ -139,7 +132,6 @@ static func gruppen(bike: String) -> Array:
 	return o.filter(func(g: Dictionary) -> bool: return g.id != "profi")                                           # E Ride: kein Vergaser, keine Zuendung, nichts einzustellen
 static func satz(id: String) -> String:
 	if SATZ.has(id): return SATZ[id]
-	if Satz.ist_groesse(id) and SATZ.has(Satz.grund(id)) and not teil(Satz.grund(id)).get("groessen", {}).has("name"): return SATZ[Satz.grund(id)]
 	var t := str(teil(id).get("desc", ""))
 	for z: String in [". ", "! "]: var i := t.find(z); if i > 0: t = t.left(i + 1)
 	return t
@@ -150,30 +142,17 @@ static func recht(id: String, bike: String) -> Dictionary:
 
 # ------------------------------------------------------------------------------------------------ Was gehoert dazu?
 static func _fehlt(c: Dictionary, id: String) -> Array: var s := str(teil(id).get("slot", "")); return Motor.missing(c, id).filter(func(q: Dictionary) -> bool: return q.slot != s)
-## guenstigster Weg zu "mindestens so gut wie q": erst das eigene Regal (am liebsten dieselbe Sorte wie bisher), dann das verlangte Teil
-static func _nimm(q: Dictionary, c: Dictionary, hab: Callable) -> String:
-	var best := ""; var bike := str(c.bike); var bisher: String = Satz.grund(drin(c, q.slot))
+## guenstigster Weg zu "mindestens so gut wie q": erst das eigene Regal, dann das verlangte Teil
+static func _nimm(q: Dictionary, bike: String, hab: Callable) -> String:
+	var best := ""
 	for id: String in passende(q.slot, bike):
-		var p := teil(id); if int(p.get("level", 0)) < int(q.get("level", 0)) or not hab.call(id) or (Satz._mass_von(p) != Satz._mass_von(q) and not p.get("passt_alle", false)): continue
-		if Satz.grund(id) == bisher: return id
-		if best == "" or int(p.level) < int(teil(best).level): best = id
+		var p := teil(id); if int(p.get("level", 0)) >= int(q.get("level", 0)) and hab.call(id) and (best == "" or int(p.level) < int(teil(best).level)): best = id
 	return best if best != "" else str(q.id)
 static func _rein(c: Dictionary, id: String, o: Array, hab: Callable, tiefe: int) -> void:
-	if tiefe < 6: for q: Dictionary in _fehlt(c, id): if not _fehlt(c, id).filter(func(x: Dictionary) -> bool: return x.id == q.id).is_empty(): _rein(c, _nimm(q, c, hab), o, hab, tiefe + 1)
+	if tiefe < 6: for q: Dictionary in _fehlt(c, id): if not _fehlt(c, id).filter(func(x: Dictionary) -> bool: return x.id == q.id).is_empty(): _rein(c, _nimm(q, str(c.bike), hab), o, hab, tiefe + 1)
 	c.parts[teil(id).slot] = id; o.append(id)
-## "Sport-Kolben" heisst immer: der, der zum Zylinder passt. Wer eine bestimmte andere Groesse will, bekommt den Zylinder dazu
-static func _in_groesse(c: Dictionary, ids: Array, hab: Callable) -> Array:
-	var z := {}; for id: String in ids: if teil(id).get("slot", "") == "zylinder": z = teil(id)
-	var zf := z; if z.is_empty(): z = Satz.zylinder(c)
-	var o := ids.map(func(id: String) -> String: return id if Satz.ist_groesse(id) else Satz.fuer(id, c, z))
-	if zf.is_empty(): for id: String in o: if not Satz._passt(teil(id), z): var n := _zylinder_zu(id, str(c.bike), hab); if n != "": return [n] + o
-	return o
-static func _zylinder_zu(id: String, bike: String, hab: Callable) -> String:
-	var best := ""; for i: String in passende("zylinder", bike): if Satz._passt(teil(id), teil(i)) and (best == "" or hab.call(i) and not hab.call(best)): best = i          # nach Preis sortiert: der erste ist der billigste
-	return best
 static func kette(cfg: Dictionary, ids: Array, hab: Callable) -> Array:
 	var c := cfg.duplicate(true); var o := []; if not c.has("parts"): c.parts = {}
-	ids = _in_groesse(c, ids, hab)
 	for id: String in ids: c.parts[teil(id).slot] = id                                                             # was ohnehin mit drankommt, zaehlt schon
 	for id: String in ids: _rein(c, id, o, hab, 0)
 	var e := []
@@ -187,9 +166,7 @@ static func mit(cfg: Dictionary, ids: Array) -> Dictionary:
 	if not c.has("parts"): c.parts = {}
 	for id: String in ids: var p := teil(id); if not p.is_empty(): c.parts[p.slot] = id
 	for lauf in 4:
-		var neu := false; var z: Dictionary = Satz.zylinder(c)
-		for s: String in Satz.PLATZ.values(): if c.parts.has(s): var n: String = Satz.fuer(c.parts[s], c, z); if Satz._passt(teil(n), z): c.parts[s] = n          # gerechnet wird immer mit der passenden Groesse
-		for q: Dictionary in Satz.zum_zylinder(c, z): c.parts[q.slot] = str(q.id)
+		var neu := false
 		for s: String in (c.parts as Dictionary).keys():
 			var id := str(c.parts[s]); var st := serienteil(s, str(c.bike)); if st == "" or st == id or Motor.missing(c, id).is_empty(): continue
 			c.parts[s] = st; neu = true
@@ -223,7 +200,7 @@ static func _haelt(c0: Dictionary, hab: Callable) -> Array:
 	var c := c0; var bike := str(c.bike); var o := []; var m := Motor.params(c); var nm := float(werte(c).nm)
 	for h: Array in [["kupplung", func(q: Dictionary) -> bool: return nm <= float(q.kupplung_nm) * .97], ["kurbelwelle", func(q: Dictionary) -> bool: return nm <= float(q.nm_welle) * 1.02], ["kette", func(q: Dictionary) -> bool: return q.antrieb == "vario" or nm * float(q.gaenge[0]) * float(q.end) <= float(q.kette_nm) * 1.05]]:
 		if h[1].call(m): continue
-		var wahl := karten(h[0], bike, c); wahl.sort_custom(func(a: String, b: String) -> bool: return (0.0 if hab.call(a) else float(teil(a).price)) < (0.0 if hab.call(b) else float(teil(b).price)))
+		var wahl := karten(h[0], bike); wahl.sort_custom(func(a: String, b: String) -> bool: return (0.0 if hab.call(a) else float(teil(a).price)) < (0.0 if hab.call(b) else float(teil(b).price)))
 		for i: String in wahl: if _fehlt(c, i).is_empty(): var d := c.duplicate(true); d.parts[h[0]] = i; if h[1].call(Motor.params(d)): o.append(i); c = d; break
 	return o
 ## E Ride: so viel laesst dieses Teil durch (kW). Serie steht nicht im Teil, sondern im Moped
@@ -276,7 +253,7 @@ static func passt_dazu(cfg: Dictionary, id: String, hab: Callable) -> Array:
 	for s: String in ["vergaser", "kruemmer", "zuendung"] + (["auspuff"] if karten("kruemmer", bike).size() < 2 else []):
 		if s == str(p.slot) or o.any(func(i: String) -> bool: return teil(i).slot == s): continue
 		var da := int(teil(drin(c, s)).get("level", 0)); var best := ""; var bw := .04
-		for i: String in karten(s, bike, c):
+		for i: String in karten(s, bike):
 			var q := teil(i); if i == drin(c, s) or not _fehlt(c, i).is_empty() or (float(q.price) > basis * .75 and not hab.call(i)): continue
 			var d := c.duplicate(true); d.parts[s] = i; var w := _ps(d) / ps - 1.0 - (0.0 if hab.call(i) else float(q.price) / basis * .25) - (.03 if int(q.level) < da else 0.0)
 			if w > bw: bw = w; best = i
@@ -406,11 +383,11 @@ const RAT_KRAFT := ["zylinder", "auspuff", "vergaser", "kruemmer", "luftfilter",
 ## "Als Naechstes sinnvoll": {teil, teile, titel, satz, preis, art = "einbauen"|"kaufen"|"bestellen"|"sparen"} oder {} = es gibt nichts mehr, was man merkt.
 ## teile = alles, was dazugehoert (Einbau-Reihenfolge), teil = damit faengt man an. Reine Rechnung ohne Knoten, laeuft im Nebenfaden (garage.gd): besitz = {id: true}, da = {id: Stueck}
 static func vorschlag(cfg: Dictionary, besitz: Dictionary, da: Dictionary, geld: int, rabatt := 0.0, stopp := {}) -> Dictionary:
-	var bike := str(cfg.bike); var hab := func(i: String) -> bool: return besitz.has(i) or i == serienteil(str(teil(i).get("slot", "")), bike) or float(teil(i).get("price", 1)) <= 0.0 or str(teil(i).get("slot", "")) == "ritzel"
+	var bike := str(cfg.bike); var hab := func(i: String) -> bool: return besitz.has(i) or i == serienteil(str(teil(i).get("slot", "")), bike) or str(teil(i).get("slot", "")) == "ritzel"
 	var a := werte(cfg); var eng := gedrosselt(cfg); var liste := []; var gesehen := {}; var best := {}; var wert := 0.0; var spar := {}; var swert := 0.0; var lang := uebersetzungen(bike, cfg); var ritzel := lang.map(func(x: Array) -> String: return x[0])
 	for s: String in RAT_PLAETZE:
 		if eng and s in LEISTUNG and s != "drossel": continue
-		for id: String in karten(s, bike, cfg): if drin(cfg, s) != id and (s != "ritzel" or id in ritzel): liste.append([kette(cfg, [id], hab), id])
+		for id: String in karten(s, bike): if drin(cfg, s) != id and (s != "ritzel" or id in ritzel): liste.append([kette(cfg, [id], hab), id])
 	if not eng and Game.elektrisch(bike): for l: Array in _strom(cfg, hab): liste.append([l, l[-1]])
 	var i := -1; var stark := []; var strom := Game.elektrisch(bike); var ps0 := _ps(cfg)
 	var ganz := false; var treffer := []; var ps := _werte_schl([bike, cfg.get("parts"), cfg.get("setup"), besitz.keys(), "paare"])
@@ -456,7 +433,7 @@ static func _paare(cfg: Dictionary, hab: Callable, ps0: float, ritzel: Array, st
 	var gut := []; var r := []; var bike := str(cfg.bike)
 	for s: String in RAT_PLAETZE:
 		if not s in LEISTUNG or s == "drossel": continue
-		for id: String in karten(s, bike, cfg):
+		for id: String in karten(s, bike):
 			if stopp.get("aus", false): return []
 			if drin(cfg, s) == id or s == "ritzel" and not id in ritzel: continue
 			if s in RAT_LANG or s == "getriebe" or _ps(mit(cfg, kette(cfg, [id], hab))) > ps0 * .8: gut.append(id)
@@ -489,22 +466,6 @@ static func montiere(eco: Node, bike: String, ids: Array, text := "", rabatt := 
 		c.parts[s] = i
 	if l.any(func(i: String) -> bool: return teil(i).slot in LEISTUNG and teil(i).slot != "ritzel"): abstimmen(c)
 	eco._abhaengige(bike); eco._melde(bike); return {ok = true, grund = "", fehlt = 0, preis = k, teile = l}
-## Baut nur ein, was wirklich da ist, auch wenn noch etwas fehlt. Dann springt das Moped nicht an (cfg.baustelle, bike/motorsatz.gd), bis der Rest drin ist oder der alte Motor wieder
-static func baue_ein(eco: Node, bike: String, ids: Array) -> Dictionary:
-	var c: Dictionary = Game.state.get("bikes", {}).get(bike, {}); if c.is_empty() or eco == null: return {ok = false, grund = "Das Moped gehört dir nicht.", teile = []}
-	if not Game.state.owned.has(bike): Game.state.owned[bike] = {}
-	var h := hat(eco, bike); var l := ids.filter(func(i: String) -> bool: return not teil(i).is_empty() and i in passende(teil(i).slot, bike) and h.call(i)); if l.is_empty(): return {ok = false, grund = "Das Teil hast du noch nicht.", teile = []}
-	for i: String in l.duplicate():
-		if teil(i).slot == "zylinder": for q: Dictionary in Satz.zum_zylinder(c, teil(i)): var e := _nimm(q, c, h); if h.call(e) and not e in l: l.append(e)          # was dazu schon im Regal liegt, kommt gleich mit
-	for i: String in l:
-		var s := str(teil(i).slot); var alt := drin(c, s); if alt != "" and alt != i and s != "ritzel" and not eco.ist_serie(alt, bike) and not eco.gratis(alt, bike): Game.state.owned[bike][alt] = true
-		c.parts[s] = i
-	c.baustelle = true; abstimmen(c); eco._abhaengige(bike); eco._melde(bike); return {ok = true, grund = "", teile = l, fehlt = Satz.baustelle(c)}
-## Der alte Motor kommt wieder rein: kostet nichts, geht immer. Die anderen Teile bleiben im Regal
-static func motor_plaetze(bike: String) -> Array: return (["zylinder"] + Satz.PLATZ.values()).filter(func(s: String) -> bool: return serienteil(s, bike) != "")
-static func motor_original(cfg: Dictionary) -> bool: return motor_plaetze(str(cfg.get("bike", ""))).all(func(s: String) -> bool: return drin(cfg, s) == serienteil(s, str(cfg.bike)))
-static func original(eco: Node, bike: String) -> Dictionary: return montiere(eco, bike, motor_plaetze(bike).map(func(s: String) -> String: return serienteil(s, bike)))
-
 ## Motor passt sich selbst an: Duese und Zuendung zurueck auf "passt genau"
 static func abstimmen(c: Dictionary) -> void:
 	if c.get("setup") is Dictionary: (c.setup as Dictionary).erase("duese"); (c.setup as Dictionary).erase("zuendung")

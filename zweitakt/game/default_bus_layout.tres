@@ -55,16 +55,6 @@ resource_name = "Ducken"
 [sub_resource type="AudioEffectEQ6" id="klangfarbe"]
 resource_name = "Klangfarbe"
 
-[sub_resource type="AudioEffectLowPassFilter" id="redeglatt"]
-resource_name = "Glatt"
-cutoff_hz = 7300.0
-db = 2
-
-[sub_resource type="AudioEffectHardLimiter" id="redegrenze"]
-resource_name = "Grenze"
-ceiling_db = -8.0
-release = 0.12
-
 [resource]
 bus/0/effect/0/effect = SubResource("begrenzer")
 bus/0/effect/0/enabled = true
@@ -134,13 +124,3 @@ bus/8/mute = false
 bus/8/bypass_fx = false
 bus/8/volume_db = 0.0
 bus/8/send = &"Master"
-bus/9/name = &"Reden"
-bus/9/solo = false
-bus/9/mute = false
-bus/9/bypass_fx = false
-bus/9/volume_db = 0.0
-bus/9/send = &"Master"
-bus/9/effect/0/effect = SubResource("redeglatt")
-bus/9/effect/0/enabled = true
-bus/9/effect/1/effect = SubResource("redegrenze")
-bus/9/effect/1/enabled = true

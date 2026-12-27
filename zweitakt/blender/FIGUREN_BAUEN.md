@@ -11,7 +11,7 @@ python3 blender/figuren.py bau                # Netze, Texturen, Haare, Helme, G
 python3 blender/figuren.py haarprobe          # nur Haare, 10 s -> $ZT_FIG/haar_fahrer.glb (ansehen mit HAAR=1)
 tools/import.sh
 ```
-Ohne Angabe läuft alles nacheinander. Crew, Verkäufer und Beamter haben eigene Skripte (`figuren_crew.py`, `shop_figur.py`, `polizei_figur.py`). Die zwei Bedienungen im McDonald's (`crew_svenja`, `crew_kollege`) stehen in `figuren_crew.py` (`python3 blender/figuren_crew.py stoff bau svenja kollege`), die Gäste in `gaeste.py` (gleiche Leute wie `passanten.py`, dazu Finger, Mund und eigene Bewegungen). `ZT_FIG` = Arbeitsordner (nicht im Projekt).
+Ohne Angabe läuft alles nacheinander. Crew, Verkäufer und Beamter haben eigene Skripte (`figuren_crew.py`, `shop_figur.py`, `polizei_figur.py`). `ZT_FIG` = Arbeitsordner (nicht im Projekt).
 
 ## Dateien
 | Datei | Inhalt |

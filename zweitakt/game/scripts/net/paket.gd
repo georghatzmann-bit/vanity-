@@ -4,11 +4,10 @@ extends RefCounted
 ##   extra.com = Schwerpunkt des Mopeds (bike.com), damit das Tempo zum Ort passt
 ##   mit_alten(b, [{vor ms, pos, rot, velocity}]) haengt 1 bis 2 aeltere Stuetzpunkte an (je 19 Byte, gegen Verlust); entpacke liefert sie als alt · gross(n) = gueltige Paketgroesse? · ohne_alte(b)
 ##   text(d) -> Bytes · lies_text(b) -> {} oder Dictionary · name_(t) · satz(t) · cfg(d) -> gueltige Moped-Konfiguration (unbekannte Teile = Serie)
-const PROTO := 9                                 ## hochzaehlen, sobald sich hier etwas aendert (4 = Regeln der Runde, 5 = gemeinsame Streifenwagen, 6 = Stuetzpunkte, Wiederkommen, Gastgeberwechsel, 7 = zu Fuss, neuer Weg zueinander, 8 = zusammen in der Werkstatt, 9 = McDonald's von innen, sitzen und essen)
+const PROTO := 8                                 ## hochzaehlen, sobald sich hier etwas aendert (4 = Regeln der Runde, 5 = gemeinsame Streifenwagen, 6 = Stuetzpunkte, Wiederkommen, Gastgeberwechsel, 7 = zu Fuss, neuer Weg zueinander, 8 = zusammen in der Werkstatt)
 const T_TEXT := 1
 const T_ZUSTAND := 2
 const T_LEBT := 3                                ## "bin noch da" (2 Byte), bleibt in leitung.gd
-const T_STIMME := 4                              ## Sprechen (stimme_faden.gd), bleibt in leitung.gd
 const LANG := 68
 const ALT := 19                                  ## Byte je aelterem Stuetzpunkt
 const MAX_ALT := 2

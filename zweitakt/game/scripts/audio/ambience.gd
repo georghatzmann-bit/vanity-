@@ -47,7 +47,6 @@ func _far(n: String, us: float) -> AudioStreamPlayer3D:
 	if n != "": p.stream = Sfx.stream(n)
 	add_child(p); return p
 
-func _mcd_da() -> bool: var m := get_tree().get_first_node_in_group("mcd"); return m != null and m.geladen()          ## dann klingt der Gastraum selbst (scripts/shop/mcd_klang.gd)
 func _bed(n: String, v: float, dt: float) -> void:
 	var p: AudioStreamPlayer = _beds[n]; _bv[n] = lerpf(_bv[n], v, 1.0 - exp(-dt * 1.4))
 	if _bv[n] > .004:
@@ -108,7 +107,7 @@ func _look_around(e: Vector3, e2: Vector2) -> void:
 	best = INF
 	for w in _wells: var d := w.distance_squared_to(e2); if d < best: best = d; at = w
 	_place(_luft, Vector3(LUEFTER.x, Geo.height(LUEFTER.x, LUEFTER.y) + 5.2, LUEFTER.y), e2.distance_squared_to(LUEFTER) < 60.0 * 60.0)
-	_place(_gast, Vector3(LUEFTER.x, Geo.height(LUEFTER.x, LUEFTER.y) + 1.6, LUEFTER.y), e2.distance_squared_to(LUEFTER) < 45.0 * 45.0 and hour >= 6.0 and not _mcd_da())
+	_place(_gast, Vector3(LUEFTER.x, Geo.height(LUEFTER.x, LUEFTER.y) + 1.6, LUEFTER.y), e2.distance_squared_to(LUEFTER) < 45.0 * 45.0 and hour >= 6.0)
 	_place(_brunnen, Vector3(at.x, Geo.height(at.x, at.y) + .8, at.y), best < 70.0 * 70.0)
 	best = INF
 	for s in _streams:

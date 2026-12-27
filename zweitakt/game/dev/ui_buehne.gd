@@ -2,9 +2,8 @@ extends RefCounted
 ## Gemeinsame Buehne fuer dev/ui_studio.gd (Bilder) und dev/test_ui.gd (Pruefung): Ersatz-Moped, Geld-Module, Oberflaeche. Sichert Spielstand und Einstellungen und legt sie danach zurueck.
 const Zustand := preload("res://scripts/bike/bike_state.gd")
 class Pannen extends Node:
-	var l := []; var tat := {}; var ein := {}; var rabatt := 0.0; var fest := false; var geholt := 0          ## fest = das Moped faehrt nicht mehr
+	var l := []; var tat := {}; var rabatt := 0.0; var fest := false; var geholt := 0          ## fest = das Moped faehrt nicht mehr
 	func aktion() -> Dictionary: return tat
-	func einfahren(_m := "") -> Dictionary: return ein
 	func anzeige() -> Array: return l
 	func defekte(_m := "") -> Array: return []
 	func kosten_abschleppen() -> int: return 35
