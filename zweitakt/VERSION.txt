@@ -16,6 +16,6 @@ Neu in 0.2.2:
 - Weniger Autos im Ort. Die Polizei ist seltener da, bleibt auf der Straße und lässt sich schwerer abhängen.
 - Neue Klänge für Motoren, Bremsen, Reifen, Stürze und die Stadt, gemacht aus echten Aufnahmen. Achtung: Die Ninja ist sehr laut.
 - Aus „Mehrspieler“ wird „Online“. Die Garage geht jetzt auch mit mehreren Leuten. Wer die Lobby aufmacht, kann Schäden und Tanken ausschalten. Alle brauchen dieselbe Version.
-- Schnell zur Garage: allein kostenlos, online für 15 Euro. Nur wenn du gerade etwas auslieferst, musst du selbst fahren.
+- Schnell zur Garage: allein kostenlos, online für 15 Euro. Dafür musst du sie einmal selbst gefunden haben und auf einem Moped sitzen, das fährt. Bei einer Lieferung oder wenn die Polizei etwas von dir will, geht es nicht.
 - Mit der Windows-Taste oder im Menü ist die Maus sofort frei. Das Spiel startet ruhiger und schließt ohne Warten.
 - Ist dein Spiel zu alt, sagt es dir, dass du es im Launcher aktualisieren musst.
