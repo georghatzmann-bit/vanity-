@@ -48,6 +48,8 @@ func _fuehren(u: Node) -> void:
 func _ankunft(u: Node, z: Vector2, wo: String) -> void:
 	meld.clear(); b.p.global_position = Vector3(z.x, 55.0, z.y + 9.0); await b.warte(.3); ok(wo + ": 9 m davor steht das Ziel noch", u.hud.ziel != Vector2.INF and meld.is_empty(), str(meld))
 	b.p.global_position = Vector3(z.x, 55.0, z.y + 3.0); await b.warte(.3); ok(wo + ": davor kommt der Satz mit dem Hupen", u.hud.ziel == Vector2.INF and meld.any(func(t: String) -> bool: return t.begins_with("Angekommen") and "Hup zweimal" in t), str(meld))
+	var st: Node = get_first_node_in_group("spaetschicht"); var alt: int = st.zustand; st.zustand = 1; ok(wo + ": Tor schon offen, dann nicht mehr vom Hupen reden", "Fahr rein" in H.hupen(), H.hupen()); st.zustand = alt
+	var zg: GDScript = load("res://scripts/ui/zeichnen.gd"); var tast: String = H.hupen(); zg.gamepad = true; ok(wo + ": Gamepad zeigt den eigenen Knopf", H.hupen() != tast, H.hupen()); zg.gamepad = false
 func _run() -> void:
 	laut = "--laut" in OS.get_cmdline_user_args(); b = load("res://dev/ui_buehne.gd").new(self); b.stelle(-104, 690); await b.bilder(3); H = load("res://scripts/shop/heimreise.gd"); var g: Node = b.g; var u: Node = b.ui; g.in_menu = false; u.im_spiel = true
 	b.ev.toast.connect(func(t: String, x: String, _a: String) -> void: meld.append(t + ": " + x))

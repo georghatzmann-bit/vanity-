@@ -5,6 +5,7 @@ extends RefCounted
 ## Nicht waehrend Verfolgung oder Kontrolle, nicht im Sturz, nicht zu Fuss. Auftrag: nur gesperrt, was nicht mitreisen darf (haelt_fest): Ladung, Leihmoped, ein laufendes Rennen. Mit Tricks, Fotos, Geschichte oder auf dem Weg zum Start darf man heim.
 const Orte := preload("res://scripts/ui/orte.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
+const Z := preload("res://scripts/ui/zeichnen.gd")
 const ONLINE := 15
 static func _baum() -> SceneTree: return Engine.get_main_loop() as SceneTree
 static func _schicht() -> Node3D: return _baum().get_first_node_in_group("spaetschicht") as Node3D
@@ -15,8 +16,11 @@ static func preis_text() -> String: return "%d €" % preis() if preis() > 0 els
 static func ort() -> Vector2:
 	var s := _schicht(); if s: var v: Vector3 = s._welt(Vector3(0, 0, 4.7)).origin; return Vector2(v.x, v.z)
 	return Vector2(514.15, -1225.24)          # ohne Schuppen in der Welt: derselbe Punkt als Zahl
-## Was man dort tun muss. Geht als dritter Wert an hud.setze_ziel und steht bei der Ankunft da
-static func hupen() -> String: return "Hup zweimal [%s], dann geht das Tor auf." % Eingabe.label("hupe")
+## Was man dort tun muss. Geht als dritter Wert an hud.setze_ziel; bei der Ankunft fragt hud.gd noch einmal, denn dann kann man zu Fuss sein oder das Tor schon offen
+static func hupen() -> String:
+	if Game.zu_fuss(): return "Zu Fuß kannst du nicht hupen. Komm mit dem Moped her."
+	if _schicht() and _schicht().zustand != 0: return "Das Tor geht schon auf. Fahr rein."
+	return "Hup zweimal [%s], dann geht das Tor auf." % Eingabe.label("hupe", Z.gamepad)
 static func grund() -> String:
 	var p: Variant = Game.player; if _schicht() == null or not is_instance_valid(p) or not (p as Node3D).is_inside_tree(): return "Das geht gerade nicht."
 	if not Orte.entdeckt("werkstatt"): return "Die Werkstatt musst du erst finden."

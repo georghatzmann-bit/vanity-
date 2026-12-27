@@ -17,6 +17,7 @@ const Mini := preload("res://scripts/ui/minikarte.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 const Weg := preload("res://scripts/jobs/weg.gd")
 const Orte := preload("res://scripts/ui/orte.gd")
+const Heim := preload("res://scripts/shop/heimreise.gd")
 const Fuss := preload("res://scripts/ui/fuss_schild.gd")
 const Tipps := preload("res://scripts/ui/tipps.gd")
 const Kunst := preload("res://scripts/ui/kunst_schild.gd")
@@ -107,7 +108,7 @@ func _umgebung(b: Node3D, dt: float) -> void:
 		_defekt = v.anzeige() if is_instance_valid(v) and v.has_method("anzeige") else []; _tat = v.aktion() if is_instance_valid(v) and v.has_method("aktion") else {}
 		var da := {}; for d: Dictionary in _defekt: var k := str(d.name) + str(d.stufe); da[k] = _def_seit.get(k, _t)
 		_def_seit = da
-	if ziel != Vector2.INF and (p.distance_to(ziel) < ZIEL_GENAU if _ziel_tu != "" else p.distance_to(ziel) < 14.0 or p.distance_to(_halt) < 10.0): Events.toast.emit("Angekommen", _ziel_tu if _ziel_tu != "" else "Hier steht dein Moped." if ziel_name == "deinem Moped" else ziel_name, "ok"); setze_ziel(Vector2.INF)
+	if ziel != Vector2.INF and (p.distance_to(ziel) < ZIEL_GENAU if _ziel_tu != "" else p.distance_to(ziel) < 14.0 or p.distance_to(_halt) < 10.0): Events.toast.emit("Angekommen", Heim.hupen() if _ziel_tu != "" else "Hier steht dein Moped." if ziel_name == "deinem Moped" else ziel_name, "ok"); setze_ziel(Vector2.INF)
 	_weg_neu(p)
 func _weg_neu(p: Vector2) -> void:
 	var z := ziel_ort(); var eig := ziel != Vector2.INF; mini.ziel = z; mini.ziel_symbol = "ziel" if eig else str(auftrag.get("symbol", "ziel"))

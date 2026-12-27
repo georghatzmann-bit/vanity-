@@ -351,7 +351,7 @@ func _teile_takt(dt: float) -> void: _teile_t -= dt; if _teile_t <= 0.0: _teile_
 
 func _a_karte() -> void:
 	var l := Api.karte(); var k := B.Knopf.new("Große Karte öffnen", "normal", "karte"); k.size_flags_horizontal = SIZE_EXPAND_FILL; k.pressed.connect(func() -> void: ui.open_map()); _l.add_child(k)
-	var hi := Heim.hilfe(); _posten("heim", "werkzeug", "Zur Garage", "Schnellreise nach Hause" if hi.is_empty() else "Abschleppen lassen", Heim.preis_text() if hi.is_empty() else Stil.geld(int(hi.preis)), Orte.FARBE.eigen, _heim)
+	var hi := Heim.hilfe(); var da := Orte.entdeckt("werkstatt"); _posten("heim", "werkzeug", "Zur Garage", ("Schnellreise nach Hause" if da else "Die musst du erst finden") if hi.is_empty() else "Abschleppen lassen", (Heim.preis_text() if da else "") if hi.is_empty() else Stil.geld(int(hi.preis)), Orte.FARBE.eigen, _heim)
 	for q: Dictionary in l: var p := _posten("k:" + str(q.id), str(q.symbol), q.name, q.text, Stil.strecke((_ich()[0].ort as Vector2).distance_to(q.ort)) if not _ich().is_empty() else "", q.farbe, func() -> void:
 		_titel(q.name, q.text); var m := T2.Kartchen.new(420); _dv.add_child(m); m.zeige([{ort = q.ort, farbe = q.farbe, symbol = q.symbol}] + _ich()); if float(q.umkreis) > 0.0: _dv.add_child(Stil.label("Ungefähr hier, im Umkreis von %s." % Stil.strecke(q.umkreis), "leise", null, true))
 		_knopf("Dorthin führen", "haupt", _hin.bind(q.ort, q.name), "ziel")); p.an = q.wichtig
