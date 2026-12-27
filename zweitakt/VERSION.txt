@@ -1,4 +1,8 @@
-0.2.3
+0.2.3.1
+Neu in 0.2.3.1 (27.12.2026):
+- Absteigen geht jetzt wirklich bei jedem, auch online. Vor deiner Garage, vor Läden und bei Aufträgen: F gedrückt halten, am Gamepad Y halten. Überall sonst reicht ein kurzer Druck.
+- Wie du absteigst, steht jetzt immer groß daneben. Drückst du noch im Rollen, steigst du ab, sobald du stehst. Geht es gerade nicht, steht da, warum.
+- Bei einer Panne: F halten schraubt, F kurz drücken steigt ab.
 Neu in 0.2.3 (27.12.2026):
 - Alle fangen einmal neu an: Geld, Teile und Mopeds werden beim ersten Start zurückgesetzt, bei jedem. Dein alter Spielstand bleibt als Kopie liegen. Der Geld-Trick geht nicht mehr.
 - Am Anfang machst du deinen Charakter, suchst dir ein Haus in Heimsheim aus und dann dein Startmoped. Deine Garage ist direkt am Haus. Online startest du dort in jede Runde, und bestellte Pakete kommen dorthin.

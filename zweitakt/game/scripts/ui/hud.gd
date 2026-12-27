@@ -143,6 +143,7 @@ func _was_geht(st: RefCounted, zf: bool) -> Dictionary:
 	var f: Node3D = Game.fuss if is_instance_valid(Game.fuss) else null
 	if st and st.crashed and _sturz < .85 and not (f and f.zustand != 0): return {text = "Aufstehen", taste = "reset"}
 	if kunst.da() and not (st and st.crashed): return {}          # mitten im Kunststueck erklaert man keine Tasten
+	var fh: float = f.f_halten() if f and f.has_method("f_halten") else -1.0; if fh >= 0.0: return _tu if fh < .3 and not _tu.is_empty() else {text = "Absteigen", taste = "interagieren", fort = fh}          # F wird gehalten: Balken, dann steigt er ab
 	if not _tat.is_empty() and not (st and st.crashed):
 		var fo := clampf(float(_tat.get("fortschritt", 0.0)), 0.0, 1.0); return {text = str(_tat.get("text", _tat.get("name", "Flicken"))), taste = "interagieren", satz = "Taste halten", fort = fo}
 	var h: Dictionary = f.hinweis() if f else {}; var zt: String = ui.zone_text() if ui else ""; var zone: bool = zt != "" and ui.zone_frei() and (zf or not tipps.gas_zuerst())
@@ -162,9 +163,9 @@ func _hinweis() -> void:
 	if s != "": h += 40.0; b = maxf(b, Z.auf_bild(_z, s, p - Vector2(0, g * 1.12 + 10.0), Stil.satz(), 28, Color(Stil.PAPIER, _za), 2, size.x * .4))
 	if fo >= 0.0: var r := Rect2(p.x - 300.0, p.y + 14.0, 300.0 - 2.4, 12.0); Z.schraege(_z, r, Color(Stil.PAPIER, .32 * _za)); if fo > .01: Z.schraege(_z, Rect2(r.position, Vector2(r.size.x * fo, 12.0)), Color(Stil.PAPIER, _za))
 	flaechen.append(Rect2(p.x - b, p.y - h, b, h + (26.0 if fo >= 0.0 else 0.0))); _rechts_y = p.y - h - 26.0
-	# Gehoert F hier dem Laden, dem Auftrag oder einer Panne, steht darueber klein, womit man trotzdem absteigt
+	# Gehoert F hier dem Laden, dem Auftrag oder einer Panne, steht darueber, wie man trotzdem absteigt
 	var ab: Dictionary = Game.fuss.hinweis_ab() if is_instance_valid(Game.fuss) and str(_tu.taste) == "interagieren" else {}
-	if not ab.is_empty(): var q := Vector2(p.x, _rechts_y); var b2 := Z.tun(_z, str(ab.text), str(ab.taste), q, 34, _za); flaechen.append(Rect2(q.x - b2, q.y - 34.0, b2, 34.0)); _rechts_y = q.y - 34.0 - 26.0
+	if not ab.is_empty(): var q := Vector2(p.x, _rechts_y); var b2 := Z.tun(_z, str(ab.text), str(ab.taste), q, 44, _za); flaechen.append(Rect2(q.x - b2, q.y - 44.0, b2, 44.0)); _rechts_y = q.y - 44.0 - 26.0
 
 # ------------------------------------------------------------------ Zeichnen
 var flaechen: Array[Rect2] = []            ## was im letzten Bild wo stand (fuer dev/test_ui.gd)
