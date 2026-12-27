@@ -4,6 +4,7 @@ const Schluss := preload("res://scripts/core/schluss.gd")          # gleich mitl
 const WORLD := preload("res://scripts/world/world.gd")
 const Startklar := preload("res://scripts/core/startklar.gd")
 const Zeitlinie := preload("res://scripts/core/zeitlinie.gd")
+const Zuhause := preload("res://scripts/shop/zuhause.gd")
 const P := {
 	input = "res://scripts/core/input_setup.gd", ui = "res://scripts/ui/ui.gd", bike = "res://scripts/bike/bike.gd", visual = "res://scripts/bike/bike_visual.gd",
 	cam = "res://scripts/camera/camera_rig.gd", sfx = "res://scripts/audio/sfx.gd", music = "res://scripts/audio/music.gd", ambience = "res://scripts/audio/ambience.gd",
@@ -234,10 +235,11 @@ func _begin(fresh: bool) -> void:
 	if mod.get("jobs") and mod.jobs.has_method("_pruefe_stand"): mod.jobs._pruefe_stand()          # neues Spiel: der alte Auftrag muss weg sein, bevor Anzeige und Geschichte starten
 	var at := START; var yaw := -.6; var pos: Array = Game.state.get("pos", [])
 	if not fresh and pos.size() == 3: at = Vector2(pos[0], pos[1]); yaw = pos[2]
+	if _online() and Zuhause.da(): var heim := Zuhause.platz(Zuhause.andere()); at = heim[0]; yaw = heim[1]          # online beginnt jeder vor seiner Garage
 	await _boden_vor(at)
 	bike = load(P.bike).new(); bike.name = "Moped"; bike.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(bike); bike.setup(Game.config()); Game.player = bike
 	bike.teleport(Vector3(at.x, ground_y(at.x, at.y) + .05, at.y), yaw)
-	_zu_fuss_an(fresh)
+	_zu_fuss_an(fresh); Zuhause.anmelden()
 	cam = _mk("cam", true)
 	if cam:
 		cam.follow(bike)

@@ -7,6 +7,12 @@ const Orte := preload("res://scripts/ui/orte.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 const Z := preload("res://scripts/ui/zeichnen.gd")
 const ONLINE := 15
+const VOR_HAUS := "Hier wohnst du. Vor dem Tor geht deine Garage auf."
+const Zuhause := preload("res://scripts/shop/zuhause.gd")
+## Wer sich ein Haus ausgesucht hat, faehrt dorthin nach Hause. Alle anderen haben den Schuppen, sobald sie ihn gefunden haben
+static func id() -> String: return Zuhause.ZONE if Zuhause.da() else "werkstatt"
+static func hat() -> bool: return Zuhause.da() or Orte.entdeckt("werkstatt")
+static func ziel() -> Vector2: return Zuhause.ort() if Zuhause.da() else ort()
 static func _baum() -> SceneTree: return Engine.get_main_loop() as SceneTree
 static func _schicht() -> Node3D: return _baum().get_first_node_in_group("spaetschicht") as Node3D
 static func online() -> bool: var n := _baum().get_first_node_in_group("net"); return n != null and n.get("online") == true
@@ -22,16 +28,16 @@ static func hupen() -> String:
 	if _schicht() and _schicht().zustand != 0: return "Das Tor geht schon auf. Fahr rein."
 	return "Hup zweimal [%s], dann geht das Tor auf." % Eingabe.label("hupe", Z.gamepad)
 static func grund() -> String:
-	var p: Variant = Game.player; if _schicht() == null or not is_instance_valid(p) or not (p as Node3D).is_inside_tree(): return "Das geht gerade nicht."
-	if not Orte.entdeckt("werkstatt"): return "Die Werkstatt musst du erst finden."
-	if _schicht().get("_haelt") or _schicht().zustand != 0 and p.global_position.y < 0.0: return "Du bist schon da."
+	var p: Variant = Game.player; if _schicht() == null and not Zuhause.da() or not is_instance_valid(p) or not (p as Node3D).is_inside_tree(): return "Das geht gerade nicht."
+	if not hat(): return "Die Werkstatt musst du erst finden."
+	if _schicht() and (_schicht().get("_haelt") or _schicht().zustand != 0 and p.global_position.y < 0.0): return "Fahr erst aus dem Schuppen raus." if Zuhause.da() else "Du bist schon da."
 	if p.st.crashed: return "Steh erst wieder auf."
 	if Game.zu_fuss(): return "Steig erst auf dein Moped."
 	var pa := panne(); if pa != "": return pa
 	var h := _baum().get_first_node_in_group("hud"); var w: Variant = Game.world; var pol: Variant = w.sys.get("police") if is_instance_valid(w) and w.get("sys") is Dictionary else null
 	if h and int(h._stufe) > 0 or is_instance_valid(pol) and pol.has_method("aktiv") and pol.aktiv(): return "Nicht, solange die Polizei etwas von dir will."
 	if h: var fest := haelt_fest(h.auftrag); if fest != "": return fest
-	if Vector2(p.global_position.x, p.global_position.z).distance_to(ort()) < 30.0: return "Du bist schon da."
+	if Vector2(p.global_position.x, p.global_position.z).distance_to(ziel()) < (12.0 if Zuhause.da() else 30.0): return "Du bist schon da."
 	if int(Game.state.get("money", 0)) < preis(): return "Dafür fehlt dir das Geld."
 	return ""
 ## Werkstatt aus dem Pausenmenue: geht ueberall, auch online (vorher musste man dafuer ins Hauptmenue, und die Runde war zu Ende). "" = ja, sonst ein Satz fuer den Spieler
@@ -52,12 +58,13 @@ static func abstellen() -> void:
 static func panne() -> String:
 	var p: Variant = Game.player; if not is_instance_valid(p): return ""
 	if float(p.st.tank) == 0.0: return "Dein Tank ist leer."
-	var v: Variant = p.get("verschleiss"); if not is_instance_valid(v) or not v.has_method("laeuft") or not v.laeuft(): return ""
+	var v: Variant = p.get("verschleiss"); if is_instance_valid(v) and v.has_method("baustelle") and not v.baustelle().is_empty(): return "Dein Moped ist noch nicht fertig."
+	if not is_instance_valid(v) or not v.has_method("laeuft") or not v.laeuft(): return ""
 	if float(p.klemmer) > 0.0: return "Der Motor klemmt. Lass ihn erst abkühlen."
 	return "Dein Moped fährt nicht." if v.liegen() else ""
 ## Statt der Schnellreise: abschleppen lassen. {} = hier nicht noetig oder nicht moeglich, sonst {preis}. Ohne fahrbereites Moped und zu Fuss, dich nehmen sie mit
 static func hilfe() -> Dictionary:
-	var p: Variant = Game.player; if not is_instance_valid(p) or not Orte.entdeckt("werkstatt") or Game.state.has("verwahrt") and Game.zu_fuss(): return {}
+	var p: Variant = Game.player; if not is_instance_valid(p) or not hat() or Game.state.has("verwahrt") and Game.zu_fuss(): return {}
 	var v: Variant = p.get("verschleiss"); if not is_instance_valid(v) or not v.has_method("abschleppen") or not v.laeuft() or p.get("klemmer") != 0.0: return {}
 	var h := _baum().get_first_node_in_group("hud"); if h and int(h._stufe) > 0: return {}
 	if panne() == "" and (not Game.zu_fuss() or h and haelt_fest(h.auftrag) != ""): return {}
@@ -83,5 +90,7 @@ static func los(ui: Node) -> bool:
 	ui.abblende(_hin.bind(ui)); return true
 ## Es ist dunkel: Moped vor das Tor, Nase zum Tor. Steht da schon ein Freund, daneben (spaet_netz.ausfahrt)
 static func _hin(ui: Node) -> void:
-	ui.schliesse_alle(); ui.hud.setze_ziel(Vector2.INF); var p: Variant = Game.player; var s := _schicht(); if not is_instance_valid(p) or s == null: return
+	ui.schliesse_alle(); ui.hud.setze_ziel(Vector2.INF); var p: Variant = Game.player; var s := _schicht()
+	if is_instance_valid(p) and Zuhause.da(): var h := Zuhause.platz(Zuhause.andere()); var o: Vector2 = h[0]; p.teleport(Vector3(o.x, load("res://scripts/jobs/strecke.gd").hoehe(o) + .06, o.y), h[1]); for i in 12: await _baum().physics_frame
+	if not is_instance_valid(p) or s == null or Zuhause.da(): return
 	var x: Transform3D = s._welt(s.netz.ausfahrt(true), s.rahmen.basis); p.teleport(Vector3(x.origin.x, s._boden(x.origin) + .06, x.origin.z), s._gier(x.basis)); for i in 12: await _baum().physics_frame

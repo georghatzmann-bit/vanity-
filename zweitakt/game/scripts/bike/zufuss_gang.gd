@@ -175,11 +175,17 @@ static func _spiegel(z: PackedVector4Array) -> void:
 		else: z[k] = Vector4(b.x, -b.y, -b.z, b.w); z[k + 1] = Vector4(a.x, -a.y, -a.z, a.w)
 static func _quat(a: Vector4) -> Quaternion: a = a.normalized(); return Quaternion(a.x, a.y, a.z, a.w)
 
+## Eine andere Haltung statt des Gangs: func(dt) -> bool, true = Skelett ist geschrieben (zufuss_sitz.gd: sitzen, essen). Fuesse (_fp, _fg) und Haende (greif) bleiben hier
+var haltung := Callable()
+func _huefte_steht() -> float: return r._hip0.y - .01
 func bild(dt: float) -> void:
 	if r == null or not is_instance_valid(r) or r.skel == null or r.get("_puppe"): return
 	dt = clampf(dt, .0005, .05); r._t += dt
 	if _auf >= 0: _auf_bild(dt); r._fertig(dt); return
 	if bild_vor.is_valid(): bild_vor.call(dt)
+	if haltung.is_valid() and haltung.call(dt):
+		r._fertig(dt); if bild_nach.is_valid(): bild_nach.call()
+		return
 	r.global_transform = lage()
 	var va := maxf(v, 0.0); _acc = _weich(_acc, clampf((va - _v) / dt, -8.0, 8.0), dt, 5.0); _v = va; _dreh = _weich(_dreh, clampf(wrapf(gier - _gier_alt, -PI, PI) / dt, -8.0, 8.0), dt, 6.0); _gier_alt = gier
 	_lk = _weich(_lk, smoothstep(2.0, 3.6, _v), dt, 8.0); _gk = _weich(_gk, smoothstep(.08, .8, _v), dt, 7.0); _hock = _weich(_hock, hocke, dt, 7.0 if hocke < _hock else 11.0)
@@ -417,9 +423,12 @@ func _pose(dt: float) -> void:
 	else: _zug = Vector3.ZERO
 	_haende(dt)
 	r._emo_t = maxf(r._emo_t - dt, 0.0); r._emo_k = _weich(r._emo_k, 1.0 if r._emo_t > .25 else 0.0, dt, 8.0); r._sitz = _weich(r._sitz, _hock * .6, dt, 6.0); r._wind = r._wind.lerp(Vector3(sin(r._t * .31) * 1.2 * ruhig, 0, 1.0 + _v * 1.3), minf(1.0, dt * 3.0))
-	if _mz > 0.0 and _ml.size() == L.size():
-		_mz = maxf(0.0, _mz - dt / _md); var k := smoothstep(0.0, 1.0, 1.0 - _mz); for i in _ml.size(): L[i] = _ml[i].slerp(L[i], k)
-		r.wurzel = _mw.lerp(r.wurzel, k); r._fk()
+	_mischen(dt)
+## Weich aus der gemerkten Haltung in die neue (merke)
+func _mischen(dt: float) -> void:
+	var L: Array[Quaternion] = r.L; if _mz <= 0.0 or _ml.size() != L.size(): return
+	_mz = maxf(0.0, _mz - dt / _md); var k := smoothstep(0.0, 1.0, 1.0 - _mz); for i in _ml.size(): L[i] = _ml[i].slerp(L[i], k)
+	r.wurzel = _mw.lerp(r.wurzel, k); r._fk()
 
 ## Wohin das Knie zeigt. Steht der Fuss woanders als in der Aufnahme (ueber einer Mauer, auf einer Stufe), dreht die Knierichtung mit dem Bein mit. Und sie dreht hoechstens so schnell um das Bein, wie ein Mensch das kann: sonst klappt das Bein in einem Bild um
 func _knie_weg(i: int, pol: Vector3, d: Vector3, d0: Vector3, dt: float) -> Vector3:

@@ -312,7 +312,7 @@ _l=lambda q:V3(q)*[-1,1,1];_st=d_([(-120,-90,210),(-125,-252,215),(-128,-540,216
 WEGE={'stock':[FL]+_st,'doppel':[FL]+_st,'_links':[(126,-104,166),(126,-190,176)]+[_l(q) for q in _st[1:]],'_bruecke':[(-114,6,186),(-106,-58,176),(-82,-92,168),(0,-100,164),(84,-104,163),(112,-98,164),(126,-106,166)],
 'sport':[FL]+d_([(-120,-110,206),(-128,-330,218),(-134,-620,250),(-136,-850,288)]),'resonanz':[FL]+d_([(-120,-110,204),(-131,-300,214),(-134,-470,226),(-134,-640,240),(-134,-900,266)]),'titan':[FL]+d_([(-120,-110,204),(-132,-300,216),(-137,-470,228),(-138,-640,246),(-138,-905,288)]),
 'kurz':[FL]+d_([(-116,-60,204),(-124,-150,200),(-134,-300,204),(-140,-420,214)]),'flammen':[FL]+d_([(-118,-100,205),(-128,-280,210),(-138,-450,226),(-150,-620,262)])}
-ABGAS=AP.Abgas(HDR,WEGE,halter,PORT)
+ABGAS=AP.Abgas(HDR,AP.raus(WEGE,{'': 8, 'stock': 2, 'leer': 2, 'doppel': 2, 'gp': 20, 'gp130': 20, 'resonanz': 12, 'reso2': 11, 'titan': 12, '_links': 5}),halter,PORT)
 # ================================================================ Zusammenbau
 def build(only=None,tausch=None):
     t=dict(tausch or {});FO_=t.pop('FO',FO);FU_=t.pop('FU',FU);H_=t.pop('huelse','lack2');B=Bau(only,t);k=lambda f:(lambda:f().xf(t=K));nd=lambda n,e,f=None,o=(0,0,0),R=None:B.node(n,e,k(f) if f else None,V3(o,float)+K,R);ca=V3([0,-68,144.])
@@ -320,7 +320,7 @@ def build(only=None,tausch=None):
     nd('frame_bilder','frame',lambda:tank_bild()[1])                                # Blechfelder mit Abziehbild (zweiter UV-Satz)
     for v in('stock','60'):B.tausch.setdefault('zylinder__'+v,lambda:zylinder().xf(t=EN+K))
     for v in('stock','19','21','28'):B.tausch.setdefault('vergaser__'+v,lambda v=v:(manifold()+carb(v).xf(rotm((0,1,0),122),ca)).xf(t=EN+K))
-    B.tausch.setdefault('luftfilter__sport',lambda:cone_filter().xf(S=.86).xf(rotm((1,0,0),4),(ca[0],ca[1]-32,ca[2]-10)).xf(t=EN+K).re());B.motor(EN+K)
+    B.tausch.setdefault('luftfilter__sport',lambda:cone_filter().xf(S=.86).xf(rotm((1,0,0),4),(ca[0],ca[1]-32,ca[2]-10)).xf(t=EN+K).re());B.motor(EN+K,zylinder_=('stock','60','70','90','125'))
     nd('luftfilter__stock','frame',lambda:P((tube([EN+ca+[0,-34,0],EN+ca+[2,-80,-4],V3([6,-140,452])],[(0,19),(.3,22),(1,24)],22,fil=50),'gummi',None)))
     B.abgas(ABGAS)
     for v,f in(('stock',bank),('hoecker',lambda:bank_v('hoecker')),('lang',lambda:bank_v('lang'))):nd('sitzbank__'+v,'frame',f)

@@ -9,6 +9,7 @@ const Orte := preload("res://scripts/ui/orte.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 const Papiere := preload("res://scripts/ui/papiere.gd")
 const Heim := preload("res://scripts/shop/heimreise.gd")
+const Zuhause := preload("res://scripts/shop/zuhause.gd")
 const Best := preload("res://scripts/career/bestellung.gd")
 const APPS := [["jobs", "Jobs", "koffer", "#c9861f"], ["missionen", "Missionen", "stern", "#b5447a"], ["markt", "Markt", "einkauf", "#2f8f6b"], ["teile", "Teile", "kiste", "#94663a"], ["karte", "Karte", "karte", "#3a7fc4"], ["nachrichten", "Nachrichten", "nachricht", "#4aa04f"], ["konto", "Konto", "konto", "#6a5bc2"], ["mopeds", "Mopeds", "moped", "#b8453a"], ["crew", "Crew", "leute", "#7a828f"]]
 const TABS := {jobs = ["Brett", "Kunden", "Wetten", "Sponsor", "Betrieb"], markt = ["Teile", "Mopeds", "Gesuche", "Verkaufen"]}
@@ -338,7 +339,7 @@ func _paket(nr: int) -> void:
 	_dv.add_child(Stil.label("Dein Handy meldet sich, wenn es da ist. Bis dahin kannst du abbestellen und bekommst alles zurück.", "text", null, true))
 	_knopf("Abbestellen", "normal", func() -> void: var gut: bool = b.abbestellen(nr); Stil.ton("ui_zurueck" if gut else "ui_fehler"); _melde("Abbestellt. Du hast dein Geld wieder." if gut else b.letzter_grund, gut); _wahl = ""; _neu = true, "zu")
 func _zur_garage() -> void:
-	if not Orte.entdeckt("werkstatt"): _knopf("Dorthin führen", "haupt", _hin.bind(Heim.ort(), "Weißer Schuppen", Heim.hupen()), "ziel"); return
+	if not Heim.hat(): _knopf("Dorthin führen", "haupt", _hin.bind(Heim.ort(), "Weißer Schuppen", Heim.hupen()), "ziel"); return
 	var g := Heim.grund(); if g != "": _dv.add_child(Stil.label(g, "text", Stil.WARNUNG, true))
 	var hi := Heim.hilfe(); if not hi.is_empty(): _hilfe(int(hi.preis)); return
 	_knopf("Zur Garage", "haupt", func() -> void: Heim.los(ui), "weg", Heim.preis_text()).disabled = g != ""
@@ -351,16 +352,19 @@ func _teile_takt(dt: float) -> void: _teile_t -= dt; if _teile_t <= 0.0: _teile_
 
 func _a_karte() -> void:
 	var l := Api.karte(); var k := B.Knopf.new("Große Karte öffnen", "normal", "karte"); k.size_flags_horizontal = SIZE_EXPAND_FILL; k.pressed.connect(func() -> void: ui.open_map()); _l.add_child(k)
-	var hi := Heim.hilfe(); var da := Orte.entdeckt("werkstatt"); _posten("heim", "werkzeug", "Zur Garage", ("Schnellreise nach Hause" if da else "Die musst du erst finden") if hi.is_empty() else "Abschleppen lassen", (Heim.preis_text() if da else "") if hi.is_empty() else Stil.geld(int(hi.preis)), Orte.FARBE.eigen, _heim)
+	var hi := Heim.hilfe(); var da := Heim.hat(); _posten("heim", "haus" if Zuhause.da() else "werkzeug", "Zur Garage", ("Schnellreise nach Hause" if da else "Die musst du erst finden") if hi.is_empty() else "Abschleppen lassen", (Heim.preis_text() if da else "") if hi.is_empty() else Stil.geld(int(hi.preis)), Orte.FARBE.eigen, _heim)
 	for q: Dictionary in l: var p := _posten("k:" + str(q.id), str(q.symbol), q.name, q.text, Stil.strecke((_ich()[0].ort as Vector2).distance_to(q.ort)) if not _ich().is_empty() else "", q.farbe, func() -> void:
 		_titel(q.name, q.text); var m := T2.Kartchen.new(420); _dv.add_child(m); m.zeige([{ort = q.ort, farbe = q.farbe, symbol = q.symbol}] + _ich()); if float(q.umkreis) > 0.0: _dv.add_child(Stil.label("Ungefähr hier, im Umkreis von %s." % Stil.strecke(q.umkreis), "leise", null, true))
 		_knopf("Dorthin führen", "haupt", _hin.bind(q.ort, q.name), "ziel")); p.an = q.wichtig
 	if l.is_empty(): _nichts("Gerade gibt es keine besonderen Orte.")
 func _heim() -> void:
-	var g := Heim.grund(); if not Orte.entdeckt("werkstatt"): _titel("Zur Garage", "Du hast noch keine. Hinter dem McDonald's steht ein weißer Schuppen, und nachts brennt dort Licht. Stell dich vor das Tor und hup zweimal."); _knopf("Dorthin führen", "haupt", _hin.bind(Heim.ort(), "Weißer Schuppen", Heim.hupen()), "ziel"); return
+	var g := Heim.grund(); if not Heim.hat(): _titel("Zur Garage", "Du hast noch keine. Hinter dem McDonald's steht ein weißer Schuppen, und nachts brennt dort Licht. Stell dich vor das Tor und hup zweimal."); _knopf("Dorthin führen", "haupt", _hin.bind(Heim.ort(), "Weißer Schuppen", Heim.hupen()), "ziel"); _wohnen(); return
 	var hi := Heim.hilfe(); if not hi.is_empty(): _titel("Zur Garage"); _dv.add_child(Stil.label(g if g != "" else "Dein Moped ist nicht bei dir.", "text", Stil.WARNUNG, true)); _hilfe(int(hi.preis)); return
-	_titel("Zur Garage", "Du stehst sofort mit deinem Moped vor dem weißen Schuppen."); _dv.add_child(T2.zeile("Preis", Heim.preis_text(), Stil.AKZENT)); _dv.add_child(Stil.label("Allein ist es kostenlos. Online kostet es %d €." % Heim.ONLINE, "leise", null, true)); if g != "": _dv.add_child(Stil.label(g, "text", Stil.WARNUNG, true))
+	_titel("Zur Garage", "Du stehst sofort mit deinem Moped vor deiner Garage, %s." % Zuhause.name_() if Zuhause.da() else "Du stehst sofort mit deinem Moped vor dem weißen Schuppen."); _dv.add_child(T2.zeile("Preis", Heim.preis_text(), Stil.AKZENT)); _dv.add_child(Stil.label("Allein ist es kostenlos. Online kostet es %d €." % Heim.ONLINE, "leise", null, true)); if g != "": _dv.add_child(Stil.label(g, "text", Stil.WARNUNG, true))
 	var k := _knopf("Zur Garage", "haupt", func() -> void: Heim.los(ui), "weg", Heim.preis_text()); k.disabled = g != ""
+	if Zuhause.da(): _knopf("Dorthin führen", "normal", _hin.bind(Heim.ziel(), "Deine Garage", Heim.VOR_HAUS), "ziel")
+	_wohnen()
+func _wohnen() -> void: _knopf("Umziehen" if Zuhause.da() else "Haus aussuchen", "leise", func() -> void: ui.oeffne("hauswahl"), "haus"); _knopf("Charakter ändern", "leise", func() -> void: ui.oeffne("figur"), "person")
 func _a_nachrichten() -> void:
 	var l := Api.nachrichten(); for q: Dictionary in l: var p := _posten("n:" + str(q.id), "nachricht", q.wer, q.text, "", null, _brief.bind(q)); if q.neu: p.marke = "Neu"
 	if l.is_empty(): _nichts("Keine Nachrichten. Fahr eine Runde, dann ändert sich das.")
@@ -411,7 +415,9 @@ func _verwahrt(x: Dictionary) -> void:
 func _moped(x: Dictionary) -> void:
 	Papiere.oben(_dv, x.id, false); _dv.add_child(B.trenner()); _dv.add_child(T2.zeile("Zustand", "%d %%" % roundi(x.zustand * 100), Stil.status(x.zustand))); _dv.add_child(_balken(x.zustand))
 	for q: Dictionary in x.defekte: _dv.add_child(T2.punkt("warnung", "%s: %s" % [q.name, q.text], Stil.WARNUNG if q.stufe == "warnung" else Stil.schlecht()))
-	if (x.defekte as Array).is_empty(): _dv.add_child(T2.punkt("haken", "Nichts ist kaputt.", Stil.gut()))
+	var bau: Array = load("res://scripts/bike/motorsatz.gd").baustelle(Game.state.bikes.get(x.id, {}))
+	if not bau.is_empty(): _dv.add_child(T2.punkt("warnung", "Fährt noch nicht. " + load("res://scripts/bike/verschleiss.gd").baustelle_satz(bau), Stil.WARNUNG))
+	elif (x.defekte as Array).is_empty(): _dv.add_child(T2.punkt("haken", "Nichts ist kaputt.", Stil.gut()))
 	_benzin(x)
 	if Verwahrt.da(x.id): _verwahrt(x)
 	elif x.aktiv and Game.zu_fuss():

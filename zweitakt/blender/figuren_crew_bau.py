@@ -12,7 +12,10 @@ CREME = A3(.62, .57, .46); GRAU = A3(.045, .048, .052); ORANGE = A3(.62, .13, .0
 AUSSTATTUNG = {
     "crew_toni": dict(name="Toni", jacke=A3(.150, .016, .013), passe=A3(.022, .021, .022), garn=A3(.42, .06, .045), hose=A3(.030, .030, .033), knie=A3(.012, .012, .013), hemd=(.016, .016, .018), haut="middleage_caucasian_male", oel=.62, hand="nackt", schuh=(.55, .55, .58)),
     "crew_jessi": dict(name="Jessi", jacke=A3(.018, .066, .078), passe=A3(.30, .062, .010), garn=A3(.55, .16, .03), hose=A3(.020, .058, .068), knie=A3(.012, .030, .036), hemd=(.60, .57, .50), haut="young_african_female", oel=.34, hand="nitril", schuh=(.75, .72, .68)),
-    "crew_olaf": dict(name="Olaf", jacke=A3(.085, .100, .118), passe=A3(.060, .072, .088), garn=A3(.22, .25, .28), hose=A3(.040, .034, .027), knie=A3(.022, .018, .014), hemd=(.050, .016, .013), haut="old_caucasian_male", oel=.42, hand="leder", schuh=(.62, .50, .40))}
+    "crew_olaf": dict(name="Olaf", jacke=A3(.085, .100, .118), passe=A3(.060, .072, .088), garn=A3(.22, .25, .28), hose=A3(.040, .034, .027), knie=A3(.022, .018, .014), hemd=(.050, .016, .013), haut="old_caucasian_male", oel=.42, hand="leder", schuh=(.62, .50, .40)),
+    # Schnellrestaurant: schlichtes dunkles Hemd mit gelbem Rand, schwarze Hose, schwarze Schuhe, kein Zeichen (dienst=True: hemd_d/hose_d, keine Flecken, keine Muetze)
+    "crew_svenja": dict(name="Svenja", dienst=True, jacke=A3(.030, .032, .036), garn=A3(.060, .062, .068), rand=A3(.72, .42, .030), hose=A3(.014, .014, .016), hemd=(.020, .021, .024), haut="young_caucasian_female", hand="nackt", schuh=(.10, .10, .11)),
+    "crew_kollege": dict(name="", dienst=True, jacke=A3(.030, .032, .036), garn=A3(.060, .062, .068), rand=A3(.72, .42, .030), hose=A3(.014, .014, .016), hemd=(.020, .021, .024), haut="young_asian_male", hand="nackt", schuh=(.10, .10, .11))}
 
 
 def fl(sd, w=.0006): return glatt(w, -w, sd)
@@ -90,6 +93,32 @@ def hose_w(m, w, gew, A):
     p = rechteck(U - .035, Vv - (kn + .245 + .078), .074, .022, .004); bl.h += (.0018 * fl(p)).astype(np.float32); bl.naht(np.abs(p), .0005); bl.naht(np.abs(Vv - .018), .0012); bl.stich(np.abs(Vv - .018), .002, f, U)
     g = bl.tex(np.stack([bl.hohl(bl.X0, bl.hn(bl.X0)), bl.hohl(bl.X1, bl.hn(bl.X1))], 1)); bl.alb *= (1 + .45 * np.clip(-g.mean(2), 0, 1.2) - .20 * np.clip(g.mean(2), 0, 1) + .55 * vorn * np.exp(-((Vv - kn) / .09) ** 2) * np.clip(.4 + .4 * r, 0, 1) + .3 * glatt(.10, .0, Vv))[..., None]
     flecken(bl, vorn * (.35 + .8 * np.exp(-((Vv - kn - .20) / .16) ** 2)) + hint * (.15 + .6 * np.exp(-((Vv - (Lg - .16)) / .07) ** 2)), 57 + len(w), A["oel"]); bl.alb = SRGB(np.clip(bl.alb, 0, 1)); bl.sichern(); return bl
+
+
+# ================================================================ Diensthemd und schlichte Hose (Schnellrestaurant)
+def hemd_d(m, w, gew, A):
+    pl, M = plan(w, "jacke", [["al", "ar"], ["vr", "vl", "hl", "hr"], ["kr"]]); bl = Blatt(m, w, "jacke", pl, M, 2048, gew, HAENDE + ["head"]); P, i = bl.P, bl.info; U, Vv = bl.U, bl.Vv; W = KLEID[w]["jacke"]["W"]; L = i["aermel"]; g_ = A["garn"]; gelb = A["rand"]
+    rumpf, arm, vorn, hint, kr = bl.teil("vl", "vr", "hl", "hr"), bl.teil("al", "ar"), bl.teil("vl", "vr"), bl.teil("hl", "hr"), bl.teil("kr"); r = rausch(U.shape, 80, 4, 4); fein = rausch(U.shape, 2, 9); bl.alb[:] = A["jacke"] * (1 + .05 * r[..., None] + .05 * fein[..., None]); bl.rau[:] = .80 + .03 * r; top = float(bl.UV[P["vl"]][..., 1].max())
+    side = [P[k][:, 0] for k in ("vl", "vr", "hl", "hr")]; d = np.where(rumpf, Vv - (top - .120) - .010 * np.cos(U / W * 2 * np.pi) * hint, 1); bl.naht(np.abs(d), .0006); bl.stich(np.where(d > 0, d, 1), .003, g_, U, wo=rumpf)      # Sattel
+    bl.naht(bl.linie(*side), .0008); ds = bl.linie(*[P[k][-1, :i["nS"]] for k in ("vl", "vr", "hl", "hr")]); bl.naht(ds, .0008); bl.stich(ds, .004, g_, U, wo=rumpf); da = bl.linie(P["al"][0], P["ar"][0]); bl.naht(da, .0010); bl.stich(da, .004, g_, U, wo=arm); bl.naht(bl.linie(*[P[k][i["jA"]:, 0] for k in ("vl", "vr", "hl", "hr")]), .0010); bl.naht(bl.linie(P["al"][:, 0], P["al"][:, -1], P["ar"][:, 0], P["ar"][:, -1]), .0008)
+    # gelber Rand: Kragenkante und Manschetten; Saum unten nur gesteppt
+    faerbe(bl, kr * fl(bl.linie(P["kr"][-1]) - .0065), gelb, r, .0004); faerbe(bl, arm * glatt(L - .0125, L - .0120, Vv), gelb, r, .0004); dm = np.where(arm, np.abs(Vv - (L - .055)), 1); bl.naht(dm, .0008); bl.stich(dm, .003, g_, U, wo=arm); dm = np.where(rumpf, np.abs(Vv - .016), 1); bl.naht(dm, .0008); bl.stich(dm, .002, g_, U, wo=rumpf)
+    dz = bl.linie(P["vl"][:, -1], P["vr"][:, -1]); bl.h += (.0009 * vorn * fl(dz - .017)).astype(np.float32); bl.stich(np.where(vorn, dz, 1), .0145, g_, Vv, wo=vorn)      # Knopfleiste
+    for y in np.arange(.060, top - .03, .085): q = np.hypot(dz - .0085, Vv - y); k = bl.teil("vl") * fl(q - .0050); faerbe(bl, k, (.045, .046, .050), None, .0016, .28); bl.h -= (.0010 * bl.teil("vl") * fl(q - .0022)).astype(np.float32)
+    k = arm * fl(np.hypot(U - .050, Vv - (L - .032)) - .0048); faerbe(bl, k, (.045, .046, .050), None, .0015, .28)
+    # eine Brusttasche (rechts im Bild), Namensschild auf der anderen Seite
+    cx, cy = W / 4 + .006, top - .215; q = rechteck(U - cx, Vv - cy, .048, .055, .008); wo = bl.teil("vr"); bl.h[:] += (wo * .0011 * fl(q)).astype(np.float32); bl.naht(np.where(wo, np.abs(q), 1), .0005, .0012); bl.stich(np.where(wo & (q < 0), -q, 1), .003, g_, U + Vv, wo=wo)
+    if A["name"]:
+        g = P["vl"]; a, b = bl.AT[g[:, 0], 0].mean(), bl.AT[g[:, -1], 0].mean(); nx = a + (b - a) * (cx / (W / 2)); ny = pl["vl"][1] + top - .175; sch = Image.new("L", (520, 170)); ImageDraw.Draw(sch).rounded_rectangle((4, 4, 516, 166), 34, fill=255); bl.text("", nx, ny, .066, A3(.80, .79, .76), .98, bild_=sch, hoehe=.0014); st = Image.new("L", (520, 170)); ImageDraw.Draw(st).rectangle((24, 132, 496, 146), fill=255); bl.text("", nx, ny, .066, gelb, .97, bild_=st); bl.text(A["name"], nx, ny + .0022, .036, A3(.02, .02, .022), .97)
+    g = bl.tex(np.stack([bl.hohl(bl.X0, bl.hn(bl.X0)), bl.hohl(bl.X1, bl.hn(bl.X1))], 1)); bl.alb *= (1 + .16 * np.clip(-g.mean(2), 0, 1) - .22 * np.clip(g.mean(2), 0, 1))[..., None]; bl.alb = SRGB(np.clip(bl.alb, 0, 1)); bl.sichern(); return bl
+
+def hose_d(m, w, gew, A):
+    pl, M = plan(w, "hose", [["vr", "vl", "hl", "hr"]]); bl = Blatt(m, w, "hose", pl, M, 2048, gew, ARME + ["head", "neck_01", "upperarm_l", "upperarm_r"]); P, i = bl.P, bl.info; U, Vv = bl.U, bl.Vv; Lg = i["L"]; vorn, hint = bl.teil("vl", "vr"), bl.teil("hl", "hr"); r = rausch(U.shape, 60, 6, 5); f = A["hose"] * 2.0
+    bl.alb[:] = A["hose"] * (1 + .06 * r[..., None] + .05 * rausch(U.shape, 2, 8)[..., None]); bl.rau[:] = .84; seite = bl.linie(*[P[k][:, 0] for k in P]); innen = bl.linie(*[P[k][:, -1] for k in P])
+    for d in (seite, innen): bl.naht(d, .0008, .0009); bl.stich(d, .0035, f, Vv)
+    yb = Lg - .038; bl.h += (.0012 * glatt(yb - .001, yb + .001, Vv)).astype(np.float32); bl.naht(np.abs(Vv - yb), .0006); bl.stich(np.abs(Vv - yb), .0024, f, U)
+    d = np.where(vorn & (Vv < yb) & (Vv > yb - .16), np.abs(U - .030 - (yb - Vv) * -.12), 1); bl.naht(d, .0008, .0012); q = rechteck(U - .145, Vv - (Lg - .120), .058, .062, .006); bl.h += (hint * .0011 * fl(q)).astype(np.float32); bl.naht(np.where(hint, np.abs(q), 1), .0006, .0010); bl.naht(np.abs(Vv - .022), .0008); bl.stich(np.abs(Vv - .022), .002, f, U)
+    g = bl.tex(np.stack([bl.hohl(bl.X0, bl.hn(bl.X0)), bl.hohl(bl.X1, bl.hn(bl.X1))], 1)); bl.alb *= (1 + .30 * np.clip(-g.mean(2), 0, 1.2) - .20 * np.clip(g.mean(2), 0, 1))[..., None]; bl.alb = SRGB(np.clip(bl.alb, 0, 1)); bl.sichern(); return bl
 
 
 # ================================================================ Lederschuerze: liegt auf Jacke und Hose, Latz, Beutel, Nackenriemen, Bindebaender
@@ -178,13 +207,16 @@ def tuch(m, kc):
 
 
 # ================================================================ Haare: Dutt, Bart
-def dutt(m):
+def linie_frei(p):
+    """Haaransatz ohne Tuch und Muetze: hinter dem Ohr und im Nacken tiefer als haarlinie()"""
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]; c = np.stack([x, y + .088, z - .012], -1); az = np.abs(np.arctan2(c[..., 0], c[..., 1])); el = np.arctan2(c[..., 2], np.hypot(c[..., 0], c[..., 1])); return el - np.interp(az, [0, .35, .75, 1.0, 1.22, 1.40, 1.56, 1.76, 1.90, 2.1, 2.45, np.pi], [.58, .55, .44, .30, .04, -.16, .02, .05, -.18, -.72, -1.12, -1.20])
+def dutt(m, frei=False):
     """Straff nach hinten oben gekaemmt, Knoten, Flaum am Ansatz"""
-    rg = np.random.default_rng(21); e, c, ctr, hl, wurzeln, auf = HA._kopfhaut(m, haarlinie, ["head", "neck_01"]); W = wolke(m.V[:m.nb], m.bf); H, lage = [], []; mitte = c + A3(0, -.098, .078); bo, bn = auf(mitte[None]); bo = bo[0] + bn[0] * .006; bn = bn[0]
+    rg = np.random.default_rng(21); e, c, ctr, hl, wurzeln, auf = HA._kopfhaut(m, linie_frei if frei else haarlinie, ["head", "neck_01"], .3 if frei else .5); mehr = 1.45 if frei else 1; W = wolke(m.V[:m.nb], m.bf); H, lage = [], []; mitte = c + A3(0, -.098, .078); bo, bn = auf(mitte[None]); bo = bo[0] + bn[0] * .006; bn = bn[0]
     def ziel(p, s): t = bo - p; d = np.linalg.norm(t, axis=1, keepdims=True); return HA.EINS(t + bn * np.clip(.03 - d, 0, .03) * .8)
     for n, wo, ab, br, sp, l, st in ((420, (hl > .015) * 1., .0014, .016, [.6, .3, .1, 0, 0, 0, 0, 0], .1, .10), (420, (hl > .03) * 1., .0030, .012, [.1, .3, .35, .25, 0, 0, 0, 0], .5, .15), (260, (hl > .02) * 1., .0044, .009, [0, 0, .2, .3, .3, .2, 0, 0], .9, .2), (330, np.exp(-((hl - .022) / .022) ** 2), .0014, .0075, [0, 0, .1, .3, .35, .25, 0, 0], .7, .12)):
-        a, b = wurzeln(n, wo, rg); L_ = np.linalg.norm(a - bo, axis=1) * 1.18 + .006; g, nn = HA.wachse(a, b, ziel, L_, W, 11, ab + rg.uniform(0, .0016, n), .30, lambda p: np.ones(len(p)), start=st); H.append(HA.karten(g, nn, rg.normal(br, .002, n).clip(.004, .022), rg, sp)); lage.append(l)
-    n = 150; a, b = wurzeln(n, np.exp(-((hl - .002) / .014) ** 2) * (.3 + (ctr[:, 1] > c[1])), rg); g, nn = HA.wachse(a, b, ziel, rg.uniform(.012, .034, n), W, 6, .0010 + rg.uniform(0, .003, n), .16, None, start=.35); H.append(HA.karten(g, nn, rg.uniform(.003, .006, n), rg, [0, 0, 0, 0, .1, .3, .4, .2])); lage.append(.8)      # Flaum
+        n = int(n * mehr); a, b = wurzeln(n, wo, rg); L_ = np.linalg.norm(a - bo, axis=1) * 1.18 + .006; g, nn = HA.wachse(a, b, ziel, L_, W, 11, ab + rg.uniform(0, .0016, n), .30, lambda p: np.ones(len(p)), start=st); H.append(HA.karten(g, nn, rg.normal(br, .002, n).clip(.004, .022), rg, sp)); lage.append(l)
+    n = int(150 * mehr ** 2); a, b = wurzeln(n, np.exp(-((hl - .002) / .014) ** 2) * (.3 + (ctr[:, 1] > c[1])), rg); g, nn = HA.wachse(a, b, ziel, rg.uniform(.012, .034, n), W, 6, .0010 + rg.uniform(0, .003, n), .16, None, start=.35); H.append(HA.karten(g, nn, rg.uniform(.003, .006, n), rg, [0, 0, 0, 0, .1, .3, .4, .2])); lage.append(.8)      # Flaum
     # Knoten: Straehnen als Windungen um die Achse bn
     o = bo + bn * .026; e1 = HA.EINS(np.cross(bn, A3(1, 0, 0))[None])[0]; e2 = np.cross(bn, e1); n = 170; ph = rg.uniform(0, 2 * np.pi, n); la = np.arcsin(rg.uniform(-.75, 1, n)); q = np.linspace(0, 1, 11)[None]; wi = ph[:, None] + q * rg.uniform(1.3, 2.3, n)[:, None]; lt = np.clip(la[:, None] + (q - .5) * rg.normal(.25, .35, n)[:, None], -1.2, 1.45); R_ = (.0350 + .0035 * np.sin(wi * 2 + lt * 3) + rg.uniform(-.004, .003, n)[:, None]) * (1 - .10 * np.sin(np.clip(lt, 0, 2)))
     N_ = (np.cos(lt) * np.cos(wi))[..., None] * e1 + (np.cos(lt) * np.sin(wi))[..., None] * e2 + np.sin(lt)[..., None] * bn; G = o + N_ * R_[..., None]; H.append(HA.karten(G, N_, rg.normal(.013, .002, n), rg, [.25, .35, .25, .15, 0, 0, 0, 0])); lage.append(.8); wi2 = wi[:46] + 1; G2 = o + N_[:46] * (R_[:46, :, None] + .003 + .010 * q[..., None] ** 3); H.append(HA.karten(G2, N_[:46], rg.uniform(.004, .008, 46), rg, [0, 0, 0, 0, .1, .3, .4, .2])); lage.append(1.)
@@ -212,7 +244,7 @@ def lesebrille(m, e, kc):
 # ================================================================ Zusammenbau
 def bau(w):
     A = AUSSTATTUNG[w]; os.makedirs(TEX, exist_ok=True); m = Mensch(B.SPEC[w]); gew = koerpergewichte(m); V, W, NV = m.V[:m.nb], m.W[:m.nb], normalen(m.V[:m.nb], np.array(m.bf)); p0 = Pose(m); ruhe_normalen(m, p0); p1 = sitzpose(m, basis(w)); s = Szene(m); nz = m.bones["neck_01"]["head"][2]; e = (m.joints["joint-l-eye"] + m.joints["joint-r-eye"]) / 2; kc = e + [0, -.088, .012]; MO = list(MORPHS)
-    bj = jacke_w(m, w, gew, A); bh = hose_w(m, w, gew, A); print(w, "Kleidung bemalt")
+    dienst = A.get("dienst", False); B.haarlinie = linie_frei if dienst and basis(w) == "nylon" else haarlinie; bj = (hemd_d if dienst else jacke_w)(m, w, gew, A); bh = (hose_d if dienst else hose_w)(m, w, gew, A); print(w, "Kleidung bemalt")
     def kleid(bl, name, wulst, wind):
         d = p1.unskin(bl.v1, bl.W); mm = [dict(v=bl.v0, f=bl.f, uvc=bl.uvc, W=bl.W, mat=name, col=wind(bl.v0), mo=dict(sitz=d))]; q, x1 = saumwulst(bl, *wulst); T = cKDTree(bl.v0); i = T.query(q["v"])[1]; ww = bl.W[i]; q.update(W=ww, mat=name, col=wind(q["v"]), mo=dict(sitz=p1.unskin(x1, ww))); q.pop("n"); mm.append(q); s.netz(name, mm, ["sitz"])
     P = bj.P; ring = lambda a, b: np.r_[a, b[::-1]]; wj = lambda v: np.stack([0 * v[:, 0], 0 * v[:, 0], 0 * v[:, 0], 1 + 0 * v[:, 0]], 1)
@@ -229,7 +261,8 @@ def bau(w):
     hk = W[:, m.bi["head"]] + W[:, m.bi["neck_01"]]; kf = [i for i, f in enumerate(m.bf) if (V[f][:, 2] > nz - .055).all() and (np.abs(V[f][:, 0]) < .115).all() and (hk[f] > .12).any()]; hs = A["hand"] != "nackt"; hf = handflaechen(m); al = kf + hf; ii = kf if hs else al
     mw = "female" if basis(w) == "nylon" else "male"; sys_ = B.SYS; ers = f"{FG.CA}/sys_{w}"; q = f"{ers}/skins/young_caucasian_{mw}/young_lightskinned_{mw}_diffuse.png"; os.makedirs(os.path.dirname(q), exist_ok=True)
     if not os.path.exists(q): os.symlink(sorted(glob.glob(f"{sys_}/skins/{A['haut']}/*diffuse*.png"))[0], q)
-    B.SYS = ers; ziel = hautbilder(m, w, [m.bf[i] for i in al], [m.bft[i] for i in al]); B.SYS = sys_; schmutz(m, w, ziel, V, e, A)
+    B.SYS = ers; ziel = hautbilder(m, w, [m.bf[i] for i in al], [m.bft[i] for i in al]); B.SYS = sys_
+    if not dienst: schmutz(m, w, ziel, V, e, A)
     F = np.array([m.bf[i] for i in ii]); FT = np.array([m.bft[i] for i in ii]); u = np.unique(F); mp = -np.ones(m.nb, int); mp[u] = np.arange(len(u)); D = {k: m.gesicht(MORPHS[k]) for k in MO}
     teile = [dict(v=V[u], f=mp[F], uvc=ziel[FT], W=vier(W[u]), mat="haut", mo={k: V[u] + m.dwelt(D[k][u]) for k in MO})]; kw = np.zeros((1, len(m.order))); kw[0, m.bi["head"]] = 1
     def anhang(a, mat, mo=None, **x): a = dict(a, W=np.repeat(kw, len(a["v"]), 0), mat=mat, **x); a["mo"] = mo or {}; teile.append(a)
@@ -244,9 +277,10 @@ def bau(w):
     s.netz("schuhe", schuhe(m, w)); p = f"{TEX}/{w}_schuhe_a.jpg"; a = np.asarray(Image.open(p).convert("RGB"), np.float32) / 255; bild(p, a * np.array(A["schuh"]) * (1 - .30 * glatt(.6, 1.7, rausch(a.shape[:2], 70, 6, 4)))[..., None])
     auf_kopf = lambda a, mat: dict(a, v=a["v"] + kc, W=np.repeat(kw, len(a["v"]), 0), mat=mat)
     def unter(a, z, nei): f = np.asarray(a["f"]); r = a["v"] - kc; a["f"] = f[(r[:, 2] - r[:, 1] * nei)[f].max(1) < z]; a["mat"] = "haar"; return a
-    if w == "crew_jessi": h, _, _ = tuch(m, kc); s.netz("haar_offen", [dutt(m)])
+    if dienst: h = None; s.netz("haar_offen", [dutt(m, True) if basis(w) == "nylon" else dict(haar_fahrer(m), mat="haar")])
+    elif w == "crew_jessi": h, _, _ = tuch(m, kc); s.netz("haar_offen", [dutt(m)])
     else: h, z, nei = (kappe if w == "crew_toni" else strickmuetze)(m, kc); s.netz("haar_offen", [unter(haar_fahrer(m), z, nei)]); s.netz("bart", [bart(m, "schnauzer" if w == "crew_toni" else "vollbart", D, MO)], MO)
-    s.netz("muetze", [auf_kopf(h, "teile")])
+    if h is not None: s.netz("muetze", [auf_kopf(h, "teile")])
     if w == "crew_olaf": a, g = lesebrille(m, e, kc); s.netz("lesebrille", [dict(a, W=np.repeat(kw, len(a["v"]), 0), mat="teile"), dict(g, W=np.repeat(kw, len(g["v"]), 0), mat="glas")])
     s.export(f"{ZIEL}/{w}.glb"); json.dump(dict(basis=basis(w), hoehe=B.SPEC[w]["height"], sohle=.027, kopf=[float(x) for x in kc], auge=[float(x) for x in e], sitz_becken=float((m.bones["thigh_l"]["head"][2] - m.bones["pelvis"]["head"][2]))), open(f"{ZIEL}/{w}.json", "w")); print(w, "fertig")
 

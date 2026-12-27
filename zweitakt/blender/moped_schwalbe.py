@@ -521,13 +521,15 @@ _l=lambda q:V3(q)*[-1,1,1];_st=d_([(116,-90,199),(124,-294,214),(127,-594,226),(
 WEGE={'stock':[FL]+_st,'doppel':[FL]+_st,'_links':[(-126,-104,166),(-126,-190,176)]+[_l(q) for q in _st[1:]],'_bruecke':[(110,0,172),(104,-60,170),(80,-92,166),(0,-100,163),(-84,-104,163),(-112,-98,164),(-126,-106,166)],
 'sport':[FL]+d_([(116,-110,199),(128,-330,216),(134,-620,250),(136,-850,288)]),'resonanz':[FL]+d_([(118,-110,198),(131,-300,212),(134,-470,226),(134,-640,240),(134,-900,266)]),'titan':[FL]+d_([(118,-110,199),(132,-300,214),(137,-470,228),(138,-640,246),(138,-905,288)]),
 'kurz':[FL]+d_([(113,-60,192),(124,-150,192),(134,-300,200),(140,-420,212)]),'flammen':[FL]+d_([(116,-100,197),(128,-280,208),(138,-450,226),(150,-620,262)])}
-ABGAS=Abgas_KR(HDR,WEGE,halter,PORT)
+ABGAS=Abgas_KR(HDR,AP.raus(WEGE,{'':11,'stock':(13,-1),'leer':(13,-1),'sport':(11,-4),'resonanz':(15,-9),'reso2':(13,-8),'titan':(13,-8),'gp':(24,-13),'gp130':(24,-13)}),halter,PORT)
 # ================================================================ Zusammenbau
 def build(only=None,tausch=None):
     B=Bau(only,tausch);k=lambda f:(lambda:f().xf(t=K));nd=lambda n,e,f=None,o=(0,0,0),R=None:B.node(n,e,k(f) if f else None,V3(o,float)+K,R);ca=V3([0,-68,144.])
     B.bloecke('frame',{'haube':lambda:(haube()+lichthalter()).xf(t=K),'tunnel':k(tunnel),'schild':k(schild),'lampe':k(lampengehaeuse),'blende':k(abdeckung),'rahmen':lambda:(rahmen()+leitung()).xf(t=K),'motor':lambda:engine_case().xf(t=EN+K)})
     for v in('stock','19','21','28'):B.tausch.setdefault('vergaser__'+v,lambda v=v:(manifold()+carb(v).xf(rotm((0,1,0),122),ca)).xf(t=EN+K))
-    B.tausch.setdefault('luftfilter__sport',lambda:cone_filter().xf(S=.86).xf(rotm((1,0,0),4),(ca[0],ca[1]-32,ca[2]-10)).xf(t=EN+K).re());B.motor(EN+K)
+    B.tausch.setdefault('luftfilter__sport',lambda:cone_filter().xf(S=.86).xf(rotm((1,0,0),4),(ca[0],ca[1]-32,ca[2]-10)).xf(t=EN+K).re())
+    for v,b in(('90',.92),('125',.84),('130',.80)):B.tausch.setdefault('zylinder__'+v,lambda v=v,b=b:cylinder_eng(v,(b,1,1)).xf(t=EN+K))          # die Rahmenrohre stehen 60 mm neben der Mitte
+    B.motor(EN+K)
     nd('luftfilter__stock','frame',lambda:P((tube([EN+ca+[0,-34,0],EN+ca+[4,-110,2],EN+ca+[8,-210,14]],[(0,19),(.2,22),(1,24)],22,fil=60),'gummi',None),(sdf_geo(lambda x,y,z:s_box(x,y,z,(8,-262,482),(46,52,40),12),(-44,-320,436),(60,-206,528),4,tris=500),'plastik',None)))
     B.abgas(B.tausch.get('abgas') or ABGAS);B.benutzt.add('abgas')
     for v in('stock','hoecker','lang'):nd('sitzbank__'+v,'frame',lambda v=v:bank(v))
@@ -567,5 +569,5 @@ def build(only=None,tausch=None):
     B.marken({n:(w[0],V3(w[1],float)+K,*w[2:]) for n,w in m.items()})
     for n,e_ in(('speedo','frame'),('speedo_nadel','speedo')):nd(n,e_,(lambda:needle().xf(S=(SPS,SPS,SPS)).xf(np.stack([np.cross(SPU,SPN),SPU,SPN],1),SPC)) if n!='speedo' else None,SPC,dirR(SPU,SPN))
     # Was hinter Haube, Tunnel und Raedern sitzt, wird sparsam gerechnet; Bleche bleiben fein
-    return duenner(B.fertig(),{'frame':[(.62,{'motor'}),(.72,{'gummi','schwarz'})],'vergaser__':(.4,{'motor','schwarz'}),'daempfer__stock__f':(.35,None),'daempfer__sport__f':(.4,None),'daempfer__stock':(.6,None),'swingarm':(.45,{'gummi','kasten','schwarz'}),'zylinder__':(.55,{'rippen','gummi','schraube'}),'gabel__stock':(.7,{'schwarz'})})
+    return duenner(B.fertig(),{'frame':[(.62,{'motor'}),(.72,{'gummi','schwarz'})],'vergaser__':(.4,{'motor','schwarz'}),'daempfer__stock__f':(.35,None),'daempfer__sport__f':(.4,None),'daempfer__stock':(.6,None),'swingarm':(.45,{'gummi','kasten','schwarz'}),'gabel__stock':(.7,{'schwarz'})})
 if __name__=='__main__':hauptprogramm('schwalbe',build,{'schild':dict(cam=(-.75,-1.5,1.35),look=(0,.12,.62),lens=48),'vl':dict(cam=(-1.2,1.9,1.0),look=(-.05,.35,.6),lens=60),'hinten':dict(cam=(.35,-3.2,1.0),look=(0,-.4,.5),lens=80),'front':dict(cam=(-.5,3.4,.95),look=(0,.3,.58),lens=70),'seite':dict(cam=(6.5,0,.75),look=(0,-.05,.55),lens=105)})

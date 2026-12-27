@@ -23,7 +23,12 @@ func auf(d: Dictionary) -> void:
 	for c: Control in [_logo, _liste, _info, _klein, _dunkel]: c.modulate.a = 0.0
 func logo_ort() -> Rect2: return Rect2(_logo.global_position, Vector2(_logo.weite, _logo.g) * _logo.scale.x)
 func logo_da() -> void: _logo.modulate.a = 1.0; _liste.modulate.a = 1.0; _staffel()
-func _staffel() -> void: Stil.staffel(_liste, Vector2(-60, 0), .03); for c: Control in [_dunkel, _info, _klein]: Stil.herein(c, Vector2.ZERO, .0 if c == _dunkel else .2)
+func _staffel() -> void:
+	Stil.staffel(_liste, Vector2(-60, 0), .03)
+	for c: Control in [_dunkel, _info, _klein]: Stil.herein(c, Vector2.ZERO, .0 if c == _dunkel else .2)
+	if not Game.zurueckgesetzt: return
+	Game.zurueckgesetzt = false          # Der Stand aus 0.2.2 zaehlt nicht mehr: einmal sagen, warum alles weg ist
+	ui.frage.call_deferred("Alle fangen neu an", "Mit 0.2.3 gibt es echte Motorteile und echte Preise. Darum startet jeder einmal bei null, auch beim Geld. Deine Einstellungen bleiben.", [["Alles klar", "haupt", Callable()]])
 func wieder() -> void:
 	if Game.has_save() != _war_da: ui.show_menu.call_deferred(); return          # online gerade ein Moped gewaehlt: jetzt gibt es "Weiter"
 	_staffel()
@@ -31,7 +36,8 @@ func fokus_start() -> Control: return _liste.get_child(0)
 func _moped_zeilen() -> Array:
 	var n := str(Game.catalog.get("bikes", {}).get(Game.state.current, {}).get("name", "Moped")); var st := {}
 	if ResourceLoader.exists("res://scripts/bike/dyno.gd"): st = load("res://scripts/bike/dyno.gd").stats(Game.config())
-	return [n, "%s PS, %d km/h" % [Stil.komma(float(st.get("ps", 0.0))), roundi(float(st.get("vmax", 0.0)))], "%s km gefahren, %s" % [Stil.komma(float(Game.state.get("km", 0.0))), Stil.geld(int(Game.state.get("money", 0)))]]
+	var offen: bool = not (load("res://scripts/bike/motorsatz.gd").baustelle(Game.config()) as Array).is_empty()        # unfertiger Motor: keine PS nennen
+	return [n, "Fährt noch nicht, es fehlen Teile" if offen else "%s PS, %d km/h" % [Stil.komma(float(st.get("ps", 0.0))), roundi(float(st.get("vmax", 0.0)))], "%s km gefahren, %s" % [Stil.komma(float(Game.state.get("km", 0.0))), Stil.geld(int(Game.state.get("money", 0)))]]
 func _neu() -> void:
 	if Game.has_save(): ui.frage("Neu anfangen?", "Dein alter Spielstand wird überschrieben: Mopeds, Teile und Geld sind dann weg.", [["Neu anfangen", "gefahr", _los.bind("start_new")], ["Lieber nicht", "normal", Callable()]])
 	else: _los("start_new")

@@ -298,7 +298,7 @@ func t_modus() -> void:
 		for x: String in ["hoch", "runter"]: b.motor.gear = 2; b.motor._wait = 9.0; taste(x, true); await warte(0.05); taste(x, false); await warte(0.3); gaenge[b.motor.gear] = true
 	ok("Automatik: Tasten schalten nicht, ein Hinweis je Sitzung", b.motor.auto and gaenge.keys() == [2] and rufe().size() == 1 and "Einstellungen > Fahren" in str(rufe()), "Gaenge %s %s" % [gaenge.keys(), rufe()])
 	# Lernhinweis: hoechstens dreimal, nur schwaches Moped, nicht im Alltag
-	game.state.erase("lern"); mount("ende"); await place(0, 0); events.clear(); b.drive = {gas = 1.0, hinten = 1.0}; await sim(2.0, func(_t): return b.st.crashed); var stark := rufe().size()
+	await bau("s51", leiter("s51")[-1][1]); game.state.erase("lern"); await place(0, 0); events.clear(); b.drive = {gas = 1.0, hinten = 1.0}; await sim(2.0, func(_t): return b.st.crashed); var stark := rufe().size()
 	mount("serie"); await place(0, 0); events.clear(); b.drive = {gas = 1.0}; await warte(3.0); var normal := rufe().size()
 	for i in 5: await place(0, 0); b._lern_pause = 0.0; b.drive = {gas = 1.0, hinten = 1.0}; await warte(2.5); if args.has("lang"): print("     ", game.state.get("lern"), " ", rufe().size(), " t ", b._lern_t, " pause ", b._lern_pause, " seit ", b.motor.seit_knall, " kraft ", b.kraft, " held ", b._held, " v ", b.st.speed, " art ", b.st.wheelie_art)
 	ok("Lernhinweis dreimal", stark == 0 and normal == 0 and rufe().size() == 3, "%d stark, %d normal, %d-mal, %s" % [stark, normal, rufe().size(), rufe().slice(0, 1)])

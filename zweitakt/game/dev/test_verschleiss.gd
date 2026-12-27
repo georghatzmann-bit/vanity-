@@ -120,9 +120,12 @@ func m_nachwippen(hinten: bool) -> float:
 	await sim(0.8, {}, func(): var s: float = b.wr.s if hinten else b.wf.s; g[0] = minf(g[0], s); g[1] = maxf(g[1], s)); return g[1] - g[0]
 func m_seitlich() -> float:
 	b.teleport(Vector3.ZERO, 0.0); await sim(0.3); b._dv = Vector3(0, 0, -9.0); b.wf.w = 9.0 / b.wf.R; b.wr.w = 9.0 / b.wr.R; b.motor.gear = 2; await sim(5.0, {gas = 0.7}); return absf(b.global_position.x)
-func m_flattern() -> float:                                                ## so weit huepft das Vorderrad beim Rollen (mm)
-	b.teleport(Vector3.ZERO, 0.0); await sim(0.3); b._dv = Vector3(0, 0, -9.0); b.wf.w = 9.0 / b.wf.R; b.wr.w = 9.0 / b.wr.R; b.motor.gear = 0; await sim(1.6, {kupplung = 1.0})
-	var g := [9.0, -9.0]; await sim(0.6, {kupplung = 1.0}, func(): g[0] = minf(g[0], b.wf.s); g[1] = maxf(g[1], b.wf.s)); return (g[1] - g[0]) * 1000.0
+func m_flattern() -> float:                                                ## so weit huepft das Vorderrad beim Rollen (mm), im Mittel aus drei Fahrten: je nachdem, wie es gerade aufsetzt, sind es bei losen Speichen 6 bis 10
+	var summe := 0.0
+	for i in 3:
+		b.teleport(Vector3.ZERO, 0.0); await sim(0.3); b._dv = Vector3(0, 0, -9.0); b.wf.w = 9.0 / b.wf.R; b.wr.w = 9.0 / b.wr.R; b.motor.gear = 0; await sim(1.6, {kupplung = 1.0})
+		var g := [9.0, -9.0]; await sim(0.6, {kupplung = 1.0}, func(): g[0] = minf(g[0], b.wf.s); g[1] = maxf(g[1], b.wf.s)); summe += (g[1] - g[0]) * 1000.0
+	return summe / 3.0
 func m_schieben() -> float: b.teleport(Vector3.ZERO, 0.0); await sim(0.4); await sim(4.0, {gas = 1.0}); return b.st.speed
 func m_kurve() -> float:
 	b.teleport(Vector3.ZERO, 0.0); await sim(0.3); b._dv = Vector3(0, 0, -11.0); b.wf.w = 11.0 / b.wf.R; b.wr.w = 11.0 / b.wr.R; b.motor.gear = 3; await sim(1.8, {gas = 0.35, lenk = 1.0}); return absf(b.st.lean)
@@ -389,7 +392,7 @@ func t_klemmer() -> void:
 	while v.fahrbereit() and n < 8: b.klemmer = 0.5; await sim(1.0, {gas = 0.5}); n += 1
 	ok("Nach 4 bis 5 Klemmern ist der Kolben fest", n in [4, 5] and v.liegen() and v.defekte().any(func(d: Dictionary) -> bool: return d.id in ["kolben_fresser", "kolben_loch"]), "nach %d: %s" % [n, v.defekte().map(func(d: Dictionary) -> String: return d.id)])
 	ok("Am Strassenrand nichts zu machen, der Text sagt was hilft", v.aktion().is_empty() and str(rufe[-1][1]).contains("abschleppen") or rufe.any(func(q: Array) -> bool: return str(q[1]).contains("abschleppen")))
-	game.state.money = 1000; ok("Neuer Kolben und Zylinder: wieder volle Kraft", v.reparieren("kolben", "selbst") and v.faktor.leistung >= 1.0 and v.defekte().is_empty())
+	game.state.money = 1000; ok("Neuer Kolben und Zylinder: wieder volle Kraft, bis auf die 3 % vor dem Einfahren (0.2.3)", v.reparieren("kolben", "selbst") and v.faktor.leistung >= 0.965 and v.defekte().is_empty() and not v.einfahren().is_empty(), "%.3f" % v.faktor.leistung)
 	for bk: String in ["beta", "ninja", "jet", "eride"]:
 		await frisch(bk); n = 0
 		while v.fahrbereit() and n < 9: b.klemmer = 0.4; await sim(0.8, {gas = 0.3}); n += 1

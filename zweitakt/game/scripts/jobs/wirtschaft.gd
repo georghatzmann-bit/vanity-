@@ -42,7 +42,7 @@ static func teil(id: String) -> Dictionary:
 		_idx.clear(); _idx_n = l.size()
 		for p: Dictionary in l: _idx[str(p.id)] = p
 	return _idx.get(id, {})
-static func teile() -> Array: return game().catalog.get("parts", [])
+static func teile() -> Array: return game().catalog.get("parts", []).filter(func(p: Dictionary) -> bool: return not p.has("groesse_von"))          ## zum Auslosen: jede Sorte einmal, nicht in zwoelf Groessen (bike/motorsatz.gd)
 static func passt(p: Dictionary, bike: String) -> bool: return bike in (p.get("fits", [bike]) as Array)
 static func teil_neu(id: String) -> float: return float(teil(id).get("price", 0))
 static func ersatz(slot: String) -> int: return int(ERSATZ.get(slot, 30))

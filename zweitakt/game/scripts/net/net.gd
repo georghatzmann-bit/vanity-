@@ -28,12 +28,14 @@ const Paket := preload("res://scripts/net/paket.gd")
 const Mitfahrer := preload("res://scripts/net/mitfahrer.gd")
 const Modus := preload("res://scripts/net/modus.gd")
 const Leitung := preload("res://scripts/net/leitung.gd")
+const Stimme := preload("res://scripts/net/stimme.gd")
 const Verteiler := preload("res://scripts/net/verteiler.gd")
 const Umzug := preload("res://scripts/net/umzug.gd")
 const Lan := preload("res://scripts/net/lan.gd")
 const Upnp := preload("res://scripts/net/upnp.gd")
 const Regeln := preload("res://scripts/net/regeln.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
+const Zuhause := preload("res://scripts/shop/zuhause.gd")
 const PORT := 24555
 const MAX := 8
 const GEDULD := 5.0                          ## so lange darf ein Neuer schweigen
@@ -56,6 +58,7 @@ var freunde: Node                            ## Freundesliste (freunde.gd)
 var runde := {name = "", max = MAX, privat = false}
 var modus: Node
 var anzeige: CanvasLayer
+var stimme: Node                               ## Sprechen in der Naehe (stimme.gd)
 var upnp_an := true                          ## Tests schalten das ab
 var lan_an := true
 var _peer: ENetMultiplayerPeer; var _port := PORT; var _ip := ""; var _mein_code := ""; var _nr := {}; var _pid := {}; var _da := {}; var _leitung: RefCounted; var _nachlauf: Array = []; var _orte := {}; var _plan_t := 0.0; var _takt_ms := 33.0; var _verlauf: Array = []; var _moped: Node3D; var jung_s := 25.0; var _warm := 0.0; var _hin_t := 0.0; var _wart := {}; var _raus_ := {}; var _unsinn := {}; var _bann := {}; var _lan: Node; var _upnp: RefCounted
@@ -66,6 +69,7 @@ var bilanz := {rein = 0, raus = 0, muell = 0, bytes_raus = 0}
 func _ready() -> void:
 	weg = Weg.new(); weg.name = "Weg"; weg.net = self; add_child(weg); arten["bruecke"] = weg.vom_netz
 	freunde = Freunde.new(); freunde.name = "Freunde"; freunde.net = self; add_child(freunde); arten["freund"] = freunde.nachricht
+	stimme = Stimme.new(); stimme.name = "Stimme"; stimme.net = self; add_child(stimme)
 	umzug = Umzug.new(); umzug.name = "Umzug"; umzug.net = self; add_child(umzug)
 	add_to_group("net"); process_mode = Node.PROCESS_MODE_ALWAYS; modus = Modus.new(); modus.name = "Modus"; modus.net = self; add_child(modus); _lan = Lan.new(); _lan.name = "Lan"; add_child(_lan); modus.geaendert.connect(func() -> void: geaendert.emit())
 	if DisplayServer.get_name() != "headless": anzeige = (load("res://scripts/net/anzeige.gd") as GDScript).new(); anzeige.net = self; add_child(anzeige)
@@ -92,6 +96,7 @@ func _exit_tree() -> void:
 	_nach_zu(); if _upnp: _upnp.ende()
 ## Das Spiel geht zu (core/schluss.gd): Abschied losschicken, ohne zu warten. abschied_fertig() sagt, ob alles draussen ist
 func abschied() -> void:
+	if stimme: stimme.zu()
 	if freunde: freunde.abschied()
 	if online: leave()
 	elif _upnp: _upnp.schliesse()
@@ -290,7 +295,7 @@ func _roh(p: int, b: PackedByteArray, sicher: bool) -> void: if _leitung: _leitu
 func _verteile() -> void:
 	_orte.clear(); for i: int in players: _orte[i] = ort_von(i)
 	if _leitung == null: return
-	if gastgeber: _leitung.setze(_nr, Verteiler.plan(_orte, _nr, ich)); _takt_ms = 33.0
+	if gastgeber: _leitung.setze(_nr, Verteiler.plan(_orte, _nr, ich, _leitung.rede_rate)); stimme.verteile(_leitung, _orte, _nr); _takt_ms = 33.0
 	elif _orte.has(ich): _takt_ms = Verteiler.takt(_orte[ich], _orte, ich)
 func an_alle(d: Dictionary, sicher := true, ausser := 0) -> void: var b := Paket.text(d); for p: int in _nr: if p != ausser: _roh(p, b, sicher)
 func polizei(d: Dictionary, sicher := false) -> void:
@@ -400,7 +405,10 @@ func _vom_gastgeber(d: Dictionary) -> void:
 
 # ------------------------------------------------------------------ Spieler
 func _name() -> String: return Paket.name_(Game.settings.get("name", ""))
-func _cfg() -> Dictionary: return _darf(Game.config()) if Game.state.get("bikes") is Dictionary and Game.state.bikes.has(Game.state.get("current", "")) else Game.stock_config("s51")
+func _cfg() -> Dictionary:
+	var c: Dictionary = _darf(Game.config()) if Game.state.get("bikes") is Dictionary and Game.state.bikes.has(Game.state.get("current", "")) else Game.stock_config("s51")
+	if Game.state.get("figur") is Dictionary: c = c.duplicate(); c.figur = Game.state.figur          # dein Charakter faehrt mit
+	return c
 func _eindeutig(t: String) -> String:
 	var alle := players.values().map(func(x: Dictionary) -> String: return x.name); var u := t; var k := 2; while alle.has(u): u = t + " %d" % k; k += 1
 	return u
@@ -496,6 +504,7 @@ func _hilfe_deckel() -> void:
 	if online and p.get("_pannen") is bool: p._pannen = bool(Game.regel("pannen"))
 	var h := float(Game.regel("assist")); if p.assist > h + .001: p.assist = h; var m: Variant = p.get("motor"); if m is Object and m.get("hilfe") is bool: m.hilfe = h > .15
 func _zum_gastgeber(p: Node3D) -> void:
+	if Zuhause.da(): _hin = false; _warm = .3; return          # wer ein Zuhause hat, startet dort (core/main.gd)
 	var o := ort_von(wirt); if o == Vector3.INF: return
 	_hin = false; _warm = .3; var q := Vector2(o.x, o.z); var h: Dictionary = Strecke.halt(q, 30.0); var d: Vector2 = h.get("dir", Vector2(0, -1)); var z: Vector2 = h.get("ort", q); z -= d * (3.0 + 2.2 * ich); var h2: Dictionary = Strecke.halt(z, 30.0); z = h2.get("ort", z); d = h2.get("dir", d)
 	if p.has_method("teleport"): p.teleport(Vector3(z.x, Strecke.hoehe(z), z.y), atan2(-d.x, -d.y))

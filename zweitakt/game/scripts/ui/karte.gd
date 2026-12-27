@@ -133,14 +133,14 @@ func _setze() -> void:
 	if ui.hud.ziel != Vector2.INF and ui.hud.ziel.distance_to(o.pos) < 3.0: _loesche(); return
 	_waehle(o); _ziel_an(o); Stil.ton("ui_ok"); _tafel()
 func _ziel_an(o: Dictionary) -> void:
-	ui.hud.setze_ziel(o.pos, o.name, Heim.hupen() if o.get("id", "") == "werkstatt" else "")
+	ui.hud.setze_ziel(o.pos, o.name, Heim.hupen() if o.get("id", "") == "werkstatt" else Heim.VOR_HAUS if o.get("id", "") == "zuhause" else "")
 func _loesche() -> void:
 	if ui.hud.ziel != Vector2.INF: Stil.ton("ui_zurueck")
 	ui.hud.setze_ziel(Vector2.INF); _wahl = {}; _route = {}; _i = -1; _tafel()
 func _waehle(o: Dictionary, _laut := true) -> void: _wahl = o; var p := _ich(); _route = Weg.route(p, o.pos) if p != Vector2.INF else {}; _tafel(); fuss_neu()
-func reise_preis(o: Dictionary) -> int: return Heim.preis() if o.get("id", "") == "werkstatt" else 3 + int(roundf(float(_route.get("m", _ich().distance_to(o.pos) if _ich() != Vector2.INF else 0.0)) / 500.0))
+func reise_preis(o: Dictionary) -> int: return Heim.preis() if o.get("id", "") == Heim.id() else 3 + int(roundf(float(_route.get("m", _ich().distance_to(o.pos) if _ich() != Vector2.INF else 0.0)) / 500.0))
 func reise_grund(o: Dictionary) -> String:
-	if o.get("id", "") == "werkstatt" and o.get("reise", false): return Heim.grund()
+	if o.get("id", "") == Heim.id() and o.get("reise", false): return Heim.grund()
 	if not o.get("reise", false): return "Schnellreise geht nur zu bekannten Orten."
 	if Game.zu_fuss(): return "Steig erst auf dein Moped."
 	if is_instance_valid(Game.player) and Game.player.st.crashed: return "Steh erst wieder auf."
@@ -156,7 +156,7 @@ func _lohn(q: Dictionary) -> String:
 ## Links: was ist das, wie weit, ein Satz. Unten rechts gross: was man hier mit einer Taste tun kann
 func _tafel() -> void:
 	B.leeren(_tun); if _wahl.is_empty(): _zeige("filter" if _zeigt == "filter" else ""); return
-	var g := reise_grund(_wahl) if not _wahl.has("job") and not _wahl.has("mission") else ""; var heim: bool = _wahl.id == "werkstatt"; var wort := ""
+	var g := reise_grund(_wahl) if not _wahl.has("job") and not _wahl.has("mission") else ""; var heim: bool = _wahl.id == Heim.id(); var wort := ""
 	if _wahl.has("job") or _wahl.has("mission"): wort = "Nochmal fahren" if _wahl.has("mission") and _wahl.mission.get("fertig", false) else "Annehmen"
 	elif _wahl.reise and g == "": wort = ("Zur Garage" if heim else "Hinreisen") + ("" if heim and Heim.preis() == 0 else "  " + (Heim.preis_text() if heim else Stil.geld(reise_preis(_wahl))))
 	elif heim and _wahl.reise and not Heim.hilfe().is_empty(): wort = "Abschleppen lassen  " + Stil.geld(int(Heim.hilfe().preis))
@@ -188,9 +188,9 @@ func _x() -> void:
 	if _wahl.has("mission"):
 		var mi := get_tree().get_first_node_in_group("missions"); if mi and mi.start(str(_wahl.id)): ui.schliesse_alle()
 		return
-	if _wahl.id == "werkstatt" and _wahl.reise and Heim.grund() != "" and not Heim.hilfe().is_empty(): Heim.abschleppen(); return
+	if _wahl.id == Heim.id() and _wahl.reise and Heim.grund() != "" and not Heim.hilfe().is_empty(): Heim.abschleppen(); return
 	var g := reise_grund(_wahl); if g != "": Events.toast.emit("Keine Schnellreise", g, "warn"); return
-	if _wahl.id == "werkstatt": Heim.los(ui); return
+	if _wahl.id == Heim.id(): Heim.los(ui); return
 	var h := Weg.halt(_wahl.pos, 90.0); var p: Node3D = Game.player; var e := get_tree().get_first_node_in_group("economy"); if h.is_empty() or not is_instance_valid(p) or e == null or not e.bezahle(reise_preis(_wahl), "Schnellreise", "fahrt"): return
 	ui.hud.setze_ziel(Vector2.INF); ui.abblende(ui.reise.bind(h.ort, h.dir))
 

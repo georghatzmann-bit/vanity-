@@ -4,10 +4,11 @@ extends RefCounted
 ##   extra.com = Schwerpunkt des Mopeds (bike.com), damit das Tempo zum Ort passt
 ##   mit_alten(b, [{vor ms, pos, rot, velocity}]) haengt 1 bis 2 aeltere Stuetzpunkte an (je 19 Byte, gegen Verlust); entpacke liefert sie als alt · gross(n) = gueltige Paketgroesse? · ohne_alte(b)
 ##   text(d) -> Bytes · lies_text(b) -> {} oder Dictionary · name_(t) · satz(t) · cfg(d) -> gueltige Moped-Konfiguration (unbekannte Teile = Serie)
-const PROTO := 8                                 ## hochzaehlen, sobald sich hier etwas aendert (4 = Regeln der Runde, 5 = gemeinsame Streifenwagen, 6 = Stuetzpunkte, Wiederkommen, Gastgeberwechsel, 7 = zu Fuss, neuer Weg zueinander, 8 = zusammen in der Werkstatt)
+const PROTO := 9                                 ## hochzaehlen, sobald sich hier etwas aendert (4 = Regeln der Runde, 5 = gemeinsame Streifenwagen, 6 = Stuetzpunkte, Wiederkommen, Gastgeberwechsel, 7 = zu Fuss, neuer Weg zueinander, 8 = zusammen in der Werkstatt, 9 = McDonald's von innen, sitzen und essen)
 const T_TEXT := 1
 const T_ZUSTAND := 2
 const T_LEBT := 3                                ## "bin noch da" (2 Byte), bleibt in leitung.gd
+const T_STIMME := 4                              ## Sprechen (stimme_faden.gd), bleibt in leitung.gd
 const LANG := 68
 const ALT := 19                                  ## Byte je aelterem Stuetzpunkt
 const MAX_ALT := 2
@@ -131,9 +132,10 @@ static func cfg(d: Variant, game: Node) -> Dictionary:
 		if t != "" and ResourceLoader.exists("res://scripts/law/kennzeichen.gd"): r = (load("res://scripts/law/kennzeichen.gd") as GDScript).pruefen(t, art)
 		o.kennzeichen = {text = r.text if r.ok else "", farbe = kz.farbe if kz.get("farbe") is String and kz.farbe in ["blau", "gruen", "schwarz"] else "blau"}; if art == "gross": o.kennzeichen.art = "gross"
 	if d.get("pflege") is Dictionary: o.pflege = {alter = snappedf(zahl(d.pflege, "alter", 0.0, 1.0, .22), .01), schmutz = snappedf(zahl(d.pflege, "schmutz", 0.0, 1.0, .16), .01)}          # wie alt und wie dreckig
+	if d.get("figur") is Dictionary: o.figur = (load("res://scripts/bike/figur_daten.gd") as GDScript).pruefe(d.figur)          # so sieht der Fahrer aus
 	return o
 ## Was der andere braucht: nur Aussehen, kein Spielstand
 static func cfg_raus(c: Dictionary) -> Dictionary:
-	var o := {}; for k: String in ["bike", "parts", "colors", "design", "startnummer", "kennzeichen"]: if c.has(k): o[k] = c[k]
+	var o := {}; for k: String in ["bike", "parts", "colors", "design", "startnummer", "kennzeichen", "figur"]: if c.has(k): o[k] = c[k]
 	if c.get("pflege") is Dictionary: o.pflege = {alter = snappedf(zahl(c.pflege, "alter", 0.0, 1.0, .22), .01), schmutz = snappedf(zahl(c.pflege, "schmutz", 0.0, 1.0, .16), .01)}
 	return o

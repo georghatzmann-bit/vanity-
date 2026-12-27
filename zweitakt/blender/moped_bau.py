@@ -45,7 +45,7 @@ class Bau:
         """leerer Marker: Godot -Z nach d, +Y nach u"""
         n=Node(name,eltern,s.tausch[name] if name in s.tausch else pos,dirR(d,u));s.benutzt.add(name) if name in s.tausch else None;s.N.append(n);return n
     # ------------------------------------------------------------ Baugruppen
-    def motor(s,EN,ca=(0,-68,144),zylinder_=('stock','60','70','90','125'),vergaser=('stock','19','21','28'),eltern='frame'):
+    def motor(s,EN,ca=(0,-68,144),zylinder_=('stock','60','70','90','125','130'),vergaser=('stock','19','21','28'),eltern='frame'):
         en=lambda p:p.xf(t=EN)
         for v in zylinder_:s.node('zylinder__'+v,eltern,lambda v=v:en(cylinder(v)))
         for v in vergaser:s.node('vergaser__'+v,eltern,lambda v=v:en(manifold()+carb(v).xf(t=ca)))

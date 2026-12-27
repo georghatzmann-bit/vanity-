@@ -422,12 +422,12 @@ _st=[V3(q) for q in((190,-60,231),(192,-250,234),(194,-480,244),(196,-770,260))]
 WEGE={'stock':[FL]+_st,'doppel':[FL]+_st,'_links':[(-118,30,170),(-150,-40,186),(-184,-120,214)]+[_l(q)+[0,0,-6] for q in _st[1:]],'_bruecke':[(172,-10,206),(120,30,164),(40,52,146),(-40,52,146),(-104,38,160),(-118,30,170)],
 'sport':[FL]+[V3(q) for q in((191,-60,230),(196,-260,234),(200,-540,262),(202,-770,300))],'resonanz':[FL]+[V3(q) for q in((190,-20,224),(197,-190,217),(201,-380,222),(203,-560,244),(203,-830,282))],'titan':[FL]+[V3(q) for q in((190,-20,224),(198,-190,217),(203,-380,224),(205,-560,250),(204,-830,300))],
 'kurz':[FL]+[V3(q) for q in((190,0,227),(193,-100,228),(196,-250,234),(198,-390,244))],'flammen':[FL]+[V3(q) for q in((191,-20,227),(196,-200,230),(201,-370,242),(208,-545,276))]}
-ABGAS=AP.Abgas(HDR,WEGE,halter,PORT)
+ABGAS=AP.Abgas(HDR,AP.raus(WEGE,{'':(2,-16),'kurz':(4,-25),'resonanz':(2,-4),'titan':(2,-3),'gp':(5,0),'gp130':(5,0),'reso2':(5,0),'dreh':(6,-17),'flammen':0,'_links':(2,-6)},-60.,-215.),halter,PORT)
 # ================================================================ Zusammenbau
 def build(only=None,tausch=None):
     B=Bau(only,tausch);nd=B.node;ca=V3([0,-68,144.]);en=lambda p:p.xf(t=EN)
     B.bloecke('frame',{'schild':schild,'lenkkopf':lenkkopf,'knieblech':knieblech,'matte':matte,'seiten':seiten,'kasten':kasten,'rahmen':rahmen,'innen':innen,'heck':heck,'kabel_unten':kabel_unten,'schaltstange':schaltstange,'motor':lambda:en(engine_case())})
-    for v in('90','125'):B.tausch.setdefault('zylinder__'+v,lambda v=v:cylinder(v).xf(S=(1,1,.965 if v=='125' else .985)).xf(t=EN))      # hoher Kopf bleibt unter der Trittmatte
+    for v in('70','90','125','130'):B.tausch.setdefault('zylinder__'+v,lambda v=v:cylinder_eng(v,(1,1,.95)).xf(t=EN))      # hoher Kopf bleibt unter der Trittmatte
     B.tausch.setdefault('luftfilter__sport',lambda:P((tube(spline([EN+ca+[0,-32,0],EN+ca+[18,-62,-8],EN+ca+[56,-84,-30]],14),[(0,20),(1,21)],20),'gummi',None))+cone_filter().xf(rotm((0,0,1),58)@rotm((1,0,0),24),EN+ca+[52,-82,-27]).re())
     B.motor(EN,ca)
     nd('luftfilter__stock','frame',lambda:P((tube([EN+ca+[0,-34,0],EN+ca+[2,-92,8],V3([4,-262,470]),V3([4,-282,540])],[(0,19),(.2,22),(1,25)],22,fil=50),'gummi',None)))

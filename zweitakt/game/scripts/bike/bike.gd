@@ -1002,7 +1002,8 @@ func _assists(dt: float) -> void:
 	var hebel := _clutch; if strom or motor.vario: hebel = _clutch if _sto else 0.0
 	if not strom: motor.sanft = antippen and _wm_zieh < 0.0; hebel = maxf(hebel, _selbst_kuppeln(dt, fl)); gas = minf(gas, _wm_gas)
 	var bo_gang := _bo_an or _burn > 0.0 and wr.slip > 0.4                          # beim Burnout bleibt der Gang drin, und beim Losfahren schaltet er erst, wenn es greift
-	motor.control(dt, gas, hebel, wr.w, air or oben or bo_gang, st.wheelie or air or _bo_an)
+	var kurvig := _gas > 0.8 and gas < 0.6 and absf(st.lean) > 0.17 and motor.rpm() < float(p.n_max) * 0.93          # W ist ganz gedrueckt, nur die Kurvenhilfe nimmt Gas weg: nicht deshalb hochschalten und beim Herausziehen eine Viertelsekunde ohne Zug dastehen
+	motor.control(dt, gas, hebel, wr.w, air or oben or bo_gang or kurvig, st.wheelie or air or _bo_an)
 	if strom and A > 0.2 and _brake + _fbrake > 0.05: motor.reku *= clampf(1.0 - (-wr.slip / maxf(v, 1.0) - 0.05) * 9.0, 0.0, 1.0)      # die Motorbremse der E Ride darf das leichte Hinterrad beim Bremsen nicht festhalten
 	if motor.knall_neu > 0.0: _knall(motor.knall_neu, motor.knall_e, fl)
 	_anlassen(dt); _leerlauf(dt); _lernen(dt)

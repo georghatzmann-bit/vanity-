@@ -3,6 +3,8 @@ extends Node
 const SAVE := "user://spielstand.json"
 const SETTINGS := "user://einstellungen.json"
 const SICHERUNG := SAVE + ".bak"           ## der Spielstand davor: gilt, wenn die Datei kaputt ist
+const VOR_023 := "user://spielstand_vor_023.json"      ## Stand aus 0.2.2 und frueher: mit 0.2.3 fangen alle einmal bei null an, der alte bleibt als Kopie liegen
+const SIEGEL := ',"siegel":"'
 const KAPUTT := SAVE + ".kaputt"           ## unlesbare Datei, nur zum Nachsehen aufgehoben
 var catalog: Dictionary                    ## data/parts.json (Schema siehe docs/ARCHITEKTUR.md)
 var state := {}
@@ -17,11 +19,12 @@ func f_belegt() -> bool: return fuss != null and is_instance_valid(fuss) and fus
 var world: Node3D = null
 var camera: Camera3D = null
 var in_menu := true: set = _menue_wechsel
+const Motorsatz := preload("res://scripts/bike/motorsatz.gd")                              ## Kolben, Koepfe und Wellen in allen Groessen dazu
 const FASSUNG := 6                         ## Stand der Einstellungsdatei; aeltere ziehen in _einstellungen() um
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if FileAccess.file_exists("res://data/parts.json"): catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/parts.json"))
+	if FileAccess.file_exists("res://data/parts.json"): catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/parts.json")); Motorsatz.erweitere(catalog)
 	settings = _einstellungen()
 	state = _heile(_lade_stand())
 	if state.is_empty(): leer()
@@ -30,12 +33,12 @@ func _enter_tree() -> void:
 
 func default_settings() -> Dictionary:
 	return {preset = "hoch", stufe_auto = false, vsync = true, fov = 72.0, render_scale = 1.0, fullscreen = true, camera = "verfolger", assist = .6, shake = .25, motion_blur = true, name = "Fahrer", metric = true, keys = {}, traffic = .7,
-		fassung = FASSUNG, vol_master = .9, vol_music = .45, vol_engine = .9, vol_umgebung = .9, vol_fx = .9, vol_stimmen = .8, vol_ui = .8, stumm = {}, radio = 0, polizei = "normal", verschleiss = "normal", pannen = true, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt",
+		fassung = FASSUNG, vol_master = .9, vol_music = .45, vol_engine = .9, vol_umgebung = .9, vol_fx = .9, vol_stimmen = .8, vol_ui = .8, vol_reden = .8, stimme_an = false, stimme_art = "druecken", stimme_geraet = "", stumm = {}, radio = 0, polizei = "normal", verschleiss = "normal", pannen = true, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt",
 		auto_shift = true, lenkung = "normal", wheelie_gas = true, wheelie_selbst = false, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, kamera_ansichten = ["verfolger", "nah", "tief", "seite", "lenker", "helm", "kino"],
 		kamera_abstand = "normal", kamera_mitlegen = .5, kamera_empf = 1.0, kamera_fassung = 1, gelernt = []}                    ## gelernt: Tasten, die das Spiel schon erklaert hat (ui/tipps.gd)
 
 func new_state() -> Dictionary:
-	return {version = 1, money = 20, bikes = {s51 = stock_config("s51")}, current = "s51", km = 0.0, stats = {wheelie_m = 0.0, wheelie_s = 0.0, flips = 0, top = 0.0, crashes = 0, air_s = 0.0}, missions = {}, found = [], hour = 15.0, weather = "klar", pos = [], owned = {s51 = {}}}
+	return {version = 1, motorsatz = 1, money = 20, bikes = {s51 = stock_config("s51")}, current = "s51", km = 0.0, stats = {wheelie_m = 0.0, wheelie_s = 0.0, flips = 0, top = 0.0, crashes = 0, air_s = 0.0}, missions = {}, found = [], hour = 15.0, weather = "klar", pos = [], owned = {s51 = {}}}
 
 func stock_config(bike: String) -> Dictionary:
 	var c := {bike = bike, parts = {}, colors = {}}
@@ -53,10 +56,16 @@ func leer() -> void: state = new_state(); state.frisch = true
 func has_save() -> bool: return not state.is_empty() and not state.get("frisch", false)
 func config() -> Dictionary: return state.bikes[state.current]
 ## Neues Spiel. wahl = {moped = "schwalbe"} aus dem Bildschirm "Welches Moped faehrst du in echt?" (ui/startwahl.gd); leer = S51
+## Online sucht man sich erst Charakter und Haus aus und dann das Moped. Ohne Spielstand liegt beides so lange in "vorab", das neue Spiel nimmt es mit
+var vorab := {}
+func eigen(k: String) -> Variant: return state[k] if state.has(k) and has_save() else vorab.get(k)
+func eigen_setzen(k: String, w: Variant) -> void:
+	if has_save(): state[k] = w; save()
+	else: vorab[k] = w
 func start_new(wahl := {}) -> void:
 	state = new_state(); if not wahl.is_empty(): _startmoped(str(wahl.get("moped", "s51")), false)
 	else: state.start = {moped = "s51", schild = "klein", alt = false}; state.bikes.s51.original = ""
-	state.angebot_022 = true; save()                                                      # wer neu anfaengt, hat die neuen schon zur Auswahl
+	state.merge(vorab, true); vorab = {}; state.angebot_022 = true; save()                # wer neu anfaengt, hat die neuen schon zur Auswahl
 ## Spielstand ohne Startmoped (aus 0.1): Es wurde noch nicht gefragt. Ohne Spielstand auch nicht
 func start_fehlt() -> bool: return not has_save() or not state.get("start") is Dictionary
 ## Alter Spielstand: das gewaehlte Moped kommt geschenkt dazu (schon da: nur merken). Geht genau einmal, alles andere bleibt, wie es war
@@ -79,7 +88,7 @@ func kaufbar(bike: String) -> bool: return runden_regeln.is_empty() or not (cata
 func start_config(bike: String) -> Dictionary:
 	var c := stock_config(bike); var t: Variant = catalog.get("bikes", {}).get(bike, {}).get("start", {}); t = t.get("klein", {}).get("parts", {}) if t is Dictionary else {}
 	for slot: String in t: if c.parts.has(slot) and part(str(t[slot])).get("slot", "") == slot: c.parts[slot] = t[slot]
-	return c
+	Motorsatz.angleichen(c); return c
 ## Startmopeds sind Einzelstuecke: Feld original am Moped ("" = meins). Kein Haendler nimmt sie
 func ist_original(bike: String) -> bool: var c: Variant = state.get("bikes", {}).get(bike); return c is Dictionary and c.has("original")
 func original_von(bike: String) -> String: return "" if not ist_original(bike) else str(state.bikes[bike].original) if str(state.bikes[bike].original) != "" else str(settings.get("name", "Fahrer"))
@@ -134,7 +143,7 @@ func _umzug_welt() -> void:
 ##   nur in Runden: tuning alles|serie · nitro bool (Nitro, Rakete, Duese) · stoss bool (Mitspieler stossen zusammen); setzt net/net.gd durch
 ## Lobby: beim Gastgeber setze_runde(regeln, true), beim Gast setze_runde(regeln), beim Verlassen setze_runde({}). Uhr und Wetter von vorher kommen dann zurueck. Signal regeln_neu meldet jede Aenderung.
 signal regeln_neu
-const REGELN := {polizei = "normal", verschleiss = "normal", pannen = true, traffic = .7, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt", assist_max = 1.0, tuning = "alles", nitro = true, stoss = true, tanken = true}
+const REGELN := {polizei = "normal", verschleiss = "normal", pannen = true, traffic = .7, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt", assist_max = 1.0, tuning = "alles", nitro = true, stoss = true, tanken = true, sprechen = true}
 const WERTE := {polizei = ["aus", "locker", "normal", "hart"], verschleiss = ["aus", "locker", "normal", "realistisch"], tageszeit = ["laeuft", "morgen", "mittag", "abend", "nacht"], wetter = ["wechselt", "klar", "wolkig", "regen", "nebel", "gewitter"], tuning = ["alles", "serie"]}
 const UHRZEIT := {morgen = 7.6, mittag = 13.0, abend = 19.4, nacht = 23.0}          ## feste Tageszeiten
 var runden_regeln := {}                    ## leer = eigene Regeln. Nur ueber setze_runde() fuellen
@@ -194,9 +203,23 @@ func part(id: String) -> Dictionary:
 
 ## Spielstand lesen. Laesst sich die Datei nicht lesen (Absturz oder Stromausfall beim Speichern), gilt die Sicherung.
 func _lade_stand() -> Dictionary:
-	var d := _load(SAVE, {}); if not d.is_empty(): return d
-	if FileAccess.file_exists(SAVE): push_warning("Spielstand unlesbar, die Sicherung gilt"); DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE), ProjectSettings.globalize_path(KAPUTT))
-	return _load(SICHERUNG, {})
+	sichern_fertig()
+	for p: String in [SAVE if FileAccess.file_exists(SAVE) else SAVE + ".tmp", SICHERUNG]:                  # .tmp: genau zwischen Loeschen und Umbenennen ausgegangen, der neue Stand liegt fertig daneben
+		var l := _lies(p); if l[1] == "gut": return l[0]
+		if l[1] == "alt" and not FileAccess.file_exists(VOR_023 if p != SICHERUNG else VOR_023 + ".bak"): zurueckgesetzt = true; _um(p, VOR_023 if p != SICHERUNG else VOR_023 + ".bak"); continue
+		if l[1] != "leer" and p != SICHERUNG: push_warning("Spielstand unlesbar oder von aussen geaendert, die Sicherung gilt"); _um(p, KAPUTT)
+	return {}
+var zurueckgesetzt := false                ## true = gerade eben wurde ein Stand aus 0.2.2 oder frueher beiseitegelegt (das Hauptmenue sagt es einmal)
+## Eine Spielstanddatei lesen: [Stand, "gut" | "alt" (ohne Siegel, vor 0.2.3) | "fremd" (jemand hat darin herumgeschrieben) | "kaputt" | "leer"]
+static func _lies(p: String) -> Array:
+	if not FileAccess.file_exists(p): return [{}, "leer"]
+	var t := FileAccess.get_file_as_string(p); var i := t.rfind(SIEGEL)
+	if i < 0: return [{}, "alt" if JSON.parse_string(t) is Dictionary else "kaputt"]
+	var kern := t.left(i) + "}"; if _siegel(kern) != t.substr(i + SIEGEL.length(), 64): return [{}, "fremd"]
+	var d: Variant = JSON.parse_string(kern); return [d, "gut"] if d is Dictionary and not (d as Dictionary).is_empty() else [{}, "kaputt"]
+## Pruefzahl ueber den ganzen Text. Haelt niemanden auf, der das Spiel auseinandernimmt, aber Geld in die Datei schreiben (Testgeld-Datei, Editor) geht damit nicht mehr
+static func _siegel(t: String) -> String:
+	var h := HMACContext.new(); h.start(HashingContext.HASH_SHA256, "ZWEITAKT Heimsheim, Stand ab 0.2.3".to_utf8_buffer()); h.update(t.to_utf8_buffer()); return h.finish().hex_encode()
 
 static func _zahl(x: Variant) -> bool: return (x is float or x is int) and is_finite(float(x))
 static func _passt(x: Variant, muster: Variant) -> bool: return _zahl(x) if muster is float or muster is int else typeof(x) == typeof(muster)
@@ -227,6 +250,7 @@ func _erstattung() -> void:
 ## Alte oder beschaedigte Spielstaende so herrichten, dass jedes Modul damit rechnen kann. Alles Brauchbare bleibt.
 func _heile(s: Dictionary) -> Dictionary:
 	if s.is_empty() or not catalog.has("bikes"): return s
+	var vor_satz := not s.has("motorsatz")            # vor 0.2.3 passte jeder Kolben ueberall
 	var n := new_state(); for k: String in n: if not s.has(k) or not _passt(s[k], n[k]): s[k] = n[k]
 	for k: String in n.stats: if not _passt(s.stats.get(k), n.stats[k]): s.stats[k] = n.stats[k]
 	_entfallen(s); (load("res://scripts/law/verwahrung.gd") as GDScript).heilen(s); s.money = maxi(0, int(s.money)); s.km = maxf(0.0, float(s.km)); s.hour = fposmod(float(s.hour), 24.0)
@@ -249,6 +273,10 @@ func _heile(s: Dictionary) -> Dictionary:
 	if not s.bikes.has(s.current): s.current = s.bikes.keys()[0]
 	for id: Variant in s.owned.keys(): if not s.owned[id] is Dictionary: s.owned.erase(id)
 	for id: String in s.bikes: if not s.owned.has(id): s.owned[id] = {}
+	for id: String in s.bikes:
+		if vor_satz: Motorsatz.schenke(s.bikes[id], s.owned[id])
+		elif not s.bikes[id].get("baustelle", false): Motorsatz.angleichen(s.bikes[id])
+	if vor_satz: Motorsatz.angleichen_alle(s.get("jobs"))
 	for id: String in s.bikes: if s.bikes[id].has("original") and not s.bikes[id].original is String: s.bikes[id].erase("original")
 	if s.has("start") and not (s.start is Dictionary and catalog.bikes.has(s.start.get("moped"))): s.start = {moped = s.current, schild = "klein", alt = true}
 	s.erase("passenger"); for k: Variant in s.missions.keys(): if s.missions[k] is Dictionary and s.missions[k].keys() == ["laune"]: s.missions.erase(k)          # Reste aus 0.1, die niemand mehr liest
@@ -287,7 +315,8 @@ func _exit_tree() -> void:
 ## die alte Datei, die Sicherung oder die fertige Zwischendatei (_load, _lade_stand). Haelt ein Virenscanner die Datei kurz fest, geht es ein paar Versuche spaeter.
 static var _sperre := Mutex.new(); static var _letzte := {}
 static func _schreibe(path: String, d: Dictionary, nr := 0) -> bool:
-	var t := JSON.stringify(d); _sperre.lock(); var gut := true
+	var t := JSON.stringify(d); if path == SAVE: t = t.left(-1) + SIEGEL + _siegel(t) + "\"}"
+	_sperre.lock(); var gut := true
 	if nr == 0 or nr >= int(_letzte.get(path, 0)):
 		_letzte[path] = maxi(nr, int(_letzte.get(path, 0))); gut = _datei(path + ".tmp", t)
 		if gut:                                                          # Platte voll: lieber der alte Stand als ein halber

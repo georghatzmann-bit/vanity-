@@ -68,8 +68,19 @@ func _fang() -> void:
 	frei = false
 	if _foto(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else: main.ui._maus()
+## Umschalt haengt nicht mehr (27.12.: "Shift mit Kupplung ist manchmal stuck"): Geht das Loslassen von Umschalt, Strg oder Alt verloren (Einrastfunktion, zwei Umschalttasten, Overlay), glaubt das Spiel, sie sei noch gedrueckt.
+## Windows schreibt aber an jede andere Taste dazu, ob sie wirklich unten ist, auch an die Wiederholungen einer gehaltenen W-Taste. Sagt es nein, lassen wir los
+const UMSCHALTER := [KEY_SHIFT, KEY_CTRL, KEY_ALT]
+static func haengt(e: InputEventKey) -> Array:
+	var aus := []; if e.keycode in UMSCHALTER or e.physical_keycode in UMSCHALTER: return aus
+	for k: int in UMSCHALTER:
+		if Input.is_physical_key_pressed(k) and not {KEY_SHIFT: e.shift_pressed, KEY_CTRL: e.ctrl_pressed, KEY_ALT: e.alt_pressed}[k]: aus.append(k)
+	return aus
+func _loesen(e: InputEventKey) -> void:
+	for k: int in haengt(e): var l := InputEventKey.new(); l.keycode = k; l.physical_keycode = k; l.pressed = false; Input.parse_input_event(l)
 ## true = diese Eingabe ist verbraucht
 func klick(e: InputEvent) -> bool:
+	if e is InputEventKey and e.pressed: _loesen(e)
 	if e is InputEventMouseButton:
 		if not e.pressed:
 			var war: bool = _schluck == e.button_index; if war: _schluck = -1

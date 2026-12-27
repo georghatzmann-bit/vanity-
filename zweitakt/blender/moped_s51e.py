@@ -58,7 +58,7 @@ class Abgas(AP.Abgas):
                 q,nn=b.lage(x,w if x>a+60 else 11,float(r(x))-1);p.add(tube([q,q+nn*9],4.2,12),'stahl');p+=bolt(5,10,3,washer=True,typ='slot').xf(aim(nn),q+nn*10.2)
         x=L-211;p+=s._halter('stock',b,x,36.2,13,'chrom');q,nn=b.lage(118,200,24)                       # vorderer Halter zum Motorlager
         p+=AP.schelle(b,66,19.4,11,'schwarz',210,False);g=b.p(66);p.add(tube([(60,-52,382),(84,-40,372),(g[0]-6,g[1],g[2]+34),(g[0],g[1],g[2]+19)],5.5,12,fil=[0,12,14,0]),'schwarz');return p
-ABGAS=Abgas(HDR,WEGE,halter,PORT)
+ABGAS=Abgas(HDR,AP.raus(WEGE,{'': 0, 'stock': 4, 'leer': 4, 'gp': 17, 'gp130': 17, 'reso2': 4}),halter,PORT)
 # ================================================================ Rahmen: Unterzugstreben und Motorschutz
 def unterzug():
     p=P();m='schwarz'

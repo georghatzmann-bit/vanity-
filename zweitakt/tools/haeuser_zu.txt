@@ -1,0 +1,16 @@
+# Haeuser, vor deren Tor in der echten Welt etwas im Weg steht. Gemessen mit dev/test_zuhause_welt.gd -- --alle. Zeile: Haus-Nr. aus buildings_meta.json, Strasse
+1496 Veilchenweg
+1710 Luchsweg
+1712 Luchsweg
+1713 Luchsweg
+1946 Gutekunststraße
+1953 Gutekunststraße
+1956 Gutekunststraße
+1971 Breitenstraße
+2030 Breitenstraße
+2042 Breitenstraße
+3252 Buchenstraße
+2680 Heerstraße
+2684 Heerstraße
+2691 Heerstraße
+3373 Birkenstraße
