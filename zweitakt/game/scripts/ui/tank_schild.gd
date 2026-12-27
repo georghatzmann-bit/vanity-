@@ -7,8 +7,8 @@ func _init() -> void: set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE
 func setze(l: String, e: String, stand: float, name_: String, preis: float) -> void: _l = l; _e = e; _s = stand; _n = name_; _p = preis; queue_redraw()
 func takt(dt: float, an: bool) -> void: _a = move_toward(_a, 1.0 if an else 0.0, dt / .18); modulate.a = _a; visible = _a > 0.0
 func _draw() -> void:
-	var w := 430.0; var h := 132.0; var o := Vector2(size.x * .5 - w * .5, size.y - 330.0); var f := Stil.satz(); draw_style_box(_kasten(), Rect2(o, Vector2(w, h)))
-	draw_string(f, o + Vector2(24, 34), "%s, %s € je Liter" % [_n, ("%.3f" % _p).replace(".", ",")], HORIZONTAL_ALIGNMENT_LEFT, w - 48, 22, Color(1, 1, 1, .72))
-	draw_string(f, o + Vector2(24, 86), _l, HORIZONTAL_ALIGNMENT_LEFT, 190, 44, Stil.PAPIER); draw_string(f, o + Vector2(w - 224, 86), _e, HORIZONTAL_ALIGNMENT_RIGHT, 200, 44, Stil.PAPIER)
-	var r := Rect2(o + Vector2(24, 106), Vector2(w - 48, 8)); draw_rect(r, Color(1, 1, 1, .20)); r.size.x *= clampf(_s, 0.0, 1.0); draw_rect(r, Stil.PAPIER)
-func _kasten() -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = Color(.05, .055, .06, .78); s.set_corner_radius_all(14); return s
+	# direkt auf dem Bild wie die uebrige Anzeige: gross Liter und Euro, darunter der Tank als schraeger Balken, ganz klein der Preis je Liter
+	var w := 460.0; var x := size.x * .5 - w * .5; var y := size.y - 262.0; var f := Stil.liste(); Z.hof(self, Rect2(x, y - 48.0, w, 104.0), .5)
+	Z.auf_bild(self, _l, Vector2(x, y), f, 58, Stil.PAPIER); Z.auf_bild(self, _e, Vector2(x + w, y), f, 58, Stil.PAPIER, 2)
+	var r := Rect2(x, y + 16.0, w - 14.0 * Stil.SCHRAEGE, 14.0); Z.schraege(self, r, Color(Stil.PAPIER, .32)); r.size.x *= clampf(_s, 0.0, 1.0); if r.size.x > 1.0: Z.schraege(self, r, Stil.PAPIER)
+	Z.auf_bild(self, "%s, %s € je Liter" % [_n, ("%.3f" % _p).replace(".", ",")], Vector2(size.x * .5, y + 62.0), Stil.satz(), 26, Stil.PAPIER, 1)

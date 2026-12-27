@@ -80,8 +80,13 @@ func kopf(titel: String, unter := "", mit_geld := false, rechts: Control = null)
 func _geld_neu(w: int, _d: int) -> void: if is_instance_valid(_geld): _geld.text = Stil.geld(w)
 func fuss_neu() -> void:
 	if _fuss == null: return
-	B.leeren(_fuss)
+	B.leeren(_fuss); if _fuss_bild and not _fuss.has_meta("hof"): _fuss.set_meta("hof", true); _fuss.draw.connect(_fuss_hof); _fuss.sort_children.connect(_fuss.queue_redraw)
 	for h: Array in hinweise(): var t := B.Taste.new(h[0], h[1], 28); t.auf_bild = _fuss_bild; _fuss.add_child(t)
+## Hinter den Tasten wird das Bild weich dunkler: Sie stehen auch mal vor einer hellen Wand
+func _fuss_hof() -> void:
+	if not _fuss_bild: return
+	var r := Rect2(); for c: Node in _fuss.get_children(): if c is Control and c.visible and not c.is_queued_for_deletion(): r = c.get_rect() if not r.has_area() else r.merge(c.get_rect())
+	if r.has_area(): Z.hof(_fuss, r, .44)
 var _fuss_bild := false                   ## Tasten liegen direkt auf dem Spielbild: Schrift mit Schatten
 func erster(n: Node = self) -> Control:
 	for c in n.get_children():

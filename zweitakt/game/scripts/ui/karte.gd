@@ -144,6 +144,7 @@ func reise_grund(o: Dictionary) -> String:
 	if not o.get("reise", false): return "Schnellreise geht nur zu bekannten Orten."
 	if Game.zu_fuss(): return "Steig erst auf dein Moped."
 	if is_instance_valid(Game.player) and Game.player.st.crashed: return "Steh erst wieder auf."
+	var pa := Heim.panne(); if pa != "": return pa
 	var fest: String = Heim.haelt_fest(ui.hud.auftrag); if fest != "": return fest          # nur mit Ladung, Leihmoped oder mitten im Rennen
 	if ui.hud._stufe > 0: return "Nicht, solange die Streife hinter dir her ist."
 	if _ich() != Vector2.INF and _ich().distance_to(o.pos) < 80.0: return "Du bist schon da."
@@ -158,11 +159,12 @@ func _tafel() -> void:
 	var g := reise_grund(_wahl) if not _wahl.has("job") and not _wahl.has("mission") else ""; var heim: bool = _wahl.id == "werkstatt"; var wort := ""
 	if _wahl.has("job") or _wahl.has("mission"): wort = "Nochmal fahren" if _wahl.has("mission") and _wahl.mission.get("fertig", false) else "Annehmen"
 	elif _wahl.reise and g == "": wort = ("Zur Garage" if heim else "Hinreisen") + ("" if heim and Heim.preis() == 0 else "  " + (Heim.preis_text() if heim else Stil.geld(reise_preis(_wahl))))
+	elif heim and _wahl.reise and not Heim.hilfe().is_empty(): wort = "Abschleppen lassen  " + Stil.geld(int(Heim.hilfe().preis))
 	if wort != "": var k := B.Tun.new(wort, "x", 52 if nur_bild else 46, not nur_bild); k.pressed.connect(_x); _tun.add_child(k)
 	if nur_bild: return
 	B.leeren(_karte); _karte.add_child(Stil.label(_wahl.name, "titel2", null, true)); if _wahl.id == "werkstatt" and _wahl.name == "???": _karte.add_child(Stil.label("Hinter dem McDonald's soll nachts noch Licht brennen. Fahr hin und schau nach.", "satz", null, true))
 	elif not _wahl.has("job") and not _wahl.has("mission") and _wahl.art != "punkt": _karte.add_child(Stil.label(ART.get(_wahl.art, "Ort"), "satz_leise"))
-	if _route.has("m"): var mi := maxi(1, roundi(float(_route.m) / TEMPO / 60.0)); _karte.add_child(Stil.label("%s, etwa %d %s" % [Stil.strecke(float(_route.m)), mi, "Minute" if mi == 1 else "Minuten"], "satz"))
+	if _route.has("m"): var wm: float = ui.hud.rest if ui.hud.ziel == _wahl.pos and get_tree().paused and ui.hud.rest > 0.0 else float(_route.m); var mi := maxi(1, roundi(wm / TEMPO / 60.0)); _karte.add_child(Stil.label("%s, etwa %d %s" % [Stil.strecke(wm), mi, "Minute" if mi == 1 else "Minuten"], "satz"))
 	for a: String in ["job", "mission"]:
 		if not _wahl.has(a): continue
 		var q: Dictionary = _wahl[a]; var l := _lohn(q); if str(q.get("text", "")) != "": _karte.add_child(B.luft(4)); _karte.add_child(Stil.label(str(q.text), "satz", null, true))
@@ -186,6 +188,7 @@ func _x() -> void:
 	if _wahl.has("mission"):
 		var mi := get_tree().get_first_node_in_group("missions"); if mi and mi.start(str(_wahl.id)): ui.schliesse_alle()
 		return
+	if _wahl.id == "werkstatt" and _wahl.reise and Heim.grund() != "" and not Heim.hilfe().is_empty(): Heim.abschleppen(); return
 	var g := reise_grund(_wahl); if g != "": Events.toast.emit("Keine Schnellreise", g, "warn"); return
 	if _wahl.id == "werkstatt": Heim.los(ui); return
 	var h := Weg.halt(_wahl.pos, 90.0); var p: Node3D = Game.player; var e := get_tree().get_first_node_in_group("economy"); if h.is_empty() or not is_instance_valid(p) or e == null or not e.bezahle(reise_preis(_wahl), "Schnellreise", "fahrt"): return

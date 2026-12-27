@@ -200,6 +200,9 @@ func _studio() -> void:
 	for w: Vector3 in [Vector3(-6.4, .3, -3), Vector3(-6.4, .3, 3), Vector3(6.4, .3, -3), Vector3(6.4, .3, 3), Vector3(-3, .3, -6.4), Vector3(3, .3, -6.4), Vector3(-3, .3, 6.4), Vector3(3, .3, 6.4)]: var o := OmniLight3D.new(); o.light_color = Color(.93, .95, 1); o.light_energy = .30; o.omni_range = 5.0; o.position = w; add_child(o)
 	if str(Game.settings.get("preset", "hoch")) != "niedrig": var so := ReflectionProbe.new(); so.size = Vector3(14.8, 5.2, 14.8); so.position.y = 2.3; so.origin_offset = Vector3(0, -1.2, 0); so.box_projection = true; so.interior = true; so.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; so.update_mode = ReflectionProbe.UPDATE_ONCE; so.intensity = .55; so.max_distance = 30.0; add_child(so)
 ## Lichtzelt als Spiegelbild: Chrom braucht helle Flaechen, sonst bleibt es schwarz
+## Was beim ersten Oeffnen am laengsten dauert, in Haeppchen: main.gd ruft das hinter dem Ladeschirm auf
+static func vorrat() -> Array[Callable]:
+	return [_spiegel, _textur.bind("concrete_slab_wall", .22, Color(.115, .118, .112), .95), _textur.bind("concrete_wall_008", .30, Color(.13, .134, .13), .62)]
 static func _spiegel() -> Sky:
 	if _himmel: return _himmel
 	var w := 256; var h := 128; var i := Image.create(w, h, false, Image.FORMAT_RGBF)

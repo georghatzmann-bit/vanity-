@@ -7,7 +7,7 @@ func _run() -> void:
 	laut = "--laut" in OS.get_cmdline_user_args(); for s in OS.get_cmdline_user_args(): if s.begins_with("--only="): only = Array(s.trim_prefix("--only=").split(","))
 	U = load("res://scripts/ui/umbau.gd"); UB = load("res://dev/umbauten.gd"); V = load("res://scripts/bike/verschleiss.gd"); b = load("res://dev/ui_buehne.gd").new(self); b.stelle(-104, 690); await b.bilder(3); await b.warte(1.0); await b.ui.show_menu(); await b.warte(.3); b.ui.start_game(); await b.warte(.5)
 	g = b.g; best = (load("res://scripts/career/bestellung.gd") as GDScript).hol(); root.get_node("Events").toast.connect(func(t: String, x: String, a: String) -> void: rufe.append([t, x, a]))
-	for n: String in ["daten", "geld", "zeit", "ruhe", "speichern", "verkauft", "katalog", "festsitzen", "garage", "szene", "laden", "handy", "aus", "kosten"]:
+	for n: String in ["daten", "geld", "zeit", "ruhe", "speichern", "verkauft", "katalog", "festsitzen", "garage", "szene", "laden", "handy", "sackgasse", "aus", "kosten"]:
 		if not only.is_empty() and not n in only: continue
 		print("== ", n); await _neu(); await call("_p_" + n); b.ui.schliesse_alle(); await b.warte(.3)
 	b.zurueck(); print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
@@ -24,7 +24,7 @@ func _bis_da(nr: int) -> float:
 
 func _p_daten() -> void:
 	for sl: String in V.daten().teile: ok("Name fuer " + sl, best.neu_wort(sl) != "Neues Teil" or sl == "rahmen", best.neu_wort(sl)); ok("Groesse " + sl, best.VERSAND.has(best.groesse(sl)))
-	for x: Dictionary in V.daten().defekte: if float(x.reparatur.teil) > 0.0 and float(x.reparatur.teil) < 1.0 and not x.id in ["luftfilter_zu", "daempfer_weich"]: ok("Stueck heisst richtig: " + x.id, best.STUECK.has(x.id))
+	for x: Dictionary in V.daten().defekte: if float(x.reparatur.teil) > 0.0 and float(x.reparatur.teil) < 1.0 and not x.id in ["luftfilter_zu", "daempfer_weich"]: ok("Stueck heisst richtig: " + x.id, best.STUECK.has(x.get("art_id", x.id)))      # Beta und Jetforce: kolben_klemmer_zylinder ist derselbe Schaden am anderen Platz
 	for k: int in best.VERSAND.values(): ok("Versand 4 bis 6 Euro", k >= 4 and k <= 6)
 	_kaputt("kupplung_belag"); var a: Dictionary = best.angebot(_w("kupplung")); ok("Kupplung kostet rund 40 Euro und Versand", a.ok and a.teil in range(30, 60) and a.versand == 4 and a.summe == a.teil + a.versand, str(a))
 	_kaputt("platt_h"); a = best.angebot(_w("reifen")); ok("Plattfuss: nur der Schlauch, nicht der ganze Reifen", a.name == "Schlauch hinten" and a.teil < 20, str(a)); _kaputt("kolben_fresser"); a = best.angebot(_w("kolben")); ok("Kolbenfresser: Zylinder ist mit im Paket", a.dazu == ["zylinder"] and a.name == "Kolben und Zylinder" and a.teil > 120, str(a))
@@ -155,6 +155,31 @@ func _p_handy() -> void:
 	kn[0].pressed.emit(); await b.bilder(6); ok("Bestellt am Handy", best.unterwegs().size() == 1 and best.unterwegs()[0].slot == "kupplung"); _bis_da(best.unterwegs()[0].nr); await b.bilder(6); ok("Rote Zahl auf der App", int(load("res://scripts/jobs/handy_api.gd").zahlen().get("teile", 0)) == 1)
 	g.runden_regeln = g.eigene_regeln(); g.runden_regeln.verschleiss = "aus"; s._zeige("teile"); await b.bilder(4); ok("Regel Aus: nichts Kaputtes in der Liste", s._finde("t:s51:kupplung") == null and s._finde("t:schwalbe:kette") == null); _lage(s, "Handy Teile, Regel aus")
 
+## Funde vom 27.12.: Werkstatt > Baugruppe > kaputtes Teil war eine Tafel ohne Knopf. Und wer ein kaputtes Teil ausbaut, hat es auch im Regal kaputt liegen
+func _p_sackgasse() -> void:
+	for x: Array in [["s51", "kupplung_belag", "Bestellen"], ["beta", "kolben_fresser_zylinder" if not V.hat_slot("beta", "kolben") else "kolben_fresser", "Bestellen"], ["eride", "regler_durch_controller" if V.hat_slot("eride", "controller") else "regler_durch", "Bestellen"], ["s51", "kette_lang", "Machen"], ["s51", "kw_lager", "Machen lassen"]]:
+		await _neu(2000); var m: String = x[0]; g.state.bikes[m] = g.stock_config(m); g.state.owned[m] = {}; g.state.current = m; _heft(m); _kaputt(x[1], m); var slot: String = V.def(x[1]).slot; var s: Control = b.ui.oeffne("garage", {seite = "Werkstatt"}); await _voll(s); s.gruppe = s._gruppe_von(slot); s._platz_an(slot); await _voll(s)
+		var id: String = s._drin(slot); await _druecke(s, "t:" + id); var z: Control = s._finde("t:" + id); ok("%s %s: Zeile sagt kaputt" % [m, x[1]], z != null and z.unter == "Drin, kaputt" and z.rot, str(z.unter) if z else ""); ok("%s %s: Tafel hat den naechsten Knopf" % [m, x[1]], _knopf_wort(s) == x[2] and s._haupt.is_valid() and not _satz_da(s, "Bald kaputt"), _knopf_wort(s))
+		if x[1] == "kupplung_belag": await _seite(s, "Werkstatt kaputte Kupplung", true)
+		if x[2] != "Bestellen": b.ui.schliesse_alle(); await b.warte(.3); continue
+		await _knopf_an(s); ok("... bestellt, und man bleibt am Teil", best.unterwegs().size() == 1 and s.seite == "Werkstatt" and s.offen == slot); _bis_da(best.unterwegs()[0].nr); s._alles_neu(); await _voll(s); await _druecke(s, "t:" + id); ok("... Auspacken", _knopf_wort(s) == "Auspacken", _knopf_wort(s)); await _knopf_an(s); await _handgriff_zu_ende(s)
+		await _druecke(s, "t:" + id); ok("... Anbauen", _knopf_wort(s) == "Anbauen", _knopf_wort(s)); await _knopf_an(s); await _handgriff_zu_ende(s); ok("... heil", s._pan().defekte(m).is_empty() and s.seite == "Werkstatt", str(s._pan().defekte(m).map(func(d: Dictionary) -> String: return d.id))); b.ui.schliesse_alle(); await b.warte(.3)
+	# Fund 1: die Meldung waehrend der Fahrt sagt, wo das neue Teil herkommt, und passt ganz auf den Balken
+	var M: GDScript = load("res://scripts/ui/meldungen.gd"); var karte: Control; var kurz := 0
+	for m: String in ["s51", "beta", "jet", "ninja", "eride"]:
+		g.state.bikes[m] = g.stock_config(m); g.state.current = m; var v: Node = V.new(); v.process_mode = Node.PROCESS_MODE_DISABLED; root.add_child(v); v._binde(g.state.bikes[m])
+		for x: Dictionary in v._meine:
+			if float(x.reparatur.teil) <= 0.0 or int(x.schwere) != 2: continue
+			var wo: String = v._woher(x.slot); if v.braucht_teil(x.slot): ok("%s: sagt wo das Teil herkommt" % x.id, "Handy" in wo and "Garage" in wo, wo)
+			for t: Array in [[V.fuer(x, m).vorwarnung.text, v._tipp(x) + " " + wo.replace("Handy ", "Handy [H] ")], ["Notdürftig geflickt", "%s. Hält ungefähr 28 km. %s" % [V.fuer(x, m).name, wo.replace("Handy ", "Handy [H] ")]], ["Geflickt hält nicht ewig", "%s: noch etwa 4,2 km. %s" % [V.fuer(x, m).name, wo.replace("Handy ", "Handy [H] ")]]]:
+				karte = M.ToastKarte.new(t[0], t[1], "warn"); karte.form(0, b.ui.meldungen._breit()); ok("Meldung passt ganz: %s %s" % [m, x.id], " ".join(karte._z) == t[1].strip_edges(), " / ".join(karte._z)); karte.free(); kurz += 1
+		v.queue_free()
+	ok("genug Meldungen geprueft", kurz > 60, str(kurz))
+	# Kaputtes ausbauen, anderes einbauen: der Schaden liegt mit im Regal und kommt wieder mit
+	await _neu(2000); g.state.current = "s51"; var neu := ""; for t: Dictionary in g.catalog.parts: if t.slot == "kette" and "s51" in t.get("fits", ["s51"]) and int(t.get("price", 0)) > 0: neu = t.id; break
+	g.state.owned.s51[neu] = true; g.state.bikes.s51.parts.kette = neu; _heft("s51"); _kaputt("kette_riss"); var s2: Control = b.ui.oeffne("garage", {seite = "Werkstatt"}); await _voll(s2); var serie: String = g.stock_config("s51").parts.kette; s2.gruppe = s2._gruppe_von("kette"); s2._platz_an("kette"); await _voll(s2); await _druecke(s2, "t:" + serie); ok("Serienkette einbauen", _knopf_wort(s2) == "Einbauen", _knopf_wort(s2)); await _knopf_an(s2)
+	ok("Moped ist heil, die gerissene Kette liegt im Regal", s2._pan().defekte("s51").is_empty() and s2._pan().regal_schaden("s51", neu).get("id", "") == "kette_riss"); var z2: Control = s2._finde("t:" + neu); ok("Regal zeigt: kaputt", z2 != null and z2.unter == "Kaputt, liegt im Regal" and z2.rot, str(z2.unter) if z2 else ""); await _druecke(s2, "t:" + neu); ok("Die Tafel sagt es vor dem Einbauen", _satz_da(s2, "Das Teil ist kaputt")); await _seite(s2, "Werkstatt kaputt im Regal", true); await _knopf_an(s2)
+	ok("Wieder eingebaut: immer noch gerissen", s2._pan().defekte("s51").map(func(d: Dictionary) -> String: return d.id) == ["kette_riss"] and int(g.state.money) == 2000)
 func _p_aus() -> void:
 	_kaputt("kupplung_belag"); var nr: int = best.bestelle(_w("kupplung")); _bis_da(nr); g.runden_regeln = g.eigene_regeln(); g.runden_regeln.verschleiss = "aus"; var s: Control = b.ui.oeffne("garage", {seite = "Pflege"}); await _voll(s); ok("Lobby-Regel Aus: keine Seite Pflege", not "Pflege" in s._reiter.namen and s.seite == "Werkstatt", str(s._reiter.namen))
 	ok("Das Paket kann man trotzdem auspacken", s._finde("k:%d" % nr) != null); await _druecke(s, "k:%d" % nr); await _knopf_an(s); await _handgriff_zu_ende(s); ok("... und es liegt im Regal", int(g.state.bikes.s51.pannen.ersatz.get("kupplung", 0)) == 1); s._reiter.setze(1); await _voll(s); ok("Laden ohne Ersatzteile", s._finde("g:ersatz") == null)

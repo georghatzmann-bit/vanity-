@@ -6,13 +6,14 @@ extends "res://scripts/bike/zufuss_gang.gd"
 const ARM := .885                            ## bequem: so viel der Armlaenge (Schulter bis Handgelenk), ab da lehnt er sich vor
 var knie := 0.0; var seite := "r"; var tief := .0; var boden_y := 0.0; var hoehe := Callable();                ## hoehe: func(ort) -> y, falls der Boden eine Stufe hat (Drehscheibe)
 var fehler := {l = 0.0, r = 0.0}; var knie_dauer := .75
+var spreiz := 0.0;                         ## 0..1: das vordere Bein steht weiter aussen und naeher bei ihm (am Rad: das Knie ist nicht zwischen Kamera und Haenden)
 var stemm := 0.0;                          ## stemm: Bogenmass, wippt beim Ziehen am Werkzeug mit
-var _fehlt := 0.0; var wohin := 0.0; var kk := 0.0; var lehn := 0.0; var neig := 0.0; var dreh := 0.0; var _tf := 0.0; var _dt := .016; var _kh := 0.0
+var _fehlt := 0.0; var wohin := 0.0; var kk := 0.0; var lehn := 0.0; var neig := 0.0; var dreh := 0.0; var _tief_w := 0.0; var _dt := .016; var _kh := 0.0
 
 func _boden(i: int, p_: Vector3) -> void: _zy[i] = hoehe.call(p_) if hoehe.is_valid() else boden_y; _zn[i] = Vector3.UP
 
 func _haende(dt: float) -> void:
-	_dt = dt; kk = move_toward(kk, clampf(knie, 0.0, 1.0), dt / knie_dauer); _tf = _weich(_tf, tief, dt, 4.0); var k := kk * kk * (3.0 - 2.0 * kk)
+	_dt = dt; kk = move_toward(kk, clampf(knie, 0.0, 1.0), dt / knie_dauer); _tief_w = _weich(_tief_w, tief, dt, 4.0); var k := kk * kk * (3.0 - 2.0 * kk)
 	if k > .0005: _knien(k)
 	_lehnen(dt); super(dt)
 	for s: String in S: _frei_vom_rumpf(s, dt)
@@ -24,12 +25,12 @@ func _haende(dt: float) -> void:
 ## Ein Knie am Boden: Oberschenkel fast senkrecht, Fuss dahinter auf den Zehen, der andere Fuss flach davor. Alles im Figurraum, y = 0 ist der Boden
 func _knien(k: float) -> void:
 	var L: Array[Quaternion] = r.L; var R: Array[Quaternion] = r.R; var P: PackedVector3Array = r.P; var rh: PackedVector3Array = r.rh; var bi: Dictionary = r.bi; var sg := 1.0 if seite == "r" else -1.0; var o := "l" if seite == "r" else "r"
-	var lt: Vector2 = r.laenge["thigh_" + seite]; var a := lerpf(.10, .86, _tf); var kn := Vector3(sg * .115, .062, lerpf(-.02, -.16, _tf)); var fq := Quaternion(Vector3.RIGHT, lerpf(-1.02, -1.18, _tf))
+	var lt: Vector2 = r.laenge["thigh_" + seite]; var a := lerpf(.10, .86, _tief_w); var kn := Vector3(sg * .115, .062, lerpf(-.02, -.16, _tief_w)); var fq := Quaternion(Vector3.RIGHT, lerpf(-1.02, -1.18, _tief_w))
 	# hinteres Bein: Knie liegt fest, Knoechel ergibt sich aus der Unterschenkellaenge
 	var ba: Vector3 = rh[bi["ball_" + seite]]; var fu: Vector3 = rh[bi["foot_" + seite]]; var ab := Vector3(0, ba.y + r._sohle - fu.y + .012, 0) - fq * (ba - fu); var an_ := Vector3(sg * .105, ab.y, kn.z + sqrt(maxf(lt.y * lt.y - pow(ab.y - kn.y, 2.0), .01)))
-	var hu := kn + Vector3(-sg * .012, cos(a), sin(a)) * lt.x; var bq := Quaternion(Vector3.UP, sg * .10) * Quaternion(Vector3.RIGHT, -lerpf(.06, .20, _tf)) * Quaternion(Vector3.BACK, -sg * .035); var hm := hu - bq * Vector3(sg * _hx, 0, 0)
+	var hu := kn + Vector3(-sg * .012, cos(a), sin(a)) * lt.x; var bq := Quaternion(Vector3.UP, sg * .10) * Quaternion(Vector3.RIGHT, -lerpf(.06, .20, _tief_w)) * Quaternion(Vector3.BACK, -sg * .035); var hm := hu - bq * Vector3(sg * _hx, 0, 0)
 	# vorderes Bein: Fuss flach vor der Huefte
-	var bo: Vector3 = rh[bi["ball_" + o]]; var fo: Vector3 = rh[bi["foot_" + o]]; var qo := Quaternion(Vector3.UP, sg * .20); var vo := Vector3(-sg * .165, bo.y + r._sohle - fo.y, kn.z - lerpf(.40, .36, _tf)) - qo * (bo - fo)
+	var bo: Vector3 = rh[bi["ball_" + o]]; var fo: Vector3 = rh[bi["foot_" + o]]; var qo := Quaternion(Vector3.UP, sg * (.20 + .40 * spreiz)); var vo := Vector3(-sg * (.165 + .13 * spreiz), bo.y + r._sohle - fo.y, kn.z - lerpf(.40, .36, _tief_w) + .13 * spreiz) - qo * (bo - fo)
 	# Mischung mit dem Stand: das Becken sinkt senkrecht, der hintere Fuss geht flach ueber den Boden zurueck
 	var alt_l: Quaternion = R[bi.foot_l]; var alt_r: Quaternion = R[bi.foot_r]; var pl: Vector3 = P[bi.foot_l]; var pr: Vector3 = P[bi.foot_r]; var kpl: Vector3 = P[bi.calf_l]; var kpr: Vector3 = P[bi.calf_r]; var h0: Vector3 = P[0] + R[0] * (r._hip_off as Vector3); var q0: Quaternion = R[0]
 	var ks := smoothstep(0.0, .72, k); var kb := smoothstep(.05, 1.0, k); var h := h0.lerp(hm, kb); h.x = lerpf(h0.x, hm.x, kb); var bq2 := q0.slerp(bq, kb); bq2 = Quaternion(Vector3.RIGHT, -.16 * sin(PI * k)) * bq2
@@ -37,7 +38,7 @@ func _knien(k: float) -> void:
 	for s: String in S:
 		var hint: bool = s == seite; var ziel := an_ if hint else vo; var fz := fq if hint else qo; var p0 := pl if s == "l" else pr; var f0 := alt_l if s == "l" else alt_r; var kz: Vector3 = kpl if s == "l" else kpr; var e := ks if hint else smoothstep(0.0, .5, k)
 		var p := p0.lerp(ziel, e) + Vector3.UP * (.07 if hint else .035) * sin(PI * e); var f := f0.slerp(fz, smoothstep(.15, 1.0, e)); var th: int = bi["thigh_" + s]
-		var pol0 := kz - (P[th] + p0) * .5; var kn1 := (kn if hint else (P[th] + ziel) * .5 + Vector3(-sg * .10, .10, -.40)) - (P[th] + ziel) * .5; var pol := pol0.normalized().lerp(kn1.normalized(), e); if pol.length() < .05: pol = Vector3(0, 0, -1)
+		var pol0 := kz - (P[th] + p0) * .5; var kn1 := (kn if hint else (P[th] + ziel) * .5 + Vector3(-sg * (.10 + .22 * spreiz), .10, -.40)) - (P[th] + ziel) * .5; var pol := pol0.normalized().lerp(kn1.normalized(), e); if pol.length() < .05: pol = Vector3(0, 0, -1)
 		r._ik(th, bi["calf_" + s], bi["foot_" + s], p, pol.normalized(), r.rn["thigh_" + s], r.laenge["thigh_" + s]); r._setz(bi["foot_" + s], f); L[bi["ball_" + s]] = Quaternion(Vector3.RIGHT, lerpf(0.0, -fq.get_euler().x * .92, e)) if hint else (L[bi["ball_" + s]] as Quaternion).slerp(Quaternion.IDENTITY, e)
 	r._fk()
 

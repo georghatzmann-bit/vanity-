@@ -64,11 +64,12 @@ func _film(id: String, art: String, slot: String, n: int) -> void:
 				var gq: Dictionary = s.g.greif[sd]
 				if not gq.has("x"): continue
 				var sch: Vector3 = s.g.r.P[s.g.r.bi["upperarm_" + sd]]; var lga: Vector2 = s.g.r.laenge["upperarm_" + sd]; wz += " %s: Schulter %s fehlt %.2f fern %.2f" % [sd, sch.snapped(Vector3.ONE * .01), s.g._gelenk(lg * (gq.x as Transform3D)).distance_to(sch) - lga.x - lga.y, s.g._gelenk(lg * (gq.get("fern", gq.x) as Transform3D)).distance_to(sch) - lga.x - lga.y]
-			print("      je Hand", wz); print("   %.2f %-13s wohin %.2f lehn %.2f dreh %.2f neig %.2f tief %.2f fehlt %.2f  l %s r %s  gr %s eins %s" % [t, s.schritt(), s.g.wohin, s.g.lehn, s.g.dreh, s.g.neig, s.g._tf, s.g._fehlt, str(lg * (s.g.hand_welt("l") as Transform3D).origin), str(lg * (s.g.hand_welt("r") as Transform3D).origin), str(s.neu.hi - s.neu.lo) if s.neu else "-", s.neu.eins if s.neu else false])
+			print("      je Hand", wz); print("   %.2f %-13s wohin %.2f lehn %.2f dreh %.2f neig %.2f tief %.2f fehlt %.2f  l %s r %s  gr %s eins %s" % [t, s.schritt(), s.g.wohin, s.g.lehn, s.g.dreh, s.g.neig, s.g._tief_w, s.g._fehlt, str(lg * (s.g.hand_welt("l") as Transform3D).origin), str(lg * (s.g.hand_welt("r") as Transform3D).origin), str(s.neu.hi - s.neu.lo) if s.neu else "-", s.neu.eins if s.neu else false])
 		if f > schlimm: schlimm = f; wo = "%.2f s %s" % [t, s.schritt()]
 		if i < n and t >= (float(zeiten[i]) if i < zeiten.size() else ab + (bis - ab) * (i + .5) / n):
 			var c: Camera3D = s.kam
 			if kam != "film": var z: Vector3 = s.blickziel(); var w: Vector3 = {s = Vector3(0, .35, 2.4), v = Vector3(-1.9, .7, -1.7), o = Vector3(-.5, 2.2, .6), h = Vector3(-2.4, .6, 0), n = Vector3(-.75, .5, -.55)}[kam]; w.x *= -s.seite(); cam.look_at_from_position(z + w, z); cam.fov = 38.0; c = cam
+			if _opt("probe", "") != "": await _probe(s, im); n = 0; s.abbrechen(); break          # --probe=1: denselben Augenblick von 24 Plaetzen aus (welche Nahaufnahme waere die beste?)
 			c.make_current(); await bild([im, i]); im.get_region(Rect2i(B * (i % SP), H * (i / SP), B, H)).save_png(out + "%s_%s_%s_%s.png" % [id, art, slot, zeiten[i] if i < zeiten.size() else str(i)]) if n > 0 and not _roh else OK; i += 1; print("  Bild %d  t=%.2f  %s  Sicht %.1f" % [i, t, s.schritt(), s._guete])
 		if n > 0 and i >= n and _opt("kurz", "") != "": s.abbrechen(); break          # --kurz=1: nach dem letzten Bild aufhoeren (der Software-Zeichner braucht je Sekunde Szene mehr Speicher)
 	print("  Rechenzeit je Bild: Mittel %.2f ms, laengstes %.1f ms bei %s" % [_us / 1000.0 / maxi(_uz, 1), _um / 1000.0, _uw])
@@ -111,3 +112,11 @@ func _netze(n: Node, fest: bool) -> void:
 				_tr(sk.get_bone_global_pose(bn) * m.skin.get_bind_pose(q))
 			_roh.store_buffer(bo.to_byte_array()); _roh.store_buffer(we.to_byte_array())
 	for k in n.get_children(): _netze(k, fest)
+func _probe(s: Node3D, im: Image) -> void:
+	var k := 0; var m: Vector3 = s.B + s.a * .09 + s.Pj.basis.x * .03; var ku: Array = s._knochen(); var zl := [[s.B + s.a * .03, .8], [(s.g.hand_welt("r") as Transform3D).origin + s.a * .02, 1.3]]
+	for li: float in [-1.0, 1.0]:
+		for h: float in [.25, .55, .90]:
+			for w: float in [.5, 1.0, 1.5, 2.0]:
+				var d: Vector3 = (s.a * cos(w) + s.Pj.basis.x * li * sin(w)) * cos(h) + Vector3.UP * sin(h); cam.fov = 37.0; cam.look_at_from_position(m + d * 1.1, m); cam.make_current(); var o := 0.0
+				for z: Array in zl: o += minf(s._verdeckt_von(m + d * 1.1, z[0], ku), 9.0) * float(z[1])
+				print("  Probe %d  li %.0f h %.2f w %.1f  verdeckt %.1f  gedeckt %.2f" % [k, li, h, w, o, s._gedeckt(m + d * 1.1, m, ku) if s.has_method("_gedeckt") else -1.0]); await bild([im, k]); k += 1

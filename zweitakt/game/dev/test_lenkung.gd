@@ -233,15 +233,21 @@ func t_kisten() -> void:
 		ok(n, gut and deg(nick) < 8.0 and kurz > 2.0 and lang < 0.6, "27 Kisten: kippt hoechstens %.0f°, Kiste fliegt mindestens %.0f m, Moped weicht %.2f m ab" % [deg(nick), kurz, lang])
 
 ## Wild links-rechts druecken (0,05 bis 0,6 s je Taste): das Moped folgt, hebt nicht ab, wird nicht schneller, faellt nicht
-func t_zappeln() -> void:      ## Der 90er hebt im 1. Gang schon mit Gas allein: da darf das Vorderrad einen Moment laenger oben sein
+## Der 90er hebt im 1. Gang schon mit Gas allein: da darf das Vorderrad einen Moment laenger oben sein.
+## E Ride (27.12.): wird sie in einer Kurve langsamer, gibt der Fahrer hier Vollgas. Seit die Kraft nach der Ecke wieder nach unter einer Sekunde da ist (Vorgabe, vorher 1,6 s), kommt dabei vorn das Rad ein Stueck hoch, wie mit W auf der Geraden (dort 14 bis 25 Grad).
+## Das ist gewollt und zaehlt extra: nur vorn, nur bei Vollgas in den letzten 0,8 s, hoechstens 0,6 s und 15 Grad. Hebt sie ohne Vollgas ab, faellt sie hier weiter durch
+func t_zappeln() -> void:
 	for x: Array in satz():
 		var n := bau(x); var gut := true; var info := ""; var zufall := RandomNumberGenerator.new(); zufall.seed = 7
 		for v: float in [15.0, 30.0, 45.0, 60.0]:
-			await fahr(v, 0.0, 3000.0); var o := {l = 0.0, bis = 0.0, luft = 0.0, vmax = 0.0, lean = 0.0}
+			await fahr(v, 0.0, 3000.0); var o := {l = 0.0, bis = 0.0, luft = 0.0, vmax = 0.0, lean = 0.0, voll = -9.0, zug = 0.0, hoch = 0.0}
 			await sim(12.0, func(t: float):
 				if t >= o.bis: o.bis = t + zufall.randf_range(0.05, 0.6); o.l = [-1.0, 0.0, 1.0][zufall.randi_range(0, 2)]
-				halte(v, o.l); o.luft = maxf(o.luft, maxf(b._front_t, b._rear_t)); o.vmax = maxf(o.vmax, b.st.speed * 3.6); o.lean = maxf(o.lean, absf(b.st.lean)); return b.st.crashed)
-			gut = gut and not b.st.crashed and o.luft < (0.15 if str(x[1]) != "serie" and v < 20.0 else 0.10) and o.vmax < v + 5.0; info += "%.0f km/h: Rad hoechstens %.2f s in der Luft, bis %.0f km/h, %.0f°%s  " % [v, o.luft, o.vmax, deg(o.lean), " STURZ" if b.st.crashed else ""]
+				halte(v, o.l); if b.drive.gas > 0.95: o.voll = t
+				if b.motor.elektro and t - o.voll < 0.8: o.zug = maxf(o.zug, b._front_t); o.hoch = maxf(o.hoch, b.st.pitch); o.luft = maxf(o.luft, b._rear_t)
+				else: o.luft = maxf(o.luft, maxf(b._front_t, b._rear_t))
+				o.vmax = maxf(o.vmax, b.st.speed * 3.6); o.lean = maxf(o.lean, absf(b.st.lean)); return b.st.crashed)
+			gut = gut and not b.st.crashed and o.luft < (0.15 if str(x[1]) != "serie" and v < 20.0 else 0.10) and o.vmax < v + 5.0 and o.zug < 0.6 and deg(o.hoch) < 15.0; info += "%.0f km/h: Rad hoechstens %.2f s in der Luft, bis %.0f km/h, %.0f°%s%s  " % [v, o.luft, o.vmax, deg(o.lean), " (Vollgas: %.2f s, %.0f° hoch)" % [o.zug, deg(o.hoch)] if o.zug > 0.05 else "", " STURZ" if b.st.crashed else ""]
 		ok(n, gut, info)
 
 ## Rechenzeit des Mopeds je Physik-Takt (nur bike.gd + engine.gd + crash.gd), kleinster von fuenf Bloecken

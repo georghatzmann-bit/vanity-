@@ -137,7 +137,7 @@ func kaufen(id: String, bike := "", rabatt := 0.0) -> bool:
 	var k := preis(id, rabatt); if int(Game.state.money) < k: return _nein("Dir fehlen %d €." % (k - int(Game.state.money)))
 	_buche(-k, str(p.name), "teile"); if not Game.state.has("owned"): Game.state.owned = {}
 	if not Game.state.owned.has(bike): Game.state.owned[bike] = {}
-	Game.state.owned[bike][id] = true; Game.save(); return true
+	Game.state.owned[bike][id] = true; load("res://scripts/bike/verschleiss.gd").vergiss(bike, id); Game.save(); return true
 func einbauen(id: String, bike := "") -> bool:
 	bike = _b(bike); var p := teil(id); if not besitzt(id, bike): return _nein("Das Teil hast du noch nicht.")
 	var f := _fehlt(p, bike); if not f.is_empty(): return _nein(pruefe(id, bike).grund)

@@ -9,7 +9,7 @@ extends RefCounted
 ##                  Angebot: {id, art, art_name, titel, text, lohn, km, zeit (s), schwer 1..3, ort, halte, kunde, wunsch, symbol, farbe, dabei (passt aufs Moped), braucht, crew, vertrauen}
 ##   markt()      {teile, wracks, gesuche, verkaufbar, meine_wracks}      Felder siehe Kopf von markt.gd
 ##   konto()      {stand, heute, gesamt, liste, schulden: [{wer, betrag, text}]}
-##   mopeds()     [{id, name, aktiv, zustand 0..1, defekte, papiere: {text, legal}, preis}] · pannenhilfe() -> {da, preis, defekte, liegt}
+##   mopeds()     [{id, name, aktiv, zustand 0..1, defekte, papiere: {text, legal}, preis}] · pannenhilfe() -> {da, preis, defekte, liegt, faehrt (nein auch bei leerem Tank)}
 ##   crew()       wie spaet.uebersicht(), dazu trinkgeld: [Betraege]
 ##   karte()      Punkte fuer die Karten-App: [{id, art, name, text, ort: Vector2, symbol, farbe: Color, umkreis (m, 0 = genau), wichtig}]
 ##   nachrichten()   [{id, wer, text, app, ziel, neu}] neueste oben · gelesen(id) / alle_gelesen()
@@ -69,7 +69,7 @@ static func mopeds() -> Array:
 		o.append({id = id, name = W.moped_name(id), aktiv = id == str(s.current), zustand = 1.0 if n == 0 else (x - 1.0) / n, defekte = v.defekte(id) if v else [], papiere = {text = p, legal = bool(st.get("legal", false))}, preis = _teil("markt").preis_moped(id)})
 	return o
 static func pannenhilfe() -> Dictionary:
-	var v := _panne(); return {da = false, preis = 0, defekte = [], liegt = false} if v == null or not da() else {da = true, preis = v.kosten_abschleppen(), defekte = v.defekte(), liegt = v.liegen()}
+	var v := _panne(); return {da = false, preis = 0, defekte = [], liegt = false, faehrt = true} if v == null or not da() else {da = true, preis = v.kosten_abschleppen(), defekte = v.defekte(), liegt = v.liegen(), faehrt = load("res://scripts/shop/heimreise.gd").panne() == ""}
 static func crew() -> Dictionary:
 	if not da() or _teil("spaet") == null: return {entdeckt = false, leute = [], rabatt = 0.0, stufe = 0, trinkgeld = []}
 	var d: Dictionary = _teil("spaet").uebersicht(); d.trinkgeld = _teil("spaet").TRINKGELD.keys(); return d

@@ -50,6 +50,7 @@ func s_tipp() -> void: b.g.settings.gelernt = []; for k: String in ["gas", "stop
 func s_hilfe() -> void: b.ui.hud.hilfe_zeigen(3.0); await knips("hilfe", .8)
 func s_meldung() -> void: b.ev.toast.emit("Angekommen", "Hier ist der Edeka.", "ok"); await knips("meldung", .5); await b.warte(3.6); b.ev.busted.emit(20); await knips("kontrolle", .5)
 func s_geblitzt() -> void: b.ev.speed_camera.emit(71.0, 50.0, 35); await knips("geblitzt", .7)
+func s_tanken() -> void: var t: Control = load("res://scripts/ui/tank_schild.gd").new(); b.ui.hud.add_child(t); t.setze("4,52 l", "8,58 €", .62, "Gemisch", 1.899); t.takt(1.0, true); await knips("tanken", .4); t.queue_free()
 func s_sage() -> void: b.ev.say.emit("Yusuf", "Mach hinne, der Döner wird kalt. Und bitte nicht wieder durch den Bach.", 4.0); await knips("sage", .6)
 func s_fertig() -> void: b.ui.meldungen.abrechnung({titel = "Döner für die Nachtschicht", sterne = 4, zeilen = [["Lohn", 24], ["Noch warm", 6], ["Trinkgeld", 4], ["Kratzer in der Tüte", -2]], summe = 32, ruf = 6, spruch = "Endlich einer, der weiß, wo Gas ist.", wer = "Yusuf"}); await knips("fertig", .8)
 ## Runde mit Freunden: Chat, Tippen, Tafel (Tab), Freundeskarte, schwache Leitung, Regeln, Ergebnis

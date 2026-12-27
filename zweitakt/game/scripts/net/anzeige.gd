@@ -57,7 +57,7 @@ class Bild extends Control:
 	## Eigene Leitung schwach: ein ruhiger Satz ganz oben, keine Zahlen
 	func _leitung(w: float, al: float) -> void:
 		if al <= .01: return
-		var t := "Verbindung kurz weg. Fahr einfach weiter." if a.sucht() else "Deine Leitung ist gerade schwach."; var b := Z.breite(t, Stil.satz(), 28); L.male_leitung(self, Vector2(w * .5 - b * .5 - 46.0, 20), 0, al); Z.auf_bild(self, t, Vector2(w * .5, 44), Stil.satz(), 28, Color(Stil.PAPIER, al), 1)
+		var t := "Verbindung kurz weg. Fahr einfach weiter." if a.sucht() else "Deine Leitung ist gerade schwach."; var b := Z.breite(t, Stil.satz(), 28); Z.hof(self, Rect2(w * .5 - b * .5 - 46.0, 18, b + 46.0, 32), .24 * al); L.male_leitung(self, Vector2(w * .5 - b * .5 - 46.0, 20), 0, al); Z.auf_bild(self, t, Vector2(w * .5, 44), Stil.satz(), 28, Color(Stil.PAPIER, al), 1)
 func _ready() -> void:
 	layer = 18; process_mode = Node.PROCESS_MODE_ALWAYS; _b = Bild.new(); _b.a = self; _b.set_anchors_preset(Control.PRESET_FULL_RECT); _b.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_b)
 	_lt.layer = 21; add_child(_lt); _bt = Bild.new(); _bt.a = self; _bt.set_anchors_preset(Control.PRESET_FULL_RECT); _bt.mouse_filter = Control.MOUSE_FILTER_IGNORE; _lt.add_child(_bt)

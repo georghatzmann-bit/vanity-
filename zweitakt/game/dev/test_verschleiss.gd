@@ -23,9 +23,63 @@ func _run() -> void:
 	if v == null: print("FEHLER kein Verschleiss-Knoten am Moped"); quit(1); return
 	v.immer = true
 	horche()
-	var all := ["daten", "aus", "defekte", "flicken", "reparieren", "speichern", "wechsel", "alt", "leihe", "knallen", "festsitzen", "bremsen", "auftrag", "tank", "mopeds", "sturz", "klemmer", "uebertreiben", "pflege", "kaufen", "teiletausch", "sprueche", "messung", "tempo", "balance"]
+	var all := ["daten", "aus", "defekte", "flicken", "reparieren", "speichern", "wechsel", "alt", "leihe", "knallen", "festsitzen", "bremsen", "auftrag", "tank", "mopeds", "sturz", "klemmer", "uebertreiben", "pflege", "kaufen", "teiletausch", "regal", "schutz", "preise", "sprueche", "messung", "tempo", "balance"]
 	for n in (Array(str(args.only).split(",")) if args.has("only") else all): var t0 := Time.get_ticks_msec(); print("\n== ", n); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t0))
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
+
+## Ein kaputtes Teil bleibt kaputt, auch wenn man es ausbaut und wieder einbaut (Fund 27.12.: Tausch gegen das kostenlose Serienteil heilte einen Fresser fuer 0 Euro)
+func _tausche(slot: String, id: String) -> void: v._conf.parts[slot] = id; v.umgebaut()
+func _ids() -> Array: return v.defekte().map(func(d: Dictionary) -> String: return d.id)
+func t_regal() -> void:
+	var tuning := func(bk: String, s: String) -> String:
+		var o := ""; var p := -1
+		for t: Dictionary in game.catalog.parts: if t.slot == s and bk in t.get("fits", [bk]) and int(t.get("price", 0)) > p and not str(t.id).ends_with("_ohne"): p = int(t.get("price", 0)); o = t.id
+		return o
+	for bk: String in ["s51", "ninja", "jet", "beta", "schwalbe", "eride"]:
+		var schlecht := []; var n := 0; await frisch(bk, [], 50); var stock: Dictionary = game.stock_config(bk).parts
+		for x: Dictionary in V.daten().defekte:
+			if not V._passt(x, bk) or x.get("art", "") == "sturz" or x.get("weg", false) or not stock.has(x.slot): continue
+			var gut: String = tuning.call(bk, x.slot); var anders: String = stock[x.slot]; if gut == anders or gut == "": continue
+			await frisch(bk, [gut], 50); ruhig(); v._f.liste = [{id = x.id, stufe = 2, rest = 0.0, start = 9.0, flick = 0}]; v._conf.zustand[x.slot] = 0.2; v._f.klemmt = 1.0 if x.slot in ["kolben", "zylinder", "controller"] else 0.0; v._rechne(); n += 1; var k0: int = v.kosten(x.slot, "selbst"); var kl: float = v._f.klemmt
+			_tausche(x.slot, anders); var weg: bool = not x.id in _ids() and v.zustand(x.slot) > 0.9 and str(v.regal_schaden(bk, gut).get("id", "")) == x.id; if not weg: schlecht.append(x.id + " bleibt am Moped")
+			game.state = JSON.parse_string(JSON.stringify(game.state)); v._binde(game.state.bikes[bk])                       # zwischendurch gespeichert und geladen
+			_tausche(x.slot, gut); if not x.id in _ids() or v.zustand(x.slot) > 0.3 or v._f.klemmt != kl: schlecht.append("%s geheilt (%s, %.2f, %s)" % [x.id, _ids(), v.zustand(x.slot), v._f.klemmt])
+			var k1 := 0; for s: String in ["kolben", "zylinder"] if x.slot == "kolben" else [x.slot]: k1 += v.kosten(s, "selbst")
+			if k1 < k0 * 0.9: schlecht.append("%s: %d statt %d Euro" % [x.id, k1, k0])
+			V.vergiss(bk, gut); if not v.regal_schaden(bk, gut).is_empty(): schlecht.append(x.id + " nach Neukauf")
+		ok("%s: %d Schaeden bleiben am Teil" % [bk, n], schlecht.is_empty() and n > 3, str(schlecht.slice(0, 5)))
+	# Fresser: ein anderer Kolben allein hilft nicht, der Zylinder hat Riefen
+	await frisch("s51", [tuning.call("s51", "kolben"), tuning.call("s51", "zylinder")], 5000); ruhig(); v.bestrafe("kolben_fresser"); var alt_k: String = v._conf.parts.kolben; var alt_z: String = v._conf.parts.zylinder; _tausche("kolben", "kolben_serie" if game.catalog.parts.any(func(t: Dictionary) -> bool: return t.id == "kolben_serie") else str(game.stock_config("s51").parts.kolben))
+	ok("Fresser, nur Kolben getauscht: laeuft wieder, aber mit halber Kraft", v.fahrbereit() and _ids() == ["zylinder_riefen"] and v.faktor.leistung < 0.6, "%s %.2f" % [_ids(), v.faktor.leistung]); ok("Der Zylinder kostet noch", v.kosten("zylinder", "selbst") > 100 and v.braucht_teil("zylinder"), "%d €" % v.kosten("zylinder", "selbst"))
+	_tausche("zylinder", str(game.stock_config("s51").parts.zylinder)); ok("Beides getauscht: heil", v.defekte().is_empty() and v.faktor.leistung > 0.95); _tausche("zylinder", alt_z); ok("Alter Zylinder zurueck: Riefen sind wieder da", _ids() == ["zylinder_riefen"]); _tausche("kolben", alt_k); ok("Alter Kolben zurueck: sitzt wieder fest", v.liegen() and _ids().size() == 2)
+	ok("Beides laesst sich reparieren", v.reparieren("kolben", "selbst") and v.reparieren("zylinder", "selbst") and v.defekte().is_empty() and v.fahrbereit())
+	await frisch("s51", [alt_z], 5000); ruhig(); v.bestrafe("kolben_fresser"); _tausche("zylinder", str(game.stock_config("s51").parts.zylinder)); ok("Fresser, nur Zylinder getauscht: der Kolben sitzt noch fest", v.liegen() and _ids() == ["kolben_fresser"]); v.reparieren("kolben", "selbst"); _tausche("zylinder", alt_z); ok("Der alte Zylinder hat seine Riefen behalten", _ids() == ["zylinder_riefen"], str(_ids()))
+	await frisch("s51", [], 500); ruhig(); v._f.guete.kette = 0.6; var ke: String = v._conf.parts.kette; _tausche("kette", tuning.call("s51", "kette")); var dz: float = v._f.guete.get("kette", 1.0); _tausche("kette", ke); ok("Guenstiges Teil bleibt guenstig", dz == 1.0 and v._f.guete.get("kette", 1.0) == 0.6)
+## Ein Auftrag schuetzt, aber nicht endlos: annehmen, nie fertig machen und quaelen war der Freibrief (Fund 27.12.)
+func t_schutz() -> void:
+	var quael := {fahrt = 10.0, km = 0.12, burnout = 0.10, begrenzer = 0.10, vollgas = 0.17, drehzahl = 0.17, schleifen = 0.05}; var erste := func(minuten: int, u: Dictionary) -> float:
+		for i in minuten * 6: v._pruef = 1.0; v.takt(10.0, u); if not v._f.liste.is_empty(): return i / 6.0
+		return -1.0
+	await frisch(); v._mission = false; var ohne: float = erste.call(60, quael); await frisch(); ev.mission_started.emit({}); var mit: float = erste.call(60, quael); ok("Quaelen im Auftrag schuetzt nicht: es geht so schnell kaputt wie sonst auch", mit > 0.0 and mit < ohne + 3.0,          # Entscheidung 27.12.: der Auftrag schuetzt nur vor Unverschuldetem, nicht wer quaelt (vorher 60 min ohne Folge)
+		 "ohne Auftrag nach %.1f min, im Auftrag nach %.1f min" % [ohne, mit])
+	await frisch(); ev.mission_started.emit({}); for i in 12 * 6: v._pruef = 1.0; v.takt(10.0, {fahrt = 10.0, km = 0.12, vollgas = 0.05})
+	ok("Normal gefahren, 12 min Auftrag: Schutz haelt", v._schuetzt(), "%.0f s verbraucht" % v._f.schutz); var war: float = v._f.schutz; ev.mission_ended.emit({}, false); ev.mission_started.emit({}); ok("Abbrechen und neu annehmen fuellt nichts auf", v._f.schutz == war); ev.mission_ended.emit({}, true); ok("Fertig gemacht: voller Schutz", v._f.schutz == 0.0 and not v._schuetzt())
+	await frisch(); ev.mission_started.emit({}); v._f.schutz = v.SCHUTZ_S; ev.mission_ended.emit({}, false); for i in 20 * 6: v._pruef = 1.0; v.takt(10.0, {fahrt = 10.0, km = 0.12})
+	ok("Ohne Auftrag kommt der Schutz langsam wieder", v._f.schutz < 1.0, "%.0f s" % v._f.schutz)
+## Motorschaden an voll getunten Mopeds: hoechstens rund eine Viertelstunde Arbeit (Fund 27.12.: Ninja 6969 Euro, Jetforce 2503 fuer einen Klemmer)
+func t_preise() -> void:
+	for bk: String in ["s51", "schwalbe", "beta", "ninja", "jet", "eride"]:
+		for voll: bool in [false, true]:
+			var l := []
+			if voll:
+				for s: String in game.stock_config(bk).parts:
+					var o := ""; var p := 0; for t: Dictionary in game.catalog.parts: if t.slot == s and bk in t.get("fits", [bk]) and int(t.get("price", 0)) > p: p = int(t.price); o = t.id
+					if o != "": l.append(o)
+			await frisch(bk, l, 9999); ruhig(); var liste := []; for x: Dictionary in v._meine: v._f.liste = [{id = x.id, stufe = 2, rest = 0.0, start = 9.0, flick = 0}]; liste.append([v.kosten(x.slot, "selbst") if v.selbst_moeglich(x.slot) else v.kosten(x.slot, "werkstatt"), x.id])
+			# Ein Klemmer (Hitze, sonst nichts falsch gemacht) kostet hoechstens rund 15 min normales Geldverdienen: Serie 707, voll getunt 1772 Euro je Stunde (test_bestellen, EIN). E Ride: statt Klemmer der Regler
+			for q: Array in liste:
+				if str(q[1]).begins_with("kolben_klemmer") or bk == "eride" and str(q[1]).begins_with("regler_durch"): ok("%s %s: %s ist nach einer Viertelstunde verdient" % [bk, "voll getunt" if voll else "Serie", q[1]], q[0] / (1772.0 if voll else 707.0) * 60.0 <= 15.5, "%d Euro = %.0f min" % [q[0], q[0] / (1772.0 if voll else 707.0) * 60.0])
+			liste.sort_custom(func(q: Array, w: Array) -> bool: return q[0] > w[0]); ok("%s %s: der teuerste Schaden bleibt bezahlbar" % [bk, "voll getunt" if voll else "Serie"], liste[0][0] <= (560 if voll else 320), ", ".join(liste.slice(0, 5).map(func(q: Array) -> String: return "%s %d" % [q[1], q[0]])))
 
 func horche() -> void:
 	v.warnung.connect(func(d): signale.append(["warnung", d.id, d])); v.defekt.connect(func(d): signale.append(["defekt", d.id, d])); v.geflickt.connect(func(d): signale.append(["geflickt", d.id, d])); v.repariert.connect(func(s): signale.append(["repariert", s, {}]))

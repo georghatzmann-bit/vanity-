@@ -2,16 +2,17 @@ extends RefCounted
 ## Gemeinsame Buehne fuer dev/ui_studio.gd (Bilder) und dev/test_ui.gd (Pruefung): Ersatz-Moped, Geld-Module, Oberflaeche. Sichert Spielstand und Einstellungen und legt sie danach zurueck.
 const Zustand := preload("res://scripts/bike/bike_state.gd")
 class Pannen extends Node:
-	var l := []; var tat := {}; var rabatt := 0.0
+	var l := []; var tat := {}; var rabatt := 0.0; var fest := false; var geholt := 0          ## fest = das Moped faehrt nicht mehr
 	func aktion() -> Dictionary: return tat
 	func anzeige() -> Array: return l
 	func defekte(_m := "") -> Array: return []
 	func kosten_abschleppen() -> int: return 35
-	func liegen() -> bool: return false
-	func abschleppen() -> bool: return true
+	func liegen() -> bool: return fest
+	func laeuft() -> bool: return true
+	func abschleppen() -> bool: geholt += 1; return true
 	func notreparatur(_i: String) -> bool: return true
 class Puppe extends Node3D:
-	var st: RefCounted = Zustand.new(); var visual: Node3D = null; var cfg := {}; var remote := false; var nitro_fill := .7; var pitch_bal := 0.0; var verschleiss := Pannen.new(); var gesperrt := false; var ziel := Vector3.INF
+	var st: RefCounted = Zustand.new(); var visual: Node3D = null; var cfg := {}; var remote := false; var nitro_fill := .7; var pitch_bal := 0.0; var klemmer := 0.0; var verschleiss := Pannen.new(); var gesperrt := false; var ziel := Vector3.INF
 	func _init() -> void: add_child(verschleiss)
 	func setup(c: Dictionary) -> void: cfg = c
 	func teleport(p: Vector3, y: float) -> void: global_position = p; rotation.y = y; ziel = p

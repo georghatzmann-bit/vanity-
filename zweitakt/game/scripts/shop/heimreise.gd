@@ -1,6 +1,7 @@
 extends RefCounted
 ## ZUR GARAGE: Schnellreise zur eigenen Werkstatt (Spaetschicht). Karte und Handy fragen beide nur hier, damit Preis und Regeln ueberall gleich sind.
 ##   preis() 0 allein, 15 online  ·  preis_text() "kostenlos" | "15 €"  ·  grund() "" = geht, sonst ein Satz fuer den Spieler  ·  los(ui) zahlt, blendet ab, stellt das Moped vor das Tor
+## Faehrt das Moped nicht mehr (Panne, Kolben klemmt, Tank leer), gibt es keine Schnellreise: dafuer sind Flicken, Pannenhilfe und Kanister da. Beides geht am Handy immer, auch ohne Geld.
 ## Nicht waehrend Verfolgung oder Kontrolle, nicht im Sturz, nicht zu Fuss. Auftrag: nur gesperrt, was nicht mitreisen darf (haelt_fest): Ladung, Leihmoped, ein laufendes Rennen. Mit Tricks, Fotos, Geschichte oder auf dem Weg zum Start darf man heim.
 const Orte := preload("res://scripts/ui/orte.gd")
 const ONLINE := 15
@@ -18,12 +19,28 @@ static func grund() -> String:
 	if _schicht().get("_haelt") or _schicht().zustand != 0 and p.global_position.y < 0.0: return "Du bist schon da."
 	if p.st.crashed: return "Steh erst wieder auf."
 	if Game.zu_fuss(): return "Steig erst auf dein Moped."
+	var pa := panne(); if pa != "": return pa
 	var h := _baum().get_first_node_in_group("hud"); var w: Variant = Game.world; var pol: Variant = w.sys.get("police") if is_instance_valid(w) and w.get("sys") is Dictionary else null
 	if h and int(h._stufe) > 0 or is_instance_valid(pol) and pol.has_method("aktiv") and pol.aktiv(): return "Nicht, solange die Polizei etwas von dir will."
 	if h: var fest := haelt_fest(h.auftrag); if fest != "": return fest
 	if Vector2(p.global_position.x, p.global_position.z).distance_to(ort()) < 30.0: return "Du bist schon da."
 	if int(Game.state.get("money", 0)) < preis(): return "Dafür fehlt dir das Geld."
 	return ""
+## "" = das Moped faehrt, sonst warum nicht und was hilft
+static func panne() -> String:
+	var p: Variant = Game.player; if not is_instance_valid(p): return ""
+	if float(p.st.tank) == 0.0: return "Dein Tank ist leer."
+	var v: Variant = p.get("verschleiss"); if not is_instance_valid(v) or not v.has_method("laeuft") or not v.laeuft(): return ""
+	if float(p.klemmer) > 0.0: return "Der Motor klemmt. Lass ihn erst abkühlen."
+	return "Dein Moped fährt nicht." if v.liegen() else ""
+## Statt der Schnellreise: abschleppen lassen. {} = hier nicht noetig oder nicht moeglich, sonst {preis}. Ohne fahrbereites Moped und zu Fuss, dich nehmen sie mit
+static func hilfe() -> Dictionary:
+	var p: Variant = Game.player; if not is_instance_valid(p) or not Orte.entdeckt("werkstatt") or Game.state.has("verwahrt") and Game.zu_fuss(): return {}
+	var v: Variant = p.get("verschleiss"); if not is_instance_valid(v) or not v.has_method("abschleppen") or not v.laeuft() or p.get("klemmer") != 0.0: return {}
+	var h := _baum().get_first_node_in_group("hud"); if h and int(h._stufe) > 0: return {}
+	if panne() == "" and (not Game.zu_fuss() or h and haelt_fest(h.auftrag) != ""): return {}
+	return {preis = v.kosten_abschleppen()}
+static func abschleppen() -> bool: return Game.player.verschleiss.abschleppen()
 const LADUNG := ["torte", "pommes"]; const LAUFT := ["rennen", "zeit", "tempo", "ziel_wheelie", "flucht", "versteck"]          ## Missionen (missions/katalog.gd art): mit Ladung · hier zaehlt der Weg, heimreisen waere geschummelt
 ## a = Auftrag aus hud.gd (jobs, wetten, missions, probefahrt, net/modus). "" = darf mit nach Hause, sonst der Satz, warum nicht
 static func haelt_fest(a: Dictionary) -> String:

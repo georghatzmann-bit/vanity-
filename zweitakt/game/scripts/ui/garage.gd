@@ -64,8 +64,10 @@ class Zeile extends B.Druck:
 class Rat extends Zeile:
 	func _init(t: String, u: String) -> void: super(t, u, "", 32, 158.0)
 	func _schreibe(an: bool, b: float) -> void:
-		Z.schild(self, "Als Nächstes sinnvoll", Vector2(64, 10), 34.0); var fa := Stil.RUSS if an else Stil.TEXT; var f := Stil.titel(); Z.schreibe(self, titel, Vector2(64, 80), f, Z.passend(titel, f, g, b, 24), fa, 0, b)
-		var y := 112.0; for z: String in Z.zeilen(unter, Stil.satz(), 24, b, 2): Z.schreibe(self, z, Vector2(64, y), Stil.satz(), 24, Color(Stil.RUSS, .85) if an else Stil.TEXT2, 0, b); y += 30.0
+		var fa := Stil.RUSS if an else Stil.TEXT; var f := Stil.titel(); Z.schild(self, "Als Nächstes sinnvoll", Vector2(64, 10), 34.0); if rechts != "": Z.schreibe(self, rechts, Vector2(64.0 + b, 38), f, 32, fa, 2)          # der Preis steht fuer sich und wird nie abgeschnitten
+		Z.schreibe(self, titel, Vector2(64, 80), f, Z.passend(titel, f, g, b, 24), fa, 0, b)
+		var y := 112.0; var l := Z.zeilen(unter, Stil.satz(), 24, b - 8.0, 4); for z: String in l: Z.schreibe(self, z, Vector2(64, y), Stil.satz(), 24, Color(Stil.RUSS, .85) if an else Stil.TEXT2, 0, b); y += 30.0
+		var h := 98.0 + 30.0 * maxi(2, l.size()); if absf(h - custom_minimum_size.y) > 1.0: set_deferred("custom_minimum_size", Vector2(100, h))
 ## Feste Flaeche rechts, Kante gleich schraeg wie links
 class Tafel extends Control:
 	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_STOP; resized.connect(queue_redraw)
@@ -268,10 +270,12 @@ func _kann() -> bool:
 	return true
 func _geaendert() -> void: Game.save(); if moped == str(Game.state.current) and kunde == "": Events.bike_config_changed.emit()
 func _wechsel(i: int) -> void: klicks += 1; teil = ""; _vor.clear(); _lauf_ende(); _zeige_echt(); _seite(_seiten[i])
-func _alles_neu() -> void: _stats.clear(); _besitz_.clear(); _pannen = null; _raum_neu(); _seite(seite, _zuletzt)
+func _alles_neu() -> void: _stats.clear(); _besitz_.clear(); _pannen = null; teil = ""; _raum_neu(); _seite(seite, _zuletzt)
 ## Vorschau weg: erst im naechsten freien Bild, damit der Klick selbst sofort da ist
 func _zeige_echt() -> void: if raum and _vorschau != "": _vt = .04
-func _raum_neu() -> void: _vorschau = ""; if raum: raum.moped(_bike(), _cfg_vor())
+func _raum_neu() -> void:
+	if kunde == "" and not frei: _pan().umgebaut(moped)
+	_vorschau = ""; if raum: raum.moped(_bike(), _cfg_vor())
 const BLICK := {motor = "motor", auspuff = "auspuff", getriebe = "kette", raeder = "vorderrad", bremsen = "bremsen", fahrwerk = "gabel", haltung = "lenker", aussehen = "licht", akku = "motor", controller = "motor"}
 func _blick_von(g: String) -> String: return BLICK.get(g, "ganz")
 
@@ -373,7 +377,8 @@ func _teilzeile(id: String) -> void:
 	z.custom_minimum_size.y = 72; z.dran.connect(_waehle.bind(id)); _add(z, "t:" + id, _geklickt.bind(id))
 func _zeile_text(z: Zeile, id: String, da: bool, hab: bool) -> void:
 	z.matt = false; z.rot = false
-	if da: z.unter = "Drin"
+	var heil := kunde != "" or frei or not _schaden_an(); if da: z.rot = not heil and _defekte().any(func(d: Dictionary) -> bool: return d.slot == p_slot(id)); z.unter = "Drin, kaputt" if z.rot else "Drin"
+	elif hab and not heil and not _pan().regal_schaden(moped, id).is_empty(): z.unter = "Kaputt, liegt im Regal"; z.rot = true
 	elif hab: z.unter = "Liegt im Regal" if int(U.teil(id).get("price", 0)) > 0 and seite == "Werkstatt" else "Gehört dir" if seite == "Laden" else "Ab Werk"
 	elif seite == "Laden" and kunde == "" and U.lager(id) <= 0:
 		var e: Dictionary = Best.hol().fuer("teil", moped, id); z.unter = "%s, nur bestellen" % Stil.geld(_preis_von(id)) if e.is_empty() else "Paket ist da" if e.da else Best.hol().rest_wort(e); z.matt = e.is_empty() and _preis_von(id) > _geld_da(); if not e.is_empty(): z.set_meta("paket", e.nr)
@@ -426,7 +431,18 @@ func _waehle(id: String) -> void:
 	var s := str(U.teil(id).slot); if teil != "" and str(U.teil(teil).get("slot", "")) != s or suche != "" and teil == "": raum.blick(s)
 	teil = id; _zuletzt = "t:" + id; for c in _ll.get_children(): if c is Zeile and c.hier != (c.schluessel == "t:" + id): c.hier = not c.hier
 	_teil_tafel(id); _vt = .16
+static func p_slot(id: String) -> String: return str(U.teil(id).get("slot", ""))
+## Das eingebaute Teil ist kaputt: hier steht dieselbe Tafel wie auf der Seite Pflege, mit Bestellen, Auspacken oder Anbauen
+func _kaputt_tafel(id: String) -> bool:
+	var s := p_slot(id); if kunde != "" or frei or _drin(s) != id or not _schaden_an() or not _defekte().any(func(d: Dictionary) -> bool: return d.slot == s): return false
+	for t: Dictionary in _pan().teile(moped): if t.slot == s: _rep_info(t); return true
+	return false
+func _zur_pflege(s: String) -> void: klicks += 1; _reiter.setze(_seiten.find("Pflege"), false); _seite("Pflege", "z:" + s)
+## Nach Bestellen, Auspacken, Anbauen wieder dort landen, wo man war
+func _wieder(s: String) -> void: teil = ""; _seite(seite, _merk(s))          # teil leer: sonst bliebe die alte Tafel stehen
+func _merk(s: String) -> String: return "z:" + s if seite == "Pflege" or _drin(s) == "" else "t:" + _drin(s)
 func _teil_tafel(id: String) -> void:
+	if _kaputt_tafel(id): return
 	var p := U.teil(id); var s := str(p.slot); _tafel_an(p.name, U.satz(id), U.ist_leistung(s) or s == "akku"); var ist := _fertig.get(_schl(id), {}) as Dictionary
 	if ist.is_empty(): _rechne_an(id)
 	_teil_werte(id, ist); _teil_worte(id, ist)
@@ -446,15 +462,18 @@ func _teil_worte(id: String, ist: Dictionary) -> void:
 	B.leeren(_t_zeilen); var p := U.teil(id); var s := str(p.slot); var c := _cfg(); var da := U.drin(c, s) == id; var hab := _habe(id); var geld := _geld_da(); var preis := _preis_von(id); var laden := seite == "Laden"; var re := U.recht(id, _bike()); var n := 0
 	_t_zeilen.add_child(B.luft(0, 4)); if kunde == "" and (U.ist_leistung(s) or re.stufe != "frei"): _satz({frei = "Auf der Straße erlaubt.", pflicht = "Auf der Straße erlaubt, wenn du es im Rathaus eintragen lässt.", nie = "Auf der Straße verboten."}[re.stufe], "schlecht" if re.stufe == "nie" else "")
 	if da and _schaden_an():
-		var z := _zustand(s); if z < .8: _satz("Zustand %d %%. %s" % [roundi(z * 100), "Bald kaputt." if z < .4 else "Etwas müde."], "schlecht" if z < .4 else "")
-	var braucht := U.braucht(c, id, _habe) if not da else []; var nicht: Dictionary = ist.get("nicht", {}); var plan := _plan_rest(id) if kunde == "" and not da else []; var doch: bool = not nicht.is_empty() and not nicht.get("gut", false) and plan.is_empty()
+		var z := _zustand(s); if z < .8: _satz("Zustand %d %%. %s" % [roundi(z * 100), "Hält nicht mehr lange." if z < .5 else "Etwas müde."], "schlecht" if z < .5 else ""); if z < .5: _knopf(_t_zeilen, "Neues besorgen", "normal", _zur_pflege.bind(s))
+	if hab and not da and kunde == "" and _schaden_an(): var rs: Dictionary = _pan().regal_schaden(moped, id); if not rs.is_empty(): _satz("Das Teil ist kaputt: %s. Es bleibt auch eingebaut kaputt, bis du es reparierst." % rs.name, "schlecht")
+	var braucht := U.braucht(c, id, _habe) if not da else []; var nicht: Dictionary = ist.get("nicht", {}); var plan := _plan_rest(id) if kunde == "" else []; var doch: bool = not nicht.is_empty() and not nicht.get("gut", false) and plan.is_empty()
 	for t: String in _fehlt_noch(id): _satz("Fehlt noch: %s." % t, "wichtig"); n += 1
 	if not braucht.is_empty():
 		_satz("Braucht zuerst: %s." % U.und(_namen(braucht)), "wichtig"); var k := _knopf(_t_zeilen, "Zeig mir: " + U.slot_name(U.teil(braucht[0]).slot), "normal", _zum_teil.bind(braucht[0])); k.set_meta("zeig", braucht[0]); n += 2; if doch: _satz(nicht.satz, "schlecht")
 	elif not plan.is_empty():                                                    # gehoert zum Rat: nur zusammen mit den anderen Teilen
-		_satz("Gehört zusammen mit %s. %s" % [U.und(plan.map(U.name_kurz)) if plan.size() < 4 else "%s, %s und %d mehr" % [U.name_kurz(plan[0]), U.name_kurz(plan[1]), plan.size() - 2], _plan.satz], "wichtig"); n += 1
-		var offen_ := plan.filter(func(i: String) -> bool: return not _habe(i)); if offen_.is_empty(): offen_ = plan.filter(func(i: String) -> bool: return str(U.teil(i).slot) != "ritzel" and U.kette(c, [id], _habe).find(i) < 0)
-		if not offen_.is_empty(): var k := _knopf(_t_zeilen, "Zeig mir: " + U.name_kurz(offen_[0]), "normal", _zum_teil.bind(offen_[0])); k.set_meta("zeig", offen_[0])
+		var offen_ := _zum_kaufen(plan); var namen := U.und(offen_.map(U.name_kurz)) if offen_.size() < 4 else "%s, %s und %d mehr" % [U.name_kurz(offen_[0]), U.name_kurz(offen_[1]), offen_.size() - 2]; var liegt := offen_.all(_habe); n += 1
+		if offen_.is_empty(): _satz(("Stell jetzt noch die Übersetzung um, das kostet nichts. " if da else "Die Übersetzung wird gleich mit umgestellt, das kostet nichts. ") + _plan.satz, "wichtig")
+		else: _satz(("Jetzt fehlt noch: %s. %s" if da else "Wird zusammen eingebaut mit: %s. %s" if liegt and hab else "Gehört zusammen mit: %s. %s") % [namen, _plan.satz], "wichtig")
+		if not liegt: offen_ = offen_.filter(func(i: String) -> bool: return not _habe(i))
+		if not offen_.is_empty() and (da or not liegt): var k := _knopf(_t_zeilen, "Zeig mir: " + U.name_kurz(offen_[0]), "normal", _zum_teil.bind(offen_[0])); k.set_meta("zeig", offen_[0])
 	elif not da:
 		var mit: Array = U.kette(c, [id], _habe).filter(func(i: String) -> bool: return i != id); if not mit.is_empty(): _satz("Wird gleich mit eingebaut: %s." % U.und(_namen(mit))); n += 1
 		var rat: Array = ist.get("rat", [])
@@ -521,9 +540,10 @@ func _vorschau_zeigen() -> void:
 # ------------------------------------------------------------------ "Als Naechstes sinnvoll"
 func _rat_schl() -> int: var c := _cfg(); return hash([c.get("bike"), c.get("parts"), _besitz().size(), int(_geld_da() / 25), Zul.tag(), U.lager_stand()])
 func _rat_zeile() -> void:
-	var d := _defekte(); if not d.is_empty(): var x: Dictionary = d[0]; _add(Rat.new("%s reparieren" % x.slot_name, str(x.text)), "rat", func() -> void: klicks += 1; _reiter.setze(_seiten.find("Pflege"), false); _seite("Pflege", "z:" + str(x.slot))); return
+	var d := _defekte(); if not d.is_empty(): var x: Dictionary = d[0]; _add(Rat.new("%s reparieren" % x.slot_name, str(x.text)), "rat", _zur_pflege.bind(str(x.slot))); return
+	_rat = _plan_weiter(); if not _rat.is_empty(): _rat_bauen(); return
 	var k := _rat_schl(); if _raete.has(k): _rat = _raete[k]; _rat_bauen(); return
-	_rat = {}; _rat_bauen()
+	_rat_bauen()
 	if _rtask >= 0:
 		if _rpaket.k != k: _rpaket.aus = true
 		return          # rechnet noch fuer den Stand davor: abbrechen, _rat_da faengt mit dem jetzigen neu an
@@ -537,17 +557,17 @@ static func _rat_rechne(p: Dictionary) -> void: _nebenfaden(); var se := {bike =
 func _rat_da() -> void:
 	WorkerThreadPool.wait_for_task_completion(_rtask); _rtask = -1; var p := _rpaket; _rpaket = {}; if not p.get("aus", false): _raete[p.k] = p.get("erg", {})
 	if p.has("serie"): _stats[p.serie[0]] = p.serie[1]
-	if gruppe == "" and suche == "" and seite in ["Werkstatt", "Laden"] and kunde == "" and _finde("rat") != null and _defekte().is_empty():
+	if gruppe == "" and suche == "" and seite in ["Werkstatt", "Laden"] and kunde == "" and _finde("rat") != null and _defekte().is_empty() and not _rat.get("weiter", false):
 		var k := _rat_schl(); if _raete.has(k): _rat = _raete[k]; _rat_bauen()
 		else: _rat_los(k)
 func _rat_bauen() -> void:
 	var z := _finde("rat") as Rat; if z == null: z = Rat.new("", ""); _add(z, "rat", _rat_an); _ll.move_child(z, 0)
 	if _rat.is_empty(): z.titel = "Ich schaue kurz ..." if _rtask >= 0 or not _raete.has(_rat_schl()) else "Dein Moped ist gut so"; z.unter = "Was dir am meisten bringt." if not _raete.has(_rat_schl()) else "Kein Teil macht es noch spürbar schneller."
-	else: z.titel = _rat.titel; z.unter = "%s %s" % [_rat.satz, "" if int(_rat.preis) == 0 and _rat.teile.size() == 1 and str(U.teil(_rat.teil).slot) == "ritzel" else "Liegt schon im Regal." if _rat.art == "einbauen" else "Kostet %s, dir fehlen %s." % [Stil.geld(_rat.preis), Stil.geld(_rat.fehlt)] if _rat.art == "sparen" else "Kostet %s." % Stil.geld(_rat.preis)]
-	z.accessibility_name = "Als Nächstes sinnvoll: " + z.titel; z.queue_redraw()
+	else: z.titel = _rat.titel; z.unter = _rat.satz + ("" if _zum_kaufen(_rat.teile).is_empty() else " Liegt schon im Regal." if _rat.art == "einbauen" else " Dir fehlen %s." % Stil.geld(_rat.fehlt) if _rat.art == "sparen" else "")
+	z.rechts = Stil.geld(_rat.preis) if int(_rat.get("preis", 0)) > 0 else ""; z.accessibility_name = "Als Nächstes sinnvoll: " + z.titel; z.accessibility_description = z.unter + (" Kostet %s." % z.rechts if z.rechts != "" else ""); z.queue_redraw()
 func _rat_an() -> void:
 	if _rat.is_empty(): return
-	_plan = {teile = _rat.teile, satz = _rat.satz, moped = moped, sonst = _plan_sonst(_rat.teile)} if _rat.teile.size() > 1 else {}
+	if not _rat.get("weiter", false): _plan = {teile = _rat.teile, satz = _rat.satz, moped = moped, sonst = _plan_sonst(_rat.teile), hatte = _rat.teile.filter(_habe), vmax = float(_stat(_cfg()).vmax)} if _rat.teile.size() > 1 else {}
 	if str(U.teil(_rat.teil).slot) == "ritzel": klicks += 1; _gruppe_an("profi")          # Uebersetzung: kein Teil zum Kaufen, sondern der Regler in der Feineinstellung
 	else: _zum_teil(_rat.teil)
 ## Was am Moped haengt, ohne die Plaetze des Plans. Aendert sich das, stimmt der Satz nicht mehr und der Plan ist vorbei
@@ -558,6 +578,15 @@ func _plan_sonst(teile: Array) -> int:
 func _plan_rest(id: String) -> Array:
 	if _plan.is_empty() or _plan.moped != moped or not id in _plan.teile or _plan_sonst(_plan.teile) != _plan.sonst: return []
 	return _plan.teile.filter(func(i: String) -> bool: return i != id and _drin(str(U.teil(i).slot)) != i)
+## Ohne die Uebersetzung: die kostet nichts und wird beim Einbauen gleich mit umgestellt
+static func _zum_kaufen(l: Array) -> Array: return l.filter(func(i: String) -> bool: return str(U.teil(i).slot) != "ritzel")
+## Ist ein Teil vom Rat schon gekauft oder drin, geht es mit genau dem weiter, was noch fehlt. Sonst staende da ploetzlich etwas anderes, und die versprochenen km/h kaemen nie
+func _plan_weiter() -> Dictionary:
+	if _plan.is_empty() or _plan.moped != moped or kunde != "" or _plan_sonst(_plan.teile) != _plan.sonst: return {}
+	if not _plan.teile.any(func(i: String) -> bool: return _drin(str(U.teil(i).slot)) == i or _habe(i) and not i in _plan.hatte): return {}
+	var l: Array = _plan.teile.filter(func(i: String) -> bool: return _drin(str(U.teil(i).slot)) != i); if l.is_empty(): _plan = {}; return {}
+	var kauf := _zum_kaufen(l).filter(func(i: String) -> bool: return not _habe(i)); var pr := U.kosten(l, _habe, _rabatt()); var da := _zum_kaufen(l); var t: String = kauf[0] if not kauf.is_empty() else da[0] if not da.is_empty() else l[0]
+	return {teil = t, teile = l, titel = "Noch dazu: " + ("Übersetzung" if da.is_empty() else U.und(da.map(U.name_kurz)) if da.size() < 3 else "%d Teile" % da.size()), satz = _plan.satz, preis = pr, fehlt = pr - _geld_da(), art = "einbauen" if kauf.is_empty() else "sparen" if pr > _geld_da() else "kaufen", weiter = true}
 
 # ================================================================== Kaufen und einbauen
 func _kaufen(id: String) -> void:
@@ -571,10 +600,12 @@ func _nach_kauf(id: String) -> void:
 func _anbauen(ids: Array, zeile: String) -> void:
 	klicks += 1; if not _kann(): return
 	if kunde != "": _kunde_anbauen(ids, zeile); return
+	var rest := _plan_rest(ids[0]) if ids.size() == 1 else []; if not rest.is_empty() and rest.all(_habe): ids = ids + rest          # alles vom Rat ist da: zusammen einbauen, samt Uebersetzung. Nur so stimmt "zusammen 15 km/h schneller"
 	var l0 := U.kette(_cfg(), ids, _habe); if l0.any(func(i: String) -> bool: return not _habe(i) and not i.ends_with("_ohne")): _melde("Das fehlt dir noch: %s." % U.und(_namen(l0.filter(func(i: String) -> bool: return not _habe(i)))), "ui_fehler"); return
 	var vorher := _stat(_cfg()); var r := U.montiere(eco, moped, ids, "", 0.0); if not r.ok: _melde(r.grund, "ui_fehler"); return
-	_nach_einbau(r.teile, zeile); var st := _stat(_cfg()); var id: String = r.teile[-1]; var plus := roundi(float(st.vmax) - float(vorher.vmax))
-	_melde(("%s ist ab." % U.slot_name(U.teil(id).slot) if id.ends_with("_ohne") else "%s ist drin." % U.name_von(zeile if zeile != "" else id)) + (" %d km/h %s." % [absi(plus), "schneller" if plus > 0 else "langsamer"] if absi(plus) >= 2 else ""))
+	var id: String = r.teile[-1]; var im_plan: bool = not _plan.is_empty() and _plan.moped == moped and ids[0] in _plan.teile; if im_plan: _plan.sonst = _plan_sonst(_plan.teile)          # was beim Einbauen von selbst abgeht, gehoert dazu
+	var noch := _zum_kaufen(_plan_rest(ids[0])) if im_plan else []; _nach_einbau(r.teile, zeile); var st := _stat(_cfg()); var plus := roundi(float(st.vmax) - float(_plan.vmax if im_plan else vorher.vmax)); if im_plan and _plan_rest(ids[0]).is_empty(): _plan = {}
+	_melde(("%s ist ab." % U.slot_name(U.teil(id).slot) if id.ends_with("_ohne") else "Eingebaut: %s." % U.name_von(zeile if zeile != "" else id)) + (" Jetzt fehlt noch: %s." % U.und(noch.map(U.name_kurz)) if not noch.is_empty() else " %d km/h %s." % [absi(plus), "schneller" if plus > 0 else "langsamer"] if absi(plus) >= 2 else ""))
 func _nach_einbau(l: Array, zeile: String) -> void:
 	_besitz_.clear(); _raum_neu(); var slots := []; for i: String in l: if not i.ends_with("_ohne"): slots.append(str(U.teil(i).slot))
 	slots.reverse(); if slots.is_empty(): raum.blick(U.teil(l[0]).slot); Stil.ton("ratsche")
@@ -810,7 +841,7 @@ func _schritt(t: Dictionary) -> Dictionary:
 	elif t.geht_selbst:
 		if (b.fehlende(s, moped) as Array).is_empty(): o.wort = "Anbauen"; o.art = "bauen"; o.tu = _machen.bind([t]); o.satz = "Das neue Teil liegt im Regal."; return o
 		var a: Dictionary = b.angebot(_rep_wunsch(s, _guete)); if a.grund.begins_with("Dir fehlen"): a = b.angebot(_rep_wunsch(s, "gebraucht")); o.satz = "Für ein neues reicht dein Geld nicht. Ein gebrauchtes geht auch, was fehlt, wird angeschrieben."
-		o.wort = "Bestellen"; o.art = "bestellen"; o.preis = a.summe; o.tu = _bestelle.bind(_rep_wunsch(s, "gebraucht" if o.satz != "" else _guete), "z:" + s); return o
+		o.wort = "Bestellen"; o.art = "bestellen"; o.preis = a.summe; o.tu = _bestelle.bind(_rep_wunsch(s, "gebraucht" if o.satz != "" else _guete), _merk(s)); return o
 	o.wort = "Machen lassen"; o.art = "lassen"; o.preis = lassen; o.tu = _reparieren.bind([t]); o.satz = ("Dafür muss der Motor auseinander. Das macht die Werkstatt für dich." if not t.geht_selbst else "Die Werkstatt macht das für dich.") + (" Was dir fehlt, wird angeschrieben." if lassen > geld else ""); return o
 func _abschnitt(t: String) -> void: var n := Stil.label(t, "kopf", Stil.TEXT2); var m := B.rand(64, 10 if _ll.get_child_count() == 0 else 22, 130, 4); m.add_child(n); _ll.add_child(m)
 func _pflege() -> void:
@@ -848,14 +879,15 @@ func _rep_info(t: Dictionary) -> void:
 	if s.art == "": return
 	if s.satz != "": var satz_ := _satz(s.satz, "wichtig" if s.paket.size() > 0 or s.art == "bauen" else ""); if s.paket.size() > 0 and not s.paket.da: satz_.set_meta("paket", s.paket.nr)
 	if frei: _tun(""); return
-	if s.art == "warten": _knopf(_t_zeilen, "Abbestellen", "normal", _abbestelle.bind(s.paket.nr, "z:" + t.slot)); _tun(""); return
+	if s.art == "warten": _knopf(_t_zeilen, "Abbestellen", "normal", _abbestelle.bind(s.paket.nr, _merk(t.slot))); _tun(""); return
 	if s.art == "bestellen": _bestell_wahl(t, s)
 	_tun(s.wort, s.tu, Stil.geld(int(s.preis)) if int(s.preis) > 0 else "")
 ## Beim Bestellen: Qualitaet waehlen, wann es kommt, und ob der Laden es heute auch da hat
 func _bestell_wahl(t: Dictionary, s: Dictionary) -> void:
 	var b: Node = Best.hol(); var a: Dictionary = b.angebot(_rep_wunsch(t.slot, _guete)); if s.satz != "" and a.name != t.name: _satz("Du brauchst: %s." % a.name, "wichtig")
 	if s.satz == "":
-		_satz("%s: in rund 5 Minuten da. %d € Versand sind dabei." % [b.bestell_wort(t.slot, moped), a.versand], "wichtig"); var l: Array = _pan().angebote(t.slot, moped)
+		_satz("%s: in rund 5 Minuten da. %d € Versand sind dabei." % [b.bestell_wort(t.slot, moped), a.versand], "wichtig"); if ([t.slot] + a.dazu).any(func(q: String) -> bool: return _pan().im_tausch(q, moped)): _satz("Im Tausch gegen dein altes Teil. Darum kostet es viel weniger als neu.")
+		var l: Array = _pan().angebote(t.slot, moped)
 		var w := B.auswahl("Qualität", "", _guete, l.map(func(q: Dictionary) -> Array: return [q.guete, q.name]), func(x: String) -> void: _guete = x; _rep_info.call_deferred(t)); w.custom_minimum_size = Vector2(300, 58); _rv.add_child(w)
 	if b.auf_lager("ersatz", t.slot, moped): _knopf(_t_zeilen, "Heute auch im Laden", "normal", _ersatz_laden.bind(t.slot)).set_meta("zeig", t.slot)
 func _alles_info(l: Array) -> void:
@@ -868,7 +900,9 @@ func _klein_info(l: Array) -> void:
 func _reparieren(l: Array) -> void:
 	klicks += 1; if not _kann() or l.is_empty(): return
 	var v := _pan(); var war: bool = v.stumm; v.stumm = true; var gut := true; for t: Dictionary in l: gut = v.reparieren(t.slot, "werkstatt", moped) and gut
-	v.stumm = war; _stats.clear(); _raum_neu(); Game.save(); _seite("Pflege"); raum.einbau([l[0].slot] if l.size() == 1 else l.slice(0, 5).map(func(t: Dictionary) -> String: return t.slot), _helfer(l[0].slot))
+	v.stumm = war; _stats.clear(); _raum_neu(); Game.save(); if seite == "Pflege": _seite(seite)
+	else: _wieder(l[0].slot)
+	raum.einbau([l[0].slot] if l.size() == 1 else l.slice(0, 5).map(func(t: Dictionary) -> String: return t.slot), _helfer(l[0].slot))
 	_melde("%s ist wieder in Ordnung." % l[0].name if gut else "Das ging nicht. Verdien erst ein bisschen was.", "kasse" if gut else "ui_fehler")
 ## Selbst machen: neues Teil anbauen oder nur einstellen, mit Bewegung am Moped (ui/schraub_szene.gd)
 func _machen(l: Array) -> void:
@@ -876,7 +910,7 @@ func _machen(l: Array) -> void:
 	var s: String = l[0].slot; var neu: bool = _pan().braucht_teil(s, moped); var punkt: String = {kette = "kette", kerze = "kerze", vergaser = "filter", luftfilter = "filter", bremsen = "bremsen", reifen = "reifen", felgen = "reifen", regler = "strom"}.get(s, "") if not neu else ""
 	_handgriff({art = "pflege", punkt = punkt, slot = s, teil = _drin(s)} if punkt != "" else {art = "anbauen", slot = s, teil = _drin(s), neu = neu, hinten = not str(l[0].defekt.get("art_id", "")).ends_with("_v")}, "Anbauen" if neu else "Einstellen", 4.0, func() -> void:
 		var v := _pan(); var war: bool = v.stumm; v.stumm = true; var gut := true; for t: Dictionary in l: gut = v.reparieren(t.slot, "selbst", moped) and gut
-		v.stumm = war; _stats.clear(); _raum_neu(); Game.save(); _seite("Pflege", "z:" + s); _melde(("%s ist wieder in Ordnung." % l[0].name if l.size() == 1 else "Alles wieder gerade.") if gut else "Das ging nicht. Reicht dein Geld?", "" if gut else "ui_fehler"))
+		v.stumm = war; _stats.clear(); _raum_neu(); Game.save(); _wieder(s); _melde(("%s ist wieder in Ordnung." % l[0].name if l.size() == 1 else "Alles wieder gerade.") if gut else "Das ging nicht. Reicht dein Geld?", "" if gut else "ui_fehler"))
 func _pflege_info(x: Dictionary) -> void:
 	raum.blick((x.slots as Array).filter(func(s: String) -> bool: return _drin(s) != "")[0] if (x.slots as Array).any(func(s: String) -> bool: return _drin(s) != "") else "ganz"); _tafel_an(x.name, x.was + "."); _satz(x.folge)
 	_t_zeilen.add_child(B.luft(0, 4)); var v := B.Vergleich.new("Zustand"); _t_zeilen.add_child(v); var h := clampf(1.0 - float(x.anteil) / 1.6, .06, 1.0); v.setze(h, h, x.wort, "", true); if frei: return
@@ -927,7 +961,7 @@ func _auspacken(nr: int) -> void:
 	_handgriff({art = "auspacken", slot = e.slot, teil = e.id if e.art == "teil" else _drin(e.slot), mittel = e.id if e.art == "mittel" else "", groesse = e.groesse}, "Auspacken", 3.0, func() -> void:
 		if not b.ausgepackt(nr): _seite(seite); return
 		_besitz_.clear(); if e.art == "teil" and seite != "Pflege": _zum_teil(e.id); _melde("Liegt im Regal. Jetzt einbauen?"); return
-		_seite(seite, "z:" + e.slot if e.art == "ersatz" else ""); _melde({ersatz = "Ausgepackt. Jetzt kannst du es anbauen.", teil = "Liegt im Regal. Einbauen kannst du es in der Werkstatt.", mittel = "Steht im Regal."}[e.art]))
+		teil = ""; _seite(seite, _merk(e.slot) if e.art == "ersatz" else ""); _melde({ersatz = "Ausgepackt. Jetzt kannst du es anbauen.", teil = "Liegt im Regal. Einbauen kannst du es in der Werkstatt.", mittel = "Steht im Regal."}[e.art]))
 func _bestelle(w: Dictionary, merke: String) -> void:
 	klicks += 1; if not _kann(): return
 	var b: Node = Best.hol(); var nr: int = b.bestelle(w); if nr == 0: _melde(b.letzter_grund, "ui_fehler"); return
@@ -943,7 +977,7 @@ func _kartons() -> void:
 var _paket_t := 0.0; var _paket_neu := false
 func _paket_takt(dt: float) -> void:
 	if raum == null: return                                                                    # Bildschirm geht gerade zu
-	if _paket_neu and not _szene_da() and _pflegt < 0.0: _paket_neu = false; _kartons(); if kunde == "" and suche == "" and _lauf < 0.0 and (seite == "Pflege" or seite == "Laden" and (gruppe == "ersatz" or offen != "") or seite == "Werkstatt" and gruppe == ""): var y := _lr.scroll_vertical; teil = ""; _seite(seite, _zuletzt); _lr.set_deferred("scroll_vertical", y)
+	if _paket_neu and not _szene_da() and _pflegt < 0.0: _paket_neu = false; _kartons(); if kunde == "" and suche == "" and _lauf < 0.0 and (seite == "Pflege" or seite == "Laden" and (gruppe == "ersatz" or offen != "") or seite == "Werkstatt" and (gruppe == "" or teil != "" and _drin(p_slot(teil)) == teil)): var y := _lr.scroll_vertical; teil = ""; _seite(seite, _zuletzt); _lr.set_deferred("scroll_vertical", y)
 	_paket_t -= dt; if _paket_t > 0.0: return
 	_paket_t = 1.0; var b: Node = Best.hol(); if (b.unterwegs() as Array).is_empty(): return
 	for c: Node in _ll.get_children() + _t_zeilen.get_children():

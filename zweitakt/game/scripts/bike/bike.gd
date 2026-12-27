@@ -85,7 +85,9 @@ const MASK := 1 | 2 | 4 | 8                      ## Ebenen Boden, Statisch, Lose
 const KURVE_SCHNELL := 0.80      ## ueber 90 km/h nur noch dieser Anteil der Querbeschleunigung
 const DREH_MAX := 1.40
 const TK_AN := Vector2(0.45, 0.15); const TK_GAS := Vector2(0.7, 1.8)      ## sehr starkes Moped, in Fahrt NEU Gas gegeben (x = freie Strasse, y = gleich kommt eine Einmuendung oder Ecke): Anteil sofort / s fuer 0 bis 1. So kann man sie in der Stadt dosieren. Aus dem Stand, im Wheelie und solange W gedrueckt bleibt, aendert sich nichts
-const TK_T := Vector2(1.6, 2.6)                  ## s: so lange braucht ein sehr starkes Moped (lenk.stark) nach der Ecke, bis wieder die ganze Kraft da ist / dasselbe, solange es noch mitten auf der Kreuzung ist
+const TK_T := Vector2(0.7, 2.6)                  ## s: so lange braucht die E Ride nach einer richtigen Ecke, bis wieder die ganze Kraft da ist, sobald sie laengs zur Strasse steht / solange sie noch mitten in der Ecke oder auf der Kreuzung ist
+const TK_ECKE := Vector2(0.28, 0.60); const TK_MERKT := 1.2      ## rad: erst wenn sie sich gerade so weit gedreht hat, war es eine Ecke (ganz ab dem zweiten Wert). In einer Ecke oder auf einer Kreuzung im Ort zaehlt langsames Lenken immer. Eine kurze Korrektur auf der Geraden nimmt danach keine Kraft weg / s, so lange zaehlt das Drehen
+const KURVE_ENG := 0.7                           ## dasselbe in einer engen Ecke im Ort fuer E Ride und Jetforce: die ziehen ohne Gaenge immer durch und waeren mitten in der Ecke schon 5 bis 8 km/h zu schnell (27.12. gemessen, die S51 bleibt dort von selbst bei 20)
 const KURVE_ZUG := 1.7                           ## so stark (m/s2) zieht das Gas in voller Schraeglage hoechstens (nicht bei "Echt")
 const EINRAD_AY := 2.9
 const EINRAD_DREH := 0.62
@@ -306,7 +308,7 @@ var _shapes := []; var _rumble := 0.0; var _whip := 0.0; var _whip_v := 0.0; var
 var _heiss := 0.6; var _heiss_t := 0.0; var _gewarnt := 0; var _pannen := true; var _nitro_alt := false; var _hop := 0.0; var _hop_dreh := 0.0
 var _flam_t := 0.0; var _flam_n := 0.0; var _gas_alt := 0.0; var _schalt_alt := false; var _frng := RandomNumberGenerator.new()
 var _wart := ""; var _lern_t := 0.0; var _lern_pause := 0.0; var _kann := ""; var _kick_t := 0.0; var _modus_t := 9.0; var _modus_d := 0; var _modus_g := 1; var _still_t := 0.0
-var _kante_t := 9.0; var _kz_v := 0.0; var _kz_b := 0.0; var _kz_auf := 0.0; var _kz_ls := 0.0; var _druck := 0.0; var _setzt := 0.0; var _setzt_w := false; var _pendel := true; var _wh_steht := 0.0; var _modus_pad := false; var _hops := false; var _hopser := 0; var _kratz_t := 0.0; var _auto_t := 0.0; static var _auto_gesagt := false; var _leer_t := 0.0; var _leer_pause := 0.0
+var _kante_t := 9.0; var _kz_v := 0.0; var _kz_b := 0.0; var _kz_auf := 0.0; var _kz_ls := 0.0; var _kz_w := 0.0; var _druck := 0.0; var _setzt := 0.0; var _setzt_w := false; var _pendel := true; var _wh_steht := 0.0; var _modus_pad := false; var _hops := false; var _hopser := 0; var _kratz_t := 0.0; var _auto_t := 0.0; static var _auto_gesagt := false; var _leer_t := 0.0; var _leer_pause := 0.0
 var _wand_t := 9.0; var _flott := 1.0; var _flink := 1.0           ## Eigenart des Mopeds: wie schnell es sich hinlegt (1 = S51)
 var lenk := Lenkung.new(); var blick := Blick.new()      ## Lenkung (lenkung.gd) und Blick auf die Strasse. Einstellung "Lenkung" waehlt lenk.art, gilt nur fuer den eigenen Spieler (auch in der Runde)
 var _fak := {}; var _f_gas := 1.0; var _f_hebel := 1.0; var _fb_v := 1.0; var _fb_h := 1.0; var _f_nass := 1.0; var _f_zieht := 0.0; var _f_schraeg := 0.0; var _liegt := false; var _heiss0 := 0.6      ## siehe faktoren()
@@ -403,7 +405,7 @@ func _mass_props(with_rider: bool) -> void:
 	com0 = (cb * mb + cr * mr) / M; com = com0
 	I = Vector3(p.i_nick, p.i_gier, p.i_roll) * (1.0 if with_rider else 0.55)
 	mass = M; center_of_mass = com0; inertia = I
-	_flink = clampf(1.0 + 0.8 * (float(p.wendig) - 1.0), 0.90, 1.12)
+	_flink = clampf(1.0 + 0.8 * (float(p.wendig) - 1.0), 0.90, 1.12); lenk.rege = smoothstep(2.2, 3.0, (float(p.bremse_v) + float(p.bremse_h)) / maxf(M, 60.0))
 
 func _build_shapes() -> void:
 	for s in _shapes: s.queue_free()
@@ -472,7 +474,7 @@ func _clear_motion() -> void:
 	_steer = 0.0; _steer_t = 0.0; _phi_t = 0.0; _phi_td = 0.0; _rz = 0.0; _rz_alt = 0.0; _kurs_ok = false; _drift = 0.0; _rutsch = 0.0; _in_steer = 0.0; _druck = 0.0; lenk.neu(); blick.weg(); _eng = 0.0; _phi_art = 0; _qh = 1.0; _bk = 0.0
 	_sp = 0; _sp_puffer = 0.0; _sp_weich = 0.0; _sp_sperr = true; huepfer = false; sprung_seit = 9.0; st.hocke = 0.0
 	_schn = 0; _schn_t = 9.0; _heiss_k = 0.0; _greif = 1.0; motor.rutscht = 0.0
-	_wand_t = 9.0; _kante_t = 9.0; _setzt = 0.0; _pendel = true; _kz_v = 0.0; _kz_b = 0.0; _kz_auf = 0.0; _wh = 0; _wh_t = 0.0; _wgas = 0.0; _wbr = 0.0; _popp = 0.0; _popp_t = 0.0; _wh_auf = 0.0; _modus_alt = false; _wh_s = 0.0; _wh_kup = false; _vorn_t = 0.0; wh_modus = false; _wm_zieh = -1.0; _wm_pause = 0.0; _wm_leer = 0.0; _tipp_ok = false; _sto = false; _lean_z = 0.0; _air_t = 0.0; _up_t = 0.0; _whip = 0.0; _front_t = 0.0; _rear_t = 0.0
+	_wand_t = 9.0; _kante_t = 9.0; _setzt = 0.0; _pendel = true; _kz_v = 0.0; _kz_b = 0.0; _kz_auf = 0.0; _kz_w = 0.0; _wh = 0; _wh_t = 0.0; _wgas = 0.0; _wbr = 0.0; _popp = 0.0; _popp_t = 0.0; _wh_auf = 0.0; _modus_alt = false; _wh_s = 0.0; _wh_kup = false; _vorn_t = 0.0; wh_modus = false; _wm_zieh = -1.0; _wm_pause = 0.0; _wm_leer = 0.0; _tipp_ok = false; _sto = false; _lean_z = 0.0; _air_t = 0.0; _up_t = 0.0; _whip = 0.0; _front_t = 0.0; _rear_t = 0.0
 	_steh = 1.0; _einr = 0.0; _ein_s = 0.0; _ein_d = 0.0; _pd_alt = 0.0; _fuss = 0.55; _nf_g = 700.0; _nr_g = 800.0; _frei_t = 0.0; _kopf = 0.0; _kurs = 0.0; _fuehrt = 0.0; _held = false
 	scrape = false; _sc_voll = 0.0; _sc_quer = 0.0; _sc_ab = 0.0; _sc_t = 0.0; _sc_aus = 9.0; _heb_v = 0.0; _burn = 0.0; _bo_an = false; _bo_t = 0.0; _bo_leer = 0.0
 	_sto_t = 0.0; _sto_zu = false; _gas = 0.0; _brake = 0.0; _fbrake = 0.0; _clutch = 0.0; _hand = 0.0; _stand = 0.0; _air_ref = 0.0; _land_t = 9.0; _land_k = 0.0; _air_ago = 9.0; _gas_alt = 0.0
@@ -521,7 +523,7 @@ func _controls(dt: float) -> void:
 	st.horn = horn; st.trick = tr if st.airborne or st.wheelie else ""
 	# digitale Tasten weich machen, analoge Achsen kaum verzoegern
 	var rauf := 9.0
-	if gas > _gas and lenk.stark > 0.0 and st.speed > 3.0 and not wh_modus and _wh != 1 and not st.airborne and assist > 0.2 and _hand < 0.1 and not _bo_an:
+	if gas > _gas and motor.elektro and lenk.stark > 0.0 and st.speed > 3.0 and not wh_modus and _wh != 1 and not st.airborne and assist > 0.2 and _hand < 0.1 and not _bo_an:
 		var nah := 1.0 - smoothstep(1.2, 2.8, (blick.abzweig - 3.0) / st.speed); if _gas >= lerpf(TK_AN.x, TK_AN.y, nah): rauf = lerpf(9.0, 1.0 / lerpf(TK_GAS.x, TK_GAS.y, nah), lenk.stark)
 	_gas = move_toward(_gas, gas, dt * (rauf if gas > _gas else 16.0))
 	_brake = move_toward(_brake, br, dt * (13.0 if br > _brake else 16.0)); _fbrake = move_toward(_fbrake, vb, dt * (11.0 if vb > _fbrake else 16.0))
@@ -950,10 +952,13 @@ func _assists(dt: float) -> void:
 	if A > 0.15 and not air and _wh != 1 and not wh_modus and _hand < 0.1 and v > 1.5:      # Kurve: der Reifen kann nicht alles auf einmal. Ein starker Motor laesst Kraft weg, solange die Taste gehalten wird. Schwache Mopeds merken davon nichts
 		var ls := maxf(smoothstep(0.12, 0.45, absf(_druck)), 0.85 * smoothstep(0.10, 0.30, absf(st.lean))); _kz_b += ((vf - _kz_v) / dt - _kz_b) * minf(dt * 8.0, 1.0)
 		_kz_auf = clampf(_kz_auf + (KURVE_ZUG * 0.4 - _kz_b) * dt, 0.0, 1.0) if ls > 0.5 and _gas > 0.3 else 0.0      # wird sie trotzdem langsamer (Motor im Drehzahlloch), gibt er wieder mehr Gas
-		_kz_ls = maxf(ls, _kz_ls - dt / (TK_T.y if blick.abzweig < 3.0 else lerpf(TK_T.x, 0.6, smoothstep(11.0, 17.0, v))) * lenk.stark if lenk.stark > 0.0 else 0.0); var darf := minf(lerpf(KURVE_ZUG, 1.1 if blick.abzweig < 3.0 else KURVE_ZUG, lenk.stark) * M / maxf(motor.zug_voll(wr.w), 60.0), 1.0)
+		var raus: bool = absf(blick.winkel) < 0.14 if blick.da else blick.abzweig > 900.0 and not blick.eben_ecke(1.5)      # steht wieder laengs zur Strasse (oder faehrt frei auf einem Platz): die Ecke ist vorbei
+		var eck: bool = blick.ecke or blick.abzweig < 3.0 or blick.eben_ecke()      # gerade in einer richtigen Ecke oder mitten auf der Kreuzung
+		var tk := lenk.stark if motor.elektro else 0.0; _kz_w += (lenk.gier - _kz_w / TK_MERKT) * dt; var darf := minf((KURVE_ENG if eck and (motor.elektro or motor.vario) else KURVE_ZUG) * M / maxf(motor.zug_voll(wr.w), 60.0), 1.0)
+		_kz_ls = maxf(ls * maxf(smoothstep(TK_ECKE.x, TK_ECKE.y, absf(_kz_w)), 1.0 - smoothstep(9.0, 12.0, v) if eck else 0.0), _kz_ls - dt / (TK_T.x if raus else TK_T.y)) if tk > 0.0 else 0.0
 		if ls > 0.0: gas = minf(gas, lerpf(1.0, lerpf(darf, 1.0, _kz_auf), ls))
-		if _kz_ls > 0.0 and lenk.stark > 0.0: gas = minf(gas, lerpf(1.0, pow(darf, minf(_kz_ls, 1.0)), lenk.stark))      # Traktionskontrolle: nach der Ecke kommt die Kraft in TK_T Sekunden zurueck, erst wenig, dann alles
-	else: _kz_ls = 0.0
+		if _kz_ls > 0.0: gas = minf(gas, lerpf(1.0, pow(darf, _kz_ls), tk))      # Traktionskontrolle, nur E Ride: nach einer richtigen Ecke kommt die Kraft in TK_T Sekunden zurueck, erst wenig, dann alles. Benziner nie: die fallen sonst aus dem Drehzahlband und haengen eine Sekunde fest
+	else: _kz_ls = 0.0; _kz_w = 0.0
 	_kz_v = vf
 	# Wheelie / Stoppie
 	pitch_bal = 1.0; kraft = Motor.hebt(p, motor.nm_hebt() * motor.gut, motor.gears[motor.gear], M, com0.y, com0.z)
@@ -1287,8 +1292,8 @@ func _lenken(dt: float, X: Vector3, fl: Vector3, vf: float, phi: float, front: b
 	if sehen:
 		blick.schau(Vector2(_x.x, _x.z), atan2(fl.x, -fl.z), v, dt)
 		if absf(_in_steer) > 0.02: blick.biegt(Vector2(_x.x, _x.z), atan2(fl.x, -fl.z), lenk.gier, v, signf(_in_steer), dt)
-		else: blick.ecke = false
-	elif blick.da or blick.ecke: blick.weg()
+		else: blick.ecke = false; blick.gegen = false
+	else: blick.weg(dt)
 	lenk.takt(dt, v, rmax, rn, _flott, _einr, blick if sehen else null)
 	if lenk.bremst > 0.0 and A > 0.2 and (front and rear or zwei) and _hand < 0.05: _F -= fl * (M * lenk.bremst)      # zu schnell fuer die Ecke: leicht vom Gas
 	if _f_zieht != 0.0: lenk.gier = lerpf(lenk.gier, s * rmax, 1.0 - exp(-dt * 6.0))      # verbogen

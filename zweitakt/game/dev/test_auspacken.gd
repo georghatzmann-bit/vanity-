@@ -6,6 +6,8 @@ extends SceneTree
 const S := preload("res://scripts/ui/schraub_szene.gd"); const V := preload("res://scripts/bike/verschleiss.gd")
 const PAPPE := .45                          ## so lange (s, je Szene zusammen) darf die Mittellinie eines Unterarms hoechstens durch eine Wand oder Klappe des Kartons laufen, je Schritt und Klappe hoechstens .21: das sind einzelne Bilder beim Umgreifen, nie eine Haltung. Vor der Korrektur waren es bis zu 4,6 s
 const RUMPF := .70                          ## so lange (s) darf ein Arm in einer Szene hoechstens tiefer als 4 cm im eigenen Koerper stecken (nur im schnellen Wechsel, nie in einer Haltung). Vor der Korrektur waren es bis zu 1,5 s
+const KOPF := .050                          ## so tief darf der Kopf (Kugel 10 cm, mit Haaren) hoechstens in den Umriss eines Rades reichen: Haare streifen den Reifen. Vor der Korrektur ging er 20 cm tief mitten hindurch
+const VERSTELLT := .48                      ## so viel vom Bild duerfen Ruecken, Schulter, Knie oder das andere Rad in der Nahaufnahme beim Loesen und Festziehen im Mittel verstellen. Vor der Korrektur waren es bis zu 100 %
 const HAND := .030                           ## so weit darf die Hand hoechstens vom Griffpunkt weg sein, sobald sie dort ist (m)
 var g: Node; var checks := 0; var fails := 0; var laut := false; var raum: Node3D; var wirt: Control; var schlimm := {}
 func _initialize() -> void: _run.call_deferred()
@@ -23,16 +25,30 @@ func _laden(m: String) -> bool:
 	return raum.visual != null
 ## Einen Auftrag ganz durchspielen. {dauer, hand (m), wo, ok, weg}
 func _spiel(m: String, auf: Dictionary, bis := 99.0, was := "") -> Dictionary:
-	var s: Node3D = S.new(); var e := {n = 0, ok = false}; s.fertig.connect(func(o: bool) -> void: e.n += 1; e.ok = o); s.start(raum, m, auf); s.set_process(false); var t := 0.0; var h := 0.0; var wo := ""; var dt := 1.0 / 20.0; var rumpf := 0.0; var rw := {}; var pappe := 0.0; var pw := {}
+	var s: Node3D = S.new(); var e := {n = 0, ok = false}; s.fertig.connect(func(o: bool) -> void: e.n += 1; e.ok = o); s.start(raum, m, auf); s.set_process(false); var t := 0.0; var h := 0.0; var wo := ""; var dt := 1.0 / 20.0; var rumpf := 0.0; var rw := {}; var pappe := 0.0; var pw := {}; var rir := 0.0; var kir := 0.0; var deck := 0.0; var dn := 0
 	var luft := 0.0; for d: Variant in s.dinge: if not d.rel.is_empty() and str(auf.art) != "pflege": luft = maxf(luft, _luft(d))
 	while e.n == 0 and t < 60.0:
 		s.takt(dt); t += dt; if e.n == 0 and s.fehler() > h: h = s.fehler(); wo = s.schritt()
 		if e.n == 0 and maxf(s.g.durch("l"), s.g.durch("r")) > .04: rumpf += dt; rw[s.schritt()] = rw.get(s.schritt(), 0.0) + dt
 		if e.n == 0 and str(auf.art) != "anbauen": var pk := _durch_pappe(s); if pk != "": pappe += dt; pw[s.schritt() + "/" + pk] = pw.get(s.schritt() + "/" + pk, 0.0) + dt
+		if e.n == 0 and str(auf.art) == "anbauen" and s.has_method("_ist_rad"):
+			if s._ist_rad(): var q := _raeder(s); rir = maxf(rir, q.x); kir = maxf(kir, q.y)
+			if s.schritt() in ["loesen", "festziehen"]: var c: Camera3D = s.kam; var o: Vector3 = c.global_position; deck += S._gedeckt(o, o - c.global_basis.z * o.distance_to(s.B), s._knochen() + (s._kugeln(false).filter(func(x: Array) -> bool: return x[1] == .13) if s._ist_rad() else []), c.fov); dn += 1
 		if t >= bis and e.n == 0: s.call(was)
+	if t > 2.0 and str(auf.art) == "anbauen" and str(auf.get("slot", "")) in ["reifen", "felgen"]: ok("%s %s Raeder nie ineinander" % [m, auf.slot], rir <= .004, "%.0f mm" % (rir * 1000.0)); ok("%s %s Kopf nicht im Rad" % [m, auf.slot], kir <= KOPF, "%.0f mm" % (kir * 1000.0))
+	if dn > 5: ok("%s %s Nahaufnahme frei" % [m, auf.slot], deck / dn <= VERSTELLT, "%.0f %% verstellt" % (100.0 * deck / dn))
 	if t > 2.0 and str(auf.art) in ["auspacken", "beides"]: ok("%s %s %s Arm nicht durch Kartonwand oder Klappe" % [m, str(auf.art), str(auf.get("slot", ""))], pappe <= PAPPE + .001 and (pw.is_empty() or float(pw.values().max()) <= .21), "%.2f s %s" % [pappe, pw])
 	if t > 2.0: ok("%s %s %s Arm nicht im eigenen Koerper" % [m, str(auf.art), str(auf.get("slot", ""))], rumpf <= RUMPF * (2.5 if str(auf.art) == "anbauen" and not str(auf.get("slot", "")) in _kann_kaputt() else 1.0), "%.2f s %s" % [rumpf, rw])          # Lenker, Armaturen, Design: baut man in 0.2.2 nie von Hand an (gehen nicht kaputt), dort ist es noch OFFEN: E Ride Lenker 1,65 s. Kommt das dazu (0.2.3), muss hier dieselbe Grenze gelten
 	return {luft = luft, dauer = t, hand = h, wo = wo, ok = e.ok, n = e.n, soll = s.dauer()}
+## Raeder als volle Scheiben: [so tief steckt eins im anderen, so tief der Kopf in einem] (m)
+func _raeder(s: Node3D) -> Vector2:
+	var iq: Basis = s.Q.inverse(); var mi: Vector3 = iq * ((s.neu.lo + s.neu.hi) * .5); var ax := (iq * Vector3.BACK).normalized(); var ho := (iq * Vector3.UP).normalized(); var ra: float = (s.neu.hi.y - s.neu.lo.y) * .5; var hb: float = (s.neu.hi.z - s.neu.lo.z) * .5; var o := Vector2.ZERO
+	var tief := func(x: Transform3D, p: Vector3) -> float: var v := x.affine_inverse() * p - mi; var h := v.dot(ax); return minf(hb - absf(h), ra - (v - ax * h).length())
+	var lg: Transform3D = s.g.lage(); var k: Vector3 = lg * (s.g.r.P[s.g.r.bi.head] as Vector3); k += (k - lg * (s.g.r.P[s.g.r.bi.neck_01] as Vector3)).normalized() * .07
+	for d: Variant in [s.neu, s.alt]: if d.k.visible: o.y = maxf(o.y, .10 + tief.call(d.x, k))
+	if s.neu.k.visible and s.alt.k.visible:
+		for i in 32: for h: float in [-1.0, 0.0, 1.0]: for w: float in [1.0, .7]: o.x = maxf(o.x, tief.call(s.neu.x, s.alt.x * (mi + ax * hb * h + ho.rotated(ax, TAU * i / 32.0) * ra * w)))
+	return o
 ## Geht ein Unterarm (Ellbogen bis Handgelenk) durch eine Wand (w0..3) oder Klappe (k0..3) des Kartons? "" = nein
 func _durch_pappe(s: Node3D) -> String:
 	var k: Node3D = s.paket if s.get("paket") != null and is_instance_valid(s.paket) else null
@@ -77,6 +93,7 @@ func _run() -> void:
 		for sl: String in slots:
 			if not nur.is_empty() and not sl in nur: continue
 			k += 1; var auf := {art = "anbauen", slot = sl, teil = "", schnell = false}; var e := await _eins(m, auf); ok("%s %s Hand liegt am Teil" % [m, sl], e.luft <= .06, "%.0f mm daneben" % (e.luft * 1000.0)); ok("%s %s anbauen laeuft durch" % [m, sl], e.n == 1 and e.ok, str(e)); ok("%s %s Dauer" % [m, sl], e.dauer >= 8.5 and e.dauer <= 16.2, "%.1f s" % e.dauer); ok("%s %s Haende am Teil" % [m, sl], e.hand <= HAND, "%.0f mm bei %s" % [e.hand * 1000.0, e.wo]); _merk(m + " " + sl, e)
+			if sl in ["reifen", "felgen"]: e = await _eins(m, {art = "anbauen", slot = sl, teil = "", schnell = false, hinten = true}); ok("%s %s hinten anbauen" % [m, sl], e.n == 1 and e.ok and e.dauer >= 8.5 and e.dauer <= 16.2 and e.hand <= HAND, "%.1f s, %.0f mm bei %s" % [e.dauer, e.hand * 1000.0, e.wo])          # das Hinterrad geht zur anderen Seite heraus
 			if k % 4 == 1 or S.groesse(sl, m) == "gross": e = await _eins(m, {art = "auspacken", slot = sl, teil = "", schnell = false}); ok("%s %s auspacken" % [m, sl], e.n == 1 and e.ok and e.dauer >= 6.0 and e.dauer <= 9.3, "%.1f s" % e.dauer); ok("%s %s Haende am Karton" % [m, sl], e.hand <= HAND, "%.0f mm bei %s" % [e.hand * 1000.0, e.wo]); _merk(m + " Karton " + sl, e)
 		var nach := _sicht(); var anders := []; for q: String in vor: if not nach.has(q) or nach[q][0] != vor[q][0] or not (nach[q][1] as Transform3D).is_equal_approx(vor[q][1]): anders.append(q)
 		ok(m + " sieht danach aus wie vorher", anders.is_empty(), str(anders)); ok(m + " raeumt auf", root.get_tree().get_nodes_in_group("schraub_szene").is_empty() and raum.film == null)

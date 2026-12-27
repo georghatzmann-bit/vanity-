@@ -50,9 +50,15 @@ func _ordne() -> void: mini.position = Vector2(0, size.y - Mini.G.y); tacho.posi
 ## Eigenes Ziel (Karte, Handy): Weg, gelber Streifen und der Zielpfeil. Vector2.INF = loeschen
 func setze_ziel(p: Vector2, name_ := "") -> void:
 	if is_instance_valid(_marke): _marke.queue_free()
-	_marke = null; ziel = p; ziel_name = name_ if p != Vector2.INF else ""; _weg_t = 0.0; _halt = p; if p == Vector2.INF: return
+	_marke = null; ziel = p; ziel_name = name_ if p != Vector2.INF else ""; _weg_t = 0.0; _halt = p; if p == Vector2.INF: _ziel_sofort(); return
 	var h: Dictionary = Strecke.halt(p, 60.0, false); if not h.is_empty() and p.distance_to(h.ort) > 7.0: _halt = h.ort
+	_ziel_sofort()
 	if is_instance_valid(Game.world) and Game.world.is_inside_tree() and (DisplayServer.get_name() != "headless" or has_meta("marken")): _marke = (load("res://scripts/jobs/marker.gd") as GDScript).make("ziel", Stil.SCHILD, name_); Game.world.add_child(_marke); _marke.global_position = Vector3(_halt.x, Strecke.hoehe(_halt), _halt.y)
+## Weg und Entfernung gleich neu, auch wenn die Zeit steht: In der Pause laeuft _process nicht, dort stand sonst noch die Entfernung zum alten Ziel
+func _ziel_sofort() -> void:
+	var ich: Node3D = Game.ich(); if not is_node_ready() or not get_tree().paused or not is_instance_valid(ich) or not ich.is_inside_tree(): return          # sonst macht es _process im selben Bild
+	_weg_neu(Vector2(ich.global_position.x, ich.global_position.z)); _ziel_worte()
+func _ziel_worte() -> void: if ziel_ort() != Vector2.INF: mini.ziel_text = Orte.hin(ziel_text()).trim_prefix("Zum ").trim_prefix("Zur ").trim_prefix("Zu ").trim_prefix("Ziel: "); mini.ziel_weit = Stil.strecke(rest)
 func zone_neu() -> void: _za = minf(_za, .4)
 ## Zu Fuss einmal alle Tasten auf einen Blick (fuss_schild.gd). Beim Fahren macht das tipps.gd, eine Taste nach der anderen
 ## Sie steht ueber Karte und Auftrag. Reicht eine Meldung oder ein Zettel bis dorthin, ist sie so lange weg
@@ -74,7 +80,7 @@ func _process(dt: float) -> void:
 	_pol_t = maxf(0.0, _pol_t - dt) if _polizei <= 0.0 else 1.2; _aa = move_toward(_aa, 1.0 if not auftrag.is_empty() else 0.0, dt * 7.0); _ziel_a = move_toward(_ziel_a, 1.0 if ziel_ort() != Vector2.INF else 0.0, dt / Stil.MITTEL)
 	if da and art != "aus":
 		if tacho.visible: tacho.modulate.a = _ta; if _ta > .01: tacho.aktualisiere(b, dt)
-		if ziel_ort() != Vector2.INF: mini.ziel_text = Orte.hin(ziel_text()).trim_prefix("Zum ").trim_prefix("Zur ").trim_prefix("Zu ").trim_prefix("Ziel: "); mini.ziel_weit = Stil.strecke(rest)
+		_ziel_worte()
 		mini.streif = _ziel_a if Stil.ruhig else Stil.sanft(_ziel_a); if mini.visible: mini.aktualisiere(Game.ich(), dt)
 	if zf or art == "aus": tipps.bild.modulate.a = 0.0          # die Tipps gehoeren zum Fahren
 	elif da: tipps.takt(dt, b)
@@ -93,15 +99,17 @@ func _umgebung(b: Node3D, dt: float) -> void:
 		if r.is_empty() and Geo.road_near(p, 45.0).is_empty(): _strasse = "Gelände"
 		_limit = tempolimit(r, p)
 	var ze := zu_schnell(); if ze: _str_t = maxf(_str_t, 1.0)
-	_str_a = move_toward(_str_a, 1.0 if _str_t > 0.0 and _strasse != "" and _strasse != "Gelände" and mini.visible and not Game.zu_fuss() else 0.0, dt / Stil.MITTEL)
+	_str_a = move_toward(_str_a, 1.0 if _str_t > 0.0 and _strasse != "" and _strasse != "Gelände" and mini.visible and not Game.zu_fuss() and not (ui and ui.meldungen and ui.meldungen.spricht()) else 0.0, dt / Stil.KURZ)
 	if _def_t <= 0.0:
 		_def_t = .25; var v: Variant = b.get("verschleiss"); if not is_instance_valid(v): v = get_tree().get_first_node_in_group("verschleiss")
 		_defekt = v.anzeige() if is_instance_valid(v) and v.has_method("anzeige") else []; _tat = v.aktion() if is_instance_valid(v) and v.has_method("aktion") else {}
 		var da := {}; for d: Dictionary in _defekt: var k := str(d.name) + str(d.stufe); da[k] = _def_seit.get(k, _t)
 		_def_seit = da
+	if ziel != Vector2.INF and (p.distance_to(ziel) < 14.0 or p.distance_to(_halt) < 10.0): Events.toast.emit("Angekommen", ziel_name, "ok"); setze_ziel(Vector2.INF)
+	_weg_neu(p)
+func _weg_neu(p: Vector2) -> void:
 	var z := ziel_ort(); var eig := ziel != Vector2.INF; mini.ziel = z; mini.ziel_symbol = "ziel" if eig else str(auftrag.get("symbol", "ziel"))
 	if z == Vector2.INF: mini.weg = PackedVector2Array(); _weg.leer(); return
-	if eig and (p.distance_to(z) < 14.0 or p.distance_to(_halt) < 10.0): Events.toast.emit("Angekommen", ziel_name, "ok"); setze_ziel(Vector2.INF); return
 	# Auftraege und Missionen bringen ihre Linie mit (Rennen: die Strecke selbst). Sonst sucht die Anzeige den Weg.
 	var s: Variant = null if eig else auftrag.get("strecke")
 	if s is PackedVector2Array and s.size() > 1:

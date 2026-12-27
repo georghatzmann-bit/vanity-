@@ -14,7 +14,9 @@ extends Node3D
 ## ABLAUF je Defekt: Ursachen sammeln sich an -> WARNUNG (Teil faengt an zu spinnen, sanft fahren zoegert es hinaus) -> DEFEKT -> GEFLICKT am Strassenrand (Notlauf, haelt bis nach Hause) -> repariert
 ## HITZE: bike.gd klemmt den Kolben, wenn waerme.gd "Schluss" meldet. Jeder Klemmer kostet etwas Kraft, der letzte (STUFE.klemmer) ist ein Kolbenfresser: dann hilft nur Abschleppen. E Ride: der Regler schaltet ab und brennt irgendwann durch.
 ## BENZIN (bike/tank.gd): auf Reserve und mit leerem Tank faengt nichts Neues an und keine Flickstelle geht auf (_tank()), damit nie zwei Sorgen auf einmal kommen. Umgekehrt wartet tank.gd mit seiner Meldung, solange redet() stimmt, und gibt die Taste her, solange aktion() nicht leer ist.
-## Im Auftrag und in den ersten SCHON_S Sekunden mit einem neuen Moped faengt nichts Neues an. Nur wer den Motor ueberhitzt, ist selbst schuld.
+## Im Auftrag (_schuetzt(), nicht endlos: SCHUTZ_S) und in den ersten SCHON_S Sekunden mit einem neuen Moped faengt nichts Neues an. Nur wer den Motor ueberhitzt, ist selbst schuld.
+## TEILE TAUSCHEN heilt nichts: ein ausgebautes Teil nimmt seinen Schaden mit ins Regal (_weglegen(), Fach "regal") und bringt ihn beim Einbauen wieder mit. Garage: nach jedem Umbau umgebaut(moped) rufen, regal_schaden(moped, teil) sagt, was ein Teil im Regal hat.
+## PREIS eines Ersatzteils (_preis()): bis zum Serienpreis voll, darueber stark gebremst. Ein teurer Tuning-Zylinder wird im Tausch neu geschliffen, nicht neu gekauft.
 ##
 ## LESEN    zustand(slot) 0..1 · defekte() [{id, slot, name, text, schwere 1-3, symptom, erklaerung, stufe "warnung"|"defekt"|"geflickt", rest (s bzw. km), flicken (Text), flicken_s, geht (am Rand zu flicken), selbst, wieder (Flicken hat aufgegeben)}]
 ##          faktor {...} siehe NEUTRAL · anzeige() [{gruppe, name, stufe 1 gelb | 2 rot, text, id}] fuers HUD, leer wenn alles gut ist · temperatur() {grad, teil, stufe 0-3, anteil 0..1, text, rest s} · teile() Liste fuer Werkstatt/Handy · aktion() Fortschritt beim Flicken
@@ -59,6 +61,8 @@ const HALTBAR := [1.0, 1.0, 0.9, 0.78, 0.68, 0.6, 0.52]       ## je Teile-Stufe:
 const SCHON_S := 600.0                                         ## die ersten 10 min Fahrzeit mit einem neuen Moped geht nichts kaputt
 const SANFT := 0.4                                             ## Warnung: wer sanft faehrt, hat 2,5-mal so lange Zeit
 const KREDIT := 400                                            ## so viel schreibt die Spaetschicht an; was dich liegen laesst, repariert sie trotzdem
+const SCHUTZ_S := 480.0                                        ## so lange schuetzt ein Auftrag vor neuen Schaeden, Fahrzeit zaehlt 0,4-fach: 20 min. Wer uebertreibt, hat gar keinen Schutz. Ein fertiger Auftrag fuellt es wieder auf, Abbrechen nicht
+const TAUSCH := 0.25                                            ## Ersatz fuer teure Tuningteile: Grundpreis x (Preis / Grundpreis) ^ TAUSCH
 const TILGUNG := 0.25                                          ## Anteil jeder Einnahme, der auf die Serviette geht
 const EINGESTELLT_KM := 90.0                                   ## so lange haelt die gute Einstellung aus der Werkstatt
 const NEUTRAL := {leistung = 1.0, aussetzer = 0.0, kupplung = 1.0, bremse_v = 1.0, bremse_h = 1.0, grip_v = 1.0, grip_h = 1.0, feder_v = 1.0, feder_h = 1.0, daempf_v = 1.0, daempf_h = 1.0,
@@ -104,7 +108,8 @@ static func daten() -> Dictionary:
 		_d = JSON.parse_string(FileAccess.get_file_as_string(DATEI)); _def = _d.defekte; var neu: Array = []
 		for x: Dictionary in _def:
 			if x.has("auch") and not _def_id.has(x.id):                                 # Beta und Jetforce haben keinen eigenen Kolben-Platz: dort sitzt der Schaden am Zylinder. Ebenso Kuehler/Kuehlung und Regler/Controller
-				var y := x.duplicate(true); y.id = x.id + "_" + x.auch; y.slot = x.auch; y.statt = x.slot; y.art_id = x.id; y.erase("auch"); neu.append(y)
+				var y := x.duplicate(true); y.id = x.id + "_" + x.auch; y.slot = x.auch; y.statt = x.slot; y.art_id = x.id; y.erase("auch"); if x.has("auch_anteil"): y.reparatur.teil = float(x.auch_anteil)
+				neu.append(y)
 			_def_id[x.id] = x
 		_def.append_array(neu)
 		for x: Dictionary in _def:
@@ -159,7 +164,7 @@ func _ready() -> void:
 	if b == null: b = get_parent() as RigidBody3D
 	var ev := get_node_or_null("/root/Events"); if ev == null: return
 	ev.crash.connect(_sturz)
-	ev.mission_started.connect(func(_x: Dictionary) -> void: _mission = true); ev.mission_ended.connect(func(_x: Dictionary, _o: bool) -> void: _mission = false)
+	ev.mission_started.connect(func(_x: Dictionary) -> void: _mission = true); ev.mission_ended.connect(func(_x: Dictionary, ok: bool) -> void: _mission = false; if ok and not _f.is_empty(): _f.schutz = 0.0)
 	ev.wanted_changed.connect(func(n: int) -> void: _gesucht = n); ev.money_changed.connect(_geld)
 	ev.zone_entered.connect(func(id: String, _x: Dictionary) -> void: _zonen[id] = true); ev.zone_left.connect(func(id: String) -> void: _zonen.erase(id))
 
@@ -183,8 +188,8 @@ func _binde(conf: Dictionary) -> void:
 	var neu: bool = not conf.has("pannen") or not conf.pannen is Dictionary or not conf.pannen.has("last")
 	if neu: conf.pannen = {v = 2, saat = randi() % 1000000 if not stumm else hash(moped) % 1000000}
 	_f = conf.pannen
-	for k: String in ["last", "schwelle", "n", "teile", "weg", "lager", "ersatz", "ersatz_g", "guete", "pflege"]: if not _f.get(k) is Dictionary: _f[k] = {}
-	for k: String in ["saat", "km", "zeit", "ruhe", "gross", "sturz", "geduld", "gut", "klemmt"]: if not (_f.get(k) is float or _f.get(k) is int): _f[k] = 0.0
+	for k: String in ["last", "schwelle", "n", "teile", "weg", "lager", "regal", "ersatz", "ersatz_g", "guete", "pflege"]: if not _f.get(k) is Dictionary: _f[k] = {}
+	for k: String in ["saat", "km", "zeit", "ruhe", "gross", "sturz", "geduld", "gut", "klemmt", "schutz"]: if not (_f.get(k) is float or _f.get(k) is int): _f[k] = 0.0
 	if not _f.get("liste") is Array: _f.liste = []
 	if not _f.get("spur") is Dictionary: _f.spur = {}
 	for k: String in SPUR: if not (_f.spur.get(k) is float or _f.spur.get(k) is int): _f.spur[k] = SPUR[k]
@@ -203,6 +208,7 @@ func _binde(conf: Dictionary) -> void:
 
 ## gebrauchte Teile starten nicht bei null
 func _alt_start(x: Dictionary) -> void:
+	if not _f.schwelle.has(x.id): _schwelle(x.id)      # Defekt ist erst mit einem Update dazugekommen
 	var z := zustand(x.slot); if z < 0.95 and x.get("art", "") != "sturz": _f.last[x.id] = maxf(float(_f.last.get(x.id, 0.0)), (1.0 - z) * float(x.abnutzung) * float(_f.schwelle[x.id]))
 func _schwelle(id: String) -> void:
 	_rng.seed = hash([_f.saat, id, int(_f.n.get(id, 0))]); _f.schwelle[id] = snappedf(_rng.randf_range(0.78, 1.3), 0.001)
@@ -220,13 +226,51 @@ func _teile_pruefen() -> void:
 		if ab == "":
 			if im_markt: m[moped + "/" + echt] = snappedf(zustand(s), 0.01)
 			else: _f.lager[echt] = snappedf(zustand(s), 0.01)
-		_f.weg.erase(s); _f.teile[s] = id
+		_weglegen(s, echt); _f.weg.erase(s); _f.teile[s] = id
 		var z := clampf(float(m.get(moped + "/" + id, 1.0)) if im_markt else float(_f.lager.get(id, 1.0)), 0.05, 1.0)
 		if ab != "" and id == ab: z = 1.0
-		_conf.zustand[s] = z; _qual.clear(); _loesche(s); _f.guete.erase(s); if s in ["kolben", "zylinder"]: _f.klemmt = 0.0
-		for x: Dictionary in _def: if x.slot == s: _f.last[x.id] = 0.0; _alt_start(x)
+		_conf.zustand[s] = z; _qual.clear(); _hervorholen(s, id)
+		for x: Dictionary in _meine: if x.slot == s: _f.last[x.id] = 0.0; _alt_start(x)
 		repariert.emit(s)
 	_f.teile = (_conf.get("parts", {}) as Dictionary).duplicate()
+
+const RIEFEN := "zylinder_riefen"
+## Plaetze, an denen dieser Schaden mit repariert werden muss (Fresser: Kolben und Zylinder). mit_ok = dort steckt inzwischen ein anderes Teil
+static func mit(e: Dictionary) -> String: return "" if e.get("mit_ok", false) else str(def(e.get("id", "")).get("reparatur", {}).get("mit", ""))
+## Kaputt bleibt kaputt, auch im Regal: das ausgebaute Teil nimmt Schaden, Klemmer und Qualitaet mit. Sturz-Kleinkram (Spiegel, Blinker) nicht
+func _weglegen(s: String, id: String) -> void:
+	var l: Array = _im_slot(s).filter(func(e: Dictionary) -> bool: return def(e.id).get("art", "") != "sturz" and not def(e.id).get("weg", false)); var r := {}; _loesche(s)
+	for e: Dictionary in _f.liste: if mit(e) == s: e.mit_ok = true; l.append(_riefen())                      # Zylinder raus, der gefressene Kolben bleibt drin: beide haben etwas abbekommen
+	for e: Dictionary in l:
+		var m := mit(e); if m == "" or m == s: continue
+		e.mit_ok = true; if hat_slot(moped, m) and not _im_slot(m).any(func(q: Dictionary) -> bool: return q.id == RIEFEN): _f.liste.append(_riefen()); _conf.zustand[m] = minf(zustand(m), 0.3)
+	if not l.is_empty(): r.liste = l
+	if s in [def(_hier("kolben_klemmer")).slot, def(_hier("regler_durch")).slot] and float(_f.klemmt) > 0.0: r.klemmt = _f.klemmt; _f.klemmt = 0.0
+	if _f.guete.has(s): r.guete = _f.guete[s]; _f.guete.erase(s)
+	if r.is_empty(): _f.regal.erase(id)
+	else: _f.regal[id] = r
+static func _riefen() -> Dictionary: return {id = RIEFEN, stufe = 2, rest = 0.0, start = 8.0, flick = 0}
+func _hervorholen(s: String, id: String) -> void:
+	var r: Variant = _f.regal.get(id); _f.regal.erase(id); if not r is Dictionary: return
+	if r.get("liste") is Array: for e: Variant in r.liste: if e is Dictionary and def(str(e.get("id", ""))).get("slot", "") == s and int(e.get("stufe", 0)) in [1, 2, 3]: e.merge({rest = 0.0, start = 10.0, flick = 0}); _f.liste.append(e)
+	if r.has("klemmt"): _f.klemmt = maxf(float(_f.klemmt), float(r.klemmt))
+	if r.has("guete"): _f.guete[s] = float(r.guete)
+## Gleich nach einem Umbau abgleichen (in der Garage steht das Spiel, der Takt kaeme zu spaet)
+func umgebaut(m := "") -> void:
+	var c := _fach_von(m); if c.is_empty() or not c.get("pannen") is Dictionary or not c.pannen.has("teile"): return
+	if is_same(c, _conf):
+		if c.parts != _f.teile: _teile_pruefen(); _rechne(); geaendert.emit()
+	elif c.parts != c.pannen.teile: var v: Node3D = (get_script() as GDScript).new(); v.stumm = true; v.process_mode = PROCESS_MODE_DISABLED; add_child(v); v._binde(c); v.free()
+## Hat ein ausgebautes Teil einen Schaden? {} oder wie in defekte()
+func regal_schaden(m: String, id: String) -> Dictionary:
+	var r: Variant = _fach_von(m).get("pannen", {}).get("regal", {}).get(id); if not r is Dictionary or not r.get("liste") is Array: return {}
+	for e: Variant in r.liste: if e is Dictionary and int(e.get("stufe", 0)) >= 2 and not def(str(e.get("id", ""))).is_empty(): return _info(e, m)
+	return {}
+## Neu gekauft: von einem frueheren Teil gleicher Art haengt nichts mehr daran
+static func vergiss(m: String, id: String) -> void:
+	var g := _spiel(); var f: Variant = g.state.get("bikes", {}).get(m, {}).get("pannen") if g else null
+	if f is Dictionary: for k: String in ["regal", "lager"]: if f.get(k) is Dictionary: f[k].erase(id)
+	var z: Variant = g.state.get("jobs", {}).get("markt", {}).get("zustand") if g else null; if z is Dictionary: z.erase(m + "/" + id)
 
 func _teil(slot: String) -> Dictionary: return katalogteil(str(_f.get("weg", {}).get(slot, _conf.get("parts", {}).get(slot, ""))))
 ## Wie lange haelt ein Teil? 1 = wie Serie. Kommt aus parts.json (Feld haltbar), sonst aus defekte.json, sonst nach Stufe. Genau damit rechnet takt()
@@ -333,7 +377,7 @@ func takt(dt: float, u: Dictionary) -> void:
 	if u.has("landung") and _f.liste.any(func(e: Dictionary) -> bool: return int(e.stufe) == 3): _flick_ruck(float(u.landung))
 	_pruef += dt; if _pruef < 0.5: return
 	var zeit := _pruef; _pruef = 0.0; var fahrt := float(_summe.get("fahrt", 0.0)); var km := float(_summe.get("km", 0.0)); var st := _stufe()
-	_f.km = float(_f.km) + km; _f.zeit = float(_f.zeit) + fahrt; var ruhig: bool = _f.zeit < SCHON_S or _mission or sperre or _tank() > 0; _f.gut = maxf(0.0, float(_f.gut) - km); if _f.gut <= 0.0 and faktor.leistung > 1.0: _rechne()
+	_f.km = float(_f.km) + km; _f.zeit = float(_f.zeit) + fahrt; _schutz_takt(fahrt); var ruhig: bool = _f.zeit < SCHON_S or _schuetzt() or sperre or _tank() > 0; _f.gut = maxf(0.0, float(_f.gut) - km); if _f.gut <= 0.0 and faktor.leistung > 1.0: _rechne()
 	for k: String in ["ruhe", "gross", "sturz"]: _f[k] = maxf(0.0, float(_f[k]) - fahrt)
 	_laufende(fahrt, km); _pflege_takt(fahrt)
 	# Uebertreibt er? Punkte sammeln sich und klingen von selbst ab
@@ -368,6 +412,9 @@ func takt(dt: float, u: Dictionary) -> void:
 	if not best.is_empty(): _warne(best)
 	_summe.clear()
 
+## Im Auftrag kommt nichts Unverschuldetes dazwischen. Wer uebertreibt, hat keinen Schutz, und wer einen Auftrag nur annimmt und nie fertig macht, verbraucht ihn
+func _schuetzt() -> bool: return _mission and _quaal <= GEDULD and float(_f.schutz) < SCHUTZ_S
+func _schutz_takt(fahrt: float) -> void: _f.schutz = clampf(float(_f.schutz) + fahrt * (0.4 if _mission else -0.5), 0.0, SCHUTZ_S)
 func _aktiv_im_slot(s: String) -> bool:
 	for e: Dictionary in _f.liste: var x := def(e.id); if x.slot == s and x.get("art", "") != "sturz" and x.get("art_id", x.id) != "kolben_klemmer": return true      # Riefen vom Klemmen verhindern nichts Weiteres
 	return false
@@ -378,15 +425,15 @@ func _laufende(fahrt: float, km: float) -> void:
 	for e: Dictionary in (_f.liste as Array).duplicate():
 		var x := def(e.id); if x.get("art", "") == "sturz" or not _geht(x) and int(e.stufe) != 1: continue
 		if int(e.stufe) == 1:
-			if _mission or _gesucht > 0 or sperre or _tank() > 0: continue                                                              # nicht mitten im Auftrag und nicht auf der Flucht
+			if _schuetzt() or _gesucht > 0 or sperre or _tank() > 0: continue                                                              # nicht mitten im Auftrag und nicht auf der Flucht
 			e.rest = float(e.rest) - fahrt * (1.15 if quaelt else SANFT)
 			if e.rest <= 0.0:
 				if _bremse_waere_weg(x): e.rest = 20.0; continue
 				_f.ruhe = maxf(float(_f.ruhe), _abstand()); _breche(e)                                                          # die Ruhe danach zaehlt ab der Panne
 		elif int(e.stufe) == 3:
-			var alt := float(e.rest); e.rest = maxf(alt - km, minf(alt, 0.4)) if _mission or _gesucht > 0 or _tank() > 0 else alt - km
+			var alt := float(e.rest); e.rest = maxf(alt - km, minf(alt, 0.4)) if _schuetzt() or _gesucht > 0 or _tank() > 0 else alt - km
 			var grenze := minf(1.5, float(e.start) * 0.2)
-			if alt > grenze and e.rest <= grenze: _melde("Geflickt hält nicht ewig", "%s: noch etwa %s km. Bitte bald richtig reparieren." % [fuer(x, moped).name, String.num(maxf(e.rest, 0.1), 1).replace(".", ",")], "warn")
+			if alt > grenze and e.rest <= grenze: _melde("Geflickt hält nicht ewig", "%s: noch etwa %s km. %s" % [fuer(x, moped).name, String.num(maxf(e.rest, 0.1), 1).replace(".", ","), _woher(x.slot)], "warn")
 			if e.rest <= 0.0:
 				if _bremse_waere_weg(x): e.rest = 0.3; continue
 				e.stufe = 2; e.rest = 0.0; _verliere(x); _rechne(); _melde(fuer(x, moped).name, "Die Flickstelle ist wieder auf. " + _wie(fuer(x, moped)), "bad"); _sprich("flicken_vorbei"); defekt.emit(_info(e))
@@ -401,7 +448,7 @@ func _warne(x: Dictionary) -> void:
 	_rng.seed = hash([_f.saat, x.id, "ruhe", int(_f.n.get(x.id, 0))]); _f.ruhe = _abstand() * _rng.randf_range(1.0, 1.3) * (1.4 if int(x.schwere) == 3 else 1.0)
 	if int(x.schwere) == 3: _f.gross = st.gross
 	var e := {id = x.id, stufe = 1, rest = t, start = t, flick = 0}; _f.liste.append(e); _rechne()
-	_melde(fuer(x, moped).vorwarnung.text, _tipp(x), "warn"); _klang("ui_warnung"); warnung.emit(_info(e))
+	var neu: bool = float(x.reparatur.teil) > 0.0 and int(x.schwere) == 2 and x.gruppe != "hitze"; _melde(fuer(x, moped).vorwarnung.text, _tipp(x) + (" " + _woher(x.slot) if neu else ""), "warn"); _klang("ui_warnung"); warnung.emit(_info(e))
 ## So lange ist nach einer Panne Ruhe: wer nicht uebertreibt, sondern nur die Pflege vergisst, hat bei Normal mindestens 35 min
 func _abstand() -> float: return float(_stufe().klein) * (1.0 if _quaal > GEDULD else float(_stufe().ruhe))
 func _tipp(x: Dictionary) -> String: return str(x.get("tipp", _d.tipp.get(x.gruppe, "")))
@@ -474,6 +521,13 @@ func _breche(e: Dictionary) -> void:
 func _wie(x: Dictionary) -> String:
 	if not _geht(x): return str(x.notreparatur.text)
 	return "Halt an und halte %s: %s" % ["die Taste" if b == null else _taste(), x.notreparatur.text]
+## Wo das neue Teil herkommt. Steht hinter jeder Meldung, nach der man noch weiterfaehrt: sonst flickt jemand und weiss nicht, wie es weitergeht
+func _woher(slot: String) -> String:
+	var best := get_tree().get_first_node_in_group("bestellung") if is_inside_tree() else null; var e: Dictionary = best.fuer("ersatz", moped, slot) if best else {}
+	if ersatzteile(slot) > 0 or not e.is_empty() and e.da: return "Das neue Teil liegt schon in deiner Garage."
+	if not e.is_empty(): return "Das neue Teil ist schon bestellt."
+	if not braucht_teil(slot): return "Ganz heil wird es in deiner Garage."
+	return "Neues Teil: am Handy%s bestellen, in deiner Garage anbauen." % (" [%s]" % b._taste("handy") if b and b.has_method("_taste") else "")
 func _taste() -> String:
 	var s: Script = load("res://scripts/core/input_setup.gd"); return str(s.label("interagieren")) if s and s.has_method("label") else "F"
 
@@ -558,7 +612,7 @@ func _klemmer_vorbei() -> void:
 		var e := {id = y.id, stufe = 1, rest = 0.0, start = 8.0, flick = 0}; _f.liste.append(e); _f.gross = float(_stufe().gross); _breche(e); return
 	if e_antrieb: _melde("Der Regler läuft wieder", "Das hat ihm nicht gutgetan. Zu oft, und er brennt durch.", "warn"); _rechne(); return
 	if not _f.liste.any(func(q: Dictionary) -> bool: return q.id == x.id): _f.liste.append({id = x.id, stufe = 2, rest = 0.0, start = 8.0, flick = 0})
-	_rechne(); _melde("Er läuft wieder", "Der Kolben hat jetzt Riefen und zieht schlechter." + (" Noch einmal hält er das nicht aus!" if _f.klemmt >= n - 1 and not neu else " Fahr ihn nicht mehr so heiß."), "warn"); geaendert.emit()
+	_rechne(); _melde("Er läuft wieder", "Der Kolben hat jetzt Riefen." + (" Noch einmal hält er das nicht aus!" if _f.klemmt >= n - 1 and not neu else " Fahr ihn nicht mehr so heiß.") + " " + _woher(s), "warn"); geaendert.emit()
 
 func _zerbrich(x: Dictionary) -> void:
 	if b == null or _von_hand: return
@@ -582,7 +636,7 @@ func sturz(imp: float, seite := 0.0) -> void:
 	var ab: Array[String] = []; for id: String in ["spiegel_ab", "blinker_ab"]:
 		var x := def(id); if imp > 5.0 and _frng.randf() < 0.42 * h and _passt(x, moped) and not _f.weg.has(x.slot) and not _im_slot(x.slot).any(func(e: Dictionary) -> bool: return e.id == id) and _teil(x.slot).get("visual", "") != "ohne": _brich_ab(x); ab.append(slot_name(x.slot))
 	var gross := {}
-	if imp >= float(st.hart) and _f.sturz <= 0.0 and _f.ruhe <= 0.0 and _f.zeit >= SCHON_S and not _mission:
+	if imp >= float(st.hart) and _f.sturz <= 0.0 and _f.ruhe <= 0.0 and _f.zeit >= SCHON_S and not _schuetzt():
 		var k: Array = _meine.filter(func(x: Dictionary) -> bool: return x.has("hart") and not _aktiv_im_slot(x.slot) and not _f.weg.has(x.slot)); var sum := 0.0; for x: Dictionary in k: sum += float(x.hart)
 		var w := _frng.randf() * sum; for x: Dictionary in k: w -= float(x.hart); if w <= 0.0: gross = x; break
 	if not gross.is_empty(): _f.sturz = float(st.schon); _f.ruhe = maxf(float(_f.ruhe), float(st.klein)); var e := {id = gross.id, stufe = 1, rest = 0.0, start = 8.0, flick = 0}; _f.liste.append(e); _breche(e)
@@ -612,7 +666,7 @@ func zustand(slot: String, m := "") -> float:
 	var c := _fach_von(m); return clampf(float(c.get("zustand", {}).get(slot, 1.0)), 0.0, 1.0)
 func _info(e: Dictionary, m := "") -> Dictionary:
 	var x := fuer(def(e.id), m if m != "" else moped); var s := int(e.stufe)
-	return {id = x.id, art_id = x.get("art_id", x.id), slot = x.slot, slot_name = slot_name(x.slot), name = x.name, text = x.vorwarnung.text if s == 1 else x.text, schwere = int(x.schwere), symptom = x.symptom, erklaerung = x.erklaerung, gruppe = HUD.get(x.gruppe, "motor"),
+	return {id = x.id, art_id = x.get("art_id", x.id), slot = x.slot, mit = mit(e), slot_name = slot_name(x.slot), name = x.name, text = x.vorwarnung.text if s == 1 else x.text, schwere = int(x.schwere), symptom = x.symptom, erklaerung = x.erklaerung, gruppe = HUD.get(x.gruppe, "motor"),
 		stufe = ["", "warnung", "defekt", "geflickt"][s], rest = float(e.rest), flicken = x.notreparatur.text, flicken_s = float(x.notreparatur.sekunden), geht = _geht(x), art = x.get("art", ""), neu = float(x.reparatur.teil) > 0.0, selbst = bool(x.reparatur.selbst), liegenbleiber = x.get("liegenbleiber", false) and s == 2, wieder = s == 2 and int(e.get("flick", 0)) > 0}
 func defekte(m := "") -> Array[Dictionary]:
 	var o: Array[Dictionary] = []; for e: Dictionary in _fach_von(m).get("pannen", {}).get("liste", []): if not def(e.get("id", "")).is_empty(): o.append(_info(e, m))
@@ -647,7 +701,9 @@ func _im_slot(slot: String, m := "") -> Array: return (_fach_von(m).get("pannen"
 func selbst_moeglich(slot: String, m := "") -> bool: return _im_slot(slot, m).all(func(e: Dictionary) -> bool: return bool(def(e.id).reparatur.selbst))
 func _preis(slot: String, m := "") -> float:
 	var c := _fach_von(m); var t := katalogteil(str(c.get("pannen", {}).get("weg", {}).get(slot, c.get("parts", {}).get(slot, "")))); var serie := float(_d.teile.get(slot, [20])[0])
-	return maxf(serie, float(t.get("price", 0)))
+	var grund := maxf(serie, 80.0); var p := maxf(serie, float(t.get("price", 0))); return p if p <= grund else roundf(grund * pow(p / grund, TAUSCH))
+## Kostet der Ersatz viel weniger als das Teil neu? Dann kommt er im Tausch gegen das alte (die Garage sagt das dazu)
+func im_tausch(slot: String, m := "") -> bool: var c := _fach_von(m); return float(katalogteil(str(c.get("pannen", {}).get("weg", {}).get(slot, c.get("parts", {}).get(slot, "")))).get("price", 0)) > _preis(slot, m) * 1.25
 ## Muss ein neues Teil her? false = einstellen, sauber machen oder nichts zu tun
 func braucht_teil(slot: String, m := "") -> bool: return _im_slot(slot, m).any(func(e: Dictionary) -> bool: return float(def(e.id).reparatur.teil) > 0.0) or _im_slot(slot, m).is_empty() and not slot in KLEINKRAM and zustand(slot, m) < 0.8
 ## Was es im Laden fuer diesen Platz gibt, vom gebrauchten bis zum besseren Teil. haltbar 1 = wie das alte
@@ -659,7 +715,7 @@ func kosten(slot: String, art := "werkstatt", m := "") -> int:
 	var l := _im_slot(slot, m); var z := zustand(slot, m); if l.is_empty() and z > 0.97: return 0
 	var teil := 0.0; var fest := 0.0; var minuten := 0.0; var mit := ""
 	for e: Dictionary in l:
-		var r: Dictionary = def(e.id).reparatur; teil = maxf(teil, float(r.teil)); fest += float(r.fest); minuten += float(r.minuten) * (0.7 if int(e.stufe) == 1 else 1.0); mit = str(r.get("mit", mit))      # frueh gekommen = weniger Arbeit
+		var r: Dictionary = def(e.id).reparatur; teil = maxf(teil, float(r.teil)); fest += float(r.fest); minuten += float(r.minuten) * (0.7 if int(e.stufe) == 1 else 1.0); mit = str(mit(e)) if mit(e) != "" else mit      # frueh gekommen = weniger Arbeit
 	if l.is_empty(): teil = 1.0 - z; fest = 0.0; minuten = 8.0 + 14.0 * (1.0 - z)
 	var x := _preis(slot, m) * teil; if ersatzteile(slot, m) > 0: x = 0.0
 	if mit != "" and mit != slot and hat_slot(str(_fach_von(m).get("bike", m)), mit) and ersatzteile(mit, m) == 0: x += _preis(mit, m)
@@ -674,7 +730,7 @@ func dauer(slot: String, art := "selbst", m := "") -> float:
 func reparieren(slot: String, art := "werkstatt", m := "") -> bool:
 	var c := _fach_von(m); var l := _im_slot(slot, m); if c.is_empty() or (l.is_empty() and zustand(slot, m) > 0.97): return false
 	if art == "selbst" and not selbst_moeglich(slot, m): _melde("Das geht nur in der Werkstatt", "Dafür muss der Motor auseinander. Die Spätschicht hilft dir.", "warn"); return false
-	var neu := braucht_teil(slot, m); var mit := ""; for e: Dictionary in l: mit = str(def(e.id).reparatur.get("mit", mit))
+	var neu := braucht_teil(slot, m); var mit := ""; for e: Dictionary in l: if mit(e) != "": mit = mit(e)
 	var preis := kosten(slot, art, m); var not_dienst := l.any(func(e: Dictionary) -> bool: var x := def(e.id); return x.get("liegenbleiber", false) or int(x.schwere) == 3 or x.gruppe == "bremse")
 	if not _zahle(preis, ("Reparatur: " if art == "werkstatt" else "Neues Teil: " if neu else "Einstellen: ") + slot_name(slot), art == "werkstatt", not_dienst): return false
 	var g := _nimm(c, slot) if neu else []; if neu: _schrotten(slot, m)
@@ -846,7 +902,7 @@ func notreparatur(id: String) -> bool:
 		if int(e.stufe) == 1: _f.n[id] = int(_f.n.get(id, 0)) + 1
 		e.flick = n + 1; e.stufe = 3; e.rest = km; e.start = km
 		if x.get("weg", false): _wieder_dran(x.slot)
-		_rechne(); _klang("teil_einbau"); _melde("Notdürftig geflickt", "%s. Hält ungefähr %d km." % [fuer(x, moped).name, roundi(km)], "ok"); _sprich("geflickt"); geflickt.emit(_info(e)); return true
+		_rechne(); _klang("teil_einbau"); _melde("Notdürftig geflickt", "%s. Hält ungefähr %d km." % [fuer(x, moped).name, roundi(km)] + " " + _woher(x.slot), "ok"); _sprich("geflickt"); geflickt.emit(_info(e)); return true
 	return false
 
 ## Schaden von aussen: menge 0..1 vom Teil, grund = Ursache aus defekte.json ("sturz", "vollgas" ...) oder freier Text

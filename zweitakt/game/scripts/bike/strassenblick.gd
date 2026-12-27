@@ -17,7 +17,8 @@ var abzweig := 999.0                     ## m bis zur naechsten Einmuendung oder
 var _t := 0.0; var _ri := 0.0
 var links := 0.0                         ## m: so viel weiter links zielt ein sehr starkes Moped in der Ecke (bike.gd): es braucht am Ausgang mehr Platz bis zum Bordstein
 var ecke := false; var k_soll := 0.0; var k_vor := 0.0; var ueber := false
-var _et := 0.0; var _weg := PackedInt32Array(); var _weg_t := 9.0; var _weg_s := 0.0; var _weg_u := 0.0      ## die Ecke, durch die er gerade gefahren ist: beim Loslassen weiss der Blick damit auch mitten auf der Kreuzung, wohin
+var gegen := false                       ## er hat eben noch durch eine Ecke gelenkt und tippt jetzt dagegen: k_soll gilt weiter fuer diese Ecke
+var _et := 0.0; var _weg := PackedInt32Array(); var _weg_t := 9.0; var _weg_s := 0.0; var _weg_u := 0.0; var _reich := 0.0      ## die Ecke, durch die er gerade gefahren ist: beim Loslassen weiss der Blick damit auch mitten auf der Kreuzung, wohin
 
 func _netz() -> RefCounted:
 	if quelle: return quelle
@@ -26,8 +27,11 @@ func _netz() -> RefCounted:
 	if w and w.get("sys") is Dictionary and w.sys.get("life") and w.sys.life.get("netz"): return w.sys.life.netz if w.sys.life.netz.ok else null
 	return null
 
-func weg() -> void: da = false; abzweig = 999.0; _t = 0.0; ecke = false; _et = 0.0; _weg_t = 9.0
+## Gerade keine Hilfe (Rad in der Luft, Drift, Wand). Die Ecke, in der er steckt, bleibt noch einen Moment gemerkt: beim harten Bremsen wird hinten das Rad fuer ein Hundertstel leicht
+func weg(dt := 9.0) -> void: da = false; abzweig = 999.0; _t = 0.0; ecke = false; gegen = false; _et = 0.0; _weg_t += dt
 
+## Hat er in den letzten t Sekunden durch eine Ecke gelenkt?
+func eben_ecke(t := 0.5) -> bool: return _weg_t < t
 func schau(p: Vector2, kopf: float, v: float, dt: float) -> void:
 	_t -= dt; _weg_t += dt
 	if _t > 0.0:                                                    # dazwischen nur die Nase nachfuehren
@@ -108,12 +112,15 @@ const LINKS := 0.35                      ## m: in der Ecke zielt er so weit link
 func biegt(p: Vector2, kopf: float, gier: float, v: float, seite: float, dt: float) -> void:
 	_et -= dt
 	if _et > 0.0: return
-	_et = 0.05; var drin := ecke and seite == _weg_u; ecke = false; var n := _netz(); if n == null: return
+	_et = 0.05; var drin := (ecke or _weg_t < 0.3) and seite == _weg_u; ecke = false; gegen = false; var n := _netz(); if n == null: return
+	if seite == -_weg_u and _weg_t < 0.8 and _weg.size() > 1:      # eben noch durch eine Ecke gelenkt, jetzt kurz dagegen: gemeint ist dieselbe Ecke, nur etwas weiter
+		var a := _naechster(n, p, _weg)
+		if a.y < NAH: k_soll = _bogen(n, _weg, a.x, a.z, kopf + gier * 0.14, v).x; gegen = true; return
 	var c: PackedInt32Array = n.umkreis(p, 2.0); var nah := {}
 	for i in range(0, c.size(), 2):
 		var t := c[i]; var d: float = (n.flach(t, c[i + 1]) as Vector2).distance_squared_to(p)
 		if d < 36.0 and d < float(nah.get(t, [1e9])[0]): nah[t] = [d, c[i + 1]]
-	var bw := 1e9; var kopf2 := kopf + gier * 0.14; var reich := 2.0 + v * 1.1
+	var bw := 1e9; var kopf2 := kopf + gier * 0.14; var reich := maxf(2.0 + v * 1.1, _reich if drin else 0.0); _reich = reich      # wer die Ecke schon sieht und dann hart bremst, vergisst sie nicht: sonst dreht die Taste bei 12 km/h voll ein, sechs Meter vor der Ecke (Jetforce, E Ride: starke Bremsen)
 	for t: int in nah:
 		var bo := _punkt(n, t, nah[t][1], p); if bo.y > NAH: continue
 		if absf(wrapf(_richt(n, t, bo.x, 1.0) - kopf, -PI, PI)) > (1.95 if drin and t in _weg else 1.35): continue      # traegt es ihn nach aussen, liegt die naechste Stelle der Spur schon hinter dem Knick und zeigt fast quer zu ihm
@@ -127,15 +134,18 @@ func biegt(p: Vector2, kopf: float, gier: float, v: float, seite: float, dt: flo
 			var s: float = bo.x; var kommt := wrapf(_auf(n, w, s + reich) - _auf(n, w, s), -PI, PI) * seite      # so weit biegt es auf seiner Seite noch herum
 			var bleibt: bool = drin and (w.size() > 1 and w[0] in _weg and w[1] in _weg or w[0] == _weg[-1])      # noch dieselbe Taste durch dieselbe Ecke: auch am Ausgang dranbleiben
 			if not bleibt and kommt < 0.40: continue      # hier biegt auf dieser Seite nichts ab
-			var s2 := s + v * 0.14; var vor := 1.5 + v * VOR; var r0 := _auf(n, w, s2 + vor * 0.3); var psi := wrapf(r0 - kopf2, -PI, PI); var lc := LC.x + v * LC.y      # er faengt vor dem Knick an: aus der Ecke wird ein runder Bogen
-			var kw := wrapf(_auf(n, w, s2 + vor) - _auf(n, w, maxf(s2 - 1.0, 0.0)), -PI, PI) / (vor + 1.0)
-			var k := kw + 2.0 * sin(psi) / lc + clampf(bo.z - LINKS - links, -2.5, 2.5) / (lc * lc)
+			var bg := _bogen(n, w, s, bo.z, kopf2, v); var k := bg.x; var psi := bg.y; var kw := bg.z
 			var wert := bo.y * 0.10 + absf(psi) * 0.25 + absf(k * v - gier) * 0.5 - (1.0 if bleibt else 0.0)
 			if wert < bw: bw = wert; k_soll = k; ueber = psi * seite <= 0.0 and kw * seite < 0.06 and kommt < 0.20; ecke = true; _weg = w; _weg_t = 0.0; _weg_s = s
 	_weg_u = seite; if not ecke: return
 	k_vor = 0.0; var x := _weg_s; var r := _auf(n, _weg, x)
 	while x < _weg_s + reich:
 		x += 2.5; var r2 := _auf(n, _weg, x); k_vor = maxf(k_vor, wrapf(r2 - r, -PI, PI) * seite / 2.5); r = r2
+## So eng muesste er bei s auf dem Weg w drehen (1/m), so weit steht die Nase daneben (rad), so eng ist der Weg dort. z = Meter, die der Weg rechts von ihm liegt. Er faengt vor dem Knick an: aus der Ecke wird ein runder Bogen
+func _bogen(n: RefCounted, w: PackedInt32Array, s: float, z: float, kopf2: float, v: float) -> Vector3:
+	var s2 := s + v * 0.14; var vor := 1.5 + v * VOR; var psi := wrapf(_auf(n, w, s2 + vor * 0.3) - kopf2, -PI, PI); var lc := LC.x + v * LC.y
+	var kw := wrapf(_auf(n, w, s2 + vor) - _auf(n, w, maxf(s2 - 1.0, 0.0)), -PI, PI) / (vor + 1.0)
+	return Vector3(kw + 2.0 * sin(psi) / lc + clampf(z - LINKS - links, -2.5, 2.5) / (lc * lc), psi, kw)
 ## wie _naechster, aber nur um Punkt k der Spur t
 func _punkt(n: RefCounted, t: int, k: int, p: Vector2) -> Vector3:
 	var o := Vector3(0, 1e9, 0)

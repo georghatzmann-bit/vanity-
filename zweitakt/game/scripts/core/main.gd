@@ -77,6 +77,9 @@ func _start() -> void:
 	var we: Variant = mod.jobs.get("wetten") if mod.get("jobs") else null
 	if we is Node and we.has_method("vorbauen"): for id: String in we.PLAETZE: we.vorbauen(id); await get_tree().process_frame
 	if ui and "SCHIRME" in ui: for n: String in ui.SCHIRME.values(): if ResourceLoader.exists(ui.P % n): _schirme.append(load(ui.P % n)); await get_tree().process_frame     # alle Bildschirme jetzt einlesen, sonst steht das Bild beim ersten Oeffnen
+	for p: String in ["ui/raum3d", "ui/schraub_szene"]:          # Buehne der Garage und die Schraub-Szene mit allem, was sie braucht: das stand sonst beim ersten Oeffnen fast eine Sekunde
+		_schirme.append(load("res://scripts/%s.gd" % p)); await get_tree().process_frame
+	for w: Callable in load("res://scripts/ui/raum3d.gd").vorrat(): w.call(); await get_tree().process_frame
 	_to_menu(); get_tree().set_group("startklar", "an", true)
 	if Startklar.selbsttest(): var st: Node = load("res://scripts/core/selbsttest.gd").new(); st.main = self; add_child(st)
 

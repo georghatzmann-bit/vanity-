@@ -293,7 +293,7 @@ static func kaufe(eco: Node, bike: String, id: String, rabatt := 0.0) -> Diction
 	if k > 0 and not eco.bezahle(k, str(p.name), "teile"): return {ok = false, grund = "Dir fehlt Geld.", fehlt = 1, preis = k}
 	if not Game.state.get("owned") is Dictionary: Game.state.owned = {}
 	if not Game.state.owned.has(bike): Game.state.owned[bike] = {}
-	Game.state.owned[bike][id] = true; _entnommen(id); Game.save(); return {ok = true, grund = "", fehlt = 0, preis = k}
+	Game.state.owned[bike][id] = true; load("res://scripts/bike/verschleiss.gd").vergiss(bike, id); _entnommen(id); Game.save(); return {ok = true, grund = "", fehlt = 0, preis = k}
 
 # ------------------------------------------------------------------------------------------------ Lohnt es sich?
 ## Pflichtteile, die dir noch fehlen (die musst du erst selbst kaufen)
@@ -443,8 +443,9 @@ static func _paare(cfg: Dictionary, hab: Callable, ps0: float, ritzel: Array, st
 	return r
 static func _rat_titel(l: Array, id: String) -> String:
 	if l.size() == 1: return name_von(l[0])
+	if teil(id).slot == "ritzel": id = l.filter(func(x: String) -> bool: return teil(x).slot != "ritzel")[-1]          # die Uebersetzung kostet nichts und ist kein Teil zum Kaufen: vorn steht immer das Teil
 	var r := l.filter(func(x: String) -> bool: return x != id and not (teil(x).slot == "ritzel" and l.size() > 2)); if l.all(func(x: String) -> bool: return STROM.has(teil(x).slot) or teil(x).slot in ["kuehlung", "kettenrad"]): return und(l.filter(func(x: String) -> bool: return STROM.has(teil(x).slot)).map(func(x: String) -> String: return slot_name(teil(x).slot)))
-	return "%s und %s" % [name_kurz(id), slot_name(teil(r[0]).slot)] if r.size() == 1 else "%s und %d Teile dazu" % [name_kurz(id), r.size()]
+	return "%s und %s" % [name_kurz(id), "Übersetzung" if teil(r[0]).slot == "ritzel" else slot_name(teil(r[0]).slot)] if r.size() == 1 else "%s und %d Teile dazu" % [name_kurz(id), r.size()]
 
 # ------------------------------------------------------------------------------------------------ Anbauen
 static func hat(eco: Node, bike: String) -> Callable: return func(id: String) -> bool: return eco != null and eco.besitzt(id, bike)

@@ -298,6 +298,7 @@ func _verkauf(t: Dictionary) -> void:
 var _teile_t := 0.0; var _teile_wort := ""
 func _a_teile() -> void:
 	var b: Node = Best.hol(); var v: Node = b.ver(); var geld := int(Game.state.get("money", 0)); _teile_wort = _teile_zeit()
+	if _liegt(): _posten("hilfe", "warnung", "Dein Moped fährt nicht", "Lass dich abholen", Stil.geld(int(Api.pannenhilfe().preis)), Stil.schlecht(), func() -> void: _titel("Pannenhilfe", "Dein Moped fährt nicht mehr."); _hilfe(int(Api.pannenhilfe().preis)))
 	var pk: Array = b.da() + b.unterwegs(); if not pk.is_empty(): _wort("Pakete")
 	for e: Dictionary in pk: var p := _posten("k:%d" % e.nr, "kiste", e.name, b.rest_wort(e) + (" · " + Best.kurz(e.moped) if e.moped != "" else ""), "", null, _paket.bind(e.nr)); if e.da: p.marke = "Auspacken"; p.marke_farbe = Stil.gut()
 	var ms: Array = Game.state.bikes.keys(); ms.sort_custom(func(x: String, y: String) -> bool: return x == str(Game.state.current) and y != x); var mittel := {}; var n := 0
@@ -340,7 +341,9 @@ func _paket(nr: int) -> void:
 func _zur_garage() -> void:
 	if not Orte.entdeckt("werkstatt"): _knopf("Dorthin führen", "haupt", _hin.bind(SCHUPPEN, "Weißer Schuppen"), "ziel"); return
 	var g := Heim.grund(); if g != "": _dv.add_child(Stil.label(g, "text", Stil.WARNUNG, true))
+	var hi := Heim.hilfe(); if not hi.is_empty(): _hilfe(int(hi.preis)); return
 	_knopf("Zur Garage", "haupt", func() -> void: Heim.los(ui), "weg", Heim.preis_text()).disabled = g != ""
+static func _liegt() -> bool: return Api.pannenhilfe().liegt and not Verwahrt.da(str(Game.state.current))
 ## Alle Restzeiten als Wort. Aendert sich eines, baut sich die Liste neu auf
 func _teile_zeit() -> String:
 	var o := ""; for e: Dictionary in Best.hol().offene(): o += str(e.nr) + Best.hol().rest_wort(e)
@@ -349,13 +352,14 @@ func _teile_takt(dt: float) -> void: _teile_t -= dt; if _teile_t <= 0.0: _teile_
 
 func _a_karte() -> void:
 	var l := Api.karte(); var k := B.Knopf.new("Große Karte öffnen", "normal", "karte"); k.size_flags_horizontal = SIZE_EXPAND_FILL; k.pressed.connect(func() -> void: ui.open_map()); _l.add_child(k)
-	_posten("heim", "werkzeug", "Zur Garage", "Schnellreise zu deiner Werkstatt", Heim.preis_text(), Orte.FARBE.eigen, _heim)
+	var hi := Heim.hilfe(); _posten("heim", "werkzeug", "Zur Garage", "Schnellreise nach Hause" if hi.is_empty() else "Abschleppen lassen", Heim.preis_text() if hi.is_empty() else Stil.geld(int(hi.preis)), Orte.FARBE.eigen, _heim)
 	for q: Dictionary in l: var p := _posten("k:" + str(q.id), str(q.symbol), q.name, q.text, Stil.strecke((_ich()[0].ort as Vector2).distance_to(q.ort)) if not _ich().is_empty() else "", q.farbe, func() -> void:
 		_titel(q.name, q.text); var m := T2.Kartchen.new(420); _dv.add_child(m); m.zeige([{ort = q.ort, farbe = q.farbe, symbol = q.symbol}] + _ich()); if float(q.umkreis) > 0.0: _dv.add_child(Stil.label("Ungefähr hier, im Umkreis von %s." % Stil.strecke(q.umkreis), "leise", null, true))
 		_knopf("Dorthin führen", "haupt", _hin.bind(q.ort, q.name), "ziel")); p.an = q.wichtig
 	if l.is_empty(): _nichts("Gerade gibt es keine besonderen Orte.")
 func _heim() -> void:
 	var g := Heim.grund(); if not Orte.entdeckt("werkstatt"): _titel("Zur Garage", "Du hast noch keine. Hinter dem McDonald's soll nachts noch Licht brennen. Fahr hin und schau nach."); _knopf("Dorthin führen", "haupt", _hin.bind(SCHUPPEN, "Weißer Schuppen"), "ziel"); return
+	var hi := Heim.hilfe(); if not hi.is_empty(): _titel("Zur Garage"); _dv.add_child(Stil.label(g if g != "" else "Dein Moped ist nicht bei dir.", "text", Stil.WARNUNG, true)); _hilfe(int(hi.preis)); return
 	_titel("Zur Garage", "Du stehst sofort mit deinem Moped vor dem weißen Schuppen."); _dv.add_child(T2.zeile("Preis", Heim.preis_text(), Stil.AKZENT)); _dv.add_child(Stil.label("Allein ist es kostenlos. Online kostet es %d €." % Heim.ONLINE, "leise", null, true)); if g != "": _dv.add_child(Stil.label(g, "text", Stil.WARNUNG, true))
 	var k := _knopf("Zur Garage", "haupt", func() -> void: Heim.los(ui), "weg", Heim.preis_text()); k.disabled = g != ""
 func _a_nachrichten() -> void:
@@ -411,10 +415,18 @@ func _moped(x: Dictionary) -> void:
 	if (x.defekte as Array).is_empty(): _dv.add_child(T2.punkt("haken", "Nichts ist kaputt.", Stil.gut()))
 	_benzin(x)
 	if Verwahrt.da(x.id): _verwahrt(x)
-	elif x.aktiv and Game.zu_fuss(): var w := Game.fuss.global_position.distance_to(Game.fuss.moped_ort()) as float; _dv.add_child(T2.zeile("Steht", "gleich hier" if w < 15.0 else "%s weit weg" % Stil.strecke(w))); _knopf("Moped herbringen lassen", "haupt", _bringen.bind(x), "moped", Stil.geld(int(Game.fuss.holen_preis())))
+	elif x.aktiv and Game.zu_fuss():
+		var w := Game.fuss.global_position.distance_to(Game.fuss.moped_ort()) as float; _dv.add_child(T2.zeile("Steht", "gleich hier" if w < 15.0 else "%s weit weg" % Stil.strecke(w))); var liegt := _liegt()
+		if liegt: _hilfe(int(Api.pannenhilfe().preis))
+		if not liegt or w >= 15.0: _knopf("Moped herbringen lassen", "normal" if liegt else "haupt", _bringen.bind(x), "moped", Stil.geld(int(Game.fuss.holen_preis())))
 	elif Game.zu_fuss(): _knopf("Herbringen lassen", "haupt", _bringen.bind(x), "moped", Stil.geld(int(Game.fuss.BRINGEN)))
-	elif x.aktiv: var h := Api.pannenhilfe(); if h.da: var k := _knopf("Pannenhilfe rufen", "haupt" if h.liegt else "normal", func() -> void: if _tu("abschleppen", "", null, "Jemand ist unterwegs."): ui.schliesse_alle(), "werkzeug", Stil.geld(int(h.preis))); k.disabled = (h.defekte as Array).is_empty() and not h.liegt; if k.disabled: _dv.add_child(Stil.label("Pannenhilfe brauchst du nicht, es läuft ja.", "leise", null, true))
+	elif x.aktiv: var h := Api.pannenhilfe(); if h.da: var k := _knopf("Pannenhilfe rufen", "haupt" if h.liegt else "normal", func() -> void: if _tu("abschleppen", "", null, "Jemand ist unterwegs."): ui.schliesse_alle(), "werkzeug", Stil.geld(int(h.preis))); k.disabled = (h.defekte as Array).is_empty() and h.faehrt; if k.disabled: _dv.add_child(Stil.label("Pannenhilfe brauchst du nicht, es läuft ja.", "leise", null, true))
 	Papiere.unten(_du, x.id, "handy", func(t: String) -> void: _melde(t); _neu = true); _du.add_child(Stil.label("Per Handy kostet es 30 % mehr. Im Rathaus und beim Händler ist es günstiger.", "hinweis", null, true))
+## Moped faehrt nicht mehr oder du bist zu Fuss: abholen lassen. Sie nehmen dich und das Moped mit
+func _hilfe(preis: int) -> void:
+	_dv.add_child(Stil.label("Die Spätschicht holt euch beide ab. Was dir fehlt, wird angeschrieben.", "text", null, true))
+	_knopf("Pannenhilfe rufen", "haupt", func() -> void: if _tu("abschleppen", "", null, "Jemand ist unterwegs."): ui.schliesse_alle(), "werkzeug", Stil.geld(preis))
+	var t: Node = Game.fuss.tanken if is_instance_valid(Game.fuss) else null; if t and Tank.stand(str(Game.state.current)) == 0.0 and t.kanister_geht() == "": _knopf("Kanister bringen lassen", "normal", _kanister, "tanken", Stil.geld(t.kanister_preis()))
 func _a_crew() -> void:
 	var c := Api.crew(); if not c.entdeckt: _wort("Noch unbekannt"); _posten("schuppen", "frage", "Wer schraubt da nachts?", "Hinter dem McDonald's brennt noch Licht", "", Stil.AKZENT_HELL, _schuppen); return
 	_wort("Spätschicht")

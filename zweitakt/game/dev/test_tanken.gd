@@ -43,9 +43,12 @@ func fahre(sek: float, soll: float, voll := false) -> float:          # Minuten,
 func t_reichweite() -> void:
 	for id: String in mopeds():
 		await moped(id); Input.action_press(&"gas", 1.0); await takte(240); var lang := await fahre(20.0, 30.0 / 3.6); var voll := await fahre(20.0, 99.0, true); var misch := 0.0; var s := 0.0
-		for soll: float in ([50.0, 30.0, 50.0, 8.0, 60.0, 30.0] if id != "ninja" else [50.0, 70.0, 30.0, 95.0, 8.0, 70.0]):          # die 125er faehrt gemischt auch ueber Land
-			var m := await fahre(8.0, soll / 3.6); misch += 8.0 / 60.0 / m; s += 8.0 / 60.0
-		var gem := s / misch; ok("%-9s" % id, gem > 40.0 and gem < 51.0 and voll > 27.0 and voll < 36.0 and lang > 47.0 and lang < 62.0, "gemischt %.0f min, 30 km/h %.0f min, Vollgas %.0f min  |  %.1f l, voll %.2f €" % [gem, lang, voll, Tank.liter(id), Tank.voll_preis(id)])
+		# Gemischt heisst seit dem 27.12. mit Ampeln, Anfahren, Ort und Landstrasse. Vorher rollte der Test nur gleichmaessig dahin: 45 Minuten hier waren im Spiel nur 38. Vorgabe: gemischt 42 bis 48, gemuetlich bis etwa 60, Dauervollgas ab 30
+		for i in 2:
+			for x: Array in [[0.0, 5.0], [50.0, 14.0], [22.0, 5.0], [50.0, 10.0], [68.0 if id != "ninja" else 85.0, 16.0], [0.0, 5.0], [40.0, 8.0]]:
+				var a: float = bike.tank.inhalt; if x[0] < 25.0: Input.action_press(&"bremse", .6)
+				await fahre(x[1], x[0] / 3.6); Input.action_release(&"bremse"); misch += a - float(bike.tank.inhalt); s += x[1] / 60.0
+		var gem := s / misch; ok("%-9s" % id, gem > 41.5 and gem < 48.5 and voll > 29.0 and voll < 38.0 and lang > 50.0 and lang < 63.0, "gemischt %.0f min, 30 km/h %.0f min, Vollgas %.0f min  |  %.1f l, voll %.2f €" % [gem, lang, voll, Tank.liter(id), Tank.voll_preis(id)])
 		if id == "s51":
 			for a: StringName in [&"gas"]: Input.action_release(a)
 			var stand: float = bike.tank.inhalt; Input.action_press(&"bremse", 1.0); await bis(900, func() -> bool: return bike.st.speed < .1); Input.action_release(&"bremse"); await ab(); await takte(60); stand = bike.tank.inhalt; await takte(120); ok("Motor aus: kein Verbrauch", not bike.st.engine_on and is_equal_approx(stand, bike.tank.inhalt)); g.in_menu = true

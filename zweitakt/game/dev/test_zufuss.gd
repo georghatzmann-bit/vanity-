@@ -1,7 +1,8 @@
 extends SceneTree
 ## ZU FUSS (scripts/bike/zufuss.gd) ohne Bild: echtes Moped, Haeuser, Zaeune, Laternen.
-##   cd game && XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 --path . --script res://dev/test_zufuss.gd -- [--teil=kern|springen|spiel|weg|polizei|alles] [--mal=200] [--min=30] [--saat=1] [--sys=ground,buildings,props]
+##   cd game && XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 --path . --script res://dev/test_zufuss.gd -- [--teil=kern|treppe|springen|spiel|weg|polizei|alles] [--mal=200] [--min=30] [--saat=1] [--sys=ground,buildings,props]
 ## kern: so oft auf- und absteigen an zufaelligen Orten, Stufe, Sturz, Auto, Umkippen, Speichern und Laden, Zurueckholen. weg: so viele Minuten Zufallslauf ohne Steckenbleiben und ohne Durchfallen.
+## treppe (auch in kern): auf eine Treppe zurennen, aus vielen Entfernungen, hinauf und hinunter. Der Kopf darf in keinem Bild absacken
 ## polizei: Kontrolle, Jagd zu Fuss, Moped mitgenommen und ausgeloest [--nur=kontrolle,stehen,jagd,moped,schild,geld,speichern] [--bilder]
 ## freunde: mit Mitspielern springt niemand zurueck aufs Moped (R, Pausemenue, Feststecken)
 ## springen: aus dem Stand und Lauf, ueber Zaun, Bank, Mauer, hinauf auf eine Rampe, was zu hoch oder zu gefaehrlich ist, geht nicht
@@ -26,6 +27,7 @@ func _run() -> void:
 	if "netz" in teil or arg.has("gast"): await _netz()
 	if "freunde" in teil or "alles" in teil: await _freunde()
 	if "kern" in teil or "alles" in teil: await _kern()
+	if "treppe" in teil: await _steh(); f.absteigen(); await bis(120, func() -> bool: return f.zustand == f.Z.LAUFEN); await takte(30); await _anlauf()
 	if "springen" in teil or "alles" in teil: await _springen()
 	if "spiel" in teil or "alles" in teil: await _spiel()
 	if "polizei" in teil or "alles" in teil: await _polizei()
@@ -89,6 +91,43 @@ func _treppe_ok(m: Dictionary, wie: String) -> void:
 	ok("Treppe %s: Koerper sinkt und steigt gleichmaessig" % wie, m.hoch - m.tief < .08 and m.ruck < .035, "%.1f cm Spanne gegen die Treppenlinie, hoechstens %.1f cm je Bild" % [(m.hoch - m.tief) * 100, m.ruck * 100])
 	ok("Treppe %s: eine Stufe je Schritt" % wie, m.fuss.size() >= 4 and stufe < .20 and gleich == 0, "%d Schritte, hoechster %.0f cm" % [m.fuss.size(), stufe * 100])
 	if not m.knie.is_empty(): ok("Treppe %s: Knie gebeugt beim Aufsetzen" % wie, m.knie.min() > 9.0, "%.0f bis %.0f Grad" % [m.knie.min(), m.knie.max()])
+## Auf die Treppe ZURENNEN. Die Pruefung oben startet hinunter immer am selben Punkt und fand nicht, dass der ganze Koerper je nach Anlauf an der ersten Stufe in einem Bild 8 bis 71 cm absackte
+## (im Laufen sind beide Fuesse in der Luft, der landende bekam den Platz des anderen; oder er setzte beim Bremsen zu weit vorn auf). Darum: jeder Anlauf von 1,5 bis 2,6 m, dazu hin und her wie ein Spieler.
+## Gemessen wird der Kopf von der ersten bis zur letzten Bewegung, also auch auf dem letzten Meter vor der Treppe. Und die stehenden Fuesse muessen dabei auf ihrem Platz stehen, sonst schwebt er nur
+var _am := {}
+func _anlauf_takt(wo: String) -> void:
+	await physics_frame
+	var r: Node3D = f.r; var k: float = f.kopf().y; var d: float = 0.0 if _am.y == INF else k - _am.y; _am.y = k
+	if d < _am.ab: _am.ab = d; _am.wo = wo
+	_am.auf = maxf(_am.auf, d); if d < -.03: _am.zahl += 1
+	for i in 2:
+		if f.gang._schw[i]: continue
+		var kn: int = r.bi[["ball_l", "ball_r"][i]]; var b: Vector3 = r.global_transform * (r.P[kn] as Vector3); var e := b.distance_to(f.gang._fp[i] + Vector3.UP * (r.rh[kn].y + r._sohle - r.rh[r.bi[["foot_l", "foot_r"][i]]].y)); _am.fuss = maxf(_am.fuss, e); _am.n += 1; if e > .03: _am.daneben += 1
+func _anlauf() -> void:
+	var o := f.global_position + Vector3.UP * 60.0; var b := Basis(Vector3.UP, -.6); var vor := b * Vector3.FORWARD; var n := 9; var h := .17; var tie := .29; var unten := f.global_position; var teile: Array[Node] = [_kasten(o - Vector3.UP * .5, Vector3(40, 1, 40), 1)]          # hoch oben ist nichts im Weg
+	for i in n - 1: teile.append(_kasten(o + vor * (i + .5) * tie + Vector3.UP * (h * (i + 1) - .75), Vector3(5, 1.5, tie), 2, b))
+	var kante := (n - 1) * tie; teile.append(_kasten(o + vor * (kante + 4.0) + Vector3.UP * (h * n - .75), Vector3(5, 1.5, 8.0), 2, b)); await takte(3)
+	for ab in [false, true]:
+		var name_ := "hinunter" if ab else "hinauf"; var hin := -vor if ab else vor; var gi: float = wrapf(-.6 + (PI if ab else 0.0), -PI, PI); _am = {ab = 0.0, auf = 0.0, wo = "", zahl = 0, fuss = 0.0, n = 0, daneben = 0, y = INF}
+		for cm in range(150, 261, 10):
+			var p := o + vor * (kante + cm * .01) + Vector3.UP * h * n if ab else o - vor * cm * .01
+			f.fern = {}; f._auf_die_fuesse(p + Vector3.UP * .01); f.gier = gi; f.gang.setze(p, gi); await takte(30); _am.y = INF; f.fern = {weg = Vector2(hin.x, hin.z), rennen = true}; var i := 0
+			while i < 400 and ((f.global_position - o).dot(vor) > -.8 if ab else (f.global_position - o).dot(vor) < kante + .8): await _anlauf_takt("Anlauf %.1f m, Bild %d" % [cm * .01, i]); i += 1
+			if i >= 400: _am.wo = "kommt nicht an (Anlauf %.1f m)" % (cm * .01); _am.ab = -9.0
+		_anlauf_ok("rennend %s, Anlauf 1,5 bis 2,6 m" % name_)
+	# hin und her, ohne Versetzen: immer eine andere Entfernung und Richtung
+	var z := RandomNumberGenerator.new(); z.seed = 1; _am = {ab = 0.0, auf = 0.0, wo = "", zahl = 0, fuss = 0.0, n = 0, daneben = 0, y = INF}; f._auf_die_fuesse(o - vor * 2.5); f.gier = -.6; f.gang.setze(o - vor * 2.5, -.6); await takte(30)
+	for lauf in 12:
+		var ab := lauf % 2 == 1; var weit := z.randf_range(.8, 2.4) if ab else kante + z.randf_range(1.0, 2.6); var quer := z.randf_range(-.6, .6); var i := 0
+		while i < 500 and ((f.global_position - o).dot(vor) > -weit if ab else (f.global_position - o).dot(vor) < weit):
+			var q := clampf((quer - (f.global_position - o).dot(b.x)) * .4, -.4, .4); var w2 := (vor * (-1.0 if ab else 1.0) + b.x * q).normalized(); f.fern = {weg = Vector2(w2.x, w2.z), rennen = true}; await _anlauf_takt("Lauf %d, Bild %d" % [lauf, i]); i += 1
+		if z.randf() < .4: f.fern = {}
+		for k in z.randi_range(5, 60): await _anlauf_takt("nach Lauf %d" % lauf)
+	_anlauf_ok("rennend hin und her"); f.fern = {}; for t in teile: t.queue_free()
+	f._auf_die_fuesse(unten); f.gang.setze(unten, f.gier); await takte(20)
+func _anlauf_ok(wie: String) -> void:
+	ok("Treppe %s: Kopf sackt nicht ab" % wie, _am.ab > -.03 and _am.auf < .035, "faellt hoechstens %.1f cm je Bild (%s), steigt hoechstens %.1f, %d Bilder ueber 3 cm" % [-_am.ab * 100, _am.wo, _am.auf * 100, _am.zahl])
+	ok("Treppe %s: stehende Fuesse stehen" % wie, _am.fuss < .09 and _am.daneben < _am.n * .01, "hoechstens %.1f cm neben ihrem Platz, in %d von %d Bildern mehr als 3 cm" % [_am.fuss * 100, _am.daneben, _am.n])
 func _steh(p := Vector2(15, 975), yaw := -.6) -> void:
 	if f.zustand != f.Z.FAHREN: f.aufs_moped()
 	bike.teleport(Vector3(p.x, w.sys.ground.ground_y(p.x, p.y) + .05, p.y), yaw); await takte(50)
@@ -200,7 +239,7 @@ func _einzeln() -> void:
 		for i in (170 if rennt else 300): await physics_frame; _treppe_takt(tm, 2.0, 3.4); if f._luft > .05: luft += 1
 		var tief: float = f.global_position.y - o.y; f.fern = {}; ok("Treppe hinunter, %s: steigt, faellt nicht" % ("rennend" if rennt else "gehend"), luft == 0 and tief < .10, "%d Bilder in der Luft, Ende %.2f m hoch" % [luft, tief]); _treppe_ok(tm, "hinunter, " + ("rennend" if rennt else "gehend")); await takte(30)
 	for t in teile: t.queue_free()
-	f._auf_die_fuesse(unten); f.gang.setze(unten, f.gier)
+	f._auf_die_fuesse(unten); f.gang.setze(unten, f.gier); await takte(5); await _anlauf()
 	await takte(60); ok("steht wieder unten", absf(f.global_position.y - y(f.global_position)) < .2, "%.2f" % (f.global_position.y - y(f.global_position)))
 	# Auto
 	var au := _kasten(f.global_position + Vector3(6, .75, 0), Vector3(4.2, 1.4, 1.8), 8); au.set_meta("velocity", Vector3(-6, 0, 0)); var ge0 := false

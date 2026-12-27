@@ -34,7 +34,8 @@ static func auf_bild(ci: CanvasItem, t: String, p: Vector2, f: Font, g: int, far
 	if t == "" or farbe.a <= .004: return 0.0
 	if max_b > 0.0: t = kuerze(t, f, g, max_b)
 	var s := gr(f, g); var b := breite(t, f, g); var o := Vector2(p.x - b * .5 * ausr, p.y); var a := farbe.a * farbe.a; var stark := 1.6 if Stil.kontrast else 1.0; var w := clampf(s * .11, 5.0, 16.0)
-	for q: Array in [[w * 1.5, .10, w * .30], [w * .8, .17, w * .22], [w * .32, .50, 1.5]]: ci.draw_string_outline(f, o + Vector2(0, q[2]), t, HORIZONTAL_ALIGNMENT_LEFT, -1, s, int(q[0]), Color(.047, .043, .031, minf(1.0, q[1] * stark) * a))
+	var kl := 1.0 - smoothstep(34.0, 70.0, float(s))          # kleine Schrift hat duenne Striche: dort ist der Schein kraeftiger, sonst verschwindet sie vor Wolken und heller Wand
+	for q: Array in [[w * 1.5, .14 + .10 * kl, w * .30], [w * .8, .23 + .13 * kl, w * .22], [w * .32, .55 + .10 * kl, 1.5]]: ci.draw_string_outline(f, o + Vector2(0, q[2]), t, HORIZONTAL_ALIGNMENT_LEFT, -1, s, int(q[0]), Color(.047, .043, .031, minf(1.0, q[1] * stark) * a))
 	ci.draw_string(f, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, s, farbe); return b
 
 ## Weicher dunkler Schein hinter Schrift auf hellem Bild (Markise, Pflaster, weisse Wand). Laeuft nach allen Seiten auf null aus, darum sieht man keinen Rand. a = Kraft in der Mitte
@@ -44,6 +45,9 @@ static func schein(ci: CanvasItem, r: Rect2, a := .5) -> void:
 		var g := Gradient.new(); g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC; g.offsets = PackedFloat32Array([0.0, .5, 1.0]); g.colors = PackedColorArray([Color(.047, .043, .031, 1), Color(.047, .043, .031, .66), Color(.047, .043, .031, 0)])
 		_schein = GradientTexture2D.new(); _schein.gradient = g; _schein.fill = GradientTexture2D.FILL_RADIAL; _schein.fill_from = Vector2(.5, .5); _schein.fill_to = Vector2(1, .5); _schein.width = 128; _schein.height = 128
 	ci.draw_texture_rect(_schein, r, false, Color(1, 1, 1, minf(1.0, a * (1.3 if Stil.kontrast else 1.0))))
+
+## Derselbe Schein passend zu einem Stueck Text: r = Rahmen um die Schrift. Schwach halten: vor blauem Himmel saehe man sonst einen dunklen Fleck. Fuer Saetze, die vor Himmel oder heller Wand stehen koennen
+static func hof(ci: CanvasItem, r: Rect2, a := .24) -> void: schein(ci, r.grow_individual(r.size.x * .20 + 50.0, r.size.y * .35 + 34.0, r.size.x * .20 + 50.0, r.size.y * .35 + 34.0), a)
 
 ## Grosse Ziffern und Woerter schon beim Laden in den Zwischenspeicher, damit das Spiel beim ersten "7" nicht stockt
 static func vorwaermen(f: Font, g: int, zeichen: String, bild := true) -> void:

@@ -9,9 +9,10 @@ extends RefCounted
 const DATEI := "res://data/sprit.json"
 const MISCH := 2700.0                       ## s, voller Tank bei gemischter Fahrt (45 min)
 const RESERVE := 0.15
-const F_SOCKEL := 0.58                       ## fluss() = 1 ist gemischte Fahrt. Echte Form nach Drehzahl und Gas auf einem Sockel: ohne ihn hielte ein Tank gemuetlich 100 Minuten und bei Vollgas 35 (gemessen), verlangt sind 60 und 30
+const F_SOCKEL := 0.56                       ## fluss() = 1 ist gemischte Fahrt. Echte Form nach Drehzahl und Gas auf einem Sockel: ohne ihn hielte ein Tank gemuetlich 100 Minuten und bei Vollgas 35 (gemessen), verlangt sind 60 und 30
 const F_DREH := 0.24
-const F_GAS := 0.91
+const F_GAS := 0.64
+const F_GAS_HOCH := 1.5                      ## halbes Gas trinkt viel weniger als die Haelfte. Nachgestellt am 27.12.: mit Ampeln, Anfahren, 50 und Landstrasse hielt ein Tank nur 38 statt 45 Minuten
 const F_STAND := 0.40                        ## Leerlauf im Stehen, gegen den Sockel
 const MEHR := 0.35                           ## getunt: (PS / PS Serie) hoch das ...
 const MEHR_MAX := 1.40
@@ -58,7 +59,7 @@ func _schreib() -> void: var e := eintrag(id); if eigen and not e.is_empty(): e.
 
 ## Verbrauch gegen die gemischte Fahrt: 1 = genau die
 static func fluss(gas: float, dreh: float) -> float:
-	var g := clampf(gas, 0.0, 1.0); return F_SOCKEL * (F_STAND if g < 0.03 and dreh < 0.32 else 1.0) + clampf(dreh, 0.0, 1.1) * (F_DREH + F_GAS * g)
+	var g := clampf(gas, 0.0, 1.0); return F_SOCKEL * (F_STAND if g < 0.03 and dreh < 0.32 else 1.0) + clampf(dreh, 0.0, 1.1) * (F_DREH + F_GAS * pow(g, F_GAS_HOCH))
 ## Fahrzeit bis leer bei gemischter Fahrt
 func minuten() -> float: return inhalt * MISCH / 60.0 / mehr
 static func minuten_von(i: String) -> float: var s := stand(i); return 999.0 if s < 0.0 or aus() else s * MISCH / 60.0

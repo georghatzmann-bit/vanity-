@@ -6,6 +6,7 @@ extends Node3D
 ##   ueberspringen() · abbrechen() · laeuft() · dauer() · Szene.pakete(raum, [{slot, teil}]) stellt Kartons hin · Szene.groesse(slot, moped)
 ## AUFBAU: ein Plan aus Schritten (plan). Jeder Schritt hat Dauer d, los() am Anfang (setzt Haende und Dinge), je(u) in jedem Bild, ende(). Haende bekommen ein Ziel als Funktion (_hand), Dinge haengen an der Hand (Werkzeug) oder werden mit beiden getragen (_trag).
 ##   Die Bewegung selbst rechnet bike/werk_gang.gd, die Netze kommen aus bike/teil_bild.gd und bike/paket_bild.gd.
+## RAEDER (reifen, felgen) haben einen eigenen Ablauf, siehe _plan_rad: Staender am Boden, herausziehen, wegrollen, Schnitt, neues hinein. NAHAUFNAHMEN: _nah sucht ueber ein paar Bilder verteilt (_suche) den Platz, an dem Hand und Schraube frei sind und Ruecken, Knie oder Rad wenig verstellen (_gedeckt).
 ## RAUM DES FAHRERS: x rechts, y hoch, -z nach vorn. Am Moped zeigt a vom Moped zu ihm (Seite, vorn oder hinten). Q dreht vom Moped in seinen Raum: ein Teil behaelt beim Tragen immer dieselbe Lage vor ihm.
 signal fertig(ok: bool)
 const Mit := preload("res://scripts/net/mitschrauben.gd")
@@ -122,6 +123,7 @@ func takt(dt: float) -> void:
 	for e: Array in _uhr.duplicate(): e[0] -= dt; if e[0] <= 0.0: _uhr.erase(e); (e[1] as Callable).call()
 	if (d.je as Callable).is_valid(): d.je.call(clampf(t / maxf(float(d.d), .001), 0.0, 1.0))
 	if not g.kopf_nah.is_valid(): g.kopf_nah = _kopf_nah
+	if not _such.is_empty() and _suche_weiter(_such, 2500): var j := _such; _such = {}; _guete = j.best; _such_dann.call(j.aus)
 	g.bild(dt); _dinge(dt); _kamera(dt)
 	if fertig_: _naechster()
 func _naechster() -> void:
@@ -224,6 +226,8 @@ func _greifpunkte(d: Ding) -> void:
 		if str(auf.get("slot", "")).begins_with("lenker"):          # Lenker: von oben um das Rohr, links vorn am Griff, rechts in der Mitte. Unten haengen nur die Zuege
 			var laengs := gr.z > gr.x; var wo_ := (hi.z - .11 - (0.0 if s == "l" else minf(.30, gr.z * .42))) if laengs else mx + sg * bx; var y := -INF; var qx := 0.0; for v in l: if absf((v.z if laengs else v.x) - wo_) < .025 and v.y > y: y = v.y; qx = v.x if laengs else v.z
 			if y > -INF: h = Gang.griff(s, Vector3(qx + sg * .012, y - .006, wo_) if laengs else Vector3(wo_, y - .006, qx + .010), Vector3(-sg * .80, -.38, -.50) if laengs else Vector3(-sg * .15, -.35, -1), Vector3(0, -1, .1)); o[s] = Transform3D(inv * h.basis, inv * h.origin); continue
+		if str(auf.get("slot", "")) in T.RAD:          # Rad: Haende links und rechts auf der Laufflaeche, etwas ueber der Mitte, so rollt man es auch
+			var mr := (lo + hi) * .5; var ra := gr.y * .5; var n := Vector3(sg * cos(RAD_GRIFF), sin(RAD_GRIFF), 0); h = Gang.griff(s, mr + n * (ra + .002) + Vector3(0, 0, .012), Vector3(-sg * .10, -.12, -1), -n); o[s] = Transform3D(inv * h.basis, inv * h.origin); continue
 		if unten:          # lang: von unten tragen
 			var y := INF; var z := 0.0; var x := mx + sg * bx
 			var ys := PackedFloat32Array(); for v in l: if absf(v.x - x) < .025: ys.append(v.y)
@@ -242,6 +246,7 @@ func _greifpunkte(d: Ding) -> void:
 			h = Gang.griff(s, Vector3(rand + sg * .004, c.y, c.z + .01), Vector3(-sg * .12, -.28, -1), Vector3(-sg, 0, 0))
 		o[s] = Transform3D(inv * h.basis, inv * h.origin)
 	d.rel = o
+const RAD_GRIFF := .44
 ## Ruhig hingelegt: die flachste Seite nach unten, Mitte ueber p (Fahrerraum F)
 func _liegt(d: Ding, F: Transform3D, p: Vector3, dreh := 0.0, kippen := true) -> Transform3D:
 	var gr := d.hi - d.lo; var b := Basis.IDENTITY; if kippen and gr.z < gr.y * .55 and gr.y > .06: b = Basis(Vector3.RIGHT, -PI / 2)
@@ -249,7 +254,7 @@ func _liegt(d: Ding, F: Transform3D, p: Vector3, dreh := 0.0, kippen := true) ->
 	return F * Transform3D(b * Q, Vector3(p.x, p.y - tief, p.z))
 ## Vor dem Koerper gehalten. y = unter der Schulter, die beim Knien mit hinuntergeht
 func _vor_sich(d: Ding, y: float, z: float, x := 0.0) -> Transform3D:
-	var kn: float = g.kk; kn = kn * kn * (3.0 - 2.0 * kn); y = lerpf(1.42, lerpf(1.02, .90, g._tf), kn) - y; var m := (d.lo + d.hi) * .5
+	var kn: float = g.kk; kn = kn * kn * (3.0 - 2.0 * kn); y = lerpf(1.42, lerpf(1.02, .90, g._tief_w), kn) - y; var m := (d.lo + d.hi) * .5
 	if not d.eins:          # Lenker und andere lange Teile: keine Hand am eigenen Bauch
 		var nah: float = -INF
 		for s: String in d.rel: nah = maxf(nah, (Q * (d.rel[s] as Transform3D).origin).z - m.z + z)
@@ -313,7 +318,8 @@ func _gr() -> String: return karton(auf)
 func _platz(_al: Vector3) -> void:
 	gross = neu.hi.x - neu.lo.x > .20 or neu.hi.y - neu.lo.y > .27; var h := B.y - _boden0; steht = h > .80; rad_ = 1.0 if h < .42 else .15; var ab := .56 if not steht else .50; ab -= .05 * rad_; Pj.origin = Vector3(B.x, _boden0, B.z) + a * ab - Pj.basis.x * (.07 if not steht else .02); if (neu.hi.z - neu.lo.z) > .3 and not steht: Pj.origin += a * .08
 	if _tief_lang(neu) or steht and neu.hi.z - neu.lo.z > .3: Pj.origin -= a * (.10 if str(auf.get("slot", "")) != "armaturen" else .16)          # Lenker: nah heran, eine Hand geht bis zur Mitte
-	if neu.hi.x - neu.lo.x > .45: Pj.origin += Pj.basis.x * clampf((sitz.origin - B).dot(Pj.basis.x) + (neu.lo.x + neu.hi.x) * .5, -.25, .25) * .65          # langes Teil: vor seiner Mitte knien, nicht vor der Schraube
+	if _ist_rad(): var mz := M.basis.z * signf((M.affine_inverse() * sitz.origin).z); rollt = signf(mz.dot(Pj.basis.x)); Pj.origin = Vector3(B.x, _boden0, B.z) + a * (.53 + maxf(0.0, neu.hi.z - neu.lo.z - .13) * .6) + Pj.basis.x * rollt * .15          # das Rad geht nach vorn (Vorderrad) oder hinten (Hinterrad) aus dem Moped: er kniet etwas dahin versetzt
+	elif neu.hi.x - neu.lo.x > .45: Pj.origin += Pj.basis.x * clampf((sitz.origin - B).dot(Pj.basis.x) + (neu.lo.x + neu.hi.x) * .5, -.25, .25) * .65          # langes Teil: vor seiner Mitte knien, nicht vor der Schraube
 	wagen_h = (.48 if h >= .42 else .42) if not steht else .88; wagen_z = .0 if h >= .42 or steht else .20 if gross else .06
 ## Tisch links: x = quer (radial von ihm weg), z = laengs. raus = weiter von ihm weg
 func _tisch_x(raus := 0.0) -> Transform3D: var w := .88; var d := Vector3(-sin(w), 0, -cos(w)); return Transform3D(Basis(Vector3.UP, w + PI / 2), d * (.57 + raus) + Vector3(-.02, 0, .02))
@@ -326,13 +332,9 @@ func _auf_tisch(d: Ding, reihe: int) -> Transform3D:
 	tief = lo.y; var m := Vector3((lo.x + hi.x) * .5, tief, (lo.z + hi.z) * .5); var br := clampf(gz * 2.0 + .12, .34, .60); var rad := .57 + (br * .5 - .17) + (1.0 if reihe == 1 else -1.0) * (gz * .5 + .012) - (.03 if gz > .2 else 0.0); var o := Vector3(-sin(.88), 0, -cos(.88)) * rad + Vector3(-.02, wagen_h - .003, .02); return Pj * Transform3D(b * Q, o - Basis(Vector3.UP, wi) * m)
 func _wagen_bauen() -> void:
 	wagen = Node3D.new(); add_child(wagen); wagen.top_level = true; wagen.global_transform = Pj * Transform3D(Basis.IDENTITY, Vector3(.52 if neu.eins or gross else .45, 0, -.10 + wagen_z)); wagen_netz(wagen, wagen_h)
-	if gross and str(auf.get("neu", true)) == "true":          # grosse Teile: eigener Tisch links vor ihm, schraeg, so dass beide Haende hinkommen
+	if _ist_rad(): _radstaender()
+	elif gross and str(auf.get("neu", true)) == "true":          # grosse Teile: eigener Tisch links vor ihm, schraeg, so dass beide Haende hinkommen
 		var br := clampf(((neu.hi.x - neu.lo.x) if _tief_lang(neu) else (neu.hi.z - neu.lo.z)) * 2.0 + .12, .34, .60); tisch = Node3D.new(); add_child(tisch); tisch.top_level = true; tisch.global_transform = Pj * _tisch_x(br * .5 - .17); wagen_netz(tisch, wagen_h, br * .5, .34)
-		if str(auf.get("slot", "")) in T.RAD:          # Buegel, in denen die Raeder aufrecht stehen
-			var me := StandardMaterial3D.new(); me.albedo_color = Color("#9a9ea3"); me.metallic = .9; me.roughness = .38; var brr := neu.hi.z - neu.lo.z
-			for k in 4:
-				var x_ := (-1.0 if k < 2 else 1.0) * (brr * .5 + .015) + (-1.0 if k % 2 == 0 else 1.0) * (brr * .5 + .007)
-				for q: Array in [[Vector3(.009, .009, .24), Vector3(x_, wagen_h + .11, 0)], [Vector3(.009, .11, .009), Vector3(x_, wagen_h + .055, -.115)], [Vector3(.009, .11, .009), Vector3(x_, wagen_h + .055, .115)]]: var bm := BoxMesh.new(); bm.size = q[0]; bm.material = me; var bi_ := MeshInstance3D.new(); bi_.mesh = bm; bi_.position = q[1]; tisch.add_child(bi_)
 	if werk_art != "": var w := T.werkzeug(werk_art); werkz = ding(w, Transform3D.IDENTITY); werkz.x = _werk_liegt(); werkz.k.global_transform = werkz.x
 ## Kleiner Rollwagen mit Blechwanne: hier liegen Werkzeug und Teile
 static func wagen_netz(o: Node3D, h: float, bx := .17, bz := .30) -> void:
@@ -361,7 +363,7 @@ func _werk_liegt() -> Transform3D:
 
 # ================================================================ Einstellungen (Kamera)
 ## von/nach: Weltpunkte, zu: Blickpunkt. Faehrt ruhig von von nach nach
-func einstellung(von: Vector3, nach_: Vector3, zu: Vector3, zu2 := Vector3.INF, fov := 36.0, sek := 6.0) -> void: _einst = {von = von, nach = nach_, zu = zu, zu2 = zu2 if zu2 != Vector3.INF else zu, fov = fov, sek = sek}; _einst_t = 0.0
+func einstellung(von: Vector3, nach_: Vector3, zu: Vector3, zu2 := Vector3.INF, fov := 36.0, sek := 6.0) -> void: _such = {}; _einst = {von = von, nach = nach_, zu = zu, zu2 = zu2 if zu2 != Vector3.INF else zu, fov = fov, sek = sek}; _einst_t = 0.0
 ## Ohne Schnitt zurueckfahren: das neue Teil bleibt im Bild, er steht auf
 func _zurueck(sek: float) -> void:
 	var zu: Vector3 = _einst.zu2; var d: Vector3 = (_einst.nach as Vector3) - zu; var hin := B.lerp(Pj * Vector3(0, 1.10, 0), .75); _einst = {von = kam.global_position, nach = hin + (d.normalized() + Vector3.UP * .02).normalized() * 2.75, zu = zu, zu2 = hin, fov = _einst.fov, sek = sek, weich = true}; _einst_t = 0.0
@@ -430,21 +432,41 @@ func _verdeckt_von(k: Vector3, z: Vector3, kug: Array) -> float:
 	while w < l - .05:
 		if _voll.has(Vector3i(((lz + ld * w) * 25.0).floor())): o += 1.0
 		w += .04
-	for q: Array in kug: var c: Vector3 = q[0]; var u := (c - z).dot(d); if u > .05 and u < l and (z + d * u).distance_to(c) < float(q[1]): o += 6.0
+	for q: Array in kug: var c: Vector3 = q[0]; var u := (c - z).dot(d); if u > .05 and u < l and (z + d * u).distance_to(c) < float(q[1]) and (q[1] > .061 or c.distance_to(z) > .15): o += 6.0          # der Unterarm gleich hinter der Hand gehoert zu dem, was man sehen will
 	return o
 ## m = worum es geht, ziele = [[Punkt, Gewicht]], ab = Abstand, hoch = moegliche Hoehenwinkel, sp = Oeffnung. Bevorzugt links (seine rechte Hand arbeitet), wenn es dort genauso frei ist
 var _guete := 0.0          ## Note der letzten Suche: unter 3 ist die Sicht frei
-func _beste(m: Vector3, ziele: Array, kug: Array, ab: float, hoch: Array, sp: Array, lieb := 1.15, wie := Vector3.ZERO, gern := -1.0) -> Vector3:
-	_dicht(); var R := Pj.basis.x; var best := INF; var aus := Vector3.ZERO
-	for li: float in [-1.0, 1.0]:
-		for w: float in sp:
-			for h: float in hoch:
-				var d := (a * cos(w) + R * li * sin(w)) * cos(h) + Vector3.UP * sin(h); var k := m + d * ab; var o := (0.0 if li == gern else .8) + absf(w - lieb) * (1.2 if lieb < 1.3 else 4.0) + absf(h - .36) * 1.5
-				if wie != Vector3.ZERO: o += (1.0 - d.dot(wie)) * 9.0          # zweite Nahaufnahme: moeglichst wieder derselbe Platz
-				for z: Array in ziele: o += minf(_verdeckt_von(k, z[0], kug), 9.0) * float(z[1])
-				for q: Array in kug: if (q[0] as Vector3).distance_to(k) < float(q[1]) + .22: o += 12.0
-				if o < best: best = o; aus = d
-	_guete = best; return aus
+func _beste(m: Vector3, ziele: Array, kug: Array, ab: float, hoch: Array, sp: Array, lieb := 1.15, wie := Vector3.ZERO, gern := -1.0, deck: Array = []) -> Vector3:
+	var j := _suche(m, ziele, kug, ab, hoch, sp, lieb, wie, gern, deck); _suche_weiter(j, 0); _guete = j.best; return j.aus
+func _suche(m: Vector3, ziele: Array, kug: Array, ab: float, hoch: Array, sp: Array, lieb: float, wie: Vector3, gern: float, deck: Array) -> Dictionary:
+	_dicht(); var l: Array = []; for li: float in [-1.0, 1.0]:
+		for w: float in sp: for h: float in hoch: l.append(Vector3(li, w, h))
+	return {l = l, i = 0, m = m, ziele = ziele, kug = kug, ab = ab, lieb = lieb, wie = wie, gern = gern, deck = deck, best = INF, aus = Vector3.ZERO}
+## Rechnet weiter, bis us Mikrosekunden um sind (0 = bis zum Ende). true = fertig
+func _suche_weiter(j: Dictionary, us: int) -> bool:
+	var t0 := Time.get_ticks_usec(); var R := Pj.basis.x; var m: Vector3 = j.m; var kug: Array = j.kug; var deck: Array = j.deck
+	while j.i < (j.l as Array).size():
+		if us > 0 and Time.get_ticks_usec() - t0 > us: return false
+		var q3: Vector3 = j.l[j.i]; j.i += 1; var li := q3.x; var w := q3.y; var h := q3.z; var best: float = j.best
+		var d := (a * cos(w) + R * li * sin(w)) * cos(h) + Vector3.UP * sin(h); var k := m + d * float(j.ab); var o := (0.0 if li == j.gern or j.gern == 0.0 else .8) + absf(w - j.lieb) * (1.2 if j.lieb < 1.3 else 4.0) + absf(h - .36) * 1.5
+		if j.wie != Vector3.ZERO: o += (1.0 - d.dot(j.wie)) * 9.0          # zweite Nahaufnahme: moeglichst wieder derselbe Platz
+		for z: Array in j.ziele: if o < best: o += minf(_verdeckt_von(k, z[0], kug), 9.0) * float(z[1])
+		if o < best: for q: Array in kug: if (q[0] as Vector3).distance_to(k) < float(q[1]) + .22: o += 12.0
+		if o < best and not deck.is_empty(): o += maxf(0.0, _gedeckt(k, m, deck) - DECK) * 26.0
+		if o < best: j.best = o; j.aus = d
+	return true
+var _such := {}; var _such_dann := Callable()          ## die Suche nach dem Platz fuer die Nahaufnahme laeuft ueber ein paar Bilder verteilt, damit nichts ruckelt
+## Welcher Teil des Bildes ist von etwas verstellt, das deutlich vor der Arbeit steht (Ruecken, Schulter, Knie, abgestelltes Rad)? 0..1, im Raster 12 mal 8
+const DECK := .16          ## so viel darf es sein, ohne Abzug
+static func _gedeckt(k: Vector3, m: Vector3, kug: Array, fov := 37.0) -> float:
+	var f := m - k; var l := f.length(); f /= l; var x_ := f.cross(Vector3.UP).normalized(); var y_ := x_.cross(f); var ty := tan(deg_to_rad(fov * .5)); var tx := ty * 16.0 / 9.0; var feld := PackedByteArray(); feld.resize(96); var n := 0
+	for q: Array in kug:
+		var v: Vector3 = (q[0] as Vector3) - k; var z := v.dot(f); if z < .06 or z > l - .15: continue
+		var ra := float(q[1]) / z; var x := v.dot(x_) / z; var y := v.dot(y_) / z; if absf(x) > tx + ra or absf(y) > ty + ra: continue
+		for i_ in range(maxi(0, int((x - ra + tx) / tx * 6.0)), mini(11, int((x + ra + tx) / tx * 6.0)) + 1):
+			for j in range(maxi(0, int((y - ra + ty) / ty * 4.0)), mini(7, int((y + ra + ty) / ty * 4.0)) + 1):
+				if feld[j * 12 + i_] == 0 and Vector2(((i_ + .5) / 6.0 - 1.0) * tx - x, ((j + .5) / 4.0 - 1.0) * ty - y).length() < ra: feld[j * 12 + i_] = 1; n += 1
+	return n / 96.0
 ## Er selbst und was neben ihm steht, grob als Kugeln
 func _kugeln(kopf := true, weit := false, nah := false) -> Array:
 	var l: Array = []; var kn := not steht
@@ -454,8 +476,10 @@ func _kugeln(kopf := true, weit := false, nah := false) -> Array:
 		var sch := Pj * Vector3(.17, .98 if kn else 1.38, -.12); var hin := B + a * .16 - sch; var vorl := maxf(hin.length() - .56, 0.0); sch += hin.normalized() * vorl; var br := sch - Pj.basis.x * .17; hin = B + a * .14 - sch
 		for t: Array in [[0.0, .10], [.22, .07], [.45, .065], [.66, .06], [.84, .05]]: l.append([sch + hin * float(t[0]) - Vector3.UP * .07 * sin(PI * float(t[0])) + Pj.basis.x * .05 * sin(PI * float(t[0])), t[1]])
 		l.append([br, .17]); l.append([br + Vector3.UP * .20 - a * .08, .13]); if kn: l.append([Pj * Vector3(-.17, .74, -.18), .07]); l.append([Pj * Vector3(-.13, .60, -.36), .07])
-	if gross and tisch: for k in 2: l.append([Pj * (Vector3(-sin(.88), 0, -cos(.88)) * (.55 + .2 * k) + Vector3(0, wagen_h + (neu.hi.y - neu.lo.y) * .5, 0)), maxf(neu.hi.y - neu.lo.y, .16) * .5])
-	for w: Array in [[wagen, .17, .30], [tisch, .17, .34]]:
+	if _ist_rad() and tisch:          # das andere Rad im Staender
+		for k in 6: l.append([tisch.global_transform * Vector3(cos(TAU * k / 6.0) * .18, .30 + sin(TAU * k / 6.0) * .18, 0), .13])
+	elif gross and tisch: for k in 2: l.append([Pj * (Vector3(-sin(.88), 0, -cos(.88)) * (.55 + .2 * k) + Vector3(0, wagen_h + (neu.hi.y - neu.lo.y) * .5, 0)), maxf(neu.hi.y - neu.lo.y, .16) * .5])
+	for w: Array in [[wagen, .17, .30]] + ([[tisch, .17, .34]] if not _ist_rad() else []):
 		if w[0] != null and is_instance_valid(w[0]): for x: float in [-.6, .6]: for z: float in [-.8, 0.0, .8]: l.append([(w[0] as Node3D).global_transform * Vector3(x * float(w[1]), wagen_h, z * float(w[2])), .115])
 	if weit and paket != null: for x: float in [-.8, -.4, 0.0, .4, .8]: l.append([Pb * Vector3(x, bank_h - .05, -.55), .34])
 	if weit and paket != null: l.append([paket.innen(), .34])
@@ -477,18 +501,28 @@ func _nah(geschaetzt := false) -> void:
 	else: ku += _nah_merk
 	if _kn_vor.size() == _anz_knochen and not geschaetzt: for i in _kn_vor.size(): var h: Vector3 = (ku[i][0] - _kn_vor[i][0]) * 3.0; if h.length() > .04: ku.append([ku[i][0] + h.limit_length(.26), ku[i][1]])
 	_kn_vor = []
+	var deck := ku.duplicate()
+	if _ist_rad(): for q: Array in _kugeln(false).filter(func(x: Array) -> bool: return x[1] == .13): ku.append(q); deck.append(q)          # das andere Rad im Staender
 	for q: Array in _kugeln(false, true):          # Wagen und Tisch: auch nicht unter der Platte hindurch
 		if q[1] == .115: ku.append(q); ku.append([(q[0] as Vector3) - U * .17, .13])
+	if gross and tisch and not _ist_rad(): for q: Array in _kugeln(false): if q[1] >= maxf(neu.hi.y - neu.lo.y, .16) * .5 - .0001 and (q[0] as Vector3).distance_to(tisch.global_position + U * (q[0].y - tisch.global_position.y)) < .5: deck.append(q)
 	var zl: Array = [[B + a * .02, 1.0], [gr, .7], [B + a * .10 - U * .03, .5]]
 	if not geschaetzt:
 		zl = [[B + a * .03, .8], [(g.hand_welt("r") as Transform3D).origin + a * .02, 1.3]]; if haende.l.k1 > .5 and not haende.l.ziel.get_method() == &"_aufs_knie": zl.append([(g.hand_welt("l") as Transform3D).origin + a * .02, .6])
 		if _nah_z.is_empty(): _nah_z = zl
 		else: zl = _nah_z          # beim zweiten Mal geht es um dieselbe Stelle
-	var d := _beste(B, zl, ku, 1.10, [.18, .42, .72, .98], [2.0, 1.75, 1.55, 1.35, 1.10, .80, .50, .25] if not steht else [2.9, 2.6, 2.3, 2.0, 1.75, 1.5, 1.2, .8], 1.15 if not steht else 2.2, _nah_d)
+	if _ist_rad():          # am Rad von vorn (Hinterrad: von hinten) am Reifen vorbei: Achse, Hand und Gesicht. Naeher dran waere nur sein Knie im Bild
+		zl = zl.slice(0, 2); if not geschaetzt: zl.append([(g.lage() as Transform3D) * (g.r.P[g.r.bi.head] as Vector3) + a * -.08, .5])
+		_such = _suche(_rad_mitte(), zl, ku, 1.5, [.08, .22, .38, .56], [2.35, 2.2, 2.05, 1.9, 1.75, 1.55], 2.0, _nah_d, rollt, deck); _such.l = (_such.l as Array).filter(func(v: Vector3) -> bool: return v.x == rollt); _such_dann = _nah_da; return          # nie von der anderen Seite: dort steht das Moped davor
+	_such = _suche(B, zl, ku, 1.15, [.20, .42, .66, .92], [2.1, 1.85, 1.6, 1.35, 1.10, .80, .50] if not steht else [2.9, 2.6, 2.3, 2.0, 1.75, 1.5, 1.2, .8], 1.30 if not steht else 2.2, _nah_d, 0.0 if not steht else -1.0, deck); _such_dann = _nah_da
+func _rad_mitte() -> Vector3: return B + a * .13 + Vector3.UP * .15
+func _nah_da(d: Vector3) -> void:
+	var U := Vector3.UP
 	if _nah_d != Vector3.ZERO and _guete > 4.0 and _nah_g < _guete: d = _nah_d; _guete = _nah_g          # er beugt sich gerade mit beiden Haenden darueber und nimmt jede Sicht: dann der Platz vom Loesen, beim Festziehen ist er dort wieder frei
 	_nah_d = d; _nah_g = _guete; var m := B + a * .09 + Pj.basis.x * .03
 	if steht: m += U * .15          # im Stehen passt das Gesicht mit hinein
-	var ab := 1.0 if not steht else 1.38; einstellung(m + d * (ab + .12), m + d * ab, m, m - a * .02, 37.0, 6.0)
+	var ab := 1.12 if not steht else 1.38; if _ist_rad(): m = _rad_mitte(); ab = 1.42
+	einstellung(m + d * (ab + .12), m + d * ab, m, m - a * .02, 37.0, 6.0)
 ## Ablegen und das Neue nehmen: die Ablage, seine Haende und sein Gesicht
 func _ablage(p1: Vector3, p2: Vector3) -> void:
 	var U := Vector3.UP; var m := (p1 + p2) * .5 + U * .08; var kopf := Pj * Vector3(0, 1.02 if not steht else 1.50, -.22); var ku: Array = []
@@ -537,7 +571,7 @@ func _plan_auspacken() -> void:
 	_s("schneiden", 1.0, func() -> void: hand("r", func(u: float) -> Transform3D: return mh.call(lerpf(.02, .98, smoothstep(.04, .96, u)), 0.0), .08, "faust", 0.0), func(u: float) -> void: paket.schnitt(smoothstep(.04, .96, u) if quer else lerpf(an_, 1.0, smoothstep(.04, .96, u)), quer))
 	# Klappen: Finger in den Spalt, Handflaeche drueckt nach aussen. Weit weg laesst er los, den Rest faellt sie allein
 	var kh := func(s: String, k: int, x: float) -> Transform3D:
-		var q: Array = paket.richtung(k); var hn: Vector3 = paket.aussen(k); var vor := hn.dot(F); var sg := 1.0 if s == "r" else -1.0; var fi := (F * .80 - U * .55) if absf(vor) < .5 else (R * -sg * .85 + U * (.35 if vor > 0.0 else -.45) + F * .15); if absf(vor) >= .5 and signf((paket.kante(k, x) - paket.kante(k, 0.0)).dot(R)) != sg: x = -x
+		var q: Array = paket.richtung(k); var hn: Vector3 = paket.aussen(k); var vor := hn.dot(F); var sg := 1.0 if s == "r" else -1.0; var fi := (F * .80 - U * .55) if absf(vor) < .5 else (R * -sg * .85 + U * ((.35 if ms.z > .30 else -.12) if vor > 0.0 else -.45) + F * .15); if absf(vor) >= .5 and signf((paket.kante(k, x) - paket.kante(k, 0.0)).dot(R)) != sg: x = -x
 		if vor < -.5: return Gang.griff(s, paket.kante(k, x) - (q[0] as Vector3) * .050 + (q[1] as Vector3) * .044, (q[0] as Vector3) + R * -sg * .35, -(q[1] as Vector3))          # die Klappe auf seiner Seite fasst er von aussen, sonst steckte der Arm in ihr
 		return Gang.griff(s, paket.kante(k, x) - (q[0] as Vector3) * .030 - (q[1] as Vector3) * (.022 if absf(vor) < .5 else .032), fi, hn * .8 + (q[1] as Vector3) * .5)
 	var gx := 0.0 if quer else .17
@@ -553,7 +587,7 @@ func _plan_auspacken() -> void:
 	var stuetz := func(s: String) -> Callable: var sg := 1.0 if s == "r" else -1.0; return func(_u: float) -> Transform3D: return Gang.griff(s, c + R * sg * (bb * .5 + .032) + U * ms.y * .72 - F * bt * .20, F * .9 + U * .25 - R * .1 * sg, R * -sg)          # Hand liegt aussen an der Kartonseite
 	if quer:
 		_s("greift_klappen", .42, func() -> void: hand("r", func(_u: float) -> Transform3D: return kh.call("r", N, -gx), .38, "offen", .05); hand("l", func(_u: float) -> Transform3D: return kh.call("l", L, -gx), .38, "offen", .05); nach(.10, func() -> void: messer.an = ""; messer.k.visible = false))
-		_s("grosse_klappen", .90, func() -> void: blick_z = (func() -> Vector3: return paket.innen()); auf_.call(N, L, -gx, .9, 1.15, K.OFFEN); nach(.62, func() -> void: frei("", .35)), func(u: float) -> void: paket.klappe(0, seit_ * smoothstep(0.0, .90, u)); paket.klappe(1, seit_ * smoothstep(.06, .96, u)))
+		_s("grosse_klappen", .90, func() -> void: blick_z = (func() -> Vector3: return paket.innen()); auf_.call(N, L, -gx, .9, 1.15, K.OFFEN); nach(.56, func() -> void: frei("", .35)), func(u: float) -> void: paket.klappe(0, seit_ * smoothstep(0.0, .90, u)); paket.klappe(1, seit_ * smoothstep(.06, .96, u)))
 	else:          # erst die vordere, solange haelt die linke Hand den Karton an der Seite. Dann ueber die offene Kante hinweg die hintere
 		var halt := {x = Transform3D.IDENTITY, ab = false}
 		var hoch_ := func(_u: float) -> Transform3D:
@@ -636,14 +670,17 @@ func _plan_tragen() -> void:
 		trage(neu, func(_u: float) -> Transform3D: return _vor_sich(neu, .36, -.40, 0.0 if not neu.eins else .08), .001))
 func _plan_anbauen() -> void:
 	var U := Vector3.UP; var R := Pj.basis.x; var gr := neu.hi - neu.lo; var ko := Pj.origin; var slot := str(auf.get("slot", "")); var rad := slot in T.RAD; var F := -a
+	if rad and not fund.is_empty(): _plan_rad(); return
 	# Ablageplaetze: klein auf dem Wagen, gross links neben ihm auf dem Boden
 	var weit := not neu.eins          # mit beiden Haenden: weiter vorn ablegen, sonst kommt die linke nicht hin
 	var lege_neu := _liegt(neu, Pj, Vector3(.35 if weit else .48, wagen_h, (-.30 if weit else -.22 if steht else -.12) + wagen_z), -.45 if weit else -.75); var lege_alt := _liegt(neu, Pj, Vector3(.38 if weit else .50, wagen_h, (-.05 if weit else -.08 if steht else .03) + wagen_z), -.70 if weit else -.95)          # schraeg hingelegt, so wie die Haende von selbst kommen, wenn er sich dorthin dreht
 	if gross: lege_neu = _auf_tisch(neu, 1); lege_alt = _auf_tisch(neu, 0)
-	var raus := sitz; raus.origin += a * minf(gr.z * .6 + .10, .30); if rad: var vz := signf((M.affine_inverse() * sitz.origin).z); raus.origin = sitz.origin + M.basis.z * vz * .10 + a * .30 + U * .03
+	var raus := sitz; raus.origin += a * minf(gr.z * .6 + .10, .30)
+	var ueber := clampf(_hoch_alt() + .04, .06, .34) if gross else .06          # das neue Teil liegt hinter dem alten: es muss darueber hinweg, nicht hindurch
 	var ruhig := _aufs_knie
 	var links := func(w := .45) -> void: hand("l", Callable() if steht else ruhig, w, "umarmung", .04)
 	_geh("hingehen", Pj, func() -> void: blick_z = (func() -> Vector3: return B); _ganz(true))
+	if tisch == null: g.spreiz = 1.0          # das vordere Knie aus dem Blick (links steht nur bei grossen Teilen ein Tisch)
 	if not steht: _s("hinknien", .78, func() -> void: g.knie = 1.0; g.tief = rad_ * .5; var x0 := neu.x; trage(neu, func(u: float) -> Transform3D: return x0.interpolate_with(_vor_sich(neu, .30, -.40, .05), smoothstep(0.0, 1.0, u)), .1); if neu.eins: nach(.42, func() -> void: links.call(.50)))
 	_s("ablegen", .85, func() -> void:
 		blick_z = Callable(); g.tief = 0.0
@@ -669,7 +706,7 @@ func _plan_anbauen() -> void:
 	_s("neues_nehmen", .60, func() -> void: _hand_an(neu, .52); if neu.eins: links.call())
 	_s("ansetzen_neu", 1.35 if werk_art != "" else 1.85, func() -> void:
 		g.tief = rad_ if not steht else 0.0; blick_z = (func() -> Vector3: return B); var x0 := neu.x; trage(neu, func(u: float) -> Transform3D:
-			var x := x0.interpolate_with(raus, smoothstep(0.0, .55, u)); x.origin += U * .06 * sin(PI * smoothstep(0.0, .55, u)); if u > .55: x = raus.interpolate_with(sitz, smoothstep(.55, .92, u)); x.basis = Basis(a, sin(u * 34.0) * .03 * (1.0 - smoothstep(.85, 1.0, u))) * x.basis
+			var x := x0.interpolate_with(raus, smoothstep(0.0, .55, u)); x.origin += U * ueber * sin(PI * pow(smoothstep(0.0, .55, u), .55 if gross else 1.0)); if u > .55: x = raus.interpolate_with(sitz, smoothstep(.55, .92, u)); x.basis = Basis(a, sin(u * 34.0) * .03 * (1.0 - smoothstep(.85, 1.0, u))) * x.basis
 			return x, .08); nach(.30, func() -> void: _kn_vor = _knochen()); nach(.42, _nah); nach(1.2, func() -> void: klang("teil_einbau", B)), Callable(), _sitzt)
 	if werk_art != "":
 		_s("werkzeug2", .50, func() -> void: frei("", .3); var wl := _werk_liegt(); werkz.x = wl; hand("r", func(_u: float) -> Transform3D: return wl * _werk_griff(), .44, "lenker", .05); links.call(), Callable(), func() -> void: nimm(werkz, "r"))
@@ -677,6 +714,65 @@ func _plan_anbauen() -> void:
 		_schrauben("festziehen", 3, .52, -1.0)
 		_s("werkzeug_weg2", .50, func() -> void: hand("r", func(_u: float) -> Transform3D: return _werk_liegt() * _werk_griff(), .44, "lenker", .05), Callable(), func() -> void: werkz.an = ""; werkz.von = werkz.x; werkz.ruhe = _werk_liegt(); werkz.faellt = 0.0)
 	_s("fertig", 1.50, func() -> void: _zurueck(1.6); frei("", .5); g.knie = 0.0; g.tief = 0.0; blick_z = func() -> Vector3: return B)
+func _hoch_alt() -> float:
+	var lo := INF; var hi := -INF; for v in T.punkte(alt.k): var w := (Basis(Vector3.BACK, roll) * (Q * v)).y; lo = minf(lo, w); hi = maxf(hi, w)
+	return hi - lo if hi > lo else 0.0
+# ================================================================ RAD WECHSELN, wie man es wirklich macht
+## Das neue Rad kommt zuerst links neben ihm in den Radstaender. Dann kniet er sich hin, loest die Achse, zieht das alte Rad nach vorn (Hinterrad: nach hinten) aus dem Moped und rollt es weg.
+## SCHNITT: das alte steht jetzt im Staender, er hat das neue in den Haenden und schiebt es hinein. Zwei Raeder sind so nie am selben Fleck, und keins geht durch ihn hindurch
+var rollt := -1.0          ## -1: das Rad rollt nach links (von ihm aus), 1: nach rechts
+const RAD_SCHRAEG := PI / 2 + .38          ## es steht etwas von ihm weg gedreht, so streift sein Arm es nicht
+func _ist_rad() -> bool: return str(auf.get("slot", "")) in T.RAD and not fund.is_empty() and str(auf.get("mittel", "")) == ""
+func _rad_platz() -> Transform3D:          ## aufrecht im Staender, die Achse quer zu ihm, wenn er kniet
+	var st := tisch.global_transform; var b := Pj.basis * Basis(Vector3.UP, RAD_SCHRAEG); return Transform3D(b * Q, st.origin + Vector3.UP * ((neu.hi.y - neu.lo.y) * .5 + .004) - b * ((neu.lo + neu.hi) * .5))
+func _radstaender() -> void:          ## zwei Buegel und eine Schiene am Boden
+	var zz := .20; var p := Pj * Vector3(-.45, 0, zz)
+	while zz > .05 and Vector2(p.x - M.origin.x, p.z - M.origin.z).length() > BUEHNE - .05: zz -= .02; p = Pj * Vector3(-.45, 0, zz)          # ganz auf der Buehne
+	p.y = _hoehe(p); tisch = Node3D.new(); add_child(tisch); tisch.top_level = true; tisch.global_transform = Transform3D(Pj.basis * Basis(Vector3.UP, RAD_SCHRAEG), p)
+	var me := StandardMaterial3D.new(); me.albedo_color = Color("#9a9ea3"); me.metallic = .9; me.roughness = .38; var hb := (neu.hi.z - neu.lo.z) * .5 + .014
+	for s: float in [-1.0, 1.0]:
+		for q: Array in [[Vector3(.24, .012, .012), Vector3(0, .24, s * hb)], [Vector3(.012, .24, .012), Vector3(-.115, .12, s * hb)], [Vector3(.012, .24, .012), Vector3(.115, .12, s * hb)], [Vector3(.36, .010, .022), Vector3(0, .005, s * hb)], [Vector3(.022, .010, hb * 2.0 + .10), Vector3(s * .17, .005, 0)]]: var bm := BoxMesh.new(); bm.size = q[0]; bm.material = me; var mi := MeshInstance3D.new(); mi.mesh = bm; mi.position = q[1]; tisch.add_child(mi)
+func _plan_rad() -> void:
+	var U := Vector3.UP; var R := Pj.basis.x; var ra := (neu.hi.y - neu.lo.y) * .5; var platz := _rad_platz(); var hin := R * rollt; var frei_ := ra + .05
+	var raus := sitz; raus.origin += hin * frei_ + U * .008
+	var werk := func(n: String, d1: float, d2: float, richtung: float, sek: float) -> void:
+		_s("werkzeug" + n, d1, func() -> void: g.tief = .45; frei("", .3); var wl := _werk_liegt(); werkz.x = wl; hand("r", func(_u: float) -> Transform3D: return wl * _werk_griff(), d1 * .85, "lenker", .05); hand("l", _aufs_knie, .45, "umarmung", .04), Callable(), func() -> void: nimm(werkz, "r"))
+		_s("ansetzen" + n, d2, func() -> void: blick_z = (func() -> Vector3: return B); nach(d2, _nah); hand("r", func(u: float) -> Transform3D: return _werk_an(.05 if richtung > 0.0 else .75, .10 * (1.0 - smoothstep(.45, 1.0, u))) * _werk_griff(), d2 * .92, "lenker", .05))
+		_schrauben("loesen" if richtung > 0.0 else "festziehen", 3, sek, richtung)
+		_s("werkzeug_weg" + n, .50, func() -> void: hand("r", func(_u: float) -> Transform3D: return _werk_liegt() * _werk_griff(), .44, "lenker", .05), Callable(), func() -> void: werkz.an = ""; werkz.von = werkz.x; werkz.ruhe = _werk_liegt(); werkz.faellt = 0.0)
+	_geh("hingehen", Pj * Transform3D(Basis(U, RAD_SCHRAEG), Vector3.ZERO), func() -> void: blick_z = (func() -> Vector3: return platz.origin); _ganz(true); _einst.zu += U * .20; _einst.zu2 += U * .12)          # er steht hier laenger: Kopf im Bild
+	# erst mit geradem Ruecken vor die Beine herunter, dann beugt er sich darueber: so geht das Rad nie an seinem Gesicht vorbei
+	var tiefer := platz; tiefer.origin += U * .36
+	_s("absenken", .42, func() -> void: trage(neu, bahn(neu.x, func() -> Transform3D: return tiefer), .1))
+	_s("abstellen", .62, func() -> void: g.hocke = .45; trage(neu, func(u: float) -> Transform3D: return tiefer.interpolate_with(platz, smoothstep(0.0, .95, u)), .05), Callable(), func() -> void: lass(neu, platz, .45); g.hocke = 0.0; klang("ablegen", platz.origin))
+	_geh("zum_rad", Pj, func() -> void: blick_z = (func() -> Vector3: return B))
+	g.spreiz = 1.0
+	_s("hinknien", .78, func() -> void: g.knie = 1.0; g.tief = rad_ * .5; nach(.42, func() -> void: hand("l", _aufs_knie, .50, "umarmung", .04)))
+	werk.call("", .55, .58, 1.0, .60)
+	_s("anfassen", .60, func() -> void: _rad_sicht(hin, false); g.tief = .35; blick_z = (func() -> Vector3: return alt.x.origin + U * .1); _hand_an(alt, .52))
+	_s("abziehen", .95, func() -> void:
+		for n: Node3D in fund.knoten: n.visible = false
+		alt.k.visible = true; trage(alt, func(u: float) -> Transform3D:
+			var x := sitz.interpolate_with(raus, smoothstep(.34, 1.0, u)); x.basis = Basis(U, sin(u * TAU * 2.4) * .030 * (1.0 - smoothstep(.30, .45, u))) * x.basis; return x, .06); nach(.32, func() -> void: klang("teil_los", B)))
+	# wegrollen: er schiebt an, laesst los, es laeuft allein weiter
+	_s("wegrollen", .75, func() -> void:
+		trage(alt, func(u: float) -> Transform3D: var w := .50 * pow(u, 1.7); return Transform3D(Basis(a, -rollt * w / ra) * raus.basis, raus.origin + hin * w - U * .008 * smoothstep(0.0, .15, u)), .05)
+		for s: String in alt.rel: var h: Hand = haende[s]; var mit := h.ziel; h.ziel = func(u: float) -> Transform3D: return mit.call(minf(u, .28))          # er begleitet es nur das erste Stueck, sonst wirft er sich hinterher
+		nach(.21, func() -> void:
+			for s: String in haende: var h: Hand = haende[s]; h.ziel = fest(h.soll); h.f = "offen"
+			alt.rel = {}))          # die Haende bleiben offen in der Luft, das Rad laeuft allein weiter
+	_s("einsetzen", 1.35, func() -> void:
+		alt.an = ""; alt.faellt = -1.0; alt.x = platz; neu.an = ""; neu.x = raus; trage(neu, func(u: float) -> Transform3D:
+			var x := raus.interpolate_with(sitz, smoothstep(.06, .80, u)); x.basis = Basis(U, sin(u * 30.0) * .022 * smoothstep(.45, .7, u) * (1.0 - smoothstep(.85, 1.0, u))) * x.basis; return x, .05)
+		blick_z = (func() -> Vector3: return neu.x.origin + U * .1); for k in 16: g.bild(1.0 / 30.0)
+		_rad_sicht(hin, true); nach(1.02, func() -> void: klang("teil_einbau", B)), Callable(), _sitzt)
+	werk.call("2", .50, .55, -1.0, .50)
+	_s("fertig", 1.50, func() -> void: _zurueck(1.6); frei("", .5); g.knie = 0.0; g.tief = 0.0; blick_z = func() -> Vector3: return B)
+## Rad, beide Haende und Gesicht im Bild. Vor dem Schnitt weiter weg (man sieht, wohin es rollt), danach naeher und von einem anderen Platz
+func _rad_sicht(hin: Vector3, nah: bool) -> void:
+	var U := Vector3.UP; var m := B + hin * (.26 if not nah else .16) + U * .22 + a * .12; var ku := _kugeln(false, false) if not nah else _kugeln(false, false).slice(7) + _knochen(); var kopf := Pj * Vector3(rollt * .1, 1.0, -.25)
+	var zl: Array = [[B + hin * .10, 1.0], [B + hin * .55 + U * .12, .8], [B - hin * .22 + U * .12, .8], [kopf, .6]]; var j := _suche(m, zl, ku, 1.9 if not nah else 1.5, [.12, .28, .48], [2.5, 2.2, 1.95, 1.7, 1.45, 1.2, .95, .7], 1.9 if not nah else 1.5, Vector3.ZERO, rollt, []); j.l = (j.l as Array).filter(func(v: Vector3) -> bool: return v.x == rollt); _suche_weiter(j, 0); _guete = j.best; var best: Vector3 = j.aus
+	var ab := 2.0 if not nah else 1.55; einstellung(m + best * (ab + .10), m + best * ab, m, m - U * .02, 38.0, 4.0)
 ## Nur nachstellen, nichts tauschen: kurz loesen, ausrichten, festziehen
 func _plan_einstellen() -> void:
 	neu.k.visible = false; alt.k.visible = false; if werk_art == "": werk_art = "schrauber"; wagen.queue_free(); _wagen_bauen()

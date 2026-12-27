@@ -125,7 +125,7 @@ func buy(id: String) -> bool:
 	var eigen: Dictionary = Game.state.owned.get(o.bike, {})
 	if eigen.has(o.teil): return _nein("Das Teil hast du schon.")
 	if not j.konto.buche(-int(o.preis), "Gebraucht: " + str(W.teil(o.teil).name), "markt"): return _nein("Dir fehlen %s." % W.geld(int(o.preis) - int(Game.state.money)))
-	f.teile.erase(o); eigen[o.teil] = true; Game.state.owned[o.bike] = eigen; _setz_zustand(o.bike, o.teil, float(o.echt)); j.zaehl("teile_gekauft")
+	f.teile.erase(o); eigen[o.teil] = true; Game.state.owned[o.bike] = eigen; load("res://scripts/bike/verschleiss.gd").vergiss(o.bike, o.teil); _setz_zustand(o.bike, o.teil, float(o.echt)); j.zaehl("teile_gekauft")
 	var d := roundi((float(o.echt) - float(o.z)) * 100.0); Events.toast.emit("Gekauft: " + str(W.teil(o.teil).name), "Zustand in echt: %d %%%s" % [roundi(float(o.echt) * 100.0), " – besser als gedacht!" if d >= 4 else (" – schlechter als beschrieben." if d <= -4 else "")], "ok"); j._klang("kasse"); Game.save(); j.melden(); return true
 
 ## Einfaches Risiko: Je frecher das Gebot, desto eher ist der Verkaeufer beleidigt. Hoechstens zwei Versuche, nie mehr als 18 % Rabatt.
@@ -156,6 +156,7 @@ func preis_teil(bike: String, teil: String) -> int: return W.teil_verkauf(teil, 
 func preis_aufarbeiten(bike: String, teil: String) -> int: return maxi(5, int(ceil(W.teil_neu(teil) * W.AUFARBEITEN * maxf(0.0, .95 - zustand(bike, teil)))))
 func aufarbeiten(bike: String, teil: String) -> bool:
 	if zustand(bike, teil) >= .95: return _nein("Das Teil ist schon top.")
+	if Game.state.get("bikes", {}).get(bike, {}).get("pannen", {}).get("regal", {}).has(teil): return _nein("Das Teil ist kaputt. Aufpolieren hilft da nicht.")
 	if not j.konto.buche(-preis_aufarbeiten(bike, teil), "Aufgearbeitet: " + str(W.teil(teil).get("name", "Teil")), "markt"): return _nein("Dafür reicht dein Geld nicht.")
 	_setz_zustand(bike, teil, .95); var c: Dictionary = Game.state.bikes.get(bike, {}); var sl := str(W.teil(teil).get("slot", ""))
 	if str(c.get("parts", {}).get(sl, "")) == teil and c.get("zustand") is Dictionary and c.zustand.has(sl): c.zustand[sl] = maxf(.95, float(c.zustand[sl]))

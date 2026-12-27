@@ -230,7 +230,7 @@ func _setzen(i: int, laut: float) -> void:
 
 ## Fuss i nach der Aufnahme: Sohle unter dem Ballen im Figurraum, y ueber dem Boden
 func _soll(i: int, skal: float) -> Vector3: var a := _p[13 + i]; return Vector3(a.x, a.y, a.z * skal)
-func _hebt(i: int, soll: Vector3) -> void: _schw[i] = true; _u[i] = 0.0; _ub[i] = -1.0; _ab[i] = _fp[i] - lage() * soll; _ab[i].y = 0.0; _ab_y[i] = _fp[i].y - soll.y if _fm > .5 or not _geht else _fy[i]; _ab_g[i] = wrapf(_fg[i] - gier, -PI, PI); _boden(i, _fp[i])
+func _hebt(i: int, soll: Vector3) -> void: _schw[i] = true; _los[i] = 0.0; _u[i] = 0.0; _ub[i] = -1.0; _ab[i] = _fp[i] - lage() * soll; _ab[i].y = 0.0; _ab_y[i] = _fp[i].y - soll.y if _fm > .5 or not _geht else _fy[i]; _ab_g[i] = wrapf(_fg[i] - gier, -PI, PI); _boden(i, _fp[i])
 
 # ================================================================ Treppen
 ## Auf einer Treppe ist jeder Schritt genau eine Stufe. Setzt ein Fuss auf, sucht _plane den Platz fuer den anderen: die Kanten vor ihm werden abgetastet, der Ballen kommt auf die naechste Stufe.
@@ -239,6 +239,9 @@ func _hebt(i: int, soll: Vector3) -> void: _schw[i] = true; _u[i] = 0.0; _ub[i] 
 const LEAD := [.17, .22]                     ## hinunter, hinauf
 var treppe := 0.0                            ## Tiefe der Stufen, auf denen er gerade geht (m), hinunter negativ, 0 = keine Treppe
 var _tr := false; var _ti := 0; var _tz := Vector3.ZERO; var _ts := Vector3.ZERO; var _ts_g := 0.0; var _tt := .29; var _ty := Vector2.ZERO; var _td := 1.0; var _tw := 0.0; var _tk := 0.0; var _t_ort := 0.0; var _t_nick := 0.0; var _tu := 0.0
+var _fv: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]          ## Tempo der Fuesse in der Welt (m/s)
+var _tf: Array[bool] = [false, false]          ## Fuss steht, wo die Treppe es wollte. Wer noch im Laufschritt aufgesetzt hat, rollt auch wie im Laufschritt ab: sonst sackt der Koerper an der ersten Stufe ab
+var _tg := Vector3.ZERO; var _t_neu := 0.0; var _los: Array[float] = [0.0, 0.0]; var _t_weit := .95          ## Schwung des Fusses beim Planen (Weg, den er so noch machen wuerde) · weiter weg als so viel ist das Ziel nicht mehr zu erreichen
 func _hoch(p: Vector3) -> float: _q.from = Vector3(p.x, ort.y + .80, p.z); _q.to = Vector3(p.x, ort.y - 1.25, p.z); var t := r.get_world_3d().direct_space_state.intersect_ray(_q); return -INF if t.is_empty() or t.normal.y < .55 else t.position.y
 ## Kanten von q aus nach vorn: [+1 hinauf / -1 hinunter, Weg bis zur ersten, Hoehe danach, Weg bis zur zweiten, Anzahl]. Mauern, Abgruende und der Wechsel der Richtung beenden die Suche
 func _kanten(q: Vector3, d: Vector3, weit: float, h0: float, takt := .04) -> PackedFloat32Array:
@@ -266,15 +269,16 @@ func treppe_vor(p: Vector3, d: Vector3, weit: float) -> float:
 	var k := _kanten(p, d, weit, h, .07); return 0.0 if k[4] < 2.0 else (k[3] - k[1]) * k[0]
 ## Wohin mit Fuss i? Der andere steht gerade
 func _plane(i: int) -> void:
-	var war := _tr; _tr = false; treppe = 0.0; if _v < .25 or _v > 2.8 or not r.is_inside_tree(): return
-	var j := 1 - i; var x := lage(); var d := -x.basis.z; var sj := (_fp[j] - ort).dot(d); var q := ort + d * sj + x.basis.x * (_hx if i == 1 else -_hx); var h0 := _fy[j]; var k := _kanten(q, d, 1.15, h0)
+	var war := _tr; _tr = false; treppe = 0.0; var j := 1 - i; if _v < .25 or _v > 3.6 or _schw[j] or not r.is_inside_tree(): return          # im Laufen sind kurz beide in der Luft: geplant wird erst, wenn der andere steht
+	var x := lage(); var d := -x.basis.z; var sj := (_fp[j] - ort).dot(d); var q := ort + d * sj + x.basis.x * (_hx if i == 1 else -_hx); var h0 := _fy[j]; var k := _kanten(q, d, 1.50, h0)
 	if k[4] < 1.0 or k[4] < 2.0 and not war: return
-	var ab := k[0] < 0.0; var c := k[1] - (.085 if ab else .12); if not war and c > maxf(weg(_v) * .5, .36): return          # die Treppe kommt erst uebernaechsten Schritt
+	var ab := k[0] < 0.0; var c := k[1] - (.085 if ab else .12); if not war and c > maxf(weg(_v) * (1.0 - fposmod(_ph + .5 * i, 1.0)) + .56 - sj, .36): return          # die Treppe kommt erst uebernaechsten Schritt: Rest des Schwungs und .56 vor dem Koerper, dort setzt der Fuss sonst auf
 	_tt = clampf(k[3] - k[1], .16, .90) if k[4] >= 2.0 else _tt; var s := 0.0; var h := h0; var hy: float = r._sohle + .97 * _lm
-	if c >= .22: s = minf(c, .55)
+	if c >= .22: s = minf(c, clampf((_fp[i] - _fp[j]).dot(d) + .08, .55, .80) if _schw[i] else .55)          # ist er schon weit vorn, geht der Fuss nicht zurueck
 	else: s = k[1] + (clampf(_tt - .085, .10, .21) if ab else clampf(_tt * .55, .09, .17)); h = k[2]; hy = r._sohle + (.005 + lerpf(.95, .922, smoothstep(1.0, 1.4, _v)) * _lm if ab else .035 + sqrt(.94 * _lm * _lm - .04) - (h - h0))          # .04 gleichen aus, dass das Becken der Linie etwas nachlaeuft
 	_tz = q + d * s; _tz.y = h; _tr = true; _ti = i; treppe = _tt * k[0]; _ty = Vector2(_ty.y if war else ort.y + _huefte, h + hy); _td = maxf(_t_rest(), .05); if _tk <= 0.0: _tw = ort.y + _huefte
-func _t_start(i: int) -> void: _ts = _fp[i]; _ts_g = _fg[i]; _tu = _u[i]
+	_t_weit = maxf(.95, Vector2(_tz.x - ort.x, _tz.z - ort.z).length() + .10); if _schw[i]: _t_start(i)
+func _t_start(i: int) -> void: _ts = _fp[i]; _ts_g = _fg[i]; _tu = _u[i]; _tg = _fv[i] * clampf(_t_rest() / maxf(_v, .5), .03, .35) if _u[i] > .02 else Vector3.ZERO
 func _t_rest() -> float: return (_tz - ort).dot(Basis(Vector3.UP, gier) * Vector3.FORWARD) - (LEAD[0] if treppe < 0.0 else LEAD[1])
 ## Fuss auf der Treppe: steht (p unter st) oder schwingt. Winkel = so weit steht die Ferse hoeher als der Ballen
 func _t_fuss(i: int, p: float, st: float, dt: float) -> void:
@@ -283,7 +287,8 @@ func _t_fuss(i: int, p: float, st: float, dt: float) -> void:
 		_fy[i] = _weich(_fy[i], _zy[i], dt, 30.0); _yr[i] *= exp(-dt * 16.0); _fp[i].y = _fy[i] + _yr[i]
 		w = (.38 if ab else .12) * (1.0 - smoothstep(0.0, .11, p)) + .66 * smoothstep(.38, st + .04, p); zeh = w
 	else:
-		var u := clampf((_u[i] - _tu) / (1.0 - _tu), 0.0, 1.0); var q := smoothstep(0.0, .86, u) if ab else smoothstep(.10, 1.0, u); _fp[i] = Vector3(lerpf(_ts.x, _tz.x, q), 0, lerpf(_ts.z, _tz.z, q)); var dy := _tz.y - _ts.y
+		var u := clampf((_u[i] - _tu) / (1.0 - _tu), 0.0, 1.0); var q := smoothstep(0.0, .86, u) if ab else smoothstep(.10, 1.0, u); _fp[i] = Vector3(lerpf(_ts.x, _tz.x, q), 0, lerpf(_ts.z, _tz.z, q)); if _tg != Vector3.ZERO: _fp[i] += Vector3(_tg.x, 0, _tg.z) * u * (1.0 - u) * (1.0 - u)          # war er schon im Schwung, geht der Schwung weiter
+		var dy := _tz.y - _ts.y
 		_fp[i].y = _ts.y + dy * (smoothstep(.34, 1.03, u) / smoothstep(.34, 1.03, 1.0) if dy < .02 else smoothstep(0.0, .56, u)) + .05 * sin(PI * minf(u * (1.15 if ab else 1.0), 1.0)); _fg[i] = lerp_angle(_ts_g, gier, smoothstep(.1, .8, u)); _fy[i] = _fp[i].y; _yr[i] = 0.0; _zy[i] = _tz.y; _zn[i] = Vector3.UP
 		w = lerpf(.60, .24, smoothstep(0.0, .5, u)); w = lerpf(w, .38 if ab else .12, smoothstep(.6, 1.0, u)); zeh = w * maxf(1.0 - smoothstep(0.0, .3, u), smoothstep(.75, 1.0, u))
 	_fq[i] = _fq[i].slerp(Quaternion(Vector3.UP, wrapf(_fg[i] - gier, -PI, PI)) * _steh_fuss(i) * Quaternion(Vector3.RIGHT, -w), 1.0 - exp(-dt * 32.0)); _zeh[i] = _weich(_zeh[i], zeh, dt, 32.0)
@@ -314,7 +319,7 @@ func _fuesse(dt: float) -> void:
 	elif _geht and _v < .14:                                                              # steht: der Fuss in der Luft geht von da, wo er ist, an seinen Platz
 		_geht = false; _tr = false; treppe = 0.0
 		for i in 2: if _schw[i]: _ab[i] = _fp[i] - _ruhe(i); _ab[i].y = 0.0; _ab_y[i] = _fp[i].y; _ab_g[i] = wrapf(_fg[i] - gier, -PI, PI); _u[i] = 0.0; _ub[i] = 0.0
-	if _tr and (_t_rest() < -.20 or Vector2(_tz.x - ort.x, _tz.z - ort.z).length() > .95): _t_aus(_ti, skal)          # umgedreht oder abgebogen
+	if _tr and (_t_rest() < -.20 or Vector2(_tz.x - ort.x, _tz.z - ort.z).length() > _t_weit): _t_aus(_ti, skal)          # umgedreht oder abgebogen
 	if _tr: st = minf(st, .60); _ph = fposmod(_ph + minf(_v * dt * (1.0 - fposmod(_ph + .5 * _ti, 1.0)) / maxf(_t_rest(), _v * dt * .8), dt * 3.6), 1.0)
 	elif _geht:
 		_ph = fposmod(_ph + _v * dt / w, 1.0); var nach := 0.0                               # steht ein Fuss weiter hinten, als er zum Takt duerfte (Anfahren, Drehen): Schritt frueher
@@ -326,17 +331,20 @@ func _fuesse(dt: float) -> void:
 			var p := fposmod(_ph + .5 * i, 1.0); var soll := _soll(i, skal)
 			if p < st:
 				if _schw[i]:
-					if _tr: _fp[i] = _tz; _fy[i] = _tz.y
-					_boden(i, _fp[i]); _setzen(i, lerpf(.45, 1.0, _lk)); var war_t := _tr; _plane(1 - i); if war_t and not _tr: _merk_fuss()
-				if _tr: _t_fuss(i, p, st, dt); if not war: rutsch = maxf(rutsch, Vector2(alt.x - _fp[i].x, alt.z - _fp[i].z).length())
-				if _tr: continue
+					_tf[i] = _tr and i == _ti; if _tf[i]: _fp[i] = _tz; _fy[i] = _tz.y          # im Laufen sind beide in der Luft: nur der geplante Fuss landet auf _tz
+					_boden(i, _fp[i]); _setzen(i, lerpf(.45, 1.0, _lk)); if not _tf[i]: _yr[i] = soll.y
+					var war_t := _tr; _plane(1 - i); if war_t and not _tr: _merk_fuss()
+				if _tr and _tf[i]:
+					_t_fuss(i, p, st, dt); if not war: rutsch = maxf(rutsch, Vector2(alt.x - _fp[i].x, alt.z - _fp[i].z).length())
+					continue
 				_fy[i] = _weich(_fy[i], _zy[i], dt, 30.0); _yr[i] = lerpf(soll.y, _yr0[i], smoothstep(0.0, 1.0, _fm)) if _fm > 0.0 else soll.y; _fp[i].y = _fy[i] + _yr[i]
 			else:
 				if not _schw[i]:
 					if not _tr: _plane(i)
 					_hebt(i, soll); _t_start(i)
-				elif not _tr and _u[i] < .30 and (p - st) / (1.0 - st) >= .30: _u[i] = .30; _plane(i); _t_start(i)          # beim Losgehen oder Abbiegen war die Treppe beim Abheben noch nicht zu sehen
-				if _tr and i == _ti: _u[i] = maxf(_u[i], (p - st) / (1.0 - st)); _t_fuss(i, p, st, dt); continue
+				elif not _tr and _u[i] < .85:                                               # beim Abheben war die Treppe noch zu weit weg oder er zu schnell: im Schwung weiter nachsehen
+					_t_neu -= dt; if _t_neu <= 0.0: _t_neu = .035; _plane(i)
+				if _tr and i == _ti: _u[i] = maxf(_u[i], (p - st) / (1.0 - st)); _t_fuss(i, p, st, dt); _fv[i] = (_fp[i] - alt) / dt; continue
 				_u[i] = maxf(_u[i], (p - st) / (1.0 - st)); _schwung(i, x * soll, soll.y, _u[i], dt)
 			var d := wrapf(_fg[i] - gier, -PI, PI); _fq[i] = Quaternion(Vector3.UP, d) * _quat(_p[15 + i]); _zeh[i] = _p[13 + i].w * (1.0 - _fm)
 			if _fm > 0.0: _fq[i] = _fq[i].slerp(_fq0[i], smoothstep(0.0, 1.0, _fm))
@@ -348,6 +356,7 @@ func _fuesse(dt: float) -> void:
 			_fq[i] = _fq[i].slerp(Quaternion(Vector3.UP, wrapf(_fg[i] - gier, -PI, PI)) * _steh_fuss(i), 1.0 - exp(-dt * 12.0)); _zeh[i] = _weich(_zeh[i], 0.0, dt, 12.0)
 			var j := 1 - i; if not _schw[j] and _setzt[j] > .06 and (d > .15 or w2 > .50 or absf(_fp[i].y - ort.y) > .5):
 				var zj := _ruhe(j); if d + w2 * .3 >= Vector2(zj.x - _fp[j].x, zj.z - _fp[j].z).length() + absf(wrapf(_fg[j] - gier, -PI, PI)) * .3: _hebt(i, inv * z)          # der weiter entfernte zuerst
+		_fv[i] = (_fp[i] - alt) / dt
 		if not _schw[i] and not war: rutsch = maxf(rutsch, Vector2(alt.x - _fp[i].x, alt.z - _fp[i].z).length())
 ## Ueber die Kante: Der Fuss geht vor der Mauer hoch und erst dann darueber, hoechstens so schnell, wie man ein Bein anzieht
 func _drueber(i: int, dt: float) -> void:
@@ -377,11 +386,15 @@ func _pose(dt: float) -> void:
 	_t_linie(dt); var tk := smoothstep(0.0, 1.0, _tk); _t_nick = _weich(_t_nick, .13 if treppe > 0.0 else (.03 if treppe < 0.0 else 0.0), dt, 5.0); nick += _t_nick
 	var hx := b.x + neig * .62; var hy := b.y - .40 * _hock - (.075 * sin(PI * clampf(_spr / float(_c.sprung_lauf.absprung), 0.0, 1.0)) if _spr >= 0.0 else 0.0); var hz := b.z - nick * .35 + .05 * _hock; _versatz = _weich(_versatz, clampf((f[0].z + f[1].z) * .5 - (_o[13].z + _o[14].z) * .5, -.16, .16) * ruhig * am_boden, dt, 9.0); hz += _versatz * .7; if tk > 0.0: hy = lerpf(hy, _tw - ort.y - .40 * _hock, tk); _huefte += (_t_ort - ort.y) * tk
 	_t_ort = ort.y
+	var brems := clampf(maxf(_tk * 2.0, -_acc * .3), 0.0, 1.0)
 	for i in 2:
-		var k := _knoechel(i, f[i]); var w := 1.0; if _schw[i]: w = maxf(smoothstep(.6, 1.0, _u[i]), 1.0 - smoothstep(0.0, .3, _u[i]))
+		var k := _knoechel(i, f[i]); var w := 1.0
+		if _schw[i]: _los[i] += dt; w = maxf(smoothstep(.6, 1.0, _u[i]), (1.0 - smoothstep(0.0, .3, _u[i])) * (1.0 - brems * smoothstep(.0, .10, _los[i])))          # beim Bremsen laeuft der Takt langsamer: der hintere Fuss ist schon weg und zieht das Becken nicht mehr herunter
 		w *= am_boden; var sg := -1.0 if i == 0 else 1.0; var dx := Vector2(k.x - (hx + sg * _hx), k.z - hz).length(); var g := k.y + sqrt(maxf(_lm * _lm - dx * dx, .09)); if g < hy: hy = lerpf(hy, g, w)
 	var zur := smoothstep(0.0, 1.0, stuetz_k); if zur > 0.0: hy = lerpf(hy, clampf((inv * stuetz).y + .50, .42, hy), zur)          # auf die Hand gestuetzt: Becken nur knapp ueber der Kante, sonst reicht der Arm nicht
-	_huefte = _weich(_huefte, maxf(hy, .40), dt, 30.0) if absf(hy - _huefte) < .5 else hy; hy = _huefte
+	if _spr < 0.0 and _hock < .05 and hocke <= 0.0 and zur <= 0.0 and luft <= 0.0: _huefte += clampf(_weich(_huefte, maxf(hy, .40), dt, 30.0) - _huefte, -1.35 * dt, 1.35 * dt)          # ein Mensch sackt nicht in einem Bild ab: reicht ein Bein kurz nicht, setzt der Fuss eben etwas spaeter auf
+	else: _huefte = _weich(_huefte, maxf(hy, .40), dt, 30.0) if absf(hy - _huefte) < .5 else hy
+	hy = _huefte
 	var bq := Quaternion(Vector3.BACK, -neig * .75 + .38 * zur) * Quaternion(Vector3.RIGHT, -nick * .5 - .30 * _hock) * _quat(_o[1]); L[0] = bq; R[0] = bq; var hm := Vector3(hx, hy, hz) + _zug * zur; r.wurzel = hm - bq * (r._hip_off as Vector3) - rh[0]; P[0] = hm - bq * (r._hip_off as Vector3)
 	# Wirbel, Hals, Kopf: Blick obendrauf
 	_kopf = _kopf.lerp(Vector2(clampf(blick.x, -1.0, 1.0) * lerpf(.75, .45, _gk), clampf(blick.y, -.5, .45) * .7), 1.0 - exp(-dt * 4.0))

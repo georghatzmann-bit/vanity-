@@ -30,7 +30,7 @@ func _schirm(_n: String) -> void:
 	elif _menue and not m:
 		for c: Control in _mitte.get_children(): if c.has_meta("halt"): c.visible = true; c.remove_meta("halt")
 		var l := _halt; _halt = []; for w: Array in l: toast(w[0], w[1], w[2], w[3])
-	_menue = m; _stelle(); await get_tree().process_frame; _stelle()
+	_menue = m; _ordne(); await get_tree().process_frame; _stelle()
 ## Freie Stelle im offenen Menue: in der Kopfzeile, sonst in der Fusszeile rechts neben den Tasten. Leer = keine
 func _kopfplatz() -> Rect2:
 	var s: Control = ui.oberster() if ui else null; if s == null: return Rect2()
@@ -50,7 +50,9 @@ func _setze(k: ToastKarte) -> void:
 	else: k.form(1, 620.0); k.position = Vector2(size.x - 64.0 - k.size.x, OBEN)
 ## Nicht breiter, als dass oben in der Mitte noch Platz fuer Wheelie, Meter und Sekunden ist
 func _breit() -> float: return clampf(size.x * .5 - 214.0, 480.0, 640.0)
-func _ordne() -> void: _stelle(); _sagt.size = Vector2(minf(1040, size.x - 2.0 * 540.0), 200); _sagt.position = Vector2((size.x - _sagt.size.x) * .5, size.y - 200 - 124)
+## Steht gerade ein Untertitel da? Dann macht der Strassenname daneben Platz (hud.gd)
+func spricht() -> bool: return _sagt.get_child_count() > 0
+func _ordne() -> void: _stelle(); _sagt.size = Vector2(minf(1040, size.x - 2.0 * 540.0), 200); _sagt.position = Vector2((size.x - _sagt.size.x) * .5, size.y - 200 - (124 if ui and ui.oberster() else 44))          # beim Fahren unter dem Moped: weiter oben lag der Name auf Ruecklicht und Kennzeichen
 func leeren() -> void: B.leeren(_liste); B.leeren(_sagt); B.leeren(_mitte); _warte.clear(); _halt.clear(); _menue = false; _letzt = ""; _ordne()
 
 # ------------------------------------------------------------------ Meldungen
@@ -93,7 +95,7 @@ class ToastKarte extends Control:
 	func form(wie: int, mb: float) -> void:
 		am_rand = wie == 0
 		if am_rand:
-			_g = Z.passend(titel, Stil.titel(), 72, mb - 64.0 - 60.0, 40); _z = Z.zeilen(text, Stil.satz(), 32, mb - 64.0 - 60.0, 3); var b := Z.breite(titel, Stil.titel(), _g); for s in _z: b = maxf(b, Z.breite(s, Stil.satz(), 32))
+			_g = Z.passend(titel, Stil.titel(), 72, mb - 64.0 - 60.0, 40); _z = Z.zeilen(text, Stil.satz(), 32, mb - 64.0 - 60.0, 4); var b := Z.breite(titel, Stil.titel(), _g); for s in _z: b = maxf(b, Z.breite(s, Stil.satz(), 32))
 			var h := 34.0 + _g * .72 + 26.0 + (_z.size() * 42.0 + 6.0 if not _z.is_empty() else 0.0); size = Vector2(minf(maxf(b + 64.0 + 44.0 + h * Stil.SCHRAEGE, 430.0), mb), h)
 		else:
 			_g = Z.passend(titel, Stil.titel(), 34, mb - 60.0, 24); _z = Z.zeilen(text, Stil.satz(), 24, mb - 60.0, 1); var b := Z.breite(titel, Stil.titel(), _g); for s in _z: b = maxf(b, Z.breite(s, Stil.satz(), 24))
@@ -115,7 +117,7 @@ func sage(wer: String, text: String, sek: float) -> void:
 	_ordne(); while _sagt.get_child_count() > 1: var a := _sagt.get_child(0); _sagt.remove_child(a); a.queue_free()
 	for c in _sagt.get_children(): if c.get_meta("wer", "") == wer: _sagt.remove_child(c); c.queue_free()
 	var m := Satz.new(wer, text, {klein = 26, normal = 32, gross = 40}.get(str(Game.settings.get("untertitel_g", "normal")), 32), _sagt.size.x); m.set_meta("wer", wer); _sagt.add_child(m)
-	Stil.herein(m, Vector2(0, 10), 0.0, Stil.KURZ); await get_tree().create_timer(maxf(sek, 1.4 + text.length() * .045), true, false, true).timeout; if is_instance_valid(m) and m.is_inside_tree(): Stil.hinaus(m, Vector2(0, 6))
+	Stil.herein(m, Vector2(0, 10), 0.0, Stil.KURZ); await get_tree().create_timer(maxf(sek, 1.4 + text.length() * .045), true, false, true).timeout; if is_instance_valid(m) and m.is_inside_tree(): Stil.hinaus(m, Vector2(0, 6))          # raeumt sich danach selbst weg
 ## Wer es sagt (schraeg), darunter was. Direkt auf dem Bild; mit der Einstellung "Mehr Kontrast" auf fester Flaeche
 class Satz extends Control:
 	var wer := ""; var z := PackedStringArray(); var g := 32
@@ -123,6 +125,7 @@ class Satz extends Control:
 	func _draw() -> void:
 		var y := float(g); var m := size.x * .5; var b := Z.breite(wer, Stil.liste(), g); for s in z: b = maxf(b, Z.breite(s, Stil.satz(), g))
 		if Stil.kontrast: draw_rect(Rect2(m - b * .5 - 18, -4, b + 36, size.y + 8), Stil.RUSS)
+		else: Z.hof(self, Rect2(m - b * .5, 2, b, size.y - 12.0), .34)
 		if wer != "": Z.auf_bild(self, wer, Vector2(m, y), Stil.liste(), g, Stil.PAPIER, 1); y += g * 1.2
 		for s in z: Z.auf_bild(self, s, Vector2(m, y), Stil.satz(), g, Stil.PAPIER, 1); y += g * 1.24
 

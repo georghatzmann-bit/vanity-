@@ -9,7 +9,7 @@ func _run() -> void:
 	laut = "--laut" in OS.get_cmdline_user_args(); b = load("res://dev/ui_buehne.gd").new(self); b.stelle(-104, 690); await b.bilder(3); await b.warte(1.5)
 	if "--leistung" in OS.get_cmdline_user_args(): b.ui.start_game(); await b.warte(1.0); await _leistung(); b.zurueck(); quit(); return
 	var nur := PackedStringArray(); for x in OS.get_cmdline_user_args(): if x.begins_with("--nur="): nur = x.trim_prefix("--nur=").split(",")          # z. B. --nur=hud,modi: nur diese Teile
-	await _start(); for t: String in ["groessen", "hud", "modi", "tasten", "belegen", "werte", "reise", "kreislauf", "leistung"]: if nur.is_empty() or t in nur: await call("_" + t)
+	await _start(); for t: String in ["groessen", "hud", "modi", "tasten", "zielpause", "belegen", "werte", "reise", "kreislauf", "leistung"]: if nur.is_empty() or t in nur: await call("_" + t)
 	b.zurueck(); print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
 func ok(n: String, c: bool, info := "") -> void:
 	checks += 1; if not c: fails += 1
@@ -71,6 +71,13 @@ func _fokusse(n: Node, l: Array) -> void:
 		if not c is Control or not c.is_visible_in_tree(): continue
 		if c.focus_mode == Control.FOCUS_ALL and not (c is BaseButton and c.disabled): l.append(c)
 		_fokusse(c, l)
+## 0.2.2 (Fund der Pruefer): In der Pause ein neues Ziel auf der Karte waehlen. Die Zeit steht, trotzdem muss sofort die neue Entfernung dastehen, nicht die alte
+func _zielpause() -> void:
+	print("== Ziel in der Pause"); var h: Control = b.ui.hud; b.ui.schliesse_alle(); await b.warte(.3); var ich := Vector2(b.p.global_position.x, b.p.global_position.z); var nah := ich + Vector2(150, 0); var weit := ich + Vector2(-600, -500)
+	h.setze_ziel(nah, "Nah"); await b.warte(.6); var alt: String = h.mini.ziel_weit; ok("Entfernung zum ersten Ziel steht da", alt != "", alt)
+	b.ui.oeffne("pause"); await b.bilder(3); ok("Zeit steht", paused); h.setze_ziel(weit, "Weit"); var neu: String = h.mini.ziel_weit
+	ok("Pause: sofort die neue Entfernung", neu != alt and neu == b.ui.Stil.strecke(h.rest), "%s -> %s" % [alt, neu]); ok("Pause: Entfernung passt zum neuen Ziel", h.rest > ich.distance_to(weit) * .8 and h.rest < ich.distance_to(weit) * 4.0, "%.0f m, Luftlinie %.0f m" % [h.rest, ich.distance_to(weit)])
+	h.setze_ziel(Vector2.INF); ok("Pause: Ziel weg", h.ziel_ort() == Vector2.INF); b.ui.schliesse_alle(); await b.warte(.3)
 func _hud() -> void:
 	print("== HUD"); var h: Control = b.ui.hud; b.p.st.speed = 14.0; b.p.verschleiss.l = [{gruppe = "zug", name = "Kette locker", stufe = 1}, {gruppe = "bremse", name = "Bremse hinten weg", stufe = 2}, {gruppe = "motor", name = "Kolben klemmt", stufe = 2}, {gruppe = "licht", name = "Licht aus", stufe = 1}]
 	for g: Vector2i in GROESSEN:

@@ -2,7 +2,7 @@ extends "res://dev/pruef_wheelie.gd"
 ## Kupplung, Schalten, Wheelie, Stoppie (ohne Grafik). Alle Eingaben sind wie auf der Tastatur nur 0 oder 1. Aufruf:
 ##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_wheelie.gd -- [--only=serie,teile] [--moped=s51,star] [--lang]
 ## Ohne --only laeuft liste() (gut 5 Minuten). Verlaeufe als Zahlenreihe und die Tabelle aller Mopeds: dev/pruef_wheelie.gd. Dort steht auch der nachgemachte Balancierer (Klasse Mensch) und LEITER (Umbau Teil fuer Teil)
-func liste() -> Array: return ["serie", "teile", "kippt", "ueber90", "balance", "wtasten", "hilfe", "modus_e", "wlenken", "gas_allein", "grenze", "gas_schalter", "mitte", "rampe", "hang", "gedrosselt", "stoppie_alle", "scrape", "stoppie_halten", "gangwahl", "automatik", "modus", "echt", "dyno"]
+func liste() -> Array: return ["serie", "teile", "kippt", "ueber90", "balance", "wtasten", "hilfe", "modus_e", "wlenken", "gas_allein", "grenze", "gas_schalter", "mitte", "rampe", "hang", "gedrosselt", "stoppie_alle", "scrape", "stoppie_halten", "gangwahl", "automatik", "modus", "echt", "dyno", "nach_ecke"]
 func mopeds() -> Array: return Array(str(args.moped).split(",")) if args.has("moped") else game.catalog.bikes.keys()
 func teile(bk: String, n: String) -> Array:
 	for l: Array in leiter(bk): if str(l[0]).begins_with(n): return l[1]
@@ -359,3 +359,28 @@ func t_stoppie_halten() -> void:
 		for i in 6: await bau(bk, []); var r := await ein_stoppie([45.0, 52.0, 60.0][i % 3], 0.25, i + 1); gut += int(r.t >= 2.0 and r.sturz == ""); z.append("%.1f%s" % [r.t, "x" if r.sturz != "" else ""])
 		ok("%s: Stoppie 2 s halten" % bk, gut >= 5, "%d/6 %s" % [gut, " ".join(z)])
 	await bau("s51", []); var h := await ein_stoppie(50.0, 0.25, 1, false, true); ok("nur halten: ueber den Lenker, mit Vorwarnung", h.sturz == "lenker" and h.warn >= 0.5, "Vorwarnung %.2f s" % h.warn)
+
+## Nach der Ecke W: jeder volle Umbau muss sofort schneller werden (27.12.: S51, Schwalbe, SR50 und Jetforce hingen eine Sekunde lang bei 20 km/h, die staerkste S51 kam schlechter weg als die Serie). Die Serien-S51 ist der Massstab
+func t_nach_ecke() -> void:
+	mount("serie", "s51"); var serie: Array = await _aus_ecke(); ok("s51 serie zieht nach der Ecke", serie[1] - serie[0] > 3.0, "nach 1 s +%.1f km/h" % (serie[1] - serie[0]))
+	for bk: String in ["s51", "schwalbe", "sr50", "jet", "ninja", "beta"]:
+		await bau(bk, leiter(bk)[-1][1]); var o: Array = await _aus_ecke()
+		ok(bk + " voll umgebaut zieht nach der Ecke sofort", o[2] - o[0] > 1.0 and o[1] - o[0] > maxf(6.0, serie[1] - serie[0]), "nach 0,5 s +%.1f, nach 1 s +%.1f km/h (Serien-S51 +%.1f), Tempo alle 0,25 s: %s" % [o[2] - o[0], o[1] - o[0], serie[1] - serie[0], o[3]])
+	# E Ride: richtige Ecke = die Kraft kommt weich, aber nach gut einer Sekunde ist sie da. Kurze Korrektur auf der Geraden = sie zieht einfach weiter
+	mount("serie", "eride"); var e: Array = await _aus_ecke(); ok("eride zieht nach der Ecke weich an und ist dann da", e[1] - e[0] > 7.0 and e[4] < 1.5, "nach 1 s +%.1f km/h, +20 nach %.2f s: %s" % [e[1] - e[0], e[4], e[3]])
+	for v: float in [18.0, 28.0]:
+		b.motor.auto = true; await place(0, 0); launch(v / 3.6); await sim(0.7, func(_t): _rolle(v); return false); await sim(0.35, func(_t): b.drive = {gas = 1.0}; return false)
+		var v0: float = b._v.length(); await sim(1.0, func(t: float): b.drive = {gas = 1.0, lenk = 1.0 if t < 0.4 else 0.0}; return b.st.crashed); var d: float = (b._v.length() - v0) * 3.6
+		ok("eride %.0f km/h Vollgas, 0,4 s korrigiert: kein Aussetzer" % v, d > 28.0, "nach 1 s +%.0f km/h (vorher +20, ohne Bremse +34)" % d)
+func _rolle(v: float, lenk := 0.0) -> void: b.drive = {gas = clampf((v / 3.6 - b._v.length()) * 0.9 + 0.25, 0.0, 1.0), lenk = lenk}
+## 1,5 s mit 22 km/h durch die Ecke, die letzten 0,4 s schon W, dann nur W. Zurueck: Tempo am Ausgang, nach 1 s, nach 0,5 s, Verlauf, s bis +20 km/h
+func _aus_ecke() -> Array:
+	b.motor.auto = true; await place(0, 0); launch(22.0 / 3.6); await sim(0.7, func(_t): _rolle(22.0); return false); await sim(1.1, func(_t): _rolle(22.0, 1.0); return false); await sim(0.4, func(_t): b.drive = {gas = 1.0, lenk = 1.0}; return false)
+	var v0: float = b._v.length() * 3.6; var o := {v5 = v0, v10 = v0, z = "", t20 = 9.0, n = 0}
+	await sim(2.0, func(t: float):
+		b.drive = {gas = 1.0}; var v: float = b._v.length() * 3.6; if t <= 0.5: o.v5 = v
+		if t <= 1.0: o.v10 = v
+		if v > v0 + 20.0 and o.t20 > 8.0: o.t20 = t
+		if o.n % 15 == 0: o.z += "%.0f " % v
+		o.n += 1; return b.st.crashed)
+	return [v0, o.v10, o.v5, o.z, o.t20]

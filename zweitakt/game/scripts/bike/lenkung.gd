@@ -39,6 +39,8 @@ var eilig := 0.0                         ## 0..1, setzt bike.gd: Wand gestreift 
 var _ecken_u := 0.0; var _ecken_t := 9.0
 var stark := 0.0                         ## 0..1, setzt bike.gd: der Motor reisst das Vorderrad allein hoch (E Ride, grosse Umbauten). Da ist man in einer Sekunde viel zu schnell fuer die Ecke, darum hilft er frueher und kraeftiger (gemessen: E Ride kommt damit nicht mehr von der Strasse ab)
 
+var rege := 0.0                          ## 0..1, setzt bike.gd: starke Bremsen (Jetforce, E Ride, Ninja). Man kommt damit langsamer an der Ecke an als mit der S51, lenkt deshalb leicht zu frueh ein und tippt mitten in der Ecke dagegen. Ohne Hilfe schwenkt sie dann mit 40 Grad/s in die falsche Richtung und kommt nicht mehr herum (27.12. gemessen)
+
 var art: Dictionary = ARTEN.normal
 var druck := 0.0                         ## -1..1: wie weit die Taste schon wirkt
 var hand := 0.0                          ## -1..1: dieselbe Taste ohne Stufen, nach 1/3 s voll da: fuer Wheelie und Luft
@@ -106,6 +108,7 @@ func takt(dt: float, v: float, rmax: float, rn: float, flott: float, einrad: flo
 		if u != 0.0 and sb and sb.ecke and (halt > 0.5 or _ecken_u == 0.0): _ecken_u = u; _ecken_t = 0.0
 		_ecken_t += dt; if _ecken_t > 1.0: _ecken_u = 0.0
 		if u * _ecken_u < 0.0 and halt < 0.5: ek = lerpf(ek, minf(ek, 0.6), stark)
+	if u != 0.0 and sb and sb.gegen and rege > 0.0 and halt < 0.5: ek = lerpf(ek, clampf(v * sb.k_soll * u / maxf(absf(z), 0.05), 0.25, 1.0), rege)      # mitten in der Ecke kurz dagegen getippt: nur so viel, wie die Ecke es braucht
 	_ek = 1.0 if u == 0.0 else move_toward(_ek, ek, dt * EK_W); ecke_eng = ez; z = clampf(z * _ek, -rmax, rmax)
 	# Blick: nur ohne Taste
 	var an := 0.0; var hz := 0.0; var frei := _los > 0.0

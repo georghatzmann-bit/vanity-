@@ -39,7 +39,7 @@ const NEU := {kerze = "Neue Zündkerze", kolben = "Neuer Kolben", zylinder = "Ne
 	spiegel = "Neue Spiegel", blinker = "Neue Blinker", scheinwerfer = "Neuer Scheinwerfer", ruecklicht = "Neues Rücklicht", kennzeichen = "Neuer Kennzeichen-Halter", motordeckel = "Neuer Motordeckel", kuehlung = "Neue Kühlung", variomatik = "Neue Variomatik", gewichte = "Neue Variogewichte", gegenfeder = "Neue Gegendruckfeder", riemen = "Neuer Riemen", schwinge = "Neue Schwinge",
 	faltenbalg = "Neuer Gabelschutz", armaturen = "Neue Hebel", controller = "Neuer Controller", akku = "Neuer Akku", regler = "Neuer Regler", kuehler = "Neuer Kühler", oel = "Neues Motoröl", kettenrad = "Neues Kettenrad", seitendeckel = "Neue Seitendeckel", motor = "Neuer E-Motor", ladegeraet = "Neues Ladegerät"}
 ## Bei manchen Schaeden muss nicht das ganze Teil neu. So heisst das, was wirklich im Paket liegt
-const STUECK := {kolbenring = "Kolbenringe", unterbrecher = "Unterbrecher", kondensator = "Kondensator", zuendspule = "Zündspule", vergaser_zu = "Vergaserdüse", schwimmer = "Schwimmernadel", platt_h = "Schlauch hinten", platt_v = "Schlauch vorn", felge_krumm = "Felge", bremsbelag = "Bremsbeläge", gabel_undicht = "Dichtringe für vorn", birne_vorn = "Birne vorn",
+const STUECK := {kolben_klemmer = "Kolben", kolben_loch = "Kolben", kolbenring = "Kolbenringe", unterbrecher = "Unterbrecher", kondensator = "Kondensator", zuendspule = "Zündspule", vergaser_zu = "Vergaserdüse", schwimmer = "Schwimmernadel", platt_h = "Schlauch hinten", platt_v = "Schlauch vorn", felge_krumm = "Felge", bremsbelag = "Bremsbeläge", gabel_undicht = "Dichtringe für vorn", birne_vorn = "Birne vorn",
 	birne_hinten = "Birne hinten", radlager = "Radlager", motorlager = "Ritzel am Motor", gabel_krumm = "Gabelrohre", oel_niedrig = "Motoröl", kw_lager = "Kurbelwellenlager", ziehkeil = "Ziehkeil", akku_zelle = "Akkuzellen"}
 
 var letzter_grund := ""
@@ -111,7 +111,7 @@ func fehlende(slot: String, moped: String) -> Array:
 	if v.ersatzteile(slot, moped) <= 0: o.append(slot)
 	for d: Dictionary in v.defekte(moped):
 		if d.slot != slot: continue
-		var m := str((load(VER) as GDScript).def(d.id).get("reparatur", {}).get("mit", "")); if m != "" and m != slot and not m in o and (load(VER) as GDScript).hat_slot(moped, m) and v.ersatzteile(m, moped) <= 0: o.append(m)
+		var m := str(d.get("mit", "")); if m != "" and m != slot and not m in o and (load(VER) as GDScript).hat_slot(moped, m) and v.ersatzteile(m, moped) <= 0: o.append(m)
 	return o
 ## Wie das Ding heisst, das bestellt wird: "Schlauch hinten", nicht "Reifen", wenn nur der Schlauch platt ist
 func stueck(slot: String, moped: String) -> String:
@@ -201,7 +201,7 @@ func _hinein(e: Dictionary) -> bool:
 			if not hat(e.moped) or U.teil(e.id).is_empty(): return false
 			if not Game.state.get("owned") is Dictionary: Game.state.owned = {}
 			if not Game.state.owned.get(e.moped) is Dictionary: Game.state.owned[e.moped] = {}
-			Game.state.owned[e.moped][e.id] = true
+			Game.state.owned[e.moped][e.id] = true; (load(VER) as GDScript).vergiss(e.moped, e.id)
 		"mittel":
 			var x: Variant = _daten().mittel.get(e.id); if not x is Array: return false
 			Game.state.mittel[e.id] = int(ver().mittel(e.id)) + int(x[2]); ver().geaendert.emit()
