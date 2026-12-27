@@ -4,7 +4,7 @@ def linie(*p): return np.array(p, float)
 def pkw(sp, stufe=0):
     k = Karosse(sp, 3 if stufe == 0 else 2); h = k.h; b = Bau(); fein = stufe == 0; g = sp.get; L = h.V[:, 2].max(); TF = lambda t: t if fein else 0.
     vis = lambda V, N: N[:, 0] > .12; k.radlauf(g('kotfl', .013), g('kotfl_b', .055))
-    for s in g('sicken', []): k.sicke(**s) if stufe < 2 else None
+    for s in g('sicken', []): k.sicke(**{**s, 'weich': s.get('weich', .008) * .5, 'neig': s['neig'] * 1.35, 'unter': s.get('unter', 0.) * 1.5}) if stufe < 2 else None          # klare Kante wie gepresstes Blech, nicht weich wie Seife
     if fein:
         for s in g('haubensicken', []): k.haubensicke(**s)
     if g('form'): sp['form'](k)
@@ -19,19 +19,20 @@ def pkw(sp, stufe=0):
         unten_ = [(x, u - f(x)) for x in np.linspace(-R[0][0], R[0][0], 13)]; oben_ = [(x, o - f(x) * .8) for x in np.linspace(R[-1][0], -R[-1][0], 13)]; P = sg.Polygon(unten_ + R[1:-1] + oben_ + [(-x, y) for x, y in R[1:-1][::-1]]).buffer(0); return rund(P, r)
     WS = scheibe_poly(zc, zo, g('a_saeule', .035), PW, .0, -.01, g('ws_krumm', .05)); mw = lambda V, N: (V[:, 2] < zo + .15) & (V[:, 2] > zc - .30) & (N @ np.array([0, a[0], -a[1]]) > .35)
     SW, GL = MAT['schwarz'], (GLAS if fein else MAT['dunkelglas'])
-    h.feld(WS, PW, mw, SW, TF(.003))
-    h.feld(WS.buffer(-.028).intersection(sg.box(-2, -9, 2, 9)), PW, mw, GL, TF(.003), 1)
+    # Scheiben liegen buendig in der Haut: Die 3-mm-Stufen am Rand flimmerten als gestrichelte Linie. Den Spalt zum Blech zeichnet die Naht.
+    h.feld(WS, PW, mw, SW, 0.)
+    h.feld(WS.buffer(-.028).intersection(sg.box(-2, -9, 2, 9)), PW, mw, GL, 0., 1)
     # ---- Seitenfenster
     F = sp['fenster']; ms_ = lambda V, N: (V[:, 0] > .2) & (N[:, 0] > .3); DLO = k.band(g('leiste', .012), F.get('oben', .05), F['z0'], F['z1'])
     if 'form' in F: DLO = DLO.intersection(sg.Polygon(F['form']))
-    DLO = rund(DLO, F.get('r', .035)); h.feld(DLO, PR_S, ms_, F.get('rahmen', SW), TF(.003))
-    if g('chrom') and stufe < 2: ch = DLO.difference(DLO.buffer(-.014)); ch = ch if g('chrom') == 'rund' else ch.intersection(k.band(-.2, 0, 0, 9).difference(k.band(g('leiste', .012) + .05, 0, 0, 9))); h.feld(ch, PR_S, ms_, MAT['chrom'], TF(.0005))
+    DLO = rund(DLO, F.get('r', .035)); h.feld(DLO, PR_S, ms_, F.get('rahmen', SW), 0.)
+    if g('chrom') and stufe < 2: ch = DLO.difference(DLO.buffer(-.014)); ch = ch if g('chrom') == 'rund' else ch.intersection(k.band(-.2, 0, 0, 9).difference(k.band(g('leiste', .012) + .05, 0, 0, 9))); h.feld(ch, PR_S, ms_, MAT['chrom'], 0.)
     gl = DLO.buffer(-F.get('rand', .020)); pf = [sg.LineString([(z - .5 * n_, .5), (z + .5 * n_, 1.8)]).buffer(w / 2, cap_style=2) for z, w, n_ in F['pfosten']]
     for i, q in enumerate(getattr(gl.difference(so.unary_union(pf)), 'geoms', [gl.difference(so.unary_union(pf))]) if pf else [gl]):
-        if q.area > .004: h.feld(rund(q, .018), PR_S, ms_, GL, TF(.0045), 2 + i)
+        if q.area > .004: h.feld(rund(q, .018), PR_S, ms_, GL, 0., 2 + i)
     # ---- Heckscheibe
     H = sp['heckscheibe'] or dict(z=(L - .3, L - .31), form=[(.1, 99), (.2, 99.1), (.1, 99.2)], r=.01); zu, zo2 = H['z']; ah = np.array([np.interp(zu, ms[:, 0], ms[:, 1]) - np.interp(zo2, ms[:, 0], ms[:, 1]), zo2 - zu]); ah /= np.linalg.norm(ah); PH = np.array([[1, 0], [0, -ah[0]], [0, -ah[1]]]) if H.get('flach') else PR_V; mh = lambda V, N: (V[:, 2] > zo2 - .12) & ((N[:, 2] > .12) if not H.get('flach') else (N[:, 1] > .2)) & (V[:, 1] > .5)
-    HS = rund(sg.Polygon([(s_ * x, y) for s_, q in ((1, H['form']), (-1, H['form'][::-1])) for x, y in q]).buffer(0), H.get('r', .04)); h.feld(HS, PR_V, mh, SW, TF(.003)); h.feld(HS.buffer(-.028), PR_V, mh, GL, TF(.003), 8)
+    HS = rund(sg.Polygon([(s_ * x, y) for s_, q in ((1, H['form']), (-1, H['form'][::-1])) for x, y in q]).buffer(0), H.get('r', .04)); h.feld(HS, PR_V, mh, SW, 0.); h.feld(HS.buffer(-.028), PR_V, mh, GL, 0., 8)
     # ---- Kunststoff: Schweller, Schuerzen, Radlauf
     for q in g('flaechen', []):
         if q.get('bis', 2) < stufe: continue
@@ -45,7 +46,7 @@ def pkw(sp, stufe=0):
             for t in q.get('streifen', []):
                 if stufe < 2 or t[1] in ('brems', 'tfl'): h.feld(t[0](po), PR, ma, MAT[t[1]], 0., 0, nur=[MAT['gehaeuse'], MAT['rueck']])
             continue
-        h.fuge(po.buffer(.0022).exterior, PR, ma, .0045, .010); m = h.feld(po, PR, ma, 90); s = h.kopie(); s.weg(~m); h.weg(m); s.N = normals(s.V, s.F, len(s.V)); s.N[s.V[:, 0] < 1e-5, 0] = 0; us = np.unique(s.F); t_ = q.get('tief', .055)
+        h.naht(po.buffer(.0016).exterior, PR, ma, .0045); m = h.feld(po, PR, ma, 90); s = h.kopie(); s.weg(~m); h.weg(m); s.N = normals(s.V, s.F, len(s.V)); s.N[s.V[:, 0] < 1e-5, 0] = 0; us = np.unique(s.F); t_ = q.get('tief', .055)
         gl_ = s.kopie(); gl_.M[:] = KLAR if not q.get('rot') else ROTGLAS; raus.append((gl_, {})); inn = s.kopie(); ce = s.V[us].mean(0); d = np.array(q.get('zug', (0, 0, 1.))); W = ce - d * 0 + (inn.V - ce) * np.array([.90, .86, .94]) + d * t_; E, FE = s.kanten(); cnt = np.bincount(FE.reshape(-1), minlength=len(E)); rd = E[cnt == 1]; inn.V = W; inn.M[:] = MAT[q.get('innen', 'gehaeuse')]; inn.normale(); inn.N = np.where((inn.N * (0, 0, -1)).sum(1, keepdims=True) * 0 == 0, inn.N, inn.N)
         for t in q.get('streifen', []):
             ab = lambda U: np.stack([(U[:, 0] - ce @ PR[:, 0]) * .92 + (ce + d * t_) @ PR[:, 0], (U[:, 1] - ce[1]) * .86 + (ce + d * t_)[1]], 1)
@@ -80,19 +81,23 @@ def pkw(sp, stufe=0):
     k.raeder_weg()
     # ---- Fugen
     if fein:
-        for q in sp['fugen'](k, DLO, WS, PW, mw): h.fuge(q[0], q[1], q[2], q[3] if len(q) > 3 else .0052, nur=[0, 1, 2, 29, 4])
+        for q, pr, ma in ((WS, PW, mw), (DLO, PR_S, ms_), (HS, PR_V, mh)): [h.naht(x.exterior, pr, ma, .0046) for x in getattr(q, 'geoms', [q])]
+        for q in sp['fugen'](k, DLO, WS, PW, mw): h.naht(q[0], q[1], q[2], q[3] if len(q) > 3 else .0052)
     # ---- Radhaeuser, Innenraum
     if stufe < 2: k.radhaus(b, g('radtief', .30), 18 if fein else 8, MAT[g('kante', 'lack')])
-    rechts = h; links = h.spiegeln()
+    if fein and g('links'): h.nahtwert()
+    rechts = h; links = None
     if g('rechts'): rechts = h.kopie(); sp['rechts'](k, rechts, fein)
-    if g('links'): q = h.kopie(); sp['links'](k, q, fein); links = q.spiegeln()
+    if g('links'): q = h.kopie(); sp['links'](k, q, fein); fein and q.nahtwert(); links = q.spiegeln()
     if fein and g('tank'):
-        z, y, r = g('tank'); po = rund(sg.box(z - r, y - r * .9, z + r, y + r * .9), r * .45); (rechts := rechts.kopie()).fuge(po.exterior, PR_S, vis, .0042, .009, nur=[0])
+        z, y, r = g('tank'); po = rund(sg.box(z - r, y - r * .9, z + r, y + r * .9), r * .45); (rechts := rechts.kopie()).naht(po.exterior, PR_S, vis, .0042)
+    if fein: rechts.nahtwert(); h.nahtwert()
+    links = h.spiegeln() if links is None else links
     wd = {'wand': {GLAS: MAT['gummi'], MAT['schwarz']: MAT['schwarz'], MAT['unten']: MAT['schwarz'], MAT['chrom']: MAT['chrom']}}; netze = [(rechts, wd, 1), (links, wd, 1)] + [(s, w, 2) for s, w in raus]
     for s, w, n in netze:
         for q in ((s, s.spiegeln()) if n == 2 else (s,)):
             if n == 1:
-                for P, N, F_, M, K_ in q.netz(**w): b.netz(P, F_, M, N, None, K_)
+                for i_, (P, N, F_, M, K_) in enumerate(q.netz(**w)): b.netz(P, F_, M, N, None if i_ else q.uv, K_)
             else:
                 e = Bau(); [e.netz(P, F_, M, N, None, K_) for P, N, F_, M, K_ in q.netz(**w)]; e = e.fertig(); u = np.isin(e[3], [GLAS, KLAR, ROTGLAS]).any(); b.dazu(einzeln(weniger(*e, fehler=.0012 if u else .0022, nw=.003)))
     if stufe < 2 and not g('ohne_innen'):

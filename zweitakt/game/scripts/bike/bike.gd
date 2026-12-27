@@ -84,6 +84,8 @@ const G := 9.81
 const MASK := 1 | 2 | 4 | 8                      ## Ebenen Boden, Statisch, Lose Teile, Fahrzeuge
 const KURVE_SCHNELL := 0.80      ## ueber 90 km/h nur noch dieser Anteil der Querbeschleunigung
 const DREH_MAX := 1.40
+const TK_AN := Vector2(0.45, 0.15); const TK_GAS := Vector2(0.7, 1.8)      ## sehr starkes Moped, in Fahrt NEU Gas gegeben (x = freie Strasse, y = gleich kommt eine Einmuendung oder Ecke): Anteil sofort / s fuer 0 bis 1. So kann man sie in der Stadt dosieren. Aus dem Stand, im Wheelie und solange W gedrueckt bleibt, aendert sich nichts
+const TK_T := Vector2(1.6, 2.6)                  ## s: so lange braucht ein sehr starkes Moped (lenk.stark) nach der Ecke, bis wieder die ganze Kraft da ist / dasselbe, solange es noch mitten auf der Kreuzung ist
 const KURVE_ZUG := 1.7                           ## so stark (m/s2) zieht das Gas in voller Schraeglage hoechstens (nicht bei "Echt")
 const EINRAD_AY := 2.9
 const EINRAD_DREH := 0.62
@@ -304,7 +306,7 @@ var _shapes := []; var _rumble := 0.0; var _whip := 0.0; var _whip_v := 0.0; var
 var _heiss := 0.6; var _heiss_t := 0.0; var _gewarnt := 0; var _pannen := true; var _nitro_alt := false; var _hop := 0.0; var _hop_dreh := 0.0
 var _flam_t := 0.0; var _flam_n := 0.0; var _gas_alt := 0.0; var _schalt_alt := false; var _frng := RandomNumberGenerator.new()
 var _wart := ""; var _lern_t := 0.0; var _lern_pause := 0.0; var _kann := ""; var _kick_t := 0.0; var _modus_t := 9.0; var _modus_d := 0; var _modus_g := 1; var _still_t := 0.0
-var _kante_t := 9.0; var _kz_v := 0.0; var _kz_b := 0.0; var _kz_auf := 0.0; var _druck := 0.0; var _setzt := 0.0; var _setzt_w := false; var _pendel := true; var _wh_steht := 0.0; var _modus_pad := false; var _hops := false; var _hopser := 0; var _kratz_t := 0.0; var _auto_t := 0.0; static var _auto_gesagt := false; var _leer_t := 0.0; var _leer_pause := 0.0
+var _kante_t := 9.0; var _kz_v := 0.0; var _kz_b := 0.0; var _kz_auf := 0.0; var _kz_ls := 0.0; var _druck := 0.0; var _setzt := 0.0; var _setzt_w := false; var _pendel := true; var _wh_steht := 0.0; var _modus_pad := false; var _hops := false; var _hopser := 0; var _kratz_t := 0.0; var _auto_t := 0.0; static var _auto_gesagt := false; var _leer_t := 0.0; var _leer_pause := 0.0
 var _wand_t := 9.0; var _flott := 1.0; var _flink := 1.0           ## Eigenart des Mopeds: wie schnell es sich hinlegt (1 = S51)
 var lenk := Lenkung.new(); var blick := Blick.new()      ## Lenkung (lenkung.gd) und Blick auf die Strasse. Einstellung "Lenkung" waehlt lenk.art, gilt nur fuer den eigenen Spieler (auch in der Runde)
 var _fak := {}; var _f_gas := 1.0; var _f_hebel := 1.0; var _fb_v := 1.0; var _fb_h := 1.0; var _f_nass := 1.0; var _f_zieht := 0.0; var _f_schraeg := 0.0; var _liegt := false; var _heiss0 := 0.6      ## siehe faktoren()
@@ -518,16 +520,19 @@ func _controls(dt: float) -> void:
 	if st.crashed: gas = 0.0; br = 0.0; vb = 0.0; lr = 0.0; gz = 0.0; cl = 1.0; hb = 0.0; ni = false; tr = ""
 	st.horn = horn; st.trick = tr if st.airborne or st.wheelie else ""
 	# digitale Tasten weich machen, analoge Achsen kaum verzoegern
-	_gas = move_toward(_gas, gas, dt * (9.0 if gas > _gas else 16.0))
+	var rauf := 9.0
+	if gas > _gas and lenk.stark > 0.0 and st.speed > 3.0 and not wh_modus and _wh != 1 and not st.airborne and assist > 0.2 and _hand < 0.1 and not _bo_an:
+		var nah := 1.0 - smoothstep(1.2, 2.8, (blick.abzweig - 3.0) / st.speed); if _gas >= lerpf(TK_AN.x, TK_AN.y, nah): rauf = lerpf(9.0, 1.0 / lerpf(TK_GAS.x, TK_GAS.y, nah), lenk.stark)
+	_gas = move_toward(_gas, gas, dt * (rauf if gas > _gas else 16.0))
 	_brake = move_toward(_brake, br, dt * (13.0 if br > _brake else 16.0)); _fbrake = move_toward(_fbrake, vb, dt * (11.0 if vb > _fbrake else 16.0))
 	_clutch = move_toward(_clutch, cl, dt * 22.0); _hand = move_toward(_hand, hb, dt * 9.0); _nitro = ni
 	# Lenkbefehl = Wunsch nach Kurve (-1..1), siehe lenkung.gd. _druck waechst, solange die Taste gehalten wird; _in_steer = Anteil der engsten Kurve, die gerade geht
 	var u := lr; var tv := absf(st.speed)
 	if crash.wand_t < 0.35:                                                         # eben eine Wand gestreift: nicht wieder hineinlenken, leicht weg davon
 		var weg := signf(_B.x.dot(crash.wand_n)); if u * weg < 0.3: u = weg * 0.3
-	_flott = _flink * lerpf(1.0, 0.88, smoothstep(20.0, 29.0, tv)) * (1.6 if crash.wand_t < 0.35 else 1.0)
+	_flott = minf(_flink, lerpf(1.12, 1.0, lenk.stark)) * lerpf(1.0, 0.88, smoothstep(20.0, 29.0, tv)) * (1.6 if crash.wand_t < 0.35 else 1.0)
 	lenk.taste(dt, u, _flott * (1.0 + S_LANGSAM * (1.0 - smoothstep(3.0, 7.0, tv))) * lerpf(1.0, 0.70, _einr)); _druck = lenk.druck; _in_steer = lenk.anteil
-	lenk.stark = smoothstep(0.9, 1.3, kraft); lenk.eilig = maxf(1.0 if crash.wand_t < WAND_T or st.airborne else _einr, smoothstep(0.3, 0.8, _brake))
+	lenk.stark = smoothstep(0.9, 1.3, kraft); blick.links = 0.35 * lenk.stark; lenk.eilig = maxf(1.0 if crash.wand_t < WAND_T or st.airborne else _einr, smoothstep(0.3, 0.8, _brake))
 	if lenk.gas < 1.0 and assist > 0.2: _gas = minf(_gas, lenk.gas)
 	# Gewicht: Koerper geht beim Wheelie und Stoppie von selbst mit, die Lehn-Tasten sind nur Zugabe
 	_held = gz > 0.35
@@ -945,7 +950,10 @@ func _assists(dt: float) -> void:
 	if A > 0.15 and not air and _wh != 1 and not wh_modus and _hand < 0.1 and v > 1.5:      # Kurve: der Reifen kann nicht alles auf einmal. Ein starker Motor laesst Kraft weg, solange die Taste gehalten wird. Schwache Mopeds merken davon nichts
 		var ls := maxf(smoothstep(0.12, 0.45, absf(_druck)), 0.85 * smoothstep(0.10, 0.30, absf(st.lean))); _kz_b += ((vf - _kz_v) / dt - _kz_b) * minf(dt * 8.0, 1.0)
 		_kz_auf = clampf(_kz_auf + (KURVE_ZUG * 0.4 - _kz_b) * dt, 0.0, 1.0) if ls > 0.5 and _gas > 0.3 else 0.0      # wird sie trotzdem langsamer (Motor im Drehzahlloch), gibt er wieder mehr Gas
-		if ls > 0.0: gas = minf(gas, lerpf(1.0, lerpf(minf(KURVE_ZUG * M / maxf(motor.zug_voll(wr.w), 60.0), 1.0), 1.0, _kz_auf), ls))
+		_kz_ls = maxf(ls, _kz_ls - dt / (TK_T.y if blick.abzweig < 3.0 else lerpf(TK_T.x, 0.6, smoothstep(11.0, 17.0, v))) * lenk.stark if lenk.stark > 0.0 else 0.0); var darf := minf(lerpf(KURVE_ZUG, 1.1 if blick.abzweig < 3.0 else KURVE_ZUG, lenk.stark) * M / maxf(motor.zug_voll(wr.w), 60.0), 1.0)
+		if ls > 0.0: gas = minf(gas, lerpf(1.0, lerpf(darf, 1.0, _kz_auf), ls))
+		if _kz_ls > 0.0 and lenk.stark > 0.0: gas = minf(gas, lerpf(1.0, pow(darf, minf(_kz_ls, 1.0)), lenk.stark))      # Traktionskontrolle: nach der Ecke kommt die Kraft in TK_T Sekunden zurueck, erst wenig, dann alles
+	else: _kz_ls = 0.0
 	_kz_v = vf
 	# Wheelie / Stoppie
 	pitch_bal = 1.0; kraft = Motor.hebt(p, motor.nm_hebt() * motor.gut, motor.gears[motor.gear], M, com0.y, com0.z)
@@ -1249,7 +1257,7 @@ func _gier_max(v: float, mug: float, ein: float, eng := 0.0, stufe := "V") -> fl
 	var ay := float(lenk.art[stufe]) * lerpf(1.0, KURVE_SCHNELL, smoothstep(15.5, 26.0, v)) * pow(clampf(mug / 1.12, 0.2, 1.5), 0.8)
 	ay = G * tan(clampf(atan(ay / G) + 0.5 * float(p.schraeg) - _f_schraeg, 0.12, 1.15))
 	ay = minf(ay, lerpf(ay, EINRAD_AY, ein))
-	var r0 := float(lenk.art.R) * (1.0 if stufe == "V" else 1.25) / clampf(float(p.wendig), 0.85, 1.12) * (1.0 + 0.6 * ein)
+	var r0 := float(lenk.art.R) * (1.0 if stufe == "V" else 1.25) / clampf(minf(float(p.wendig), lerpf(1.12, 1.0, lenk.stark)), 0.85, 1.12) * (1.0 + 0.6 * ein)
 	return minf(v * Lenkung.kurve(v, ay, r0) * lerpf(1.0, ENGER, eng), lerpf(DREH_MAX, EINRAD_DREH, ein))
 
 ## Auf einem Rad gilt nicht das Lenkgesetz aus lenkung.gd: der Fahrer legt sich mit dem ganzen Moped langsam hinein und wieder heraus, auch wenn er die Taste nur antippt oder schnell wechselt. Rueckgabe -1..1

@@ -44,5 +44,10 @@
 {"name": "heerstrasse", "x": 282.8, "z": 870.0, "blick": 330},
 {"name": "dickenberg", "x": -32.4, "z": 188.7, "blick": 189, "fov": 68.0, "neig": -8.0},
 {"name": "wohn_schulstrasse", "x": -213.8, "z": 664.7, "blick": 344},
-{"name": "industrie_hornung", "x": -94.9, "z": -46.0, "blick": 358, "fov": 68.0, "neig": -8.0}
+{"name": "industrie_hornung", "x": -94.9, "z": -46.0, "blick": 358, "fov": 68.0, "neig": -8.0},
+{"name": "spur_schillerstrasse", "x": -310.1, "z": 891.2, "blick": 97},
+{"name": "spur_marktstrasse", "x": -69.2, "z": 949.6, "blick": 85},
+{"name": "spur_muehlrain", "x": -161.5, "z": 979.2, "blick": 181},
+{"name": "spur_schleglerstrasse", "x": -94.7, "z": 886.6, "blick": 210},
+{"name": "spur_leonberger", "x": 15.4, "z": 1123.3, "blick": 110}
 ]}

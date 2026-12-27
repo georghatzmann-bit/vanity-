@@ -36,6 +36,7 @@ var ZAPPEL := 0.45; var ZAPPEL_T := 0.5  ## wer auf gerader Strasse immer schnel
 var ZU_SCHNELL := 0.40                   ## s halten, dann nimmt der Fahrer Gas weg, wenn die Kurve es braucht
 var BREMST := 2.0                        ## m/s2: so sanft wird sie dabei langsamer
 var eilig := 0.0                         ## 0..1, setzt bike.gd: Wand gestreift oder harte Bremse, da richtet es sich ohne Zoegern auf
+var _ecken_u := 0.0; var _ecken_t := 9.0
 var stark := 0.0                         ## 0..1, setzt bike.gd: der Motor reisst das Vorderrad allein hoch (E Ride, grosse Umbauten). Da ist man in einer Sekunde viel zu schnell fuer die Ecke, darum hilft er frueher und kraeftiger (gemessen: E Ride kommt damit nicht mehr von der Strasse ab)
 
 var art: Dictionary = ARTEN.normal
@@ -51,7 +52,7 @@ var blick := 0.0                         ## rad/s, die der Blick gerade dreht (P
 var _u := 0.0; var halt := 0.0; var _los := 9.0; var _h := 0.0; var _nach := 0.0; var _kn := 0.5; var _war := 0.0; var _ra := 0.0; var _rf := 0.0; var _zu := false; var _heim := false; var zappel := 0.0; var _seite := 0.0; var _gerade := false; var _auf := 9.0; var _ek := 1.0; var _ekt := 0.0; var ecke_eng := 0.0
 
 func neu() -> void:
-	druck = 0.0; hand = 0.0; anteil = 0.0; gier = 0.0; gier_d = 0.0; lage = 0.0; lage_d = 0.0; koerper = 0.0; koerper_d = 0.0; bremst = 0.0; gas = 1.0; blick = 0.0; halt = 0.0; _los = 9.0; _h = 0.0; _nach = 0.0; _war = 0.0; _ra = 0.0; _rf = 0.0; _zu = false; _heim = false; zappel = 0.0; _gerade = false; _auf = 9.0; _ek = 1.0; _ekt = 0.0; ecke_eng = 0.0
+	druck = 0.0; hand = 0.0; anteil = 0.0; gier = 0.0; gier_d = 0.0; lage = 0.0; lage_d = 0.0; koerper = 0.0; koerper_d = 0.0; bremst = 0.0; gas = 1.0; blick = 0.0; halt = 0.0; _los = 9.0; _h = 0.0; _nach = 0.0; _war = 0.0; _ra = 0.0; _rf = 0.0; _zu = false; _heim = false; zappel = 0.0; _gerade = false; _auf = 9.0; _ek = 1.0; _ekt = 0.0; ecke_eng = 0.0; _ecken_u = 0.0; _ecken_t = 9.0
 ## Kritisch gedaempfte Feder, genau gerechnet: x folgt z, ohne je darueber hinaus zu schwingen
 static func feder(x: float, v: float, z: float, w: float, dt: float) -> Vector2: var e := x - z; var t := v + w * e; var f := exp(-w * dt); return Vector2(z + (e + t * dt) * f, (v - w * t * dt) * f)
 static func kurve(v: float, ay: float, r0: float) -> float: var a := r0 * r0; var b := v * v / ay; return 1.0 / sqrt(sqrt(a * a + b * b * b * b))
@@ -99,8 +100,12 @@ func takt(dt: float, v: float, rmax: float, rn: float, flott: float, einrad: flo
 	if u != 0.0 and sb and sb.ecke:
 		var zw: float = v * sb.k_soll * u; _ekt = _ekt + dt if sb.ueber else 0.0
 		if sb.ueber and _ekt < EK_T: druck = move_toward(druck, u * minf(RAST_D, absf(druck)), dt * 4.0); halt = minf(halt, 0.1)      # wer danach noch haelt, faengt wieder sanft an
-		ek = clampf(zw / maxf(absf(z), 0.05), lerpf(EK_ENDE, 1.0, smoothstep(EK_T, EK_T + 0.25, _ekt)) if sb.ueber else EK_AB, EK_AUF); ez = smoothstep(1.05 - 0.15 * stark, 1.40 - 0.25 * stark, v * sqrt(sb.k_vor / float(art.V)))
+		ek = clampf(zw / maxf(absf(z), 0.05), lerpf(EK_ENDE, 1.0, smoothstep(EK_T, EK_T + 0.25, _ekt)) if sb.ueber else EK_AB, EK_AUF); ez = smoothstep(1.05 - 0.15 * stark, 1.40 - 0.25 * stark, v * sqrt(maxf(sb.k_vor, sb.k_soll * u * 0.8 * stark) / float(art.V)))      # stark: auch wer schon zu weit aussen ist und enger herum muesste, wird langsamer
 	else: _ekt = 0.0
+	if stark > 0.0:      # sehr starkes Moped, mitten in der Ecke kurz dagegen getippt: das ist eine Korrektur, keine neue Ecke. Sonst schwenkt es herum und kommt danach nicht mehr hinein
+		if u != 0.0 and sb and sb.ecke and (halt > 0.5 or _ecken_u == 0.0): _ecken_u = u; _ecken_t = 0.0
+		_ecken_t += dt; if _ecken_t > 1.0: _ecken_u = 0.0
+		if u * _ecken_u < 0.0 and halt < 0.5: ek = lerpf(ek, minf(ek, 0.6), stark)
 	_ek = 1.0 if u == 0.0 else move_toward(_ek, ek, dt * EK_W); ecke_eng = ez; z = clampf(z * _ek, -rmax, rmax)
 	# Blick: nur ohne Taste
 	var an := 0.0; var hz := 0.0; var frei := _los > 0.0
@@ -111,10 +116,10 @@ func takt(dt: float, v: float, rmax: float, rn: float, flott: float, einrad: flo
 	_h = move_toward(_h, an, dt / (0.08 if an < _h or _heim else WEG_T)); blick = _h * hz; z += blick
 	var wn := W_NASE * lerpf(1.0, 0.5, einrad); var q := feder(gier, gier_d, z, wn, dt); gier = q.x; gier_d = q.y
 	# zu schnell fuer die Ecke und die Taste bleibt gedrueckt: der Fahrer nimmt Gas weg
-	var zs := lerpf(ZU_SCHNELL, 0.28, stark); var eng := maxf(smoothstep(zs, zs + 0.5, halt) * smoothstep(0.85, 1.0, absf(druck) / STUFE), ecke_eng * smoothstep(0.12, 0.35, halt)) * smoothstep(5.0, 6.5, v) * (1.0 - einrad)
-	bremst = BREMST * (1.0 + 0.6 * stark + 0.5 * ecke_eng) * eng; gas = 1.0 - eng
+	var zs := lerpf(ZU_SCHNELL, 0.28, stark); var eng := maxf(smoothstep(zs, zs + 0.5, halt) * smoothstep(0.85, 1.0, absf(druck) / STUFE), ecke_eng * smoothstep(0.12 - 0.07 * stark, 0.35 - 0.15 * stark, halt)) * smoothstep(5.0, 6.5, v) * (1.0 - einrad)
+	bremst = BREMST * (1.0 + 0.6 * stark + (0.5 + 1.0 * stark) * ecke_eng) * eng; gas = 1.0 - eng
 
-func _rollt(v: float) -> float: return minf(deg_to_rad(AUSROLL), AUSROLL_AY / maxf(v, 1.0))
+func _rollt(v: float) -> float: return minf(deg_to_rad(AUSROLL), AUSROLL_AY / maxf(v, 1.0)) * (1.0 + 0.7 * stark)      # sehr starkes Moped: es ist am Ausgang schneller, also muss das Ende der Kurve auch schneller kommen, sonst treibt es an den Bordstein
 
 ## Die Masse: Schraeglage folgt der Kurve. frei = ohne Rollgrenze (Drift)
 func masse(dt: float, ziel: float, flott: float, einrad: float, wild: float) -> void:

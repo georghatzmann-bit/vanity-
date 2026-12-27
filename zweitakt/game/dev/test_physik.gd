@@ -105,7 +105,16 @@ func t_katalog() -> void:
 		slots[p.slot] += 1; ids[p.id] = p
 		for k: String in p.mods: if not def.has(k) and not def.has(k.trim_suffix("_x").trim_suffix("_p")): bad.append(p.id + ":" + k)
 	for p in c.parts: for n in p.needs: if not ids.has(n): bad.append(p.id + "->" + n)
-	for bk in c.bikes: for s in (slots if not bk in ["eride", "beta"] else c.bikes[bk].stock): if not ids.has(c.bikes[bk].stock.get(s, "")) and not s in ["drossel", "akku", "kettenrad"]: bad.append(bk + "/" + s)      # E Ride und Beta haben nicht alle Plaetze
+	# Bis 27.12. verlangte der Test ein Serienteil auf JEDEM Platz an jedem Moped, mit Ausnahmen fuer E Ride und Beta. Seit es eigene Plaetze gibt (Akku, Controller, Variomatik, Riemen, Kettenrad ...),
+	# ist das falsch: eine S51 hat keinen Akku. Jetzt gilt fuer alle, ohne Ausnahme: jedes Serienteil gibt es, es sitzt auf seinem Platz und passt an dieses Moped. Und sobald man auf einem Platz etwas kaufen kann,
+	# muss dort auch ein Serienteil sein, sonst kaeme man nicht mehr zurueck.
+	var passt := func(p: Dictionary, bk: String) -> bool: return p.fits.is_empty() or bk in p.fits
+	for bk: String in c.bikes:
+		var serie: Dictionary = c.bikes[bk].stock
+		for s: String in serie:
+			var p: Variant = ids.get(serie[s]); if p == null or p.slot != s or not passt.call(p, bk): bad.append("%s/%s Serienteil" % [bk, s])
+		for p in c.parts: if not serie.has(p.slot) and passt.call(p, bk) and not "%s/%s" % [bk, p.slot] in bad: bad.append("%s/%s" % [bk, p.slot])
+	for s in slots: if slots[s] == 0: bad.append("Platz ohne Teile: " + s)
 	ok("Katalog", bad.is_empty() and c.parts.size() >= 60, "%d Teile, %d Slots %s" % [c.parts.size(), slots.size(), bad])
 	for k in SETS: var s := Dyno.stats(mount(k)); print("   %-7s %5.1f PS @%5d  %4.1f Nm @%5d  Vmax %3d/%3d  0-50 %4.1f s  %.1f kg  Wheelie %.2f" % [k, s.ps, s.n_ps, s.nm, s.n_nm, s.vmax, s.vmax_extra, s.t50, s.gewicht, s.wheelie])
 

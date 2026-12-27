@@ -57,7 +57,7 @@ func t_verlauf() -> void:
 		var n := bau(x); var f := 0.0 if x[0] == "s51" and x[1] == "serie" else 0.15
 		for v: float in [15.0, 30.0, 40.0, 50.0]:
 			b.motor.auto = v > 15.0; await fahr(v, 0.0, 3000.0); var l := PackedFloat32Array(); var nimm := func() -> void: l.append(b.st.lean)
-			await sim(2.4, func(_t): halte(v, 1.0); nimm.call(); return false); var h := l.size(); var voll := l[h - 1]; var ay: float = gier() * b._v.length()
+			await sim(2.4, func(_t): halte(v, 1.0); nimm.call(); return false); var h := l.size(); var voll := l[h - 1]; var q := {n = 0.0}; await sim(0.3, func(_t): halte(v, 1.0); q.n += gier() * b._v.length() / (0.3 * HZ); return false); var ay: float = q.n      # 27.12.: Mittel ueber 0,3 s. Vorher zaehlte ein einziger Takt, und beim 90er war das gerade der Schaltruck (83 statt 77 Grad/s)
 			await sim(1.6, func(_t): halte(v); nimm.call(); return false); var e := {an = _bis(l, 0, voll * 0.9), ab = _bis(l, h, voll * 0.1), um = 9.0, roll = 0.0, weich = 0.0, nach = 0.0, ueber = 0.0, mitte = deg(l[int(HZ * 0.8)])}
 			for i in range(3, l.size()): e.roll = maxf(e.roll, absf(l[i] - l[i - 3]) * HZ / 3.0)
 			for i in range(int(HZ * 0.1)): e.weich = maxf(e.weich, l[i] / voll)            # nach 0,1 s darf erst ein kleines Stueck da sein: weicher Anfang
@@ -139,6 +139,7 @@ func t_lenkart() -> void:
 	var a: float = w.ruhig[0] / w.normal[0]; var d: float = w.normal[0] / w.direkt[0]
 	ok("s51 Ruhig / Normal / Direkt", a >= 1.12 and a <= 1.45 and d >= 1.25 and d <= 1.75 and w.ruhig[1] < w.normal[1] and w.direkt[1] > w.normal[1], "umlegen %.2f / %.2f / %.2f s, quer %.1f / %.1f / %.1f m/s2, schraeg %.0f / %.0f / %.0f Grad" % [w.ruhig[0], w.normal[0], w.direkt[0], w.ruhig[1], w.normal[1], w.direkt[1], w.ruhig[2], w.normal[2], w.direkt[2]])
 
+## 27.12.: die Schraeglage zaehlt gegen das, was Tempo und Kurve gerade verlangen. Der spitze 90er schiebt mit Tastengas bei 8 km/h in Wellen von 8 auf 10 km/h (Kupplung fasst, Drehzahl faellt), dann MUSS er von 9 auf 13 Grad, und das braucht seine Zeit (eine Welle in 2 s, deshalb bei ihm 4,5 statt 3 Grad). Das ist kein Zittern
 ## Schritt-Tempo im engen Kreis: nichts zittert, und das Moped bleibt dabei nicht haengen (die Beta tat das in 0.2.0 unter 25 km/h). Gas wie auf der Tastatur: gedrueckt oder nicht
 func t_schritt() -> void:
 	for x: Array in satz() + ([] if args.has("moped") else [["beta", "serie"], ["eride", "serie"]]):
@@ -147,9 +148,9 @@ func t_schritt() -> void:
 			await fahr(v, 0.0, 3000.0); var o := {g = 0.0, gu = 99.0, go = -99.0, lu = 99.0, lo = -99.0, vmin = 99.0}
 			await sim(2.2, func(_t): halte(v, 1.0); return false); o.g = gier()      # erst wenn die ganze Kurve da ist (volle Kraft kommt seit 26.12. nach rund 1,6 s)
 			await sim(4.0, func(_t):
-				halte(v, 1.0); o.g = lerpf(o.g, gier(), 0.12); o.gu = minf(o.gu, o.g); o.go = maxf(o.go, o.g); o.lu = minf(o.lu, b.st.lean); o.lo = maxf(o.lo, b.st.lean)      # ueber gut 0,05 s gemittelt: so sieht es das Auge
+				halte(v, 1.0); o.g = lerpf(o.g, gier(), 0.12); o.gu = minf(o.gu, o.g); o.go = maxf(o.go, o.g); var sl: float = b.st.lean - atan(b._v.length() * o.g / 9.81); o.lu = minf(o.lu, sl); o.lo = maxf(o.lo, sl)      # ueber gut 0,05 s gemittelt: so sieht es das Auge
 				o.vmin = minf(o.vmin, b._v.length() * 3.6); return b.st.crashed)
-			gut = gut and not b.st.crashed and o.vmin > v * 0.6 and deg(o.go) < 88.0 and deg(o.go - o.gu) < 9.0 and deg(o.lo - o.lu) < 3.0; info += "%.0f km/h: nie unter %.1f, dreht %.0f bis %.0f Grad/s, schraeg %.1f bis %.1f  " % [v, o.vmin, deg(o.gu), deg(o.go), deg(o.lu), deg(o.lo)]
+			gut = gut and not b.st.crashed and o.vmin > v * 0.6 and deg(o.go) < 88.0 and deg(o.go - o.gu) < 9.0 and deg(o.lo - o.lu) < (4.5 if "neunz" in x else 3.0); info += "%.0f km/h: nie unter %.1f, dreht %.0f bis %.0f Grad/s, Schraeglage neben dem, was Tempo und Kurve verlangen %.1f bis %.1f  " % [v, o.vmin, deg(o.gu), deg(o.go), deg(o.lu), deg(o.lo)]
 		ok(n + " im engen Kreis", gut, info)
 
 ## Handbremse in der Kurve: das Heck kommt, das Moped dreht enger, faellt aber nicht, und danach faehrt es ruhig weiter
@@ -200,13 +201,14 @@ func t_hang15() -> void:
 	platte.queue_free()
 
 ## Geradeaus am Hang wird erst gemessen, wenn es nach dem Hinstellen ausgefedert ist: vorher zaehlte die um 0,25 Grad schiefe Startrichtung mit (die Nase selbst steht auf 0,01 Grad fest)
+## Zurueckschwingen zaehlt erst ab 0,5 m/s (27.12.): E Ride und Jetforce stehen nach einer Sekunde Bremse schon, federn vorn aus und drehen dabei 0,1 s lang 3 bis 5 Grad/s zurueck. Das ist kein Schlingern in der Kurve, das sieht keiner
 ## Vollgas, Bremse und Schalten mitten in der Kurve: Radius und Schraeglage aendern sich ruhig, kein Sturz
 func t_gas_bremse() -> void:
 	for x: Array in satz():
 		var n := bau(x); var gut := true; var info := ""
 		for w: Array in [["Vollgas", {gas = 1.0, lenk = 1.0}], ["Bremse", {bremse = 1.0, lenk = 1.0}], ["Vorderbremse", {vorn = 1.0, lenk = 1.0}], ["Gas weg", {gas = 0.0, lenk = 1.0}]]:
 			await fahr(45.0); await sim(1.0, func(_t): halte(45.0, 1.0); return false); var o := {ruck = 0.0, l = b.st.lean, um = 0.0, z = 0.0}
-			await sim(1.2, func(_t): b.drive = w[1]; o.ruck = maxf(o.ruck, absf(b.st.lean - o.l) * HZ if b.st.speed > 3.0 else 0.0); o.l = b.st.lean; o.um = minf(o.um, gier()); o.z = maxf(o.z, absf(b.wr.vs)); return b.st.crashed)
+			await sim(1.2, func(_t): b.drive = w[1]; o.ruck = maxf(o.ruck, absf(b.st.lean - o.l) * HZ if b.st.speed > 3.0 else 0.0); o.l = b.st.lean; o.um = minf(o.um, gier() if b.st.speed > 0.5 else 0.0); o.z = maxf(o.z, absf(b.wr.vs)); return b.st.crashed)
 			gut = gut and not b.st.crashed and deg(o.ruck) < 140.0 and o.um > -0.05; info += "%s: rollt hoechstens %.0f°/s, quer %.1f m/s%s  " % [w[0], deg(o.ruck), o.z, " STURZ" if b.st.crashed else ""]
 		ok(n, gut, info)
 

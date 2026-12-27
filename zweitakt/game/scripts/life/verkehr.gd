@@ -33,6 +33,7 @@ const ZELLE := 48.0                            ## Raster fuer die Suche nach Nac
 enum {ROT, ROTGELB, GRUEN, GELB}                 ## wie props.gd
 
 class Wagen extends RefCounted:
+	var klemmt := false                         ## langer Wagen, dessen Weg irgendwann durch eine Ecke fuehrt, um die er nicht kommt
 	var nr := 0; var art := ""; var info := {}; var farbe := 0; var kz := 0; var zufall := 0.0
 	var bug := 2.0; var heck := 2.0; var hinten := 2.0; var breit := 1.8; var rs := 1.3        ## hinten = Heck samt Anhaenger, rs = halber Radstand
 	var pfad := PackedInt32Array(); var pi := 0; var s := 0.0                                 ## s = Wagenmitte auf dem aktuellen Teil
@@ -48,7 +49,7 @@ class Wagen extends RefCounted:
 	var anh: Anhang = null
 	var ueber := false; var nass := 1.0; var bild := 0
 	var grund := -1; var grund_art := 0                                                       ## auf wen er wartet (nr; -1 niemand, -2 Moped/Streife/Fussgaenger) und warum: 1 Vordermann, 2 Vorfahrt, 3 kein Platz dahinter, 4 Engstelle
-	var vorgel := 0.0; var laesst := -1; var runde := 0; var weich := 0.0; var bitte_t := -99.0; var bitte_zu := 0.0; var nerv := 0.0; var stand := 0.0                    ## Vortritt bekommen (s) · wen er gerade vorlaesst · wie lange das Moped ihn schon aufhaelt · wie lange er steht
+	var vorgel := 0.0; var laesst := -1; var runde := 0; var weich := 0.0; var weich_a := 0.0; var weich_t := -9.0; var bitte_t := -99.0; var bitte_zu := 0.0; var nerv := 0.0; var stand := 0.0                    ## Vortritt bekommen (s) · wen er gerade vorlaesst · wie lange das Moped ihn schon aufhaelt · wie lange er steht
 	var takt := .1; var uhr := 0.0; var faellig := 0.0                                        ## eigener Takt: zuletzt gerechnet, naechstes Mal faellig
 	# Bild: die letzten gerechneten Lagen mit ihrer Uhrzeit. Gezeigt wird der Wagen, wo er vor `verzug` Sekunden war; der Verzug aendert sich nur langsam,
 	# so faehrt das Bild auch dann gleichmaessig weiter, wenn der Takt wechselt (sonst ruckt es bei jeder Rechnung und an jeder Taktgrenze).
@@ -57,7 +58,8 @@ class Wagen extends RefCounted:
 	var zelle := Vector2i(99999, 0); var nahe: Array[Wagen] = []; var nahe_t := -1.0; var tot := false; var mab := 999.0      ## Raster, Nachbarn, Abstand zum Moped
 	var ueber_s := -1.0; var folgt := 0.0; var ausw := 0.0; var ausw_t := 0.0; var sperre := 0.0; var br_t := 0.0; var hupe_bis := 0.0; var quer_v := 0.0; var fh := Vector2(0, -1); var kl := Vector2(9, 9); var kl_t := -1.0; var schraeg := 0.0; var rueck := 0.0; var rammt := 0.0      ## Seite beim Vorbeifahren · wie lange schon dahinter · Notausweichen · steht nach Beruehrung · Seitentempo · Richtung der Fahrlinie (h ist die Nase, schraeg = Winkel dazwischen) · setzt zurueck (m)
 	func teil() -> int: return pfad[pi]
-	func verzug(t: float) -> float: return move_toward(va, vz, maxf(t - vt, 0.0) * .03)
+	var vr := .03                                                                             ## so schnell aendert sich der Verzug (s je s). Weit weg halb so schnell: Bei 60 km/h sah der Wechsel des Takts sonst aus wie ein harter Tritt auf die Bremse
+	func verzug(t: float) -> float: return move_toward(va, vz, maxf(t - vt, 0.0) * vr)
 	func _spur(l: Array[Transform3D], t: float) -> Transform3D:
 		var k := bt.size() - 2
 		if k < 0: return l[0]
@@ -68,7 +70,7 @@ class Wagen extends RefCounted:
 	func pose_anh(t: float) -> Transform3D: return _spur(ba, t)
 	## Neue Lage merken; t = Uhrzeit, dtp = Rechenschritt. Danach steht in takt, wann wieder gerechnet wird.
 	func merken(t: float, dtp: float, wunsch: float) -> void:
-		va = verzug(t - dtp); vt = t - dtp; vz = wunsch + dtp * 1.25; takt = clampf(va - dtp * 1.25, .05, wunsch)
+		va = verzug(t - dtp); vt = t - dtp; vr = .014 if mab > 90.0 else .03; vz = wunsch + dtp * 1.25; takt = clampf(va - dtp * 1.25, .05, wunsch)
 		while bt.size() > 2 and bt[1] < t - va - dtp * 2.0:
 			bt.remove_at(0); bx.pop_front(); if anh: ba.pop_front()
 		bt.append(t); bx.append(xf); if anh: ba.append(anh.xf)
@@ -181,7 +183,7 @@ func _verlaengern(w: Wagen) -> void:
 	while w.pfad.size() - w.pi < 13:
 		var t := w.pfad[-1]
 		if t >= sp: w.pfad.append(netz.nach[t]); continue
-		var best := -1; var bw := 0.0; var gross := w.art in ["zugmaschine", "traktor", "bus"]; var vonk := str(netz.teile[t].k)
+		var best := -1; var bw := 0.0; var bzu := false; var gross := w.art in ["zugmaschine", "traktor", "bus"]; var vonk := str(netz.teile[t].k)
 		for c in netz.nx[t]:
 			var z := netz.nach[c]
 			if not netz.gut[z]: continue
@@ -196,11 +198,13 @@ func _verlaengern(w: Wagen) -> void:
 			if netz.teile[z].schmal: g *= .12
 			if gross and nz.eng_kurvig(z): g *= .02
 			if gross and w.art != "traktor" and x > 25.0 and not nz.bus_passt(netz, c): g *= .01         # hier kaeme er nicht um die Hausecke
+			var zu := gross and vonk != "motorway" and (x > 12.0 and not nz.lang_frei(netz, c, w.art) or not k.begins_with("motorway") and not nz.lang_frei(netz, z, w.art)); if zu: g *= .0001      # Hausecke, Schilderrohr oder Zaun im Weg: hier biegt nie ein langer Wagen ab
 			if gross and float(netz.teile[z].w) < 6.4 and not k.begins_with("motorway"): g *= .02      # Lkw bleiben auf breiten Strassen
 			if netz.teile[t].j and netz.teile[z].j: g *= 1.1 if w.runde < 5 else .02                       # nicht ewig im Kreis fahren
 			g *= .25 + _rng.randf()
-			if g > bw: bw = g; best = c
+			if g > bw: bw = g; best = c; bzu = zu
 		if best < 0: break
+		if bzu: w.klemmt = true                                                                    # kein anderer Weg: So ein Wagen wird gar nicht erst gesetzt und verschwindet, bevor er dort ist (_regeln, _setzen)
 		w.pfad.append(best); w.runde = w.runde + 1 if netz.teile[netz.nach[best]].j else 0
 
 # ================================================================ Hauptschleife
@@ -392,6 +396,7 @@ func _denken(w: Wagen, dt: float) -> void:
 	# --- Blech an Blech: steht an der Kreuzung jemand quer in meiner Bahn? Grosse Fahrzeuge brauchen im Gegenverkehr Platz.
 	w.weich = 0.0
 	if w.ab < 330.0: acc = minf(acc, _quer(w, cur >= sp or netz.l[cur] - w.s - w.bug < 9.0 or w.s < 14.0 or nz.scharf(cur, w.s, w.bug + 10.0)))
+	if w.weich == 0.0 and _t < w.weich_t: w.weich = w.weich_a                                 # nicht gleich wieder zurueck: An der Grenze schaltete das sonst zehnmal in der Sekunde um, und der Wagen wackelte
 	if w.bug + w.heck > 8.0 or w.anh:                                                         # lange Fahrzeuge holen beim Abbiegen aus
 		var c := cur if cur >= sp else (w.pfad[w.pi + 1] if w.pi + 1 < n and netz.l[cur] - w.s < 12.0 else (w.pfad[w.pi - 1] if w.pi > 0 and w.s < 3.0 else -1))
 		if c >= sp and netz.winkel[c] < 0.0 and (cur == c and w.s > netz.l[c] * .5 or cur == netz.nach[c]): c = -1      # nach dem Linksbogen nicht mehr nach rechts druecken: da schwenkt die Nase schon hin
@@ -445,7 +450,7 @@ func _quer(w: Wagen, kreuzung: bool) -> float:
 		if o.p.distance_squared_to(w.p) > (kreis if o.hinten < 6.0 else 2025.0) or o.tot or absf(o.p.y - w.p.y) > 3.5: continue
 		var q := Vector2(o.p.x, o.p.z) - p2; var vor := q.dot(w.h)
 		if vor < -4.0: continue
-		if o.breit + w.breit > 4.1 and o.h.dot(w.h) < (-.5 if w.breit < 2.2 else -.15) and absf(q.dot(re)) < (7.0 if w.breit < 2.2 else 12.0): w.weich = .55 if w.breit < 2.2 else .35
+		if o.breit + w.breit > 4.1 and o.h.dot(w.h) < (-.5 if w.breit < 2.2 else -.15) and absf(q.dot(re)) < (7.0 if w.breit < 2.2 else 12.0): w.weich = .55 if w.breit < 2.2 else .35; w.weich_a = w.weich; w.weich_t = _t + 1.6
 		if not kreuzung or o.grund == w.nr and o.v < .3 and (w.nr < o.nr and w.stand > 3.0 or w.vorgel > 0.0): continue
 		if bahn.is_empty(): var u := w.bug + .3; while u < w.bug + weit + 1.0: var a := _auf(w, u); bahn.append(Vector2(a.x, a.z)); u += 1.0
 		for teil in (2 if o.anh else 1):
@@ -952,7 +957,11 @@ func _wache(w: Wagen, r: Rad, dt: float, look: float) -> float:
 		if vl < maxf(2.5, w.wunsch * .68) and w.wunsch > 4.0 and luft < 28.0 + vl * 1.5:
 			var geduld := (2.6 + 1.6 * w.zufall if steht else 1.5) + (6.0 if r.reihe else 0.0); var warten := r.wild > 0.0 or w.schock > 0.0 or w.folgt < geduld
 			var rechts := y + halb + rad + .8
-			if steht and not warten and rechts < .95 and y < 0.0: _z = rechts; return minf(g if frei_ < .4 else 99.0, _idm(w, 3.0, 999.0, 0.0))      # steht links: in der eigenen Spur rechts vorbei
+			if steht and not warten and rechts < .95 and y < 0.0:                                     # steht links: in der eigenen Spur rechts vorbei
+				_z = rechts; if frei_ >= .4: return _idm(w, 3.0, 999.0, 0.0)
+				# Zur Seite kommt er nur im Rollen. Bis 0.2.2 blieb er 4,6 m davor stehen und wartete ewig: Stand das Moped knapp links in der Spur, stand die ganze Schlange dahinter (108 s an der Kontrollstelle).
+				if luft < 2.6 and w.v < .1 and w.rueck <= 0.0 and w.folgt > geduld + 1.5: w.rueck = 4.6 - luft
+				return _idm(w, 1.6 if luft > 2.0 else 1.1, 999.0, 0.0) if (luft > .9 or frei_ > .08) and w.rueck <= 0.0 else g
 			if steht and not warten and frei_ < .3 and luft < 3.6 and w.v < .1 and w.rueck <= 0.0 and w.folgt > geduld + 1.5: w.rueck = 4.4 - luft; w.ueber = false      # zu dicht dran zum Ausscheren: ein Stueck zurueck
 			if r.falsch > .1:                                                                       # Moped faehrt selbst links: nicht ueberholen, angefangenes Ueberholen abbrechen
 				warten = true
@@ -1155,6 +1164,7 @@ func _nachschub() -> void:
 		var w := wagen[i]
 		if w.fest: continue
 		var t := w.teil(); var bahn := netz._autobahn(t) and netz.art(t) == "motorway"
+		if w.klemmt and w.ab > 110.0 and not _sichtbar(w.p): weg(w); continue
 		if w.ab > (R_WEG_A8 if bahn else R_WEG) and (_erst or w.ab > (R_WEG_A8 if bahn else R_WEG_SICHT) or not _sichtbar(w.p)): weg(w); continue
 		if bahn: a8 += 1; continue
 		if netz.art(t) in ["residential", "living_street", "service"]: wohn += 1
@@ -1203,7 +1213,8 @@ func _setzen(l: PackedInt32Array) -> bool:
 	if v0 < 3.5 or q.distance_to(kamera) < (45.0 if _erst else R_SETZ) or not _platz(t, s, 22.0) or not _erst and (_sichtbar(q) or _sichtbar(netz.ort(t, minf(s + 14.0, netz.l[t])))): return false      # auch die Stelle, an der er gleich ist: sonst springt er hinter einer Hausecke hervor
 	var art_ := _art_wuerfeln(str(netz.teile[t].k), 0)
 	if art_ in ["zugmaschine", "traktor"] and (s < 20.0 or wagen.any(func(x): return x.bug + x.hinten > 9.0 and x.p.distance_squared_to(q) < 3600.0)): art_ = "kombi"      # Gespanne nur auf gestreckter Bahn und nicht neben einem anderen langen Wagen
-	var w := setze(art_, t, s, {v = v0}); if w: w.ab = q.distance_to(kamera)
+	var w := setze(art_, t, s, {v = v0}); if w and w.klemmt: weg(w); w = setze("kombi", t, s, {v = v0})
+	if w: w.ab = q.distance_to(kamera)
 	return w != null
 
 # ================================================================ Darstellung

@@ -29,10 +29,10 @@ func sage(topf: String, w: Wagen, sek := 4.0, ort := "", muss := false) -> void:
 # ================================================================ Takt
 func takt(b: Node3D, dt: float) -> void:
 	_t += dt; _t_vor -= dt; _t_rolle -= dt; _t_such -= dt; _t_hoer -= dt; var suche: bool = pol.phase == pol.Ph.SUCHE
-	if pol.sieht: vf = lerpf(vf, maxf(7.0, (pol.letzte.vel as Vector2).length()), dt * 0.3)
+	var dran: bool = pol.sieht or pol.spur_heiss(); if dran: vf = lerpf(vf, maxf(7.0, (pol.letzte.vel as Vector2).length()), dt * 0.3)
 	d.sperrt = not suche
 	if not d.fertig: d.schritt(9)
-	elif pol.sieht and _t_vor <= 0.0: _t_vor = 0.6; d.voraus(pol.letzte.pos, pol.letzte.vel); _wegart()
+	elif dran and _t_vor <= 0.0: _t_vor = 0.6; d.voraus(pol.letzte.pos, pol.letzte.vel); _wegart()
 	if _t_rolle <= 0.0: _t_rolle = 0.8; _verteilen(b); _vorlassen(0.8)
 	if suche and _t_such <= 0.0: _t_such = 0.5; for w: Wagen in pol.wagen: if w.sonder and not w.fern: d.abgesucht(w.mitte())
 	if suche and _t_hoer <= 0.0: _t_hoer = 1.6; _horchen(b)
@@ -94,7 +94,7 @@ func _verteilen(b: Node3D) -> void:
 ## Weit abgehaengt und von niemandem zu sehen: Statt hinterherzufahren kommt der naechste Wagen aus der Richtung, in die er flieht (hoechstens alle 16 s einer)
 var _nach_t := -99.0
 func _nachruecken(l: Array[Wagen]) -> void:
-	if pol.fuss or _t - _nach_t < 16.0 or not pol.sieht or d.zweige.is_empty(): return
+	if pol.fuss or _t - _nach_t < 16.0 or not (pol.sieht or pol.spur_heiss()) or d.zweige.is_empty(): return
 	for w in l:
 		if w == pol._erster or w.steht_quer or float(w.get_meta("abstand")) < 390.0 or pol._sichtbar(w.mitte(), true): continue
 		if entgegen().is_empty(): return

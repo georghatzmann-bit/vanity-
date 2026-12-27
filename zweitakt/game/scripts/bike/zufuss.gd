@@ -14,6 +14,7 @@ signal runter
 signal drauf
 signal gestolpert
 signal aufgestanden(vom_moped: bool)
+const AufAb := preload("res://scripts/bike/auf_ab.gd")
 const Gang := preload("res://scripts/bike/zufuss_gang.gd")
 const Zustand := preload("res://scripts/bike/bike_state.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
@@ -27,6 +28,7 @@ const SPRUNG := .53                                       ## so hoch springt man
 const HUEFTE := 1.05                                      ## bis zu dieser Hoehe kommt man mit einem Sprung hinueber oder hinauf (m)
 const STUFE := .38                                        ## so hoch steigt man ohne Springen (m)
 const R := .25; const H := 1.72                           ## Koerper
+const AUF_S := 1.40; const AB_S := 1.35                    ## so lange dauert Auf- und Absteigen (s)
 const NAH := 1.95                                         ## so nah am Moped heisst F Aufsteigen (m)
 const SEITEN := [Vector3(-.62, 0, .34), Vector3(.70, 0, .30), Vector3(-.30, 0, 1.55), Vector3(.30, 0, 1.55), Vector3(-.2, 0, -1.65)]
 var b: RigidBody3D; var r: Node3D; var gang := Gang.new(); var st := Zustand.new()
@@ -38,7 +40,7 @@ var sperre := ""                                           ## F gehoert gerade d
 var kontrolle := ""                                        ## Kontrolle auf dem Moped: dieser Text steht bei F (Absteigen), police_fuss.gd setzt das
 var gier := 0.0; var tempo := 0.0
 var _form: CollisionShape3D; var _kaps := CapsuleShape3D.new(); var _pq := PhysicsShapeQueryParameters3D.new(); var _aq := PhysicsShapeQueryParameters3D.new(); var _rq := PhysicsRayQueryParameters3D.new()
-var _t := 0.0; var _steh := Transform3D(); var _ziel := Transform3D(); var _von := Transform3D(); var _neig := 0.0; var _neig_k := 1.0; var _weg: Array[Vector3] = []; var _ab_platz := Vector3.ZERO
+var _t := 0.0; var _steh := Transform3D(); var _ziel := Transform3D(); var _von := Transform3D(); var _neig := 0.0; var _neig_k := 1.0; var _neig_a := 0.0; var _weg: Array[Vector3] = []; var _ab_platz := Vector3.ZERO
 var _vom_moped := false; var _wucht := 0.0; var _lieg_t := 0.0; var _mlieg_t := 0.0; var _ruhig := 0.0; var _steif := 0.0; var _luft := 0.0; var _fall := 0.0; var _y := 0.0; var _licht := true; var _pr := 0.0; var _still := 0.0; var _gesucht := 0; var _merk := 0.0; var _eigenes_ziel := false; var _selbst := false
 var _krumen: Array[Vector3] = []; var _fest_t := 0.0; var _fest_o := Vector3.ZERO; var _fest_r: Array[float] = []; var _fest_n := 0; var _fest_h := 0.0; var _schild := {}; var _alt := Vector3.ZERO; var _echt := 0.0; var _ruhe_t := 0.0; var _anstoss := 0.0
 static var _winkel := {}; const Sfx := preload("res://scripts/audio/sfx.gd")
@@ -85,10 +87,10 @@ func _f_vergeben() -> bool:
 func absteigen() -> bool:
 	if geht_ab() != "": return false
 	_ab_platz = _platz_neben(b.global_transform); if _ab_platz == Vector3.INF: Events.toast.emit("Kein Platz", "Hier kannst du nicht absteigen. Roll ein Stück weiter.", "info"); return false
-	zustand = Z.STEIGT_AB; _t = 0.0; aktiv = true; nahe = false; _vom_moped = false; moped_liegt = false; _licht = b.st.headlight; b.abgestiegen = true; _steh = _nur_aufrecht(b.global_transform); _parken(false); _neig_k = 0.0; _neig = 0.0; r.absteigen(.95); _staender(true); gier = b.global_rotation.y; global_position = b.global_transform * Vector3(0, 0, .3); _y = global_position.y; reset_physics_interpolation(); return true
+	zustand = Z.STEIGT_AB; _t = 0.0; aktiv = true; nahe = false; _vom_moped = false; moped_liegt = false; _licht = b.st.headlight; b.abgestiegen = true; _neig_a = asin(clampf(b.global_basis.x.y, -.3, .3)); _steh = _nur_aufrecht(b.global_transform); var schief := _schraeg(_steh, _neig_a); _parken(false); r.absteigen(AB_S); r.auf_ab.seite = 1.0 if _ab_platz.x > .5 else -1.0; r.auf_ab.boden_y = _seit_y(_steh, r.auf_ab.seite); _staender(true); _neig_k = 0.0; _neig = _staender_winkel(); _setze_moped(schief); gier = b.global_rotation.y; global_position = b.global_transform * Vector3(0, 0, .3); _y = global_position.y; reset_physics_interpolation(); return true
 func _unten() -> void:
 	if zustand != Z.STEIGT_AB: return
-	var p: Vector3 = _steh * _ab_platz; p.y = _boden(p, 1.2); gier = r.global_rotation.y; _auf_die_fuesse(p); gang.an(r, p, gier); _neig = _staender_winkel(); zustand = Z.LAUFEN; _krumen.clear(); _gelernt(); runter.emit(); merken()
+	var p: Vector3 = _steh * _ab_platz; p.y = _boden(p, 1.2); gier = r.global_rotation.y; _auf_die_fuesse(p); gang.an(r, p, gier, true); zustand = Z.LAUFEN; _krumen.clear(); _gelernt(); runter.emit(); merken()
 func _auf_die_fuesse(p: Vector3) -> void:
 	_satz_weg(); global_position = p; global_rotation = Vector3.ZERO; velocity = Vector3.ZERO; tempo = 0.0; _y = p.y; _alt = p; _luft = 0.0; _fall = 0.0; collision_layer = 32; collision_mask = 1 | 2 | 4 | 8 | 16; _form.set_deferred("disabled", false); reset_physics_interpolation(); _fest_t = 0.0; _fest_o = p
 ## Freier Stehplatz am Moped (im Rahmen des Mopeds) oder INF
@@ -154,7 +156,12 @@ func _physics_process(dt: float) -> void:
 	if zustand != Z.FAHREN: _moped_takt(dt)
 	match zustand:
 		Z.FAHREN: _still = _still + dt if absf(b.st.speed) < .5 and not b.st.crashed else 0.0; global_position = b.global_position; _alt = global_position
-		Z.STEIGT_AB, Z.STEIGT_AUF: _t += dt; global_position = global_position.lerp(r.global_transform * (Vector3(-.62, 0, .34) * (1.0 - float(r.get("_auf")))) if zustand == Z.STEIGT_AUF else b.global_transform * (_ab_platz * minf(_t / .9, 1.0)), 1.0 - exp(-dt * 12.0)); if zustand == Z.STEIGT_AUF and (float(r.get("_auf")) >= 1.0 or _t > 2.2): _drauf()
+		Z.STEIGT_AB: _t += dt; global_position = _steh * (_ab_platz * smoothstep(.15, .88, _t / AB_S))          # rechtzeitig am Stehplatz: hinkte er nach, zuckte die Figur beim Uebergeben fuer ein Bild zurueck
+		Z.STEIGT_AUF:
+			_t += dt; var au := float(r.get("_auf")); global_position = global_position.lerp(_ziel * (Vector3(.62 * r.auf_ab.seite, 0, .34) * (1.0 - smoothstep(.1, .8, au))), 1.0 - exp(-dt * 12.0))
+			if _neig_k > 0.0 and _neig > 0.0: _setze_moped(_schraeg(_steh, _neig * (1.0 - smoothstep(.70, .94, au))))          # es lehnt auf dem Staender, bis er sitzt, dann richtet er es auf
+			if au > .28: _lenker_gerade(dt)
+			if au >= 1.0 or _t > AUF_S + 1.5: _drauf()
 		Z.LAUFEN: _laufen(dt, _wunsch())
 		Z.HIN: _hin(dt)
 		Z.AUFRICHTEN: _aufrichten(dt)
@@ -167,7 +174,7 @@ func _schreibe_st() -> void:
 ## Moped: legt sich auf den Staender, faellt um, wenn es angefahren wird, bleibt liegen, wo es liegt
 func _moped_takt(dt: float) -> void:
 	if abgestellt:
-		if not moped_liegt and _neig_k < 1.0 and zustand in [Z.LAUFEN, Z.HIN, Z.GESTUERZT]: _neig_k = minf(1.0, _neig_k + dt / .40); _setze_moped(_schraeg(_steh, _neig * smoothstep(0.0, 1.0, _neig_k)))
+		if not moped_liegt and _neig_k < 1.0 and zustand in [Z.STEIGT_AB, Z.LAUFEN, Z.HIN, Z.GESTUERZT]: _neig_k = minf(1.0, _neig_k + dt / .40); _setze_moped(_schraeg(_steh, lerpf(_neig_a, _neig, smoothstep(0.0, 1.0, _neig_k)))); _neig_a = _neig_a if _neig_k < 1.0 else 0.0
 		if not moped_liegt and zustand == Z.LAUFEN and Engine.get_physics_frames() % 6 == 0: _angefahren()
 	elif zustand != Z.FAHREN and b.st.crashed:                                          # faellt oder rutscht noch
 		_ruhe_t = _ruhe_t + dt if b.linear_velocity.length() < .12 and b.angular_velocity.length() < .25 else 0.0; _mlieg_t += dt
@@ -245,7 +252,7 @@ func _laufen(dt: float, w: Vector2) -> void:
 	gang.blick = z; _still_s = 0.0 if w != Vector2.ZERO else _still_s + dt
 var _still_s := 0.0
 func _bewege(dt: float, w: Vector2, vmax: float) -> void:
-	var l := minf(w.length(), 1.0); var soll := 0.0; var steigt := _steig > 0.0; var am_boden := is_on_floor() or steigt
+	var l := minf(w.length(), 1.0); var soll := 0.0; var steigt := _steig > 0.0; var am_boden := is_on_floor() or steigt or _haftet
 	if l > .12:
 		# Der Koerper hat Masse: Drehen und Tempo laufen erst an und klingen aus, nichts springt
 		var d := wrapf(atan2(-w.x, -w.y) - gier, -PI, PI); var mx := lerpf(7.0, 3.6, clampf((tempo - .8) / 3.6, 0.0, 1.0)) * (1.5 if zustand == Z.HIN else 1.0) * (1.0 if am_boden else .22)
@@ -262,9 +269,10 @@ func _bewege(dt: float, w: Vector2, vmax: float) -> void:
 	elif am_boden: velocity.y = minf(velocity.y, 0.0); _stufe(Vector3(velocity.x, 0, velocity.z) * dt)
 	else: velocity.y = maxf(velocity.y - FALL * dt, -30.0)
 	_fall = velocity.y if not am_boden or _sprung else _fall; move_and_slide(); _boden_wache()
+	_haftet = not is_on_floor() and not _sprung and _steig <= 0.0 and _luft < .045 and _runter(dt)
 	for i in get_slide_collision_count():                                                  # loses Zeug beiseite schieben
 		var c := get_slide_collision(i); var o := c.get_collider(); if o is RigidBody3D and not o.freeze and o.mass < 60.0: o.apply_impulse(-c.get_normal() * minf(o.mass * .30, 6.0) * minf(tempo, 3.0) * .4, c.get_position() - o.global_position)
-	if (is_on_floor() and (not _sprung or velocity.y <= .1)) or _steig > 0.0:
+	if (is_on_floor() and (not _sprung or velocity.y <= .1)) or _steig > 0.0 or _haftet:
 		if _luft > .12 or _sprung:
 			gang.luft = 0.0
 			if _fall < -8.5: stolpern(velocity * .5)
@@ -276,6 +284,12 @@ func _bewege(dt: float, w: Vector2, vmax: float) -> void:
 	else: _luft += dt; gang.faellt = _bis_boden() if velocity.y < 0.0 else 9.0
 	if _duck > 0.0: _duck = maxf(0.0, _duck - dt * 1.6); gang.hocke = _duck if _steif <= 0.0 else gang.hocke
 	var weg := global_position - _alt; _alt = global_position; _echt = lerpf(_echt, clampf(Vector2(weg.x, weg.z).dot(Vector2(vor.x, vor.z)) / dt, 0.0, 6.0), 1.0 - exp(-dt * 18.0)); if Vector2(global_position.x, global_position.z).distance_to(Vector2(_krumen.back().x, _krumen.back().z) if not _krumen.is_empty() else Vector2.INF) > 1.6 and is_on_floor(): _krumen.append(global_position); if _krumen.size() > 24: _krumen.pop_front()
+## Treppe und Bordstein hinunter: der Boden ist nur eine Stufe tiefer, also steigt er hinab und faellt nicht
+func _runter(dt: float) -> bool:
+	if global_position.y - _boden(global_position, .1) > STUFE + .10: return false
+	var k := KinematicCollision3D.new(); if not test_move(global_transform, Vector3.DOWN * (STUFE + .10), k): return false
+	global_position.y -= minf(-k.get_travel().y, maxf(tempo * .80, .9) * dt); velocity.y = 0.0; return true
+var _haftet := false
 var _duck := 0.0; var _steig := 0.0; var _steig_t := 0.0; var _dreh := 0.0; var _zug := 1.5
 func _bis_boden() -> float: var h := maxf(global_position.y - _boden(global_position, .3), 0.0); return (velocity.y + sqrt(velocity.y * velocity.y + 2.0 * FALL * h)) / FALL
 
@@ -295,7 +309,8 @@ func _satz(dt: float) -> bool:
 	if _satz_t < 0.0: return false
 	_satz_t += dt; var s := minf(_satz_t / float(_bahn.T), 1.0); var p: Vector3 = _bahn.von; p += (_bahn.vor as Vector3) * float(_bahn.D) * s; p.y += float(_bahn.a) * s * s + float(_bahn.b) * s
 	velocity = (p - global_position) / dt; global_position = p; _luft += dt; _fall = velocity.y; gang.faellt = float(_bahn.T) - _satz_t; tempo = float(_bahn.D) / float(_bahn.T); _echt = lerpf(_echt, tempo, 1.0 - exp(-dt * 12.0)); _alt = p; _dreh = 0.0
-	if _bahn.hand: gang.stuetz = _bahn.kante; var so: float = _bahn.sm; gang.stuetz_k = smoothstep(maxf(so - .42, .02), so - .14, s) * (1.0 - smoothstep(so + .10, so + .34, s))
+	var so: float = maxf(float(_bahn.sm) - .13 / float(_bahn.D), .34); var wi := clampf(.15 / float(_bahn.D), .05, .12);          # er greift vor sich auf die Kante und geht dann an der Hand vorbei
+	if _bahn.hand: gang.stuetz = _bahn.kante; gang.stuetz_k = smoothstep(0.0, so - wi, s) * (1.0 - smoothstep(so + wi * .8, so + .40, s))
 	if s >= 1.0: _satz_t = -1.0; velocity.y = 0.0; tempo = minf(tempo, maxf(float(_bahn.v), 1.6)); _luft = 0.0; _fall = 0.0; gang.luft = 0.0; gang.stuetz_k = 0.0; gang.huerde = false; _tritt(global_position, .8)
 	return true
 func _satz_weg() -> void:
@@ -326,15 +341,15 @@ func _hindernis() -> Dictionary:
 		elif weit > 0.0: continue
 		var li := int(round((D - .26) / .08)); if li >= h.size() or h[li] == INF or h[li] < -1.3 or h[li] > top + .10: continue
 		var ende := o + vor * D; ende.y = o.y + h[li] + .01; if not _frei(ende): continue
-		var y1 := ende.y - o.y; var sm := clampf(sm_o / D, .18, .82); var ym := maxf(top - .30, .34); if hinauf: ym = maxf(ym, y1 * .72 + .10)
+		var y1 := ende.y - o.y; var sm := clampf(sm_o / D, .18, .82); var mit_hand := top > .62; var ym := maxf(top - (.46 if mit_hand else .30), .30); if hinauf: ym = maxf(ym, y1 * .72 + .10)
 		var aa := (ym - y1 * sm) / (sm * sm - sm); if aa > -.8: aa = -.8
-		var T := clampf(sqrt(-2.0 * aa / FALL), .44, .85); if D / T > 5.6 or D / T < .9: T = clampf(T, D / 5.6, D / .9)
+		var T := clampf(sqrt(-2.0 * aa / FALL), .76 if mit_hand else .44, .88); if D / T > 5.6 or D / T < .9: T = clampf(T, D / 5.6, D / .9)
 		var frei := true; _eng.radius = .20; _eng.height = 1.15; _tq.shape = _eng; _tq.motion = Vector3.ZERO; _tq.collision_mask = 2 | 8 | 16
 		for s: float in [.25, .45, .65, .85]:
-			var p := o + vor * D * s; p.y += aa * s * s + (y1 - aa) * s; _tq.transform = Transform3D(Basis(), p + Vector3.UP * (.42 + .575)); if not raum.intersect_shape(_tq, 1).is_empty(): frei = false; break
+			var p := o + vor * D * s; p.y += aa * s * s + (y1 - aa) * s; _tq.transform = Transform3D(Basis(), p + Vector3.UP * (.42 + .575 + (.17 if mit_hand else 0.0))); if not raum.intersect_shape(_tq, 1).is_empty(): frei = false; break
 		if not frei: continue
 		var seit := Basis(Vector3.UP, gier) * Vector3.LEFT
-		return {von = o, vor = vor, D = D, a = aa, b = y1 - aa, T = T, sm = sm, v = tempo, hand = top > .62, top = top, hinauf = hinauf, rand = o + vor * da + Vector3.UP * top, tief = 50.0 if hinauf else tief, kante = o + vor * (da + minf(tief * .5, .12)) + seit * .30 + Vector3.UP * (top + .015)}
+		return {von = o, vor = vor, D = D, a = aa, b = y1 - aa, T = T, sm = sm, v = tempo, hand = mit_hand, top = top, hinauf = hinauf, rand = o + vor * da + Vector3.UP * top, tief = 50.0 if hinauf else tief, kante = o + vor * (da + minf(tief * .5, .12)) + seit * .30 + Vector3.UP * (top + .015)}
 	return {}
 ## Bordstein, Treppe, Tuerschwelle: hinaufsteigen statt anstossen
 func _stufe(mot: Vector3) -> void:
@@ -396,28 +411,60 @@ func aufsteigen() -> void:
 	if not abgestellt: _parken(b.st.crashed)
 	_ziel = _aufrecht_da(b.global_transform) if moped_liegt else _steh; if _ziel.origin == Vector3.INF: b.crash.recover(b); return          # eingeklemmt: wie R
 	_satz_weg(); zustand = Z.HIN; _t = 0.0; nahe = false; collision_mask = 1 | 2; _weg.clear(); var l := _ziel.affine_inverse() * global_position
+	_sd = -1.0
+	if moped_liegt:                                                                       # es liegt auf der Seite: dorthin, wo Lenker und Bank sind, notfalls aussen herum
+		_sd = -1.0 if b.global_basis.x.y > 0.0 else 1.0; var h := 1.45 if l.z > -.1 else -1.45; if l.x * _sd < .35: _weg.append(_ziel * Vector3(_sd * .1, 0, h)); _weg.append(_ziel * Vector3(_sd * 1.15, 0, h * .8))
+		_von = b.global_transform; var gr := _griffe(_von); _weg.append(((gr[0] as Transform3D).origin + (gr[1] as Transform3D).origin) * .5 + _ziel.basis.x * _sd * .46); return
 	if l.x > -.25: _weg.append(_ziel * (Vector3(.15, 0, 1.35) if l.z > -.2 else Vector3(.1, 0, -1.45))); _weg.append(_ziel * (Vector3(-.55, 0, 1.15) if l.z > -.2 else Vector3(-.65, 0, -1.0)))
 	_weg.append(_ziel * SEITEN[0])
 func _hin(dt: float) -> void:
 	_t += dt; var e := Vector2(_weg[0].x - global_position.x, _weg[0].z - global_position.z)
 	if e.length() < (.10 if _weg.size() == 1 else .32): _weg.pop_front()
 	if _weg.is_empty() or _t > 3.2: _weg.clear(); zustand = Z.AUFRICHTEN; _t = 0.0; _von = b.global_transform; _alt = global_position; _form.set_deferred("disabled", true); velocity = Vector3.ZERO; return
-	_bewege(dt, e.normalized() * clampf(e.length() * 3.0, .4, 1.0), 2.4)
-var _biegt := 0.0
+	_bewege(dt, e.normalized() * clampf(e.length() * (3.0 if _weg.size() > 1 else 1.5), .36, 1.0), 2.4)          # wird am Moped langsamer, statt aus vollem Schritt stehenzubleiben
+## Bodenhoehe am Standplatz neben dem Moped, gemessen vom Aufstandspunkt des aufrechten Mopeds x
+func _seit_y(x: Transform3D, sd: float) -> float: var p := x * Vector3(.62 * sd, 0, .34); return clampf(_boden(p, .8) - p.y, -.30, .30)
+var _biegt := 0.0; var _sd := -1.0          ## _sd: auf dieser Seite steht er am Moped (-1 links, +1 rechts)
+const BUECK := .45; const HEBT := .95          ## Aufheben: so lange geht er in die Hocke und greift zu, so lange hebt er (s)
+## Aufheben: Er steht dort, wo Lenker und Bank liegen, geht in die Hocke, eine Hand packt den Lenker, die andere die Bank. Dann drueckt er es mit den Beinen hoch und geht dabei mit. Die Haende bleiben dran
 func _aufrichten(dt: float) -> void:
-	var bi: float = b.verschleiss.krumm() if moped_liegt and is_instance_valid(b.verschleiss) else 0.0; if _t <= 0.0: _biegt = .75 if bi > .15 else 0.0
-	_t += dt; var da := .95 if moped_liegt else .38; var k := smoothstep(0.0, 1.0, _t / da); var s := _ziel * SEITEN[0]; s.y = _boden(s, 1.0); global_position = global_position.lerp(s, 1.0 - exp(-dt * 11.0)); tempo = 0.0; _echt = _echt * exp(-dt * 12.0)
-	var g := _ziel.basis.get_euler().y - .55; gier = lerp_angle(gier, g, 1.0 - exp(-dt * 11.0)); gang.hand = smoothstep(0.0, .5, _t / da) * (1.0 - smoothstep(.72, 1.0, _t / da)); gang.hocke = sin(PI * clampf(_t / da, 0.0, 1.0)) * .85 if moped_liegt else 0.0
-	_setze_moped(_von.interpolate_with(_ziel, k)); if _t < da: return
+	if not moped_liegt: _hindrehen(dt); return
+	var bi: float = b.verschleiss.krumm() if is_instance_valid(b.verschleiss) else 0.0; if _t <= 0.0: _biegt = .75 if bi > .15 else 0.0; _heb_von = global_position
+	_t += dt; var da := BUECK + HEBT; var q := clampf((_t - BUECK) / HEBT, 0.0, 1.0); var k := smoothstep(0.0, 1.0, pow(q, 1.15)); _setze_moped(_von.interpolate_with(_ziel, k)); var x := b.global_transform; var v := Basis(Vector3.UP, _ziel.basis.get_euler().y) * Vector3(-_sd, 0, 0)          # v: Blick zum Moped
+	var g := _griffe(x); var mitte: Vector3 = ((g[0] as Transform3D).origin + (g[1] as Transform3D).origin) * .5; var ort := mitte - v * lerpf(.60, .52, k); ort.y = _boden(Vector3(ort.x, _ziel.origin.y, ort.z), 1.0); var an := smoothstep(0.0, 1.0, _t / BUECK); ort = _heb_von.lerp(ort, an); var weg := ort - global_position; global_position = ort; tempo = 0.0; _echt = lerpf(_echt, clampf(Vector2(weg.x, weg.z).dot(Vector2(v.x, v.z)) / maxf(dt, .001), 0.0, 3.0), 1.0 - exp(-dt * 18.0))
+	var gz := atan2(-v.x, -v.z) - _sd * .55 * smoothstep(.55, 1.0, q); gier = lerp_angle(gier, gz, 1.0 - exp(-dt * 10.0))
+	var na := "l" if _sd < 0.0 else "r"; var fe := "r" if _sd < 0.0 else "l"; var zu := smoothstep(.10, BUECK, _t); gang.greif = {na: {x = g[0], k = zu, f = "lenker" if zu > .8 else "offen", pol = Vector3(_sd * .6, -.3, .6)}, fe: {x = g[1], k = smoothstep(.14, BUECK + .02, _t), f = "umarmung", pol = Vector3(-_sd * .6, -.3, .6)}}
+	# So tief und so weit vor, dass beide Arme bequem reichen
+	var hs := mitte.y - ort.y + .36; var vs := maxf((mitte - ort).dot(v) - .24, .04); var a := asin(clampf(vs / .47, .15, .90)); var hu := clampf(hs - .47 * cos(a), .47, .93); a = acos(clampf((hs - hu) / .47, .28, .99)); var ho := (.95 - hu) / .40; gang.hocke = ho * an; gang.beuge = (a - .8 * ho) * an; if _t < da: return
 	if _biegt > 0.0 and _t < da + _biegt:                                                 # Lenker und Hebel mit zwei Rucken grob geradebiegen
-		var q := (_t - da) / _biegt; gang.hand = .55 + .30 * absf(sin(q * TAU)); gang.hocke = .22 * absf(sin(q * TAU)); b.verschleiss.biegen(smoothstep(0.0, .42, q) * .6 + smoothstep(.55, .92, q) * .4); return
-	if moped_liegt: _ton("staender", b.global_position)
-	_setze_moped(_ziel); b.crash.aufgehoben(b); _parken(false); _steh = _ziel; gang.hand = 0.0; gang.hocke = 0.0; gang.aus(); zustand = Z.STEIGT_AUF; _t = 0.0; r.aufsteigen(.85)
+		var w := (_t - da) / _biegt; gang.hocke += .14 * absf(sin(w * TAU)); gang.beuge += .10 * absf(sin(w * TAU)); b.verschleiss.biegen(smoothstep(0.0, .42, w) * .6 + smoothstep(.55, .92, w) * .4); return
+	if not _steht_fest() and _t < da + _biegt + .40: return                   # erst den Fuss abstellen, auf dem er gleich steht
+	_ton("staender", b.global_position); _setze_moped(_ziel); b.crash.aufgehoben(b); _parken(false); _neig = 0.0; _neig_k = 0.0; _aufsitzen()
+var _heb_von := Vector3.ZERO
+## Nach dem Umfallen steht der Lenker eingeschlagen. Mit beiden Haenden dran dreht er ihn beim Aufsteigen gerade, sonst springt er beim Losfahren in einem Bild
+func _lenker_gerade(dt: float) -> void: var l := move_toward(float(b.st.steer), 0.0, dt * 1.2); b.st.steer = l; b._steer = l; b._p_lenk = l; b._n_lenk = l
+## Wo er das Moped anpackt (Welt): [Hand am Lenker, Hand auf der Bank], x = Lage des Mopeds
+func _griffe(x: Transform3D) -> Array:
+	var inv := b.global_transform.affine_inverse(); var n := inv * (b.visual.marker("ik_hand_l" if _sd < 0.0 else "ik_hand_r") as Node3D).global_position; var f := inv * (b.visual.marker("ik_hand_r" if _sd < 0.0 else "ik_hand_l") as Node3D).global_position; var si := inv * (b.visual.marker("ik_seat") as Node3D).global_position
+	var l := n.lerp(f, .16) + Vector3(0, .01, 0); var v := Basis(Vector3.UP, _ziel.basis.get_euler().y) * Vector3(-_sd, 0, 0); var qu := (x.basis.x * _sd).normalized(); var la := v * .85 + Vector3.DOWN * .35; la = (la - qu * la.dot(qu)); if la.length() < .2: la = v
+	la = la.normalized(); var s := si + Vector3(0, .025, .24); var ls := -x.basis.x.normalized() * _sd; var qs := x.basis.z.normalized()
+	return [Transform3D(Basis(la, qu, la.cross(qu)), x * l), Transform3D(Basis(ls, qs, ls.cross(qs)), x * s)]
+## Steht am Moped: zu ihm drehen (die Fuesse treten mit), dann geht es aus genau dieser Haltung hinauf
+func _hindrehen(dt: float) -> void:
+	_t += dt; var s := _ziel * Vector3(.62 * _sd, 0, .34); s.y = _boden(s, 1.0); var d := s - global_position; if Vector2(d.x, d.z).length() > .12: global_position = global_position.lerp(s, 1.0 - exp(-dt * 7.0))
+	global_position.y = lerpf(global_position.y, s.y, 1.0 - exp(-dt * 12.0)); tempo = 0.0; _echt = _echt * exp(-dt * 12.0); var g := _ziel.basis.get_euler().y + AufAb.GIER * _sd; var w := wrapf(g - gier, -PI, PI); gier = wrapf(gier + clampf(w * 9.0, -5.5, 5.5) * dt, -PI, PI)
+	var steht := _steht_fest()          # erst wenn beide Fuesse stehen: sonst haengt der eine noch in der Luft, waehrend der andere schon ans Moped tritt
+	if _t > 1.8 or steht and (_t > .9 or absf(w) < .30 and _echt < .20 and Vector2(d.x, d.z).length() < .16): _aufsitzen()
+## Beide Fuesse sind wirklich unten (nach einem Schritt sinkt der Fuss noch ein paar Bilder lang)
+func _steht_fest() -> bool: return not gang._schw[0] and not gang._schw[1] and maxf(gang._fp[0].y, gang._fp[1].y) - global_position.y < .025
+func _aufsitzen() -> void:
+	_steh = _ziel; gang.hand = 0.0; gang.hocke = 0.0; gang.beuge = 0.0; gang.greif = {}; if r.auf_ab == null: r.auf_ab = AufAb.new(r)
+	r.auf_ab.seite = _sd; r.auf_ab.boden_y = _seit_y(_ziel, _sd); r.auf_ab.merke(_ziel); gang.aus(); zustand = Z.STEIGT_AUF; _t = 0.0; r.aufsteigen(AUF_S)
 func _drauf() -> void: var y := _ziel.basis.get_euler().y; var o := _ziel.origin; aufs_moped(); b.teleport(o - Vector3.UP * .01, y); drauf.emit()
 ## Sofort wieder auf dem Moped, egal was gerade war
 func aufs_moped() -> void:
 	if zustand == Z.FAHREN: return
-	zustand = Z.FAHREN; aktiv = false; nahe = false; moped_liegt = false; abgestellt = false; _vom_moped = false; _still = 0.0; tempo = 0.0; collision_layer = 0; _form.set_deferred("disabled", true); _schild = {}; halt.clear(); gang.hand = 0.0; gang.hocke = 0.0; gang.luft = 0.0
+	zustand = Z.FAHREN; aktiv = false; nahe = false; moped_liegt = false; abgestellt = false; _vom_moped = false; _still = 0.0; tempo = 0.0; collision_layer = 0; _form.set_deferred("disabled", true); _schild = {}; halt.clear(); gang.hand = 0.0; gang.hocke = 0.0; gang.beuge = 0.0; gang.greif = {}; gang.luft = 0.0
 	if is_instance_valid(r):
 		if r.get("_puppe"): r.ragdoll(false)
 		gang.aus(); r.top_level = false; r.transform = Transform3D.IDENTITY; r.set("gang", null); r.set("_stehend", false); r.set("_versetzt", false); r.set("_ab", false); r.set("_auf", 1.0)

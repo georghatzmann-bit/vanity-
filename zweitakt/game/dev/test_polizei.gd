@@ -89,11 +89,11 @@ func t_netz() -> void:
 			ids.append_array(z.slice(1))
 		var t := Time.get_ticks_usec(); var l: RefCounted = n.linie(ids); var us := Time.get_ticks_usec() - t; var raus := 0.0; var kmax := 0.0; var wo := Vector2.ZERO
 		for i in l.n(): 
-			var q: Dictionary = geo.road_near(l.p[i], 15.0); var d: float = 99.0 if q.is_empty() else q.dist - float(geo.map.roads[q.road].w) * .5
-			if d > raus: raus = d; wo = l.p[i]
+			# 0.2.2: gegen die GEBAUTE Fahrbahn messen (netz.rand), nicht gegen die Rohpunkte der Karte. Die liegen in Kurven bis 8 m neben der gebauten Strasse; bei (-105,494) meldete die alte Messung 2,2 m, obwohl der Wagen mitten auf dem Asphalt faehrt
+			var d: float = n.rand(l.p[i]); if d > raus: raus = d; wo = l.p[i]
 			kmax = maxf(kmax, l.k[i])
 		if a.has("bild"): _linie_malen(l, str(a.bild) + r.name + ".json")
-		pruefe("Runde " + r.name, wende == 0 and raus < 2.1 and kmax < 0.42, "%d m, Wenden %d, Wegpunkt daneben %.0f m, neben der Strasse %.1f m bei %s, engster Radius %.1f m, %d us, Halte %d" % [l.n(), wende, weit, raus, wo.round(), 1.0 / kmax, us, l.halt.size()])
+		pruefe("Runde " + r.name, wende == 0 and raus < 0.1 and kmax < 0.42, "%d m, Wenden %d, Wegpunkt daneben %.0f m, neben der Strasse %.1f m bei %s, engster Radius %.1f m, %d us, Halte %d" % [l.n(), wende, weit, raus, wo.round(), 1.0 / kmax, us, l.halt.size()])
 
 func t_kontext() -> void:
 	await neu(); var n: RefCounted = pol.netz; for k in pol.RUNDEN.size(): pol._platz_waehlen(k); print("  ", pol.RUNDEN[k].name, " parkt: ", pol._platz_an[k].map(func(x): return x[0]))

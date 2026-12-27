@@ -40,6 +40,7 @@ def tempo(r,p):
 def spuren(r):
     """seitlicher Versatz je Spur (rechts +) in Fahrtrichtung vorwaerts / rueckwaerts; aeusserste rechte Spur zuerst"""
     w,l,o,k=r['w'],r.get('l') or 0,r.get('o') or 0,r['k'];h=w/2
+    if 'sp' in r:return [r['sp']]                                  # Haeuser stehen in echt so eng, dass die Spuren zur Mitte ruecken (daten/boden.json strassen)
     if k=='motorway':return [-(h-1-3.6*(i+.5)) for i in range(l or 3)][::-1]
     if o:return [w/4,-w/4] if l>=2 and w>=5.8 else [0.]
     if k=='secondary' and l==3:return [h*.67]

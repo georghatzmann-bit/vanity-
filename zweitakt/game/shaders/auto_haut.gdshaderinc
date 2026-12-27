@@ -35,9 +35,18 @@ void fragment() {
 	// Staub und Strassenschmutz: unten, in Fugen, je Wagen verschieden stark; Regen waescht glaenzend
 	if (lack || m == 1 || m == 2 || m == 3 || m == 5 || m == 6 || m == 19 || m == 27 || m == 29 || m == 23 || m == 26) {
 		float n = a_rausch(ort * 5.0 + zuf * 40.0) * 0.6 + a_rausch(ort * 19.0) * 0.4; float d = smoothstep(0.75, 0.10, ort.y + (n - 0.5) * 0.5) * (0.10 + 0.55 * zuf * zuf) + (1.0 - ao) * 0.10; d += smoothstep(0.75, 1.0, wn.y) * 0.08 * zuf * (0.5 + n); d = clamp(d * (0.6 + n * 0.8), 0.0, 0.7) * (m == 3 ? 0.55 : 1.0);
-		a = mix(a, vec3(0.145, 0.125, 0.10), d); r = mix(r, 0.88, d); me *= 1.0 - d; cc *= 1.0 - d;
+		a = mix(a, m == 3 ? vec3(0.085, 0.078, 0.068) : vec3(0.145, 0.125, 0.10), d); r = mix(r, 0.88, d); me *= 1.0 - d; cc *= 1.0 - d;
 	}
 	if (m != 8 && m != 9 && m != 20) { r = mix(r, min(r, 0.22), wetness * 0.6); if (m == 2 || m == 3 || m == 10 || m == 34) a *= 1.0 - 0.35 * wetness; }
+	// Tuer- und Haubenfugen: Abstand zur Fugenmitte steht in COLOR.g (blender/autos.py). Dunkler 5-mm-Spalt mit runden Blechkanten. Wird er duenner als ein Bildpunkt, bleibt die Linie
+	// einen Bildpunkt breit und wird blasser, statt gestrichelt zu flimmern. Ab 22 m blendet sie aus (die Stufe ab 34 m hat keine).
+	float fd = COLOR.g * 0.050; vec2 fg = vec2(dFdx(fd), dFdy(fd)); vec3 ox = dFdx(ort), oy = dFdy(ort), vx = dFdx(VERTEX), vy = dFdy(VERTEX);
+	if (COLOR.g < 0.995 && (lack || m == 1 || m == 2 || m == 19 || m == 23 || m == 29)) {
+		float lx = length(ox), ly = length(oy); float px = clamp(length(fg), min(lx, ly) * 0.8, max(lx, ly) * 1.2); float hb = 0.0026; float w = max(hb, px * 0.65); float fern = 1.0 - smoothstep(22.0, 33.0, length(VERTEX));
+		float spalt = (1.0 - smoothstep(w - px * 0.55, w + px * 0.55, fd)) * hb / w * fern; float rand = (1.0 - smoothstep(hb, hb + 0.0055, fd)) * (1.0 - smoothstep(0.0015, 0.0055, px));
+		vec3 r1 = cross(vy, NORMAL), r2 = cross(NORMAL, vx); float det = dot(vx, r1); vec3 zu = (r1 * fg.x + r2 * fg.y) * sign(det) / max(abs(det), 1e-12); NORMAL = normalize(NORMAL - zu / max(length(zu), 0.3) * rand * 0.75);
+		a = mix(a, vec3(0.004), spalt); me *= 1.0 - spalt; cc *= 1.0 - spalt; r = mix(r, 0.9, spalt); sp *= 1.0 - spalt; ao *= 1.0 - 0.5 * spalt;
+	}
 	ALBEDO = a * mix(0.55, 1.0, ao); METALLIC = me; ROUGHNESS = r; SPECULAR = sp * smoothstep(0.0, 0.45, ao); AO = ao; AO_LIGHT_AFFECT = 0.25; EMISSION = em;
 	CLEARCOAT = cc * smoothstep(0.10, 0.60, ao); CLEARCOAT_ROUGHNESS = 0.035;
 }

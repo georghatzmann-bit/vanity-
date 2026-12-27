@@ -31,8 +31,10 @@ const SITZ := {
 	seite = {abst = 3.35, hoehe = .90, ziel = .74, schau = .74, fov = .66, gier = -1.42, vor = 0.0, roll = 0.0, luft = .24, tempo = .30, w = [.45, -.10, .0, .20], s = [.45, .0, .0, .20]}}
 const ABSTAND := {nah = .84, normal = 1.0, weit = 1.26}
 const WEICH := .32                        ## Sekunden fuer den Uebergang zwischen zwei Ansichten
-const FOLGE := 5.5                        ## Drehen: so schnell (1/s) zieht die Kamera nach, weich und ohne Nachpendeln. Verzug in Sekunden = 2 / FOLGE. Weniger = traeger. 27.12.: 7 -> 5,5, kurzes Gegenlenken kommt so nur noch zu 43 statt 55 % im Bild an
-const FOLGE_WEIT := Vector2(.20, .40)     ## rad: steht die Nase weiter als das vor der Kamera, zieht sie zuegiger mit (bis 1,9-mal), sonst saehe man in engen Ecken die Ausfahrt nicht
+const FOLGE := 6.0                        ## Drehen: so schnell (1/s) zieht die Kamera nach, weich und ohne Nachpendeln. Verzug in Sekunden = 2 / FOLGE. Weniger = traeger
+const FOLGE_MAX := .63                    ## rad/s (36 Grad/s): schneller schwenkt sie in einer Ecke nicht, auch wenn das Moped fuer einen Moment doppelt so schnell dreht (27.12.: vorher S51 44, E Ride 67 Grad/s). Dafuer faengt sie frueher an (FOLGE_VOR) und ist nach der Ecke noch kurz unterwegs
+const FOLGE_WEIT := Vector2(.30, .60)     ## rad: steht die Nase weiter als das vor der Kamera (Kehre, Wenden, Donut, Schleudern), faellt die Grenze weich weg und sie zieht bis 1,9-mal so zuegig mit. So bleibt die Nase immer im Bild
+const FOLGE_VOR := .45                    ## rad: haelt man die Lenktaste, schaut sie bis hierher voraus in die Kurve: so ist die Strasse nach der Ecke frueh im Bild. Antippen zaehlt nicht
 const KURVE_BLICK := .07                  ## rad: so weit schaut sie hoechstens in die Kurve hinein, erst nach KURVE_AB Sekunden Halten und ganz langsam
 const KURVE_AB := .6
 const MITLEGEN := .05                     ## so viel der Schraeglage macht der Horizont mit (Regler auf voll) ...
@@ -52,7 +54,7 @@ var _st: Variant; var _r := RandomNumberGenerator.new(); var _t := 0.0; var _neu
 var _yaw := 0.0                           ## wo die Kamera steht (Gier um den Anker)
 var _yaw_f := 0.0                         ## Fahrtrichtung, leicht geglaettet
 var _yaw_z := 0.0                         ## Fahrtrichtung beim letzten Bild
-var _yaw_v := 0.0; var _ank := Vector3.INF
+var _yaw_v := 0.0; var _vor := Vector2.ZERO; var _ank := Vector3.INF
 var _blick_y := 0.0                       ## wohin sie schaut
 var _kurve := Vector2.ZERO                ## Blick in die Kurve (rad)
 var _y := 0.0; var _yv := 0.0; var _y_z := 0.0
@@ -240,7 +242,7 @@ func _grund(x: Transform3D, st: Variant, g: float) -> void:
 	if absf(wrapf(fahrt - gier, -PI, PI)) > 1.2: k = 0.0                    # rueckwaerts
 	if st.airborne and float(st.air_time) > .18 and sp > 3.0: k = 1.0
 	if _neu:
-		_schlupf = wrapf(fahrt - gier, -PI, PI) * k; var ziel := gier + _schlupf; _yaw = ziel; _yaw_f = ziel; _yaw_z = ziel; _blick_y = ziel; _kurve = Vector2.ZERO; _gier_a = gier; _gier_r = 0.0; _yaw_v = 0.0; _platz_v = 0.0; _y = _ank.y; _yv = 0.0; _y_z = _ank.y; _hang_s = Vector2(_hang, 0); _hub = 0.0; _hub_an = false; return
+		_schlupf = wrapf(fahrt - gier, -PI, PI) * k; var ziel := gier + _schlupf; _yaw = ziel; _yaw_f = ziel; _yaw_z = ziel; _blick_y = ziel; _kurve = Vector2.ZERO; _vor = Vector2.ZERO; _gier_a = gier; _gier_r = 0.0; _yaw_v = 0.0; _platz_v = 0.0; _y = _ank.y; _yv = 0.0; _y_z = _ank.y; _hang_s = Vector2(_hang, 0); _hub = 0.0; _hub_an = false; return
 	# Wer lenkt, faehrt ein Stueck weiter in die Kurve, als die Nase zeigt (das Hinterrad laeuft innen nach). Das folgt aus Drehung und Tempo; nur der Rest (echtes Rutschen) kommt aus der zappelnden Geschwindigkeit
 	_gier_r = lerpf(_gier_r, wrapf(gier - _gier_a, -PI, PI) / maxf(g, .001), 1.0 - exp(-g * 4.0)); _gier_a = gier
 	var innen := clampf(atan(NACHLAUF * _gier_r / maxf(sp, 2.0)), -.22, .22) * smoothstep(1.5, 4.0, sp) * (0.0 if k == 0.0 and sp > 2.5 else 1.0)
@@ -294,10 +296,12 @@ func _verfolger(x: Transform3D, st: Variant, g: float, _dt: float) -> void:
 func _drehen(ziel: float, hoehe: float, g: float) -> void:
 	var n := maxi(1, ceili(g / SCHRITT)); var s := g / n; var y0 := _y_z; var a0 := _yaw_z; var le: Variant = bike.get("lenk"); var kz := 0.0
 	if le != null and not _st.crashed and not _st.airborne: kz = clampf(-float(le.gier) * .16, -KURVE_BLICK, KURVE_BLICK) * smoothstep(KURVE_AB, KURVE_AB + .4, float(le.halt))
+	var vz := -clampf(float(le.gier) / .7, -1.0, 1.0) * FOLGE_VOR * smoothstep(.2, .7, float(le.halt)) if le != null and not _st.crashed and not _st.airborne else 0.0
 	for i in n:
 		var f := float(i + 1) / n; var a := lerpf(a0, ziel, f)
 		var z := _zieh(Vector2(_yaw_f, _yaw_v), a, 60.0, s); _yaw_f = z.x; _yaw_v = z.y
-		z = _zieh(Vector2(_yaw, _platz_v), _yaw_f, FOLGE * (1.0 + .9 * smoothstep(FOLGE_WEIT.x, FOLGE_WEIT.y, absf(_yaw_f - _yaw))), s); _yaw = z.x; _platz_v = z.y      # wo sie steht
+		_vor = _zieh(_vor, vz, 8.0, s); var weit := smoothstep(FOLGE_WEIT.x, FOLGE_WEIT.y, absf(_yaw_f - _yaw)); z = _zieh(Vector2(_yaw, _platz_v), _yaw_f + _vor.x, FOLGE * (1.0 + .9 * weit), s)
+		var frei := (z.x - _yaw) / s; var zug := lerpf(clampf(frei, -FOLGE_MAX, FOLGE_MAX), frei, weit); _yaw += zug * s; _platz_v = zug if absf(frei) > absf(zug) else z.y      # wo sie steht
 		_kurve = _zieh(_kurve, kz, 2.5, s); _blick_y = _yaw + _kurve.x                                     # wohin sie schaut: aufs Moped, in langen Kurven ein wenig hinein
 		var r := lerpf(y0, hoehe, f) - _y; var q2 := 1.0 + r * r / .0225; _yv += 9.0 * q2 * r * s; _y += (_yv + 6.0 * sqrt(q2) * r) * s                  # folgt Steigungen ohne Rueckstand, glaettet Stufen
 	_yaw_z = ziel; _y_z = hoehe; if absf(hoehe - _y) > .6: _y = hoehe - signf(hoehe - _y) * .6

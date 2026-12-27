@@ -44,9 +44,13 @@ const PH_NAME := ["streife", "anhalten", "verfolgung", "suche", "kontrolle"]
 ## davor = nach so vielen Sekunden Jagd fangen sie an, zu ueberholen und dich auszubremsen · allein = so viel laenger darfst du stehen, wenn erst eine Streife bei dir ist
 ## gewinn = Aufmerksamkeit steigt schneller · mahnen = so oft gibt es erst eine Lichthupe · routine = Kontrolle ganz ohne Grund je Begegnung · je_stufe = Sekunden je Stufe · wagen = so viele hoechstens
 const HAERTE := {
-	locker = {max = 3, ort = 16.6, land = 21.0, suche = 28.0, gewinn = 0.8, sicht = 45.0, fern = 1.4, je_stufe = 52.0, wagen = 2, davor = 100.0, allein = 2.2, frist = 10.0, mahnen = 2, eng = 7.0, routine = 0.0},
-	normal = {max = 5, ort = 22.0, land = 31.0, suche = 74.0, gewinn = 1.15, sicht = 54.0, fern = 1.9, je_stufe = 32.0, wagen = 4, davor = 85.0, allein = 1.9, frist = 7.0, mahnen = 1, eng = 5.5, routine = 0.0},
-	hart = {max = 5, ort = 27.0, land = 40.0, suche = 110.0, gewinn = 1.5, sicht = 58.0, fern = 2.4, je_stufe = 21.0, wagen = 4, davor = 35.0, allein = 1.3, frist = 5.0, mahnen = 1, eng = 5.5, routine = 0.02}}
+	locker = {max = 3, ort = 16.6, land = 21.0, suche = 28.0, gewinn = 0.8, sicht = 45.0, fern = 1.4, je_stufe = 52.0, wagen = 2, davor = 100.0, allein = 2.2, frist = 10.0, mahnen = 2, eng = 7.0, routine = 0.0, dran = 3.5, spur = 80.0},
+	normal = {max = 5, ort = 22.0, land = 31.0, suche = 74.0, gewinn = 1.15, sicht = 54.0, fern = 1.9, je_stufe = 32.0, wagen = 4, davor = 85.0, allein = 1.9, frist = 7.0, mahnen = 1, eng = 5.5, routine = 0.0, dran = 7.0, spur = 130.0},
+	hart = {max = 5, ort = 27.0, land = 40.0, suche = 110.0, gewinn = 1.5, sicht = 58.0, fern = 2.4, je_stufe = 21.0, wagen = 4, davor = 35.0, allein = 1.3, frist = 5.0, mahnen = 1, eng = 5.5, routine = 0.02, dran = 10.0, spur = 170.0}}
+## SPUR HALTEN: Biegt er ab, ist er gleich hinter dem naechsten Haus. Echte Polizisten haben gesehen, wo er abgebogen ist, und hoeren den Motor: So lange ausser Sicht (dran, Sekunden) und so nah (spur, Meter) bleiben sie ihm auf der Strasse auf den Fersen.
+## Bis 0.2.2 fing nach 2,2 s sofort die Suche an, der Wagen fuhr woanders hin, und ein Moped mit 43 km/h war nach einer Ecke weg. Wer von der Strasse in einen Hof oder Weg faehrt, den verlieren sie wie bisher.
+func spur_heiss() -> bool: return _spur_t > 0.0
+var _spur_t := 0.0
 const KEGEL_JAGD := 100.0                      ## im Einsatz schauen beide Beamte, auch zur Seite
 const SPIEGEL := 18.0                          ## so weit hinter sich sehen sie im Spiegel
 ## Papiere und Bauzustand: Chance je Begegnung, dass sie deshalb anhalten (abgeschraubte Teile: ein Viertel der Chance am Teil)
@@ -241,9 +245,11 @@ func _wahrnehmen(b: Node3D, dt: float) -> void:
 		if s and not _gesehen_alt.get(w.nr, false): statistik.begegnungen += 1
 		if d > 90.0 or s: _gesehen_alt[w.nr] = s
 	# Weit weg oder abseits der Strasse verlieren sie dich schneller
-	if sieht: letzte = {pos = m, vel = ve, y = b.global_position.y}; ausser_sicht = 0.0
-	elif fuss: ausser_sicht += dt
-	else: var eile: float = {locker = 0.25, normal = 0.18, hart = 0.08}.get(haerte, 0.2); ausser_sicht += dt * (1.0 + (eile if hoerbar > 110.0 else 0.0) + (eile if not ctx.get("strasse", true) else 0.0))
+	if sieht: letzte = {pos = m, vel = ve, y = b.global_position.y}; ausser_sicht = 0.0; _spur_t = float(hw.dran) if phase in [Ph.VERFOLGUNG, Ph.SUCHE] and not fuss else 0.0
+	elif _spur_t > 0.0 and not fuss and hoerbar < float(hw.spur) and tempo > 3.0 and ctx.get("strasse", true) and phase == Ph.VERFOLGUNG:
+		_spur_t -= dt; ausser_sicht += dt; letzte = {pos = m, vel = ve, y = b.global_position.y}
+	elif fuss: ausser_sicht += dt; _spur_t = 0.0
+	else: _spur_t = 0.0; var eile: float = {locker = 0.25, normal = 0.18, hart = 0.08}.get(haerte, 0.2); ausser_sicht += dt * (1.0 + (eile if hoerbar > 110.0 else 0.0) + (eile if not ctx.get("strasse", true) else 0.0))
 	if ausser_sicht > BLICK_NEU and phase == Ph.STREIFE: _blick.clear(); _nah_t = 0.0
 	if zustand == "verloren" and _zustand_t > 5.0: _zustand("ruhe")
 	_wm = _wm + absf(st.speed) * dt if st.wheelie else 0.0
@@ -507,7 +513,7 @@ func _regie(b: Node3D, dt: float) -> void:
 					for w in wagen: if w.sonder: w.set_meta("ton", true)
 				_druck += dt * (1.0 + (0.6 if ctx.get("gehweg", false) or ctx.get("gegenrichtung", false) else 0.0) + (0.3 if kmh > 80.0 else 0.0))              # wer gefaehrlich faehrt, bekommt schneller Besuch
 				if _t - _funk_t > 19.0 - 2.5 * stufe: jagd.sage("dran", _erster, 4.0)
-			elif ausser_sicht > 2.2 and phase == Ph.VERFOLGUNG:
+			elif ausser_sicht > 2.2 and not spur_heiss() and phase == Ph.VERFOLGUNG:
 				_neu(Ph.SUCHE); jagd.suche_beginnt(); jagd.sage("weg", _erster, 4.5, "", true)
 				if not fuss and haerte != "locker" and stufe < (4 if haerte == "hart" else 3) and stufe > _ruf: _ruf = stufe; _druck = maxf(_druck, float(hw.je_stufe) * (float(NAECHSTE[stufe]) - (0.25 if stufe < 3 else 0.6)))          # allein verloren: der Funk holt gleich den Naechsten dazu
 				for w in wagen: w.set_meta("ton", false)
@@ -698,7 +704,7 @@ func _jagen(w: Wagen, b: Node3D) -> void:
 	if bool(w.get_meta("aussteigen", false)): w.set_meta("aussteigen", false); w.tempo_max = 99.0
 	if phase != Ph.ANHALTEN and jagd.fuehren(w, b): return
 	if w.steht_quer or not w.quer.is_empty(): return
-	var weiss := ausser_sicht < 0.8; var ziel: Vector2 = _ort(b) if weiss else letzte.pos; var ve := Vector2(b.st.velocity.x, b.st.velocity.z) if weiss else (letzte.vel as Vector2)
+	var weiss := ausser_sicht < 0.8 or spur_heiss(); var ziel: Vector2 = _ort(b) if weiss else letzte.pos; var ve := Vector2(b.st.velocity.x, b.st.velocity.z) if weiss else (letzte.vel as Vector2)
 	var st: Dictionary = Wagen.STIL.anhalten if phase == Ph.ANHALTEN else Wagen.STIL.suche if phase == Ph.SUCHE and ziel.distance_to(w.mitte()) < 40.0 else Wagen.STIL.jagd
 	w.stil = st; w.tempo_max = 99.0
 	if phase == Ph.VERFOLGUNG or phase == Ph.SUCHE:

@@ -39,10 +39,12 @@ def normals(V, F, n=None):
         p, q, r = V[F[:, k]], V[F[:, (k + 1) % 3]], V[F[:, (k + 2) % 3]]; w = np.arccos(np.clip((unit(q - p) * unit(r - p)).sum(1), -1, 1)); np.add.at(N, F[:, k], unit(fn) * w[:, None])
     return unit(N)
 
+NAHT_R = .025          # so weit neben einer Fuge hat das Netz Kanten (halbe Reichweite der Naht)
+NAHT_U = 5.            # Nahtwert mal NAHT_U steht negativ in UV.x, damit die Kantenreduktion die Linie auf 0,7 mm genau laesst
 class Haut:
     """Geschlossene Aussenhaut (halb, x >= 0) mit Etikett je Dreieck. Alle Schnitte teilen Kanten, die Form bleibt erhalten."""
     def __init__(s, V, F):
-        s.V = np.asarray(V, float); s.F = np.asarray(F, np.int64); s.M = np.zeros(len(F), np.int32); s.T = np.zeros(len(F)); s.N = normals(s.V, s.F); s.G = np.zeros(len(F), np.int32)
+        s.naehte = []; s.S = None; s.uv = None; s.V = np.asarray(V, float); s.F = np.asarray(F, np.int64); s.M = np.zeros(len(F), np.int32); s.T = np.zeros(len(F)); s.N = normals(s.V, s.F); s.G = np.zeros(len(F), np.int32)
     def normale(s):
         s.N = normals(s.V, s.F); m = s.V[:, 0] < 1e-5; s.N[m, 0] = 0; s.N = unit(s.N)
     def kanten(s):
@@ -123,16 +125,33 @@ class Haut:
         ln = linie if isinstance(linie, shapely.Geometry) else sg.LineString(linie)
         if ln.geom_type == 'LinearRing': ln = sg.LineString(ln.coords)
         s.einschneiden(ln, pr, maske, .003); return s.feld(ln.buffer(breite / 2, cap_style=2, join_style=1, quad_segs=2), pr, maske, mat, tief, 0, nur, 4e-4)
+    def naht(s, linie, pr, maske, breite=.0052, *_, **__):
+        """Fuge als gerechnete Linie statt als Spalt im Netz: Das Netz bekommt nur Kanten auf der Linie und NAHT_R daneben, dazu je Punkt den Abstand (nahtwert). Den dunklen Spalt mit runden Kanten zeichnet auto_haut.gdshaderinc,
+        aus jeder Entfernung glatt. Ein echter 5-mm-Spalt war schon ab 4 m duenner als ein Bildpunkt und flimmerte als gestrichelte Linie."""
+        ln = linie if isinstance(linie, shapely.Geometry) else sg.LineString(linie)
+        if ln.geom_type == 'LinearRing': ln = sg.LineString(ln.coords)
+        s.einschneiden(ln, pr, maske, .003); r = ln.buffer(NAHT_R, cap_style=2, join_style=1, quad_segs=3)
+        for q in ([x for p in getattr(r, 'geoms', [r]) for x in [p.exterior, *p.interiors]]): s.einschneiden(q, pr, maske, .006)
+        s.naehte.append((ln, pr, maske, breite))
+    def nahtwert(s):
+        """0..1 je Punkt: 1 = auf der Fuge, 0 = 2 NAHT_R und mehr daneben (Abstand auf der Flaeche, nicht in der Projektion)"""
+        w = np.zeros(len(s.V))
+        for ln, pr, maske, br in s.naehte:
+            shapely.prepare(ln); U = s.V @ pr; p = shapely.points(U); d = shapely.distance(ln, p); i = np.nonzero((d < NAHT_R * 2.2) & maske(s.V, s.N))[0]
+            if not len(i): continue
+            f = shapely.get_coordinates(shapely.line_interpolate_point(ln, shapely.line_locate_point(ln, p[i]))); g = unit(U[i] - f) @ pr.T; q = np.cross(pr[:, 0], pr[:, 1]); n = s.N[i]; m = np.sqrt(1 + ((g * n).sum(1) / np.maximum(np.abs(n @ q), .25)) ** 2)
+            w[i] = np.maximum(w[i], np.clip(1 - d[i] * m * (.0052 / br) / (2 * NAHT_R), 0, 1))
+        s.S = w; return w
     def weg(s, m):
         k = ~m; s.F = s.F[k]; s.M = s.M[k]; s.T = s.T[k]; s.G = s.G[k]
     def kopie(s):
-        q = Haut.__new__(Haut); q.V, q.F, q.M, q.T, q.N, q.G = (x.copy() for x in (s.V, s.F, s.M, s.T, s.N, s.G)); return q
+        q = Haut.__new__(Haut); q.naehte = list(s.naehte); q.S = None if s.S is None else s.S.copy(); q.V, q.F, q.M, q.T, q.N, q.G = (x.copy() for x in (s.V, s.F, s.M, s.T, s.N, s.G)); return q
     def spiegeln(s):
         q = s.kopie(); q.V[:, 0] *= -1; q.N[:, 0] *= -1; q.F = q.F[:, ::-1]; return q
     def netz(s, wand=None):
         """Versetzte Bereiche und Wandflaechen -> Netz-Teile. wand: Material der Waende je tieferem Bereich (Standard: Fuge)"""
         lab = s.M.astype(np.int64) * 1000 + s.G * 50 + np.round(s.T * 1000).astype(np.int64) * 1000003; ul, li = np.unique(lab, return_inverse=True); n = len(s.V); key = s.F + li[:, None] * n; uk, inv = np.unique(key, return_inverse=True); F = inv.reshape(-1, 3); vi = uk % n; lb = uk // n
-        lt = np.zeros(len(ul)); lt[li] = s.T; lm = np.zeros(len(ul), int); lm[li] = s.M; P = s.V[vi] - s.N[vi] * lt[lb][:, None]; N = s.N[vi].copy()
+        lt = np.zeros(len(ul)); lt[li] = s.T; lm = np.zeros(len(ul), int); lm[li] = s.M; P = s.V[vi] - s.N[vi] * lt[lb][:, None]; N = s.N[vi].copy(); s.uv = None if s.S is None else np.stack([-s.S[vi] * NAHT_U, np.zeros(len(vi))], 1)          # negative UV.x = Naht, siehe autos.teile
         E, FE = s.kanten(); f1 = np.full(len(E), -1); f2 = np.full(len(E), -1); fl = np.repeat(np.arange(len(s.F)), 3); el = FE.reshape(-1); f1[el[::-1]] = fl[::-1]; f2[el] = fl; g = (f1 != f2) & (li[f1] != li[f2]) & (np.abs(s.T[f1] - s.T[f2]) > 1e-6); q = np.nonzero(g)[0]
         hi = np.where(s.T[f1[q]] < s.T[f2[q]], f1[q], f2[q]); lo = np.where(s.T[f1[q]] < s.T[f2[q]], f2[q], f1[q]); a, b = E[q, 0], E[q, 1]
         # Richtung der Kante im oberen Dreieck

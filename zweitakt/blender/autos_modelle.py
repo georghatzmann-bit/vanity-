@@ -243,7 +243,7 @@ def _tr_anbau(b, k, st):
             for y in (.95, 1.75): p, n = k.pkt('h', .83, y); b.rohr([p + [0, -.06, .012], p + [0, .06, .012]], .014, 2, 6) if s > 0 else b.rohr([p * [-1, 1, 1] + [0, -.06, .012], p * [-1, 1, 1] + [0, .06, .012]], .014, 2, 6)
         p, n = k.pkt('h', .12, 1.05); b.kasten((.06, 1.0, p[2]), (.20, 1.04, p[2] + .03), 2, .01); b.kasten((-.95, .36, 5.44), (.95, .44, 5.60), 2, .02)
 def _tr_innen(b, k):
-    b.kasten((-.85, .40, 1.1), (.85, .44, 2.7), 9); b.kasten((-.9, .44, 2.60), (.9, 2.3, 2.64), 9)
+    b.kasten((-.85, .40, 1.1), (.85, .44, 2.7), 9); b.kasten((-.88, .44, 2.60), (.88, 1.45, 2.64), 9); b.kasten((-.76, 1.45, 2.60), (.76, 2.22, 2.64), 9)          # die Trennwand war oben breiter als der Wagen: schwarzer Zacken aussen an der Tuer
     for x in (-.52, .08, .50): sitz(b, x, 2.30, .72, .46, .62, neig=12)
     cockpit(b, .82, 1.30, 1.02, .52); lenkrad(b, -.52, 1.28, 1.02 + .62, .21, 45)
 TRANSPORTER.update(fugen=_tr_fugen, anbau=_tr_anbau, innen=_tr_innen, innen_ab=1.0, raeder=dict(art='stahl', felge='felge'))

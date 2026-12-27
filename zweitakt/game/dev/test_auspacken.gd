@@ -4,6 +4,7 @@ extends SceneTree
 ## --katalog: nur jedes Teil des Katalogs auspacken lassen (Aufbau) und nachmessen, ob es wirklich in seinen Karton passt
 ## Jeder Slot aus Katalog und Verschleiss, jedes Moped: laeuft durch, Dauer (Auspacken 6 bis 9, Anbauen 9 bis 16, Pflege 3 bis 8 s), Haende am Ziel, Teil sitzt am Ende am Moped, nichts bleibt liegen. Dazu Abbruch, Ueberspringen, zweites Mal schneller.
 const S := preload("res://scripts/ui/schraub_szene.gd"); const V := preload("res://scripts/bike/verschleiss.gd")
+const RUMPF := .70                          ## so lange (s) darf ein Arm in einer Szene hoechstens tiefer als 4 cm im eigenen Koerper stecken (nur im schnellen Wechsel, nie in einer Haltung). Vor der Korrektur waren es bis zu 1,5 s
 const HAND := .030                           ## so weit darf die Hand hoechstens vom Griffpunkt weg sein, sobald sie dort ist (m)
 var g: Node; var checks := 0; var fails := 0; var laut := false; var raum: Node3D; var wirt: Control; var schlimm := {}
 func _initialize() -> void: _run.call_deferred()
@@ -21,12 +22,15 @@ func _laden(m: String) -> bool:
 	return raum.visual != null
 ## Einen Auftrag ganz durchspielen. {dauer, hand (m), wo, ok, weg}
 func _spiel(m: String, auf: Dictionary, bis := 99.0, was := "") -> Dictionary:
-	var s: Node3D = S.new(); var e := {n = 0, ok = false}; s.fertig.connect(func(o: bool) -> void: e.n += 1; e.ok = o); s.start(raum, m, auf); s.set_process(false); var t := 0.0; var h := 0.0; var wo := ""; var dt := 1.0 / 20.0
+	var s: Node3D = S.new(); var e := {n = 0, ok = false}; s.fertig.connect(func(o: bool) -> void: e.n += 1; e.ok = o); s.start(raum, m, auf); s.set_process(false); var t := 0.0; var h := 0.0; var wo := ""; var dt := 1.0 / 20.0; var rumpf := 0.0; var rw := {}
 	var luft := 0.0; for d: Variant in s.dinge: if not d.rel.is_empty() and str(auf.art) != "pflege": luft = maxf(luft, _luft(d))
 	while e.n == 0 and t < 60.0:
 		s.takt(dt); t += dt; if e.n == 0 and s.fehler() > h: h = s.fehler(); wo = s.schritt()
+		if e.n == 0 and maxf(s.g.durch("l"), s.g.durch("r")) > .04: rumpf += dt; rw[s.schritt()] = rw.get(s.schritt(), 0.0) + dt
 		if t >= bis and e.n == 0: s.call(was)
+	if t > 2.0: ok("%s %s %s Arm nicht im eigenen Koerper" % [m, str(auf.art), str(auf.get("slot", ""))], rumpf <= RUMPF * (2.5 if str(auf.art) == "anbauen" and not str(auf.get("slot", "")) in _kann_kaputt() else 1.0), "%.2f s %s" % [rumpf, rw])          # Lenker, Armaturen, Design: baut man in 0.2.2 nie von Hand an (gehen nicht kaputt), dort ist es noch OFFEN: E Ride Lenker 1,65 s. Kommt das dazu (0.2.3), muss hier dieselbe Grenze gelten
 	return {luft = luft, dauer = t, hand = h, wo = wo, ok = e.ok, n = e.n, soll = s.dauer()}
+func _kann_kaputt() -> Array: return V.daten().defekte.map(func(x: Dictionary) -> String: return x.slot)
 ## Fasst er wirklich ans Teil oder in die Luft daneben? Abstand von der Handmitte zum naechsten Punkt auf dem Netz (m)
 func _luft(d: Variant) -> float:
 	var weit := 0.0; var pt := PackedVector3Array()

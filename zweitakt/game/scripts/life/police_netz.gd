@@ -9,6 +9,7 @@ const Kram := preload("res://scripts/life/police_kram.gd")
 ## Nur die Motorradstreife nimmt im Einsatz auch befestigte Feldwege ab 2,5 m Breite, keine Fusswege und Pfade.
 const STREIFE := {secondary = 1.0, tertiary = 1.0, residential = 1.3, living_street = 2.0}
 const STREIFE_AB := 5.0                          ## m Fahrbahn: so breit muss es auf Streife sein (zwei Autos kommen aneinander vorbei, und jede Ecke geht ohne Bordstein)
+const EINBAHN_AB := 3.5                         ## getrennte Arme einer grossen Strasse (vor dem Kreisel an der Nordtangente 4,2 m): Dort kommt keiner entgegen. Mit 5 m war die Moensheimer Strasse fuer die Streife zu, zwei Runden kehrten auf der Strecke um
 const JAGD := {secondary = 1.0, tertiary = 1.0, residential = 1.1, living_street = 1.2, service = 1.5, track = 2.2, motorway = 1.0, motorway_link = 1.0, busway = 1.6}
 const OEFFENTLICH := {secondary = true, tertiary = true, residential = true, living_street = true, motorway = true, motorway_link = true, busway = true}
 static func befahrbar(r: Dictionary, krad := false) -> bool:
@@ -152,7 +153,7 @@ static func _durchs_haus(a: Vector2, b: Vector2) -> bool:
 	return false
 
 func _streife_darf(r: Dictionary) -> bool:
-	return STREIFE.has(str(r.k)) and not r.get("pr") and float(r.w) >= STREIFE_AB
+	return STREIFE.has(str(r.k)) and not r.get("pr") and float(r.w) >= (EINBAHN_AB if r.get("o") and str(r.k) in ["secondary", "tertiary"] else STREIFE_AB)
 
 # ================================================================ Fahrbahn: Steht ein Rad drauf?
 var _fb := {}                                  ## 16-m-Zelle -> Strassenstuecke [ax, az, dx, dz, 1 / Laenge^2, halbe Breite, ...]
@@ -408,8 +409,8 @@ static func jagdtempo(r: Dictionary) -> float:
 	var w := float(r.get("w", 5.0))
 	match str(r.get("k", "")):
 		"track": return 10.0 if w >= 3.0 else 8.0
-		"service", "living_street": return 8.5 if w < 3.4 else 11.0
-		"residential": return 9.0 if w < 3.8 else 13.0 if w < 4.8 else 17.0
+		"service", "living_street": return 8.5 if w < 3.4 else 12.0
+		"residential": return 10.5 if w < 3.8 else 15.0 if w < 4.8 else 18.5          # bis 0.2.2 9 / 13 / 17: Damit fiel die Streife in jeder Wohnstrasse hinter ein Moped mit 50 zurueck. Kurven, Kreuzungen und Sicht bremsen sie weiter
 		"busway": return 14.0
 		"footway", "path", "steps": return 5.4
 	return 45.0

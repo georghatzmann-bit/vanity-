@@ -15,6 +15,8 @@ func _haende(dt: float) -> void:
 	_dt = dt; kk = move_toward(kk, clampf(knie, 0.0, 1.0), dt / knie_dauer); _tf = _weich(_tf, tief, dt, 4.0); var k := kk * kk * (3.0 - 2.0 * kk)
 	if k > .0005: _knien(k)
 	_lehnen(dt); super(dt)
+	for s: String in S: _frei_vom_rumpf(s, dt)
+	_eng = maxf(_eng - dt * .12, maxf(durch("l") if greif.has("l") else 0.0, durch("r") if greif.has("r") else 0.0))
 	for s: String in S:
 		var q: Dictionary = greif.get(s, {}); fehler[s] = hand_welt(s).origin.distance_to((q.x as Transform3D).origin) if q.has("x") and float(q.k) > .98 else 0.0
 
@@ -46,6 +48,7 @@ func _lehnen(dt: float) -> void:
 		var z: Vector3 = lage().affine_inverse() * (q.get("fern", q.x) as Transform3D).origin; var d := z - (r.P[bi["upperarm_" + s]] as Vector3); if q.get("ruht", false) and greif.size() > 1: continue
 		n += 1; sn += clampf(d.x + (.02 if s == "l" else -.02), -.6, .6) * clampf((d.length() - .40) * 3.0, 0.0, 1.0); dr += atan2(-z.x, -minf(z.z, -.10))
 	var zl := 0.0 if n == 0 else lehn + (_fehlt * 3.0 if _fehlt > 0.0 else clampf(_fehlt + .05, -.3, 0.0) * 2.0)
+	zl -= clampf(_eng - .015, 0.0, .10) * 9.0 * (1.0 - clampf(_fehlt * 20.0, 0.0, 1.0))          # ein Arm klemmt am Bauch: aufrichten, solange beide Haende trotzdem hinkommen
 	lehn = _weich(lehn, clampf(zl, -.04, 1.22), dt, 11.0 if n > 0 else 5.0); neig = _weich(neig, clampf(sn / maxf(n, 1) * .75, -.30, .30) if n > 0 else 0.0, dt, 6.0); dreh = _weich(dreh, clampf(dr / maxf(n, 1) * .80, -.95, .95) if n > 0 else 0.0, dt, 7.0)
 	var ri := 0.0; var rn := 0.0          # gebeugt wird dorthin, wo die Hand gerade ist; das naechste Ziel dreht ihn erst, wenn er sich wieder aufrichtet. Eine Hand, die nur auf dem Knie liegt (ruht), zaehlt kaum
 	for s: String in greif:
@@ -84,6 +87,29 @@ func _greifen(s: String, q: Dictionary) -> void:
 	var n := q.duplicate(); n.x = lage() * Transform3D(b, z.origin); n.pol = pol; super(s, n)
 ## So weit ist das Handgelenk abgeknickt (Grad zwischen Unterarm und Handruecken). Echt gehen etwa 70 bis 80
 func knick(s: String) -> float: var h: Vector3 = r.P[r.bi["hand_" + s]]; return rad_to_deg(((r.R[r.bi["hand_" + s]] as Quaternion) * (r._handachse[s] as Basis).x).angle_to(h - (r.P[r.bi["lowerarm_" + s]] as Vector3)))
+## Steckt dieser Arm im eigenen Rumpf? Tiefe in m (0 = frei). Rumpf = Ellipse um die Wirbelsaeule, der Oberarm zaehlt erst ab der Haelfte: oben gehoert er an die Schulter
+func durch(s: String) -> float: return _im_rumpf(r.P[r.bi["upperarm_" + s]], r.P[r.bi["lowerarm_" + s]], r.P[r.bi["hand_" + s]])
+const RUMPF := Vector3(.150, .120, .035)          # halbe Breite, halbe Tiefe, so weit liegt die Mitte vor der Wirbelsaeule
+func _im_rumpf(sch: Vector3, ell: Vector3, ha: Vector3) -> float:
+	var bi: Dictionary = r.bi; var w: Array[Vector3] = [r.P[bi.pelvis], r.P[bi.spine_03], r.P[bi.neck_01]]; var re: Vector3 = (r.P[bi.upperarm_r] as Vector3) - (r.P[bi.upperarm_l] as Vector3); var m := 0.0
+	for i in 8:
+		var p := sch.lerp(ell, .55 + i * .15) if i < 4 else ell.lerp(ha, (i - 3) * .25)
+		for k in 2:
+			var a := w[k]; var ac := w[k + 1] - a; var t := (p - a).dot(ac) / ac.length_squared(); if t < 0.0 or t > 1.0: continue
+			var auf := ac.normalized(); var x := (re - auf * re.dot(auf)).normalized(); var vor := auf.cross(x); var v := p - a - ac * t - vor * RUMPF.z; m = maxf(m, (1.0 - Vector2(v.dot(x) / RUMPF.x, v.dot(vor) / RUMPF.y).length()) * RUMPF.y)
+	return m
+## Der Ellbogen weicht dem eigenen Koerper aus: er dreht um die Linie Schulter bis Hand, die Hand bleibt genau, wo sie ist. Gesucht wird der kleinste Winkel, bei dem der Arm frei ist und das Handgelenk heil bleibt
+var _aus := {l = 0.0, r = 0.0}; var _war := {l = 0.0, r = 0.0}; var _eng := 0.0
+func _frei_vom_rumpf(s: String, dt: float) -> void:
+	var k := clampf(float(greif[s].get("k", 0.0)), 0.0, 1.0) if greif.has(s) else 0.0; if k < .002 and absf(_aus[s]) < .01: _aus[s] = 0.0; _war[s] = k; return
+	var u: int = r.bi["upperarm_" + s]; var lo: int = r.bi["lowerarm_" + s]; var ha: int = r.bi["hand_" + s]; var A: Vector3 = r.P[u]; var E: Vector3 = r.P[lo]; var H: Vector3 = r.P[ha]; var ax := H - A; if ax.length() < .05: return
+	ax = ax.normalized(); var hx: Vector3 = (r.R[ha] as Quaternion) * (r._handachse[s] as Basis).x; var best := 0.0; var bw := INF
+	for i in 31:
+		var w := (i + 1) / 2 * .20 * (1.0 if i % 2 == 0 else -1.0); if absf(w) > 3.0: continue
+		var E2 := A + (E - A).rotated(ax, w); var ko := _im_rumpf(A, E2, H) * 40.0 + maxf(0.0, hx.angle_to(H - E2) - 1.20) * 2.5 + absf(w) * .22 + absf(w - float(_aus[s])) * .12
+		if ko < bw: bw = ko; best = w
+	var tief_ := _im_rumpf(A, A + (E - A).rotated(ax, _aus[s]), H); _aus[s] = best if float(_war[s]) < .002 and k > .9 else _weich(_aus[s], best if k > .02 else 0.0, dt, 14.0 + 40.0 * clampf(tief_ / .05, 0.0, 1.0)); _war[s] = k; var q := Quaternion(ax, _aus[s] * smoothstep(0.0, .35, k)); if absf(_aus[s]) < .005: return
+	var qu: Quaternion = q * (r.R[u] as Quaternion); var ql: Quaternion = q * (r.R[lo] as Quaternion); var qh: Quaternion = r.R[ha]; r._setz(u, qu); r.P[lo] = A + q * (E - A); r._setz(lo, ql); r.P[ha] = H; r._setz(ha, qh)
 ## Handgelenk zu einer Handlage
 func _gelenk(x: Transform3D) -> Vector3: return x.origin - x.basis.x * .082
 ## Becken kippt um die Hueftgelenke, die Fuesse und Knie bleiben, wo sie sind. Im Stehen geht das Gesaess dabei etwas zurueck

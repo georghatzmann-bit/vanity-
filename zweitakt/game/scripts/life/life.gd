@@ -26,7 +26,8 @@ func build(world: Node) -> void:
 	_welt = world
 	ZL.notiz("Strassennetz"); if not netz.laden(): push_warning("Leben: game/baked/leben fehlt (tools/bake_life.py)"); return
 	var sys: Dictionary = world.sys if world and world.get("sys") is Dictionary else {}; netz.boden = sys.get("ground")
-	ZL.notiz("Verkehr"); verkehr = Verkehr.new(); verkehr.name = "Verkehr"; verkehr.boden = netz.boden; verkehr.props = sys.get("props"); verkehr.bilder = bilder; verkehr.vorrat_spaeter = true
+	ZL.notiz("Verkehr"); verkehr = Verkehr.new(); verkehr.name = "Verkehr"; verkehr.boden = netz.boden; verkehr.props = sys.get("props"); if verkehr.props: Verkehr.VNetz.Kram.setup(verkehr.props)          # Rohre und Zaeune am Rand: Bus und Sattelzug meiden Ecken, an denen sie sie streifen
+	verkehr.bilder = bilder; verkehr.vorrat_spaeter = true
 	if bilder:                                                                 # Vorfahrt, Kreisel und Buslinie ausrechnen: reine Rechnerei, im Hintergrund, solange fasst das Netz niemand an
 		var r := WorkerThreadPool.add_task(verkehr.nz.richten.bind(netz), true, "Verkehrsnetz")
 		while not WorkerThreadPool.is_task_completed(r): await get_tree().process_frame

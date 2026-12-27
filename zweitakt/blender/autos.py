@@ -1,7 +1,7 @@
 """FAHRZEUGE backen: python3 blender/autos.py [name ...]   -> game/assets/models/autos/<name>.glb, autos.json, kennzeichen.png, folie.png
 Je Datei: koerper_0/1/2 (nah / mittel / fern; 1 und 2 mit Raedern), rad_0 (rechtes Rad, Aussenseite +x), rad_h (falls hinten anders), fahrer.
 Ursprung: Radstandmitte am Boden, Bug zeigt nach -Z. Auflieger: Koenigszapfen. Anhaenger: Zugoese.
-UV2 = (Materialnummer, Lichtkanal), COLOR.r = Umgebungsschatten."""
+UV2 = (Materialnummer, Lichtkanal), COLOR.r = Umgebungsschatten, COLOR.g = Abstand zur naechsten Tuer-/Haubenfuge (0 = darauf, 1 = 5 cm und mehr)."""
 import sys, os, json, time, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import autos_tex; from autos_modelle import *; from autos_gross import *
@@ -11,7 +11,7 @@ GROSS = dict(zugmaschine=zugmaschine, auflieger=auflieger, bus=bus, traktor=trak
 ZIEL_TRIS = dict(pkw=(None, 3600, 420), gross=(None, 4200, 520))
 def teile(q, mitte, extra=None, ao=96, weite=.9):
     """-> Listen fuer glb: deckend und durchsichtig, Folien-UV je Dreieck, Umgebungsschatten"""
-    P, N, F, M, U, K = q; ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); F, M = F[ok], M[ok]; a = umgebung(P, N, F, ao, weite, extra=extra); out = []; fq = autos_tex.folie_uv(P); vi = F.reshape(-1); m = np.repeat(M, 3); uv = U[vi].copy()
+    P, N, F, M, U, K = q; ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); F, M = F[ok], M[ok]; a = umgebung(P, N, F, ao, weite, extra=extra); out = []; fq = autos_tex.folie_uv(P); vi = F.reshape(-1); m = np.repeat(M, 3); uv = U[vi].copy(); naht = np.where(U[:, 0] < -1e-6, 1 + U[:, 0] / NAHT_U, 1.); uv[uv[:, 0] < -1e-6] = 0          # COLOR.g: Abstand zur naechsten Fuge (1 = keine in der Naehe)
     for k, f in fq.items():
         i = np.nonzero(m == k)[0]
         if len(i): uv[i] = f(vi[i]); m[i] = 19
@@ -19,7 +19,7 @@ def teile(q, mitte, extra=None, ao=96, weite=.9):
     for name, w in (('auto', m[::3] < 40), ('auto_glas', m[::3] >= 40)):
         G = F2[w]
         if not len(G): continue
-        us, iv = np.unique(G, return_inverse=True); q_ = s[us]; C = np.ones((len(us), 4)); C[:, 0] = a[q_] if name == 'auto' else 1; k = np.where(K[q_] > 7.4, 0, K[q_]) if K.max() < 9.5 else np.where((K[q_] > 7.4) & (K[q_] < 9.5), 0, K[q_])
+        us, iv = np.unique(G, return_inverse=True); q_ = s[us]; C = np.ones((len(us), 4)); C[:, 0] = a[q_] if name == 'auto' else 1; C[:, 1] = naht[q_]; k = np.where(K[q_] > 7.4, 0, K[q_]) if K.max() < 9.5 else np.where((K[q_] > 7.4) & (K[q_] < 9.5), 0, K[q_])
         out.append((P[q_] - [0, 0, mitte], N[q_], iv.reshape(-1, 3), uu[us], np.stack([mm[us].astype(float), k], 1), C, name))
     return out
 def schatten(b, B, z0, z1): b.netz([(-B / 2 - .35, .03, z0 - .35), (B / 2 + .35, .03, z0 - .35), (B / 2 + .35, .03, z1 + .35), (-B / 2 - .35, .03, z1 + .35)], [(0, 2, 1), (0, 3, 2)], SCHATTEN, N=np.tile([0, 1., 0], (4, 1)), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])

@@ -203,7 +203,10 @@ func trage(d: Ding, bahn: Callable, w := .4, f := "umarmung") -> void:
 	if alt != "beide": trag.bahn = bahn
 func lass(d: Ding, ruhe: Transform3D, w := .35) -> void: d.an = ""; d.von = d.x; d.ruhe = ruhe; d.faellt = 0.0; for s: String in d.rel: frei(s, w)
 func ding(k: Node3D, x: Transform3D) -> Ding: var d := Ding.new(); d.k = k; add_child(k); k.top_level = true; d.x = x; k.global_transform = x; dinge.append(d); return d
-static func bahn(von: Transform3D, bis: Callable, hoch := 0.0, a_ := 0.0, b_ := 1.0) -> Callable: return func(u: float) -> Transform3D: var e := smoothstep(a_, b_, u); var x := von.interpolate_with(bis.call(), e); x.origin += Vector3.UP * hoch * sin(PI * e); return x
+## hoch: Bogen nach oben. Dazu immer ein kleiner Bogen weg von seinem Bauch, sonst geht der Arm unterwegs durch ihn hindurch
+func bahn(von: Transform3D, bis: Callable, hoch := 0.0, a_ := 0.0, b_ := 1.0) -> Callable: return func(u: float) -> Transform3D: var e := smoothstep(a_, b_, u); var x := von.interpolate_with(bis.call(), e); x.origin += (Vector3.UP * hoch - (g.lage() as Transform3D).basis.z.normalized() * BAUCH * _nah_dran(x.origin)) * sin(PI * e); return x
+const BAUCH := .13
+func _nah_dran(p: Vector3) -> float: return 1.0 - smoothstep(.34, .52, -((g.lage() as Transform3D).affine_inverse() * p).z)          # nur wenn es wirklich dicht an ihm vorbeigeht
 static func fest(x: Transform3D) -> Callable: return func(_u: float) -> Transform3D: return x
 
 ## Wo die Haende anfassen, ausgerechnet aus den echten Netzpunkten. q = Punkte im Raum des Fahrers (Teil in seiner Lage vor ihm)
@@ -243,7 +246,13 @@ func _liegt(d: Ding, F: Transform3D, p: Vector3, dreh := 0.0, kippen := true) ->
 	b = Basis(Vector3.UP, dreh) * b; var tief := INF; for k in 8: var e := Vector3(d.lo.x if k & 1 else d.hi.x, d.lo.y if k & 2 else d.hi.y, d.lo.z if k & 4 else d.hi.z); tief = minf(tief, (b * e).y)
 	return F * Transform3D(b * Q, Vector3(p.x, p.y - tief, p.z))
 ## Vor dem Koerper gehalten. y = unter der Schulter, die beim Knien mit hinuntergeht
-func _vor_sich(d: Ding, y: float, z: float, x := 0.0) -> Transform3D: var kn: float = g.kk; kn = kn * kn * (3.0 - 2.0 * kn); y = lerpf(1.42, lerpf(1.02, .90, g._tf), kn) - y; var m := (d.lo + d.hi) * .5; return (g.lage() as Transform3D) * Transform3D(Q, Vector3(x - m.x, y - m.y, z - m.z))
+func _vor_sich(d: Ding, y: float, z: float, x := 0.0) -> Transform3D:
+	var kn: float = g.kk; kn = kn * kn * (3.0 - 2.0 * kn); y = lerpf(1.42, lerpf(1.02, .90, g._tf), kn) - y; var m := (d.lo + d.hi) * .5
+	if not d.eins:          # Lenker und andere lange Teile: keine Hand am eigenen Bauch
+		var nah: float = -INF
+		for s: String in d.rel: nah = maxf(nah, (Q * (d.rel[s] as Transform3D).origin).z - m.z + z)
+		z -= clampf(nah + .27, 0.0, .13)
+	return (g.lage() as Transform3D) * Transform3D(Q, Vector3(x - m.x, y - m.y, z - m.z))
 
 # ================================================================ Vorbereiten: wo am Moped, was fuer ein Teil
 var alt: Ding; var neu: Ding; var werkz: Ding; var werk_art := ""; var fund := {}; var sitz := Transform3D.IDENTITY; var wagen: Node3D; var wagen_h := .30; var steht := false; var W := Basis.IDENTITY; var rad_ := 0.0; var quer := true; var tisch: Node3D; var gross := false; var wagen_z := 0.0; var roll := 0.0; var bank_h := BANK
@@ -517,9 +526,10 @@ func _plan_auspacken() -> void:
 	var L: int = 0; var N: int = 1; var ln: int = 2 if quer else 2; var rn: int = 3          # L/N grosse Klappen (links/rechts, beim langen Karton hinten/vorn), ln/rn die kleinen (vorn/hinten, beim langen links/rechts)
 	_s("ran", .55, func() -> void: klang("paket"); blick_z = (func() -> Vector3: return c + U * ms.y); einstellung(c + F * 1.48 + seit * .88 + U * .76, c + F * 1.36 + seit * .76 + U * .70, c + U * (ms.y * .5 + .24) - F * .16, c + U * (ms.y * .5 + .20) - F * .12, 37.0, 4.0); hand("l", func(_u: float) -> Transform3D: return Gang.griff("l", c + R * -minf(bb * .30, .20) + U * (ms.y + .006) - F * minf(bt * .22, .10), F - U * .10 + R * .15, -U), .5, "offen"))
 	# Messer: am Band entlang, quer liegende Naht von links nach rechts, laengs liegende von hinten zu sich her
-	var weit := minf(1.0, .66 / bt) if quer else minf(1.0, .84 / bb); var mh := func(x: float, hoch: float) -> Transform3D: var p := paket.schnitt_ort(lerpf(.5 - weit * .5, .5 + weit * .5, 1.0 - x) if quer else lerpf(.5 - weit * .5, .5 + weit * .5, x)) + U * (.012 + hoch); return Gang.griff("r", p - F * .060 + U * .080 + R * .015, (F * .66 - U * .68 - R * .20), (-R * .85 - U * .25 + F * .1))
-	_s("messer", .50, func() -> void: hand("r", func(u: float) -> Transform3D: return mh.call(.02, .05 * (1.0 - u)), .46, "faust", .04); nach(.14, func() -> void: messer.rel.r = _messer_rel(); messer.k.visible = true; nimm(messer, "r")))
-	_s("schneiden", 1.0, func() -> void: hand("r", func(u: float) -> Transform3D: return mh.call(lerpf(.02, .98, smoothstep(.04, .96, u)), 0.0), .08, "faust", 0.0), func(u: float) -> void: paket.schnitt(smoothstep(.04, .96, u), quer))
+	var weit := minf(1.0, .66 / bt) if quer else minf(1.0, .84 / bb); var an_ := .5 - weit * .5 if quer else maxf(.5 - weit * .5, .5 - .20 / bb)          # langer Karton: er setzt knapp links der Mitte an, sonst muesste der rechte Arm quer vor der Brust durch
+	var mh := func(x: float, hoch: float) -> Transform3D: var p := paket.schnitt_ort(lerpf(.5 - weit * .5, .5 + weit * .5, 1.0 - x) if quer else lerpf(an_, .5 + weit * .5, x)) + U * (.012 + hoch); return Gang.griff("r", p - F * .060 + U * .080 + R * .015, (F * .66 - U * .68 - R * .20), (-R * .85 - U * .25 + F * .1))
+	_s("messer", .50, func() -> void: hand("r", func(u: float) -> Transform3D: return mh.call(.02, .05 * (1.0 - u)), .46, "faust", .04); nach(.14, func() -> void: messer.rel.r = _messer_rel(); messer.k.visible = true; nimm(messer, "r")), func(u: float) -> void: if not quer: paket.schnitt(an_ * smoothstep(.55, 1.0, u), quer))
+	_s("schneiden", 1.0, func() -> void: hand("r", func(u: float) -> Transform3D: return mh.call(lerpf(.02, .98, smoothstep(.04, .96, u)), 0.0), .08, "faust", 0.0), func(u: float) -> void: paket.schnitt(smoothstep(.04, .96, u) if quer else lerpf(an_, 1.0, smoothstep(.04, .96, u)), quer))
 	# Klappen: Finger in den Spalt, Handflaeche drueckt nach aussen. Weit weg laesst er los, den Rest faellt sie allein
 	var kh := func(s: String, k: int, x: float) -> Transform3D:
 		var q: Array = paket.richtung(k); var hn: Vector3 = paket.aussen(k); var vor := hn.dot(F); var sg := 1.0 if s == "r" else -1.0; var fi := (F * .80 - U * .55) if absf(vor) < .5 else (R * -sg * .85 + U * (.35 if vor > 0.0 else -.45) + F * .15); if absf(vor) >= .5 and signf((paket.kante(k, x) - paket.kante(k, 0.0)).dot(R)) != sg: x = -x
@@ -550,7 +560,7 @@ func _plan_auspacken() -> void:
 	_s("ansehen", .85, func() -> void:
 		var x0 := neu.x
 		trage(neu, func(u: float) -> Transform3D:
-			var x := _vor_sich(neu, .23, -.44, 0.0 if not neu.eins else .05); var m := (neu.lo + neu.hi) * .5; var dr := Basis(U, .34 * sin(PI * u)) * Basis(R, .26 * sin(PI * minf(u * 1.3, 1.0))); var mw := x * (Q.inverse() * m); x = Transform3D(dr * x.basis, mw + dr * (x.origin - mw)); return x0.interpolate_with(x, smoothstep(0.0, .4, u)), .1))
+			var x := _vor_sich(neu, .23, -.44, 0.0 if not neu.eins else .05); var m := (neu.lo + neu.hi) * .5; var dr := Basis(U, .34 * sin(PI * u)) * Basis(R, .26 * sin(PI * minf(u * 1.3, 1.0))); var mw := x * (Q.inverse() * m); x = Transform3D(dr * x.basis, mw + dr * (x.origin - mw)); x.origin += F * (.0 if neu.eins else .11) * sin(PI * u); return x0.interpolate_with(x, smoothstep(0.0, .4, u)), .1))
 func _plan_schluss_paket() -> void: _s("schluss", .35)
 ## Schlichte Werkbank: Holzplatte, Stahlbeine, Ablage. x = Mitte der Vorderkante, -z nach hinten, h = Hoehe ueber dem Hallenboden
 static func bank_netz(o: Node3D, x: Transform3D, h: float) -> void:
@@ -581,7 +591,7 @@ func _plan_tragen() -> void:
 	var x := Pj * Transform3D(Basis.IDENTITY, Vector3(.10, 0, .78)); g.setze(Vector3(x.origin.x, _hoehe(x.origin), x.origin.z), Pj.basis.get_euler().y); neu.k.visible = true; neu.an = "beide"
 	_s("traegt", .05, func() -> void:
 		for s: String in neu.rel: var h: Hand = haende[s]; h.k = 1.0; h.k1 = 1.0; h.k0 = 1.0
-		trage(neu, func(_u: float) -> Transform3D: return _vor_sich(neu, .36, -.40, 0.0 if not neu.eins else .08), .05))
+		trage(neu, func(_u: float) -> Transform3D: return _vor_sich(neu, .36, -.40, 0.0 if not neu.eins else .08), .001))
 func _plan_anbauen() -> void:
 	var U := Vector3.UP; var R := Pj.basis.x; var gr := neu.hi - neu.lo; var ko := Pj.origin; var slot := str(auf.get("slot", "")); var rad := slot in T.RAD; var F := -a
 	# Ablageplaetze: klein auf dem Wagen, gross links neben ihm auf dem Boden

@@ -144,6 +144,55 @@ func _bus_passt(n: Netz, c: int) -> bool:
 			var p := m + r * u
 			if haus_nah(p) and (_drin(p) or minf(wand_rechts(p, re), wand_rechts(p, -re)) < (1.6 if scharf_ else 1.45)): return false
 	return true
+## LANGE WAGEN: Kommt Bus, Sattelzug oder Traktor mit Anhaenger ueber dieses Teil (Verbindung samt Anlauf und Auslauf, oder ganze Spur), ohne Hauswand, Schilderrohr, Laterne oder Zaun zu streifen?
+## Rechnet die Fahrt alle 80 cm nach: beide Achsen auf der Fahrlinie, der Auflieger zieht nach innen, vor dem Abbiegen holt er aus wie in verkehr.gd (w.weich). Gemerkt je Teil und Art, eine Pruefung dauert unter 1 ms.
+## Bis 0.2.2 fuhr der Sattelzug bei (34,1128) durch eine Hausecke und der Bus an drei Stellen durch Schilderrohre.
+const Kram := preload("res://scripts/life/police_kram.gd")
+const Kat := preload("res://scripts/life/auto_katalog.gd")
+const LANG_LUFT := -.06                     ## so viel Platz bleibt mindestens neben dem Blech. Knapp unter null: 6 cm an einer Leitplanke sieht keiner, und sonst waere die gerade Moensheimer Strasse fuer Lkw zu
+var _lang := {"bus": {}, "zugmaschine": {}, "traktor": {}}
+func lang_frei(n: Netz, t: int, art: String) -> bool:
+	var m: Dictionary = _lang[art]
+	if not m.has(t): m[t] = lang_wo(n, t, art) == Vector2.INF
+	return m[t]
+## Erste Stelle, an der es klemmt (INF = frei)
+func lang_wo(n: Netz, t: int, art: String, luft := LANG_LUFT) -> Vector2:
+	var i := Kat.info(art); if i.is_empty(): return Vector2.INF
+	var rs := (float(i.achsen[-1]) - float(i.achsen[0])) * .5; var hb := float(i.B) * .5 + luft; var x: Dictionary = {} if art == "bus" else Kat.info("auflieger" if art == "zugmaschine" else "anhaenger")
+	var ko := float(i.get("sattel", i.get("haken", 2.0))); var ac := 0.0; if not x.is_empty(): ac = (float(x.achsen[0]) + float(x.achsen[-1])) * .5
+	var verb := t >= n.spuren; var weg := PackedVector2Array(); var lauf := PackedFloat32Array(); var vor := 26.0 if ac > 0.0 else 14.0; var i0 := 0.0; var i1 := 0.0      # weg = Fahrlinie als Punkte, lauf = Meter dazu
+	for y: int in ([n.von[t], t, n.nach[t]] if verb else [t]):
+		var a := 0; var b := n._n[y] - 1
+		if verb and y == n.von[t]: a = maxi(0, b - int(vor * n._st[y]))
+		if verb and y == n.nach[t] and y != n.von[t]: b = mini(b, int((ko + ac + 9.0) * n._st[y]))
+		if y == t: i0 = lauf[-1] if lauf.size() else 0.0
+		for k in range(a, b + 1):
+			var p := n.flach(y, k); if weg.size() and p.distance_squared_to(weg[-1]) < .0025: continue
+			lauf.append(lauf[-1] + p.distance_to(weg[-1]) if weg.size() else 0.0); weg.append(p)
+		if y == t: i1 = lauf[-1]
+	if weg.size() < 4 or lauf[-1] < rs * 2.0 + 2.0: return Vector2.INF
+	var wi := n.winkel[t] if verb else 0.0; var aus := -signf(wi) * clampf(absf(wi) / 85.0, .5, 1.1) if verb and absf(wi) > 50.0 and not nachbar(n, n.von[t]) and not nachbar(n, n.nach[t]) else 0.0
+	var bis := i0 + (i1 - i0) * .5 if wi < 0.0 else i1 + 3.0; var kv := 0; var kh := 0; var q := Vector2.ZERO; var s := rs; var ende := lauf[-1] - rs
+	while s < ende:
+		while kv < lauf.size() - 2 and lauf[kv + 1] < s + rs: kv += 1
+		while kh < lauf.size() - 2 and lauf[kh + 1] < s - rs: kh += 1
+		var v := weg[kv].lerp(weg[kv + 1], (s + rs - lauf[kv]) / maxf(lauf[kv + 1] - lauf[kv], .01)); var h := weg[kh].lerp(weg[kh + 1], (s - rs - lauf[kh]) / maxf(lauf[kh + 1] - lauf[kh], .01))
+		var ri := (v - h).normalized(); var m := (v + h) * .5 + Vector2(-ri.y, ri.x) * aus * minf(smoothstep(i0 - 12.0, i0 - 3.0, s), 1.0 - smoothstep(bis, bis + 8.0, s))
+		if not _blech_frei(m + ri * (float(i.bug) - float(i.heck)) * .5, ri, (float(i.bug) + float(i.heck)) * .5, hb): return m
+		if ac > 0.0:
+			var ku := m - ri * ko; if q == Vector2.ZERO: q = ku - ri * ac
+			var xr := (ku - q).normalized(); q = ku - xr * ac; var lv := ku + xr * (float(x.bug) - .3); var lh := ku - xr * float(x.heck)
+			if s > minf(ac * .6, i0) and not _blech_frei((lv + lh) * .5, xr, lv.distance_to(lh) * .5, float(x.B) * .5 + luft): return (lv + lh) * .5
+		s += .8
+	return Vector2.INF
+func _blech_frei(m: Vector2, h: Vector2, l: float, b: float) -> bool:
+	var re := Vector2(-h.y, h.x); var u := -l
+	while u <= l:
+		var p := m + h * u
+		if haus_nah(p):
+			var wb := wand_beide(p, re); if wb.x < b or wb.y < b or _drin(p): return false
+		u += l * .2
+	return Kram._von == null or not Kram.blech(m, h, l, b)
 func _buslinie(n: Netz) -> void:
 	for x in n.bus.get("linie", []): bus.append(int(x))
 	var da := {}; for h: Array in n.bus.get("halte", []): da[int(h[0])] = true
@@ -152,8 +201,8 @@ func _buslinie(n: Netz) -> void:
 	while folge.size() > 1 and folge[-1] == folge[0]: folge.pop_back()
 	if folge.size() < 3: return
 	var a := AStar2D.new()          # 4,95 m gilt bei Gegenverkehr. Die beiden Richtungsfahrbahnen neben der Mittelinsel (Kreisel Nord, 4,2 m, je eine Richtung) reichen dem Bus auch
-	for t in n.spuren: if (float(n.teile[t].w) >= 4.95 or (str(n.teile[t].k) == "secondary" and float(n.teile[t].w) >= 4.0)) and not n._autobahn(t) and str(n.teile[t].k) != "service": a.add_point(t, n.flach(t, n._n[t] / 2))
-	for c in range(n.spuren, n.teile.size()): if absf(n.winkel[c]) <= 112.0 and a.has_point(n.von[c]) and a.has_point(n.nach[c]) and n.von[c] != n.nach[c] and bus_passt(n, c): a.connect_points(n.von[c], n.nach[c], false)
+	for t in n.spuren: if (float(n.teile[t].w) >= 4.95 or (str(n.teile[t].k) == "secondary" and float(n.teile[t].w) >= 4.0)) and not n._autobahn(t) and str(n.teile[t].k) != "service": a.add_point(t, n.flach(t, n._n[t] / 2), 1.0 if lang_frei(n, t, "bus") else 60.0)          # Rohr in der Strasse: nur, wenn es gar nicht anders geht
+	for c in range(n.spuren, n.teile.size()): if absf(n.winkel[c]) <= 112.0 and a.has_point(n.von[c]) and a.has_point(n.nach[c]) and n.von[c] != n.nach[c] and bus_passt(n, c) and lang_frei(n, c, "bus"): a.connect_points(n.von[c], n.nach[c], false)
 	var o := PackedInt32Array(); var weg := func(x: int, y: int) -> PackedInt64Array: return a.get_id_path(x, y) if a.has_point(x) and a.has_point(y) else PackedInt64Array()
 	var i := 0; var start := folge[0]; var akt := start
 	while i < folge.size():

@@ -307,6 +307,16 @@ func _spieler() -> void:
 			if arg.has("laut") and allein and f % 30 == 0: print('    t %.1f auto s %.1f v %.1f a %.1f vers %.2f ziel %.2f ueber %s nerv %.1f block %.1f reihe %s' % [f * DT, w.s, w.v, w.a, w.vers, w.vers_z, w.ueber, w.nerv, w.block, st.get_meta("reihe", false)])
 		if allein: _pruef("Streife steht allein: vorbei ohne Beruehrung", (w.s > 150.0 or w.teil() != STRASSE) and t < .05, "s %.0f, Tiefe %.2f" % [w.s, t])
 		else: _pruef("Streife in der Schlange: Auto bleibt dahinter", li > -.4 and w.s < 140.0 and t < .05, "links %.2f m" % -li)
+	# 10 Moped steht auf der Strassenmitte, von beiden Seiten kommt ein Auto: beide muessen rechts vorbei. 
+	for quer: float in [-1.35, -1.6]:
+		_leer(150); v.streife = null; w = v.setze("klein", STRASSE, 95.0); var gs: Dictionary = netz.naechste_spur(Vector2(netz.ort(STRASSE, 150.0).x, netz.ort(STRASSE, 150.0).z), -netz.richtung(STRASSE, 150.0), 9.0, true); w2 = v.setze("klein", int(gs.id), maxf(2.0, float(gs.s) - 55.0)); nah = 9.0; mi = 0.0; s = 0.0
+		for f in 60 * 45: _moped(150, quer, 0.0); v.schritt(DT); nah = minf(nah, minf(_spalt(w) if not w.tot else 9.0, _spalt(w2) if not w2.tot else 9.0)); mi = maxf(mi, w.stand); s = maxf(s, w2.stand)
+		_pruef("Moped auf der Mitte (%.2f m): beide Autos kommen vorbei" % quer, mi < 20.0 and s < 20.0 and nah > .1, "laengstes Stehen %.0f / %.0f s, Abstand %.2f m" % [mi, s, nah])
+	# 11 Moped steht knapp links in der Spur, zwei Autos stehen schon dicht dahinter. Bis 0.2.2 kamen sie nie weg (Kontrollstelle, 108 s)
+	for luft0: float in [1.4, 3.0]:
+		_leer(150); v.streife = null; w = v.setze("klein", STRASSE, 150.0 - 2.8 - luft0, {v = 0.0}); w2 = v.setze("klein", STRASSE, 144.6 - 2.8 - luft0, {v = 0.0}); nah = 9.0; da = false
+		for f in 60 * 40: _moped(150, -1.4, 0.0); v.schritt(DT); nah = minf(nah, minf(_spalt(w) if not w.tot else 9.0, _spalt(w2) if not w2.tot else 9.0)); da = da or (w.tot or w.teil() != STRASSE or w.s > 156.0) and (w2.tot or w2.teil() != STRASSE or w2.s > 156.0)
+		_pruef("Moped knapp links, %.1f m davor zwei Autos: beide kommen vorbei" % luft0, da and nah > .02, "s %.0f / %.0f, Abstand %.2f m" % [w.s, w2.s, nah])
 	st.queue_free(); v.streife = null; _parkende(); _leeren()
 
 ## Kein parkendes Auto darf in eine befahrene Spur ragen

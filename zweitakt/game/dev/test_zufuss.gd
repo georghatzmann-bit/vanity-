@@ -150,6 +150,11 @@ func _einzeln() -> void:
 	teile.append(_kasten(o + vor * 5.0 + Vector3.UP * (1.02 - .5), Vector3(4, 1.0, 2.4), 2, b)); teile.append(_kasten(o + vor * 7.2 + Vector3.UP * .6, Vector3(6, 1.2, .1), 2, b)); await takte(3); f.fern = {weg = Vector2(vor.x, vor.z)}; var hoch := 0.0
 	for i in 200: await physics_frame; hoch = maxf(hoch, f.global_position.y - o.y); if arg.has("laut") and i % 12 == 0: print("%.2f vor, %.2f hoch, quer %.2f, Tempo %.2f, steigt %.2f, Boden %s" % [(f.global_position - o).dot(vor), f.global_position.y - o.y, (f.global_position - o).dot(b.x), f.tempo, f._steig, f.is_on_floor()], " ", range(f.get_slide_collision_count()).map(func(q: int) -> String: return str(f.get_slide_collision(q).get_normal())))
 	ok("Treppe hinauf (6 Stufen zu 17 cm)", hoch > .95, "%.2f m hoch" % hoch); await takte(120); ok("Zaun haelt", (f.global_position - o).dot(vor) < 7.0 and (f.global_position - o).dot(vor) > 5.0, "%.2f m" % (f.global_position - o).dot(vor)); f.fern = {}
+	# Hinunter galt er frueher auf jeder Stufe kurz als fallend, Haende und Fuesse ruckten
+	for rennt in [false, true]:
+		f._auf_die_fuesse(o + vor * 5.4 + Vector3.UP * 1.03); f.gier = wrapf(b.get_euler().y + PI, -PI, PI); f.gang.setze(f.global_position, f.gier); await takte(20); f.fern = {weg = -Vector2(vor.x, vor.z), rennen = rennt}; var luft := 0
+		for i in (90 if rennt else 200): await physics_frame; if f._luft > .05: luft += 1
+		var tief: float = f.global_position.y - o.y; f.fern = {}; ok("Treppe hinunter, %s: steigt, faellt nicht" % ("rennend" if rennt else "gehend"), luft == 0 and tief < .10, "%d Bilder in der Luft, Ende %.2f m hoch" % [luft, tief]); await takte(30)
 	for t in teile: t.queue_free()
 	f._auf_die_fuesse(unten); f.gang.setze(unten, f.gier)
 	await takte(60); ok("steht wieder unten", absf(f.global_position.y - y(f.global_position)) < .2, "%.2f" % (f.global_position.y - y(f.global_position)))

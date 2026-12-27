@@ -23,7 +23,8 @@ VO = lambda V, N: N[:, 2] < -.35
 HI = lambda V, N: N[:, 2] > .35
 OB = lambda V, N: N[:, 1] > .5
 def ein(b, h, wand=None):
-    for P, N, F, M, K in h.netz(wand): b.netz(P, F, M, N, None, K)
+    if h.naehte: h.nahtwert()
+    for i, (P, N, F, M, K) in enumerate(h.netz(wand)): b.netz(P, F, M, N, None if i else h.uv, K)
 def paar(b, fn):
     for s in (1, -1):
         with b.an(np.diag([s, 1, 1, 1.])): fn(b, s)
@@ -65,7 +66,7 @@ def zugmaschine(stufe=0):
     sf = rund(sg.Polygon([(.42, 1.98), (1.22, 1.98), (1.22, 2.88), (.52, 2.92)]), .06); h.feld(sf, PR_S, LR, 1, T0(.003)); h.feld(sf.buffer(-.025), PR_S, LR, GL, T0(.005), 9)
     loecher(h, [1.42], .50, .62, fein); h.feld(sg.box(-1.3, .9, 3, 1.13), PR_S, lambda V, N: (np.abs(N[:, 0]) > .4) & (V[:, 1] < 1.2), 2, T0(.004)) if stufe < 2 else 0
     if fein:
-        h.fuge(LS([(.30, 1.05), (.30, 1.9), (.44, 3.0), (1.30, 3.0), (1.30, 1.16)]), PR_S, LR, .008, .012); h.fuge(rund(sg.box(1.50, 1.35, 2.12, 1.85), .03).exterior, PR_S, LR, .006, .01); h.fuge(LS([(-1.2, 1.89), (1.2, 1.89)]), PR_V, VO, .007, .012); h.fuge(LS([(2.0, 1.1), (2.0, 3.6)]), PR_S, LR, .006)
+        h.naht(LS([(.30, 1.05), (.30, 1.9), (.44, 3.0), (1.30, 3.0), (1.30, 1.16)]), PR_S, LR, .008, .012); h.naht(rund(sg.box(1.50, 1.35, 2.12, 1.85), .03).exterior, PR_S, LR, .006, .01); h.naht(LS([(-1.2, 1.89), (1.2, 1.89)]), PR_V, VO, .007, .012); h.naht(LS([(2.0, 1.1), (2.0, 3.6)]), PR_S, LR, .006)
     ein(b, h, {GLAS: 3, 1: 1})
     # Stossfaenger
     def fs(P): f = np.clip(1 - P[:, 2] / .5, 0, 1); P[:, 2] += .09 * (P[:, 0] / 1.25) ** 2 * f - .02; return P
@@ -179,8 +180,8 @@ def bus(stufe=0):
     if stufe < 2: h.feld(sg.box(-2, .39, 14, .60), PR_S, LR, 29, 0., nur=[0]); h.feld(sg.box(-3, .2, 3, .60), PR_V, HI, 29, 0., nur=[0])
     if fein:
         for m in (LR,):
-            for q in ((8.0, 1.05, L - .3), (3.45, 1.05, 4.7), (6.35, 1.05, 7.9)): h.fuge(LS([(q[0] + (1.3 if q[0] == 8. else 0), .62), (q[0] + (1.3 if q[0] == 8. else 0), q[1]), (q[2], q[1]), (q[2], .62)]), PR_S, m, .007)
-        h.fuge(rund(sg.box(-1.0, .70, 1.0, 1.50), .05).exterior, PR_V, HI, .008); h.fuge(LS([(-1.3, .95), (1.3, .95)]), PR_V, VO, .007)
+            for q in ((8.0, 1.05, L - .3), (3.45, 1.05, 4.7), (6.35, 1.05, 7.9)): h.naht(LS([(q[0] + (1.3 if q[0] == 8. else 0), .62), (q[0] + (1.3 if q[0] == 8. else 0), q[1]), (q[2], q[1]), (q[2], .62)]), PR_S, m, .007)
+        h.naht(rund(sg.box(-1.0, .70, 1.0, 1.50), .05).exterior, PR_V, HI, .008); h.naht(LS([(-1.3, .95), (1.3, .95)]), PR_V, VO, .007)
         h.feld(rund(sg.box(-.82, .76, .82, 1.32), .03), PR_V, HI, 1, .02, 30); [b.loft([[(x, y, L - .02 - .05 * (x / 1.27) ** 2), (x, y + .012, L + .004 - .05 * (x / 1.27) ** 2), (x, y + .05, L - .02 - .05 * (x / 1.27) ** 2)] for x in np.linspace(-.80, .80, 7)], 0, glatt=30) for y in np.arange(.785, 1.28, .066)]
     ein(b, h, {GLAS: 3, 1: 1})
     q = uvk('bus'); zf = lambda y, x=0: .16 * (x / 1.27) ** 2 + (y - 1.1) * .10 + max(0, y - 2.5) ** 2 * .35
@@ -236,7 +237,7 @@ def traktor(stufe=0):
     h.feld(rund(sg.Polygon([(.55, 1.02), (1.75, 1.02), (1.75, 1.40), (.75, 1.34)]), .05), PR_S, LR, 1, T0(.012)); 
     if fein:
         for i in range(9): h.feld(rund(sg.box(.8, 1.06 + i * .032, 1.7, 1.074 + i * .032), .004), PR_S, LR, 2, .003, i + 1)
-        h.fuge(LS([(.2, .985), (2.0, .985)]), PR_S, LR, .007)
+        h.naht(LS([(.2, .985), (2.0, .985)]), PR_S, LR, .007)
     ein(b, h, {1: 1})
     for s_ in (1, -1):
         lampe(b, (s_ * .22, 1.43, .245), (-1, 0, 0), (0, 1, .25), .17, .085, 13, 0., .02); lampe(b, (s_ * .62, 1.62, 2.02), (-1, 0, 0), (0, 1, 0), .10, .06, 16, 2. if s_ > 0 else 1., .03) if stufe < 2 else 0
@@ -299,7 +300,7 @@ def blitzkasten():
     """Fester Starenkasten auf Mast. Blick (Kamera) nach -z"""
     b = Bau(); b.dreh_y = None
     with b.an(T(0, 0, 0, rz=90)): b.dreh([(0, .16), (.012, .16), (.016, .145), (.02, .062), (1.62, .062)], 27, 24, hart=25); 
-    h = kiste((-.21, 1.60, -.29), (.21, 2.36, .29), .028, .1, None, 4); h.feld(rund(sg.box(-.15, 2.06, .15, 2.28), .015), PR_V, VO, 1, .012); h.feld(rund(sg.box(-.13, 1.72, .13, 1.98), .015), PR_V, VO, 1, .012, 1); h.fuge(rund(sg.box(-.24, 1.64, .24, 2.32), .02).exterior, PR_S, LR, .005)
+    h = kiste((-.21, 1.60, -.29), (.21, 2.36, .29), .028, .1, None, 4); h.feld(rund(sg.box(-.15, 2.06, .15, 2.28), .015), PR_V, VO, 1, .012); h.feld(rund(sg.box(-.13, 1.72, .13, 1.98), .015), PR_V, VO, 1, .012, 1); h.naht(rund(sg.box(-.24, 1.64, .24, 2.32), .02).exterior, PR_S, LR, .005)
     ein(b, h); b.kasten((-.25, 2.35, -.33), (.25, 2.385, .33), 27, .012); b.dreh
     with b.an(T(0, 1.85, -.283, ry=90)): b.dreh([(-.01, .075), (.02, .075), (.022, .06), (.004, .055)], 1, 24, hart=30); b.dreh([(.004, .055), (.012, .03), (.014, 0)], 13, 24, hart=60)
     b.tafel((0, 2.17, -.285), (-1, 0, 0), (0, 1, 0), .27, .19, 13, kanal=11.); q = uvk('blitz'); b.tafel((.2125, 2.02, .02), (0, 0, -1), (0, 1, 0), .30, .30, 19, uv=q); b.tafel((-.2125, 2.02, .02), (0, 0, 1), (0, 1, 0), .30, .30, 19, uv=q); b.kasten((.20, 1.70, .20), (.222, 1.76, .23), 1, .004)

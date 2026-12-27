@@ -57,20 +57,19 @@ func bild(t: float) -> void:
 	var n0: Vector3 = _f[na][0]; var weit := Vector2(N1.x - n0.x, N1.z - n0.z).length(); var gn := Quaternion(Vector3.UP, sd * .16) ; var fn: Vector3; var qn: Quaternion
 	if t < .24: var e := smoothstep(.02, .22, t); fn = n0.lerp(N1, e) + Vector3(0, minf(.075, weit * .5) * sin(PI * clampf((t - .02) / .20, 0.0, 1.0)), 0); qn = (_f[na][1] as Quaternion).slerp(gn, e) * Quaternion(Vector3.RIGHT, -.30 * sin(PI * clampf((t - .02) / .13, 0.0, 1.0)) * minf(weit * 3.0, 1.0))
 	else: var e := smoothstep(.80, .98, t); var w := N1.distance_to(sn); fn = N1.lerp(sn, e) + Vector3(sd * .10 * smoothstep(.10, .25, w), minf(w * .30, .06), 0) * sin(PI * e); qn = gn.slerp(fs[na][1], e)
-	var f0: Vector3 = _f[fe][0]; var f1: Vector3 = fs[fe][0]; var zb := N1.z + .10; var ob := _hoch + .10; var steil := clampf((ob - .86) / .25, 0.0, 1.0)
-	var ff: Vector3 = _spur([[.27, f0], [.35, Vector3(lerpf(f0.x, sd * .50, .6), lerpf(f0.y, ob, .42), maxf(f0.z, zb + .42) + .06)], [.45, Vector3(sd * .27, ob + .03, zb + .56)], [.535, Vector3(-sd * .05, ob + .05, zb + .52)], [.62, Vector3(-sd * .33, lerpf(ob, f1.y, .30), zb + .34)], [.74, f1]], t)
-	if t < .27: ff = f0
-	var kippt := smoothstep(.12, .27, t); var qf: Quaternion = (_f[fe][1] as Quaternion) * Quaternion(Vector3.RIGHT, -.62 * kippt)
+	var f0: Vector3 = _f[fe][0]; var f1: Vector3 = fs[fe][0]; var zb := N1.z + .10; var ob := _hoch + .07
+	var ff: Vector3 = _spur([[.25, f0], [.35, Vector3(lerpf(f0.x, sd * .50, .6), lerpf(f0.y, ob, .40), maxf(f0.z, zb + .42) + .05)], [.45, Vector3(sd * .28, ob + .01, zb + .56)], [.54, Vector3(-sd * .04, ob + .04, zb + .53)], [.64, Vector3(-sd * .33, lerpf(ob, f1.y, .30), zb + .34)], [.78, f1]], t)
+	var kippt := smoothstep(.10, .26, t); var qf: Quaternion = (_f[fe][1] as Quaternion) * Quaternion(Vector3.RIGHT, -.62 * kippt)
 	var qh := Quaternion(Vector3.UP, sd * .35) * Quaternion(Vector3.BACK, sd * .55) * Quaternion(Vector3.RIGHT, -.75)          # Fuss hinter dem Knie: Zehen haengen nach hinten unten, Sohle zeigt nach aussen
-	qf = qf.slerp(qh, smoothstep(.28, .42, t)).slerp(fs[fe][1], smoothstep(.50, .72, t))
+	qf = qf.slerp(qh, smoothstep(.26, .43, t)).slerp(fs[fe][1], smoothstep(.50, .76, t))
 	# Becken
 	var h0 := _p + _q * off; var hx := N1.x; var hub := sin(PI * clampf((t - .26) / .34, 0.0, 1.0))
-	var h: Vector3 = _spur([[0.0, h0], [.12, h0.lerp(Vector3(hx * 1.12, H - .03, N1.z + .14), .42)], [.27, Vector3(hx * 1.02, H - .035, N1.z + .13)], [.45, Vector3(hx * .80, H - .015, N1.z + .15)], [.60, Vector3(hx * .34, maxf(hs.y + .12, H - .14), lerpf(N1.z + .15, hs.z, .45))], [.76, hs]], t)
+	var h: Vector3 = _spur([[0.0, h0], [.14, h0.lerp(Vector3(hx * 1.12, H - .03, N1.z + .14), .49)], [.30, Vector3(hx * 1.02, H - .035, N1.z + .13)], [.45, Vector3(hx * .80, H - .015, N1.z + .15)], [.60, Vector3(hx * .34, lerpf(H - .015, hs.y, .42), lerpf(N1.z + .15, hs.z, .45))], [.80, hs]], t)
 	var e1 := smoothstep(0.0, .24, t); var e2 := smoothstep(.54, .80, t); var qb := Quaternion(Vector3.UP, sd * lerpf(.40, .02, smoothstep(.25, .60, t))) * Quaternion(Vector3.BACK, -sd * .42 * hub) * Quaternion(Vector3.RIGHT, -.16 - .22 * hub)
 	var q := _q.slerp(qb, e1).slerp(qs, e2)
 	# Beine reichen immer bis zum stehenden Fuss: sonst geht das Becken etwas tiefer
 	var lm: float = (r.laenge.thigh_l.x + r.laenge.thigh_l.y) * .994
-	for x: Array in [[na, fn, qn, 1.0], [fe, ff, qf, 1.0 - smoothstep(.24, .30, t)]]:
+	for x: Array in [[na, fn, qn, 1.0], [fe, ff, qf, 1.0 - smoothstep(.22, .29, t)]]:
 		var kn: Vector3 = (x[1] as Vector3) - (x[2] as Quaternion) * _ballen(x[0]); var hj: Vector3 = h - q * off + q * (rh[bi["thigh_" + x[0]]] - rh[0]); var dx := Vector2(kn.x - hj.x, kn.z - hj.z).length(); var zu := hj.y - (kn.y + sqrt(maxf(lm * lm - dx * dx, .04))); if zu > 0.0: h.y -= zu * float(x[3])
 	# Rumpf und Kopf
 	for i in range(1, L.size()): L[i] = _L[i].slerp(Ls[i], e2)
@@ -87,19 +86,31 @@ func bild(t: float) -> void:
 	var kq := Quaternion(Vector3.UP, sd * -.0 + sd * lerpf(.10, -.12, smoothstep(.25, .5, t))) * Quaternion(Vector3.RIGHT, -.50 * (1.0 - .6 * smoothstep(.45, .7, t))); var kz := (r.R[bi.head] as Quaternion).slerp(kq, schau * .9).slerp(kopf_s, e2); r._setz(bi.neck_01, (r.R[bi.neck_01] as Quaternion).slerp(kz, .4 * maxf(schau, e2))); r.P[bi.head] = r.P[bi.neck_01] + (r.R[bi.neck_01] as Quaternion) * (rh[bi.head] - rh[bi.neck_01]); r._setz(bi.head, kz)
 	# Haende: im Bogen zum Griff, dann fest
 	for s: String in ["l", "r"]:
-		var e: float = gz[s]; r._fing_ist[s].ziel = "lenker" if e > .92 and t < .9 else ("offen" if e > .15 and e < .92 else str(r._fing_ist[s].ziel) if t > .9 else "locker"); if e < .002: continue
+		var e: float = gz[s]; r._fing_ist[s].ziel = "lenker" if e > .92 and t < .9 else ("offen" if e > .15 and e < .92 else str(r._fing_ist[s].ziel) if t > .9 else "locker"); if e < .002: _el.erase(s); continue
 		var ho: int = bi["hand_" + s]; var ax: Basis = r._handachse[s]; var R: Quaternion = r.R[ho]; var von := Basis(R * ax.x, R * ax.y, (R * ax.x).cross(R * ax.y)).orthonormalized(); var o0: Vector3 = (r.P[ho] as Vector3) + R * ax.x * .082 + R * ax.z * .030; var m: Array = mk[s]
 		var b := Basis(von.get_rotation_quaternion().slerp(Basis(m[1], m[2], (m[1] as Vector3).cross(m[2])).orthonormalized().get_rotation_quaternion(), e)); var sch: Vector3 = r.P[bi["upperarm_" + s]]; var p0: Vector3 = (r.P[bi["lowerarm_" + s]] as Vector3) - (sch + (r.P[ho] as Vector3)) * .5; if p0.length() < .03: p0 = Vector3(0, -.2, 1)
-		var ar := -1.0 if s == "l" else 1.0; r._hand(s, o0.lerp(m[0], e) + Vector3(ar * .05, .10, .02) * sin(PI * e), b.x, b.y, p0.normalized().lerp((m[3] as Vector3).lerp(el[s], smoothstep(.55, .85, t)), e))
+		var ar := -1.0 if s == "l" else 1.0; var hz: Vector3 = o0.lerp(m[0], e) + Vector3(ar * .05, .10, .02) * sin(PI * e); var arm := [r.L[bi["upperarm_" + s]], r.L[bi["lowerarm_" + s]], r.L[ho]]; r._hand(s, hz, b.x, b.y, _ellbogen(s, p0.normalized().lerp((m[3] as Vector3).lerp(el[s], smoothstep(.55, .85, t)), e), (hz - sch).normalized()))
+		if e < .30: weich_ein(r, s, arm, smoothstep(0.0, .30, e))
 	# Beine
 	for x: Array in [[na, fn, qn], [fe, ff, qf]]:
 		var s: String = x[0]; var fu: int = bi["foot_" + s]; var pol: Vector3 = _kn[s]
-		if s == fe: pol = _spur([[.24, _kn[s]], [.35, Vector3(-sd * .55, .15, -.85)], [.45, Vector3(-sd * .80, .55, -.45)], [.54, Vector3(-sd * .75, .60, -.60)], [.63, Vector3(-sd * .55, .55, -.90)], [.76, ks[s]]], t)
+		if s == fe: pol = _spur([[.08, _kn[s]], [.29, Vector3(-sd * .62, .06, -.78)], [.38, Vector3(-sd * .86, .12, -.52)], [.46, Vector3(-sd * .90, .20, -.40)], [.55, Vector3(-sd * .82, .26, -.55)], [.65, Vector3(-sd * .52, .32, -.90)], [.80, ks[s]]], t)
 		else: pol = pol.lerp(Vector3(sd * .30, .10, -1.0).normalized(), e1).lerp(ks[s], e2)
 		r._ik(bi["thigh_" + s], bi["calf_" + s], fu, (x[1] as Vector3) - (x[2] as Quaternion) * _ballen(s), pol, r.rn["thigh_" + s], r.laenge["thigh_" + s]); r._setz(fu, x[2]); L[bi["ball_" + s]] = _L[bi["ball_" + s]].slerp(Quaternion(Vector3.RIGHT, .55 * kippt * (1.0 - smoothstep(.28, .36, t)) if s == fe else 0.0), e1)
 	r._sitz = clampf(1.0 - (h.y - hs.y) / maxf(H - hs.y, .05), 0.0, 1.0) * smoothstep(.45, .75, t)
 	# zurueck in den Rahmen des Mopeds
 	r._fk(); var pz := c * (r.P[0] as Vector3); L[0] = c * L[0]; r.wurzel = pz - rh[0]; r._fk()
+## Greifbeginn: Der Arm aus der Haltung und der Arm am Griff liegen fast gleich, sind aber um die eigene Achse verschieden verdreht (bis 60 Grad). Das ueber den Weg verteilen
+static func weich_ein(fig: Node3D, s: String, arm: Array, k: float) -> void:
+	var j := 0
+	for n: String in ["upperarm_", "lowerarm_", "hand_"]: var i: int = fig.bi[n + s]; fig.L[i] = (arm[j] as Quaternion).slerp(fig.L[i], k); j += 1
+	fig._fk()
+## Der Ellbogen dreht hoechstens so schnell um den Arm, wie ein Mensch das kann. Bei fast gestrecktem Arm schlug er sonst in einem Bild um
+func _ellbogen(s: String, pol: Vector3, d: Vector3) -> Vector3:
+	var q := pol - d * pol.dot(d); if q.length() < 1e-3: return pol
+	if _el.has(s): var a: Vector3 = _el[s]; a -= d * a.dot(d); if a.length() > .05: var h := r.get_process_delta_time() * 10.0; a = a.normalized(); q = a.rotated(d, clampf(a.signed_angle_to(q, d), -h, h))
+	_el[s] = q.normalized(); return _el[s]
+var _el := {}
 ## Griff am Lenker: [Handmitte, Handgelenk -> Finger, Zeige- -> kleiner Finger, Ellbogen]. Neben dem Moped stehend greift die Hand etwas anders als im Sitzen
 func _griff(s: String, d: Transform3D, sitz: Array, t: float, na: String) -> Array:
 	var m: Transform3D = d * (r._marke("ik_hand_" + s) as Transform3D); var sg := -1.0 if s == "l" else 1.0; var qx := m.basis.x.normalized() * sg; var k := smoothstep(.55, .85, t)

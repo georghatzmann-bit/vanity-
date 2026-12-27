@@ -13,7 +13,9 @@ const BLICK := 0.60                      ## s: so weit schaut er voraus (dazu 2 
 const ZWEI := 0.21                       ## rad: laufen zwei moegliche Strassen weiter auseinander als das, weiss keiner, welche gemeint ist
 static var quelle: RefCounted = null
 var da := false; var winkel := 0.0; var kruemm := 0.0; var name := ""
+var abzweig := 999.0                     ## m bis zur naechsten Einmuendung oder engen Kurve voraus (999 = keine in Sicht). Nur fuer das Gas sehr starker Mopeds (bike.gd TK_)
 var _t := 0.0; var _ri := 0.0
+var links := 0.0                         ## m: so viel weiter links zielt ein sehr starkes Moped in der Ecke (bike.gd): es braucht am Ausgang mehr Platz bis zum Bordstein
 var ecke := false; var k_soll := 0.0; var k_vor := 0.0; var ueber := false
 var _et := 0.0; var _weg := PackedInt32Array(); var _weg_t := 9.0; var _weg_s := 0.0; var _weg_u := 0.0      ## die Ecke, durch die er gerade gefahren ist: beim Loslassen weiss der Blick damit auch mitten auf der Kreuzung, wohin
 
@@ -24,7 +26,7 @@ func _netz() -> RefCounted:
 	if w and w.get("sys") is Dictionary and w.sys.get("life") and w.sys.life.get("netz"): return w.sys.life.netz if w.sys.life.netz.ok else null
 	return null
 
-func weg() -> void: da = false; _t = 0.0; ecke = false; _et = 0.0; _weg_t = 9.0
+func weg() -> void: da = false; abzweig = 999.0; _t = 0.0; ecke = false; _et = 0.0; _weg_t = 9.0
 
 func schau(p: Vector2, kopf: float, v: float, dt: float) -> void:
 	_t -= dt; _weg_t += dt
@@ -45,10 +47,23 @@ func schau(p: Vector2, kopf: float, v: float, dt: float) -> void:
 			if absf(co) < 0.82: continue                               # quer zur Nase (mehr als 35 Grad): kommt nicht in Frage
 			var s := signf(co); ri.append(atan2(ab.x * s, -ab.y * s)); var w := d + (1.0 - absf(co)) * 6.0
 			if w < bw: bw = w; id = t; bs = (j + u) / n._st[t]; bv = s
-	if id < 0: return
-	var hier := _richt(n, id, bs, bv); for r in ri: if absf(wrapf(r - hier, -PI, PI)) > ZWEI: _aus_ecke(n, p, kopf, v); return
+	abzweig = 999.0; if id < 0: return
+	abzweig = _abzweig(n, id, bs, bv, 6.0 + v * 2.8); var hier := _richt(n, id, bs, bv); for r in ri: if absf(wrapf(r - hier, -PI, PI)) > ZWEI: _aus_ecke(n, p, kopf, v); return
 	var vor := 2.0 + v * BLICK; var dort := _dort(n, id, bs, bv, vor)
 	kruemm = wrapf(dort - hier, -PI, PI) / vor; _ri = hier; winkel = wrapf(hier - kopf, -PI, PI); da = true
+
+## Wie weit ist es bis zur naechsten Stelle, an der man abbiegen kann oder muss? Weiter als weit schaut er nicht
+func _abzweig(n: RefCounted, id: int, s: float, vz: float, weit: float) -> float:
+	if id >= n.spuren: return 0.0
+	var rest: float = n.l[id] - s if vz > 0.0 else s
+	if rest < weit:
+		if vz < 0.0: return rest
+		for b: int in n.nx[id]: if absf(n.winkel[b]) > 40.0 and absf(n.winkel[b]) < 150.0: return rest
+	var x := 4.0; var r := _richt(n, id, s, vz)
+	while x < minf(rest, weit):
+		var r2 := _richt(n, id, s + x * vz, vz); if absf(wrapf(r2 - r, -PI, PI)) > 0.45: return x
+		x += 4.0
+	return 999.0
 
 func _richt(n: RefCounted, id: int, s: float, vz: float) -> float: var r: Vector2 = n.richtung(id, clampf(s, 0.0, n.l[id])) * vz; return atan2(r.x, -r.y)
 ## Richtung der Strasse vor Meter weiter vorn. An Kreuzungen zaehlt nur geradeaus: abbiegen entscheidet der Spieler
@@ -114,7 +129,7 @@ func biegt(p: Vector2, kopf: float, gier: float, v: float, seite: float, dt: flo
 			if not bleibt and kommt < 0.40: continue      # hier biegt auf dieser Seite nichts ab
 			var s2 := s + v * 0.14; var vor := 1.5 + v * VOR; var r0 := _auf(n, w, s2 + vor * 0.3); var psi := wrapf(r0 - kopf2, -PI, PI); var lc := LC.x + v * LC.y      # er faengt vor dem Knick an: aus der Ecke wird ein runder Bogen
 			var kw := wrapf(_auf(n, w, s2 + vor) - _auf(n, w, maxf(s2 - 1.0, 0.0)), -PI, PI) / (vor + 1.0)
-			var k := kw + 2.0 * sin(psi) / lc + clampf(bo.z - LINKS, -2.5, 2.5) / (lc * lc)
+			var k := kw + 2.0 * sin(psi) / lc + clampf(bo.z - LINKS - links, -2.5, 2.5) / (lc * lc)
 			var wert := bo.y * 0.10 + absf(psi) * 0.25 + absf(k * v - gier) * 0.5 - (1.0 if bleibt else 0.0)
 			if wert < bw: bw = wert; k_soll = k; ueber = psi * seite <= 0.0 and kw * seite < 0.06 and kommt < 0.20; ecke = true; _weg = w; _weg_t = 0.0; _weg_s = s
 	_weg_u = seite; if not ecke: return

@@ -45,7 +45,7 @@ func _film(id: String, art: String, slot: String, n: int) -> void:
 		im0.save_png(out + "pakete.png"); return
 	var S: GDScript = load("res://scripts/ui/schraub_szene.gd"); var s: Node3D = S.new(); var auf := {art = art, slot = slot, punkt = slot}; if _opt("hinten", "") != "": auf.hinten = true
 	var kni := {}; var ende := [false]; s.fertig.connect(func(ok: bool) -> void: ende[0] = true; print("fertig ", ok)); if _opt("teil", "") != "": auf.teil = _opt("teil", "")
-	s.start(raum, id, auf); s.set_process(false); var d: float = s.dauer(); var ab := float(_opt("ab", "0")); var bis := float(_opt("bis", str(d))); var im := Image.create(B * clampi(n, 1, SP), H * maxi(1, ceili(float(n) / SP)), false, Image.FORMAT_RGB8); var i := 0; var t := 0.0; var dt := 1.0 / 30.0; var schlimm := 0.0; var wo := ""; var je := {}
+	s.start(raum, id, auf); s.set_process(false); var rumpf := {}; var d: float = s.dauer(); var ab := float(_opt("ab", "0")); var bis := float(_opt("bis", str(d))); var im := Image.create(B * clampi(n, 1, SP), H * maxi(1, ceili(float(n) / SP)), false, Image.FORMAT_RGB8); var i := 0; var t := 0.0; var dt := 1.0 / 30.0; var schlimm := 0.0; var wo := ""; var je := {}
 	var zl := _opt("zeiten", "").split("_", false); var zeiten: PackedStringArray = zl[_nr].split(",") if _nr < zl.size() else PackedStringArray(); _nr += 1; if zeiten.size() > 0: n = zeiten.size()
 	print("%s %s %s: %.1f s" % [id, art, slot, d]); var kam := _opt("kam", "film")
 	for q in 3000:          # hier laeuft die Zeit schneller als in echt: auf die Sichtkarte warten, die im Spiel nach etwa einer Sekunde da ist
@@ -54,7 +54,8 @@ func _film(id: String, art: String, slot: String, n: int) -> void:
 	while not ende[0] and t < 60.0:
 		var us := Time.get_ticks_usec(); s.takt(dt); us = Time.get_ticks_usec() - us; _us += us; _uz += 1; if us > _um: _um = us; _uw = s.schritt()
 		t += dt; if ende[0]: break
-		var f: float = s.fehler(); je[s.schritt()] = maxf(je.get(s.schritt(), 0.0), f * 1000.0); 
+		var f: float = s.fehler(); je[s.schritt()] = maxf(je.get(s.schritt(), 0.0), f * 1000.0); for sd: String in ["l", "r"]: rumpf["%s/%s" % [s.schritt(), sd]] = maxf(rumpf.get("%s/%s" % [s.schritt(), sd], 0.0), s.g.durch(sd) * 1000.0)
+		if _opt("rumpf", "") != "": for sd: String in ["l", "r"]: if s.g.durch(sd) > .03: var r_: Node = s.g.r; print("  R %.2f %s/%s %d mm k %.2f  Schulter %s Ellbogen %s Hand %s  Brust %s Becken %s" % [t, s.schritt(), sd, s.g.durch(sd) * 1000.0, float(s.g.greif.get(sd, {}).get("k", 0.0)), r_.P[r_.bi["upperarm_" + sd]].snapped(Vector3.ONE * .01), r_.P[r_.bi["lowerarm_" + sd]].snapped(Vector3.ONE * .01), r_.P[r_.bi["hand_" + sd]].snapped(Vector3.ONE * .01), r_.P[r_.bi.spine_03].snapped(Vector3.ONE * .01), r_.P[r_.bi.pelvis].snapped(Vector3.ONE * .01)])
 		for sd: String in ["l", "r"]: if s.g.greif.has(sd) and float(s.g.greif[sd].k) > .8: var kn: float = s.g.knick(sd); var ke := "%s/%s" % [s.schritt(), sd]; kni[ke] = maxf(kni.get(ke, 0.0), kn); if kn > 78.0 and _opt("knick", "") != "": print("   %.2f %s %.0f  Hand %s Finger %s" % [t, ke, kn, (s.g.lage() as Transform3D).affine_inverse() * (s.g.hand_welt(sd) as Transform3D).origin, (s.g.lage() as Transform3D).basis.inverse() * (s.g.hand_welt(sd) as Transform3D).basis.x])
 		if _opt("knick", "") != "" and absf(fmod(t, .2) - .1) < .017:
 			var lg: Transform3D = (s.g.lage() as Transform3D).affine_inverse()
@@ -69,11 +70,13 @@ func _film(id: String, art: String, slot: String, n: int) -> void:
 			var c: Camera3D = s.kam
 			if kam != "film": var z: Vector3 = s.blickziel(); var w: Vector3 = {s = Vector3(0, .35, 2.4), v = Vector3(-1.9, .7, -1.7), o = Vector3(-.5, 2.2, .6), h = Vector3(-2.4, .6, 0), n = Vector3(-.75, .5, -.55)}[kam]; w.x *= -s.seite(); cam.look_at_from_position(z + w, z); cam.fov = 38.0; c = cam
 			c.make_current(); await bild([im, i]); i += 1; print("  Bild %d  t=%.2f  %s  Sicht %.1f" % [i, t, s.schritt(), s._guete])
+		if n > 0 and i >= n and _opt("kurz", "") != "": s.abbrechen(); break          # --kurz=1: nach dem letzten Bild aufhoeren (der Software-Zeichner braucht je Sekunde Szene mehr Speicher)
 	print("  Rechenzeit je Bild: Mittel %.2f ms, laengstes %.1f ms bei %s" % [_us / 1000.0 / maxi(_uz, 1), _um / 1000.0, _uw])
 	var z2 := ""; for q: String in kni: if kni[q] > 78.0: z2 += "%s %d  " % [q, kni[q]]
 	print("  Handgelenk ueber 78 Grad: ", z2)
 	var z_ := ""; for q: String in je: if je[q] > 5.0: z_ += "%s %d  " % [q, je[q]]
-	print("  mm je Schritt: ", z_)
+	print("  mm je Schritt: ", z_); z_ = ""; for q: String in rumpf: if rumpf[q] > 15.0: z_ += "%s %d  " % [q, rumpf[q]]
+	print("  Arm im Rumpf mm: ", z_)
 	print("groesster Abstand Hand zum Ziel %.1f mm bei %s, Dauer %.2f s" % [schlimm * 1000.0, wo, t]); if n > 0: im.save_png(out + "%s_%s_%s%s.png" % [id, art, slot, "" if kam == "film" else "_" + kam])
 
 ## --roh=datei: Netze statt Bilder herausschreiben (geht ohne Grafik in Sekunden), ein kleiner Zeichner macht daraus eine Bildfolge

@@ -22,6 +22,7 @@ def anwenden(m,b):
         alt=dict(r)
         for k,s in enumerate(w['neu']):
             q=dict(alt,w=s['w'],p=[knoten(p) for p in s['p']])
+            if 'sp' in s:q['sp']=s['sp']
             if k:R.append(q)
             else:r.clear();r.update(q)
         n+=1
