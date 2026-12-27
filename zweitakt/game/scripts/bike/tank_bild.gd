@@ -125,7 +125,8 @@ func nach() -> void:
 	var hd := _hand_d()
 	if phase in [P.AUF, P.ZU]:
 		if _st.art == "deckel" and _r.get("deckel_los", false): _an_hand(hd)
-	elif _st.art == "deckel": if _deckel.visible: _an_hand(hd)
+	elif _st.art == "deckel":
+		if _deckel.visible: _an_hand(hd)
 	else: _deckel.global_transform = _klappe(1.0)
 	if _ring.visible: _ring.global_transform = _lage_n(stutzen(), _n())
 	fehler = 0.0; if not _r.has("x") or not is_instance_valid(ding.knoten): return

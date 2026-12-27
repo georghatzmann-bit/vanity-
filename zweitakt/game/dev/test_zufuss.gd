@@ -352,7 +352,7 @@ func _druck_lang(jo: Node, n: int) -> bool:
 	return auch
 ## Zu Fuss im Laden: "Auftraege in der Naehe" zeigt genau die Auftraege, nicht das eigene Moped oder Missionen
 func _laden(ui: Node, Orte: GDScript) -> void:
-	for id: String in ["edeka", "mcdonalds", "tankstelle"]:
+	for id: String in ["edeka", "tankstelle"]:          # im McDonalds bestellt man seit 0.2.3 innen an der Saeule (dev/test_mcd_besuch.gd)
 		var p := Vector2.INF
 		for o: Dictionary in Orte.liste(): if o.zone == id: p = o.pos
 		await _steh(p, 0.0); f.absteigen(); await bis(150, func() -> bool: return f.zustand == f.Z.LAUFEN); await takte(20); ui.open_place(id); await takte(20); var nah: Array = Orte.auftraege().filter(func(o: Dictionary) -> bool: return o.pos.distance_to(p) < 260.0); var soll := mini(4, nah.filter(func(o: Dictionary) -> bool: return o.has("job")).size())

@@ -1,5 +1,26 @@
-0.2.2
-Neu in 0.2.2:
+0.2.3
+Neu in 0.2.3 (27.12.2026):
+- Alle fangen einmal neu an: Geld, Teile und Mopeds werden beim ersten Start zurückgesetzt, bei jedem. Dein alter Spielstand bleibt als Kopie liegen. Der Geld-Trick geht nicht mehr.
+- Am Anfang machst du deinen Charakter, suchst dir ein Haus in Heimsheim aus und dann dein Startmoped. Deine Garage ist direkt am Haus. Online startest du dort in jede Runde, und bestellte Pakete kommen dorthin.
+- McDonald's von innen: Moped abstellen, hineingehen, am Bildschirm bestellen, an einen Tisch setzen. Nach etwa 20 Sekunden bringt dir eine Mitarbeiterin das Essen. Das geht auch zusammen mit Freunden.
+- Tuning ergibt jetzt Sinn: Wie viel PS gehen, bestimmt dein Zylinder. Vergaser, Auspuff und die anderen Teile holen nur heraus, was er hergibt. Bringt ein Teil nichts, sagt dir die Werkstatt das vorher und auch, warum. Manche Umbauten haben dadurch weniger PS als vorher.
+- Viele Teile kosten jetzt so viel wie in den echten Tuning-Shops. Die meisten sind billiger geworden, ein paar teurer.
+- Wie lange Kolben und Zylinder halten, hängt jetzt davon ab, wie viel Leistung du aus dem Motor holst.
+- Große Motorteile kaufst du einzeln: Zylinder, Kolben, Kopf, Vergaser, Kurbelwelle, Kupplung, Auspuff. Fehlt noch etwas, sagt dir das Spiel, was.
+- Neuer Kolben oder Zylinder: etwa 10 Minuten nicht voll ausdrehen, dann ist er eingefahren.
+- Warenkorb: Du kannst alles auf einmal kaufen oder bestellen. Es kommt in einem Paket.
+- Zylinder und Zylinderköpfe sehen neu aus, mit Fächerkopf und als großer gefräster 130er. Jeder Auspuff hat jetzt sein eigenes Aussehen. Star und Habicht haben ihre richtigen Abziehbilder.
+- Absteigen geht jetzt überall mit der Taste U, auch online. Geht es gerade nicht, steht da, warum.
+- Die Kupplung auf Shift bleibt nicht mehr hängen.
+- Die Karte lässt sich jetzt mit der Maus ziehen, auch im Pausenmenü. Ein Klick setzt das Ziel, Ziehen verschiebt nur die Karte.
+- Schalten ist ruhiger: weniger Ruck, und die Automatik schaltet nicht mehr mitten beim Herausbeschleunigen hoch.
+- Sprechen im Spiel: Wer in deiner Nähe ist, hört dich. Du schaltest es in den Einstellungen selbst ein.
+Neu in 0.2.2.1 (27.12.2026):
+- Die Lenkung schlägt jetzt richtig ein. Der Lenker dreht sichtbar mit, die Kurven werden viel enger, und Antippen bleibt trotzdem ruhig.
+- Beim Lenken kannst du immer Gas geben. Das Moped nimmt dir das Gas nicht mehr weg.
+- Die Werkstatt ist jetzt direkt im Pausenmenü. Online fliegt dafür niemand mehr raus.
+- Enter kauft und baut in der Werkstatt jetzt immer das Teil, das unten rechts steht. Auch wenn du es mit der Maus ausgesucht hast.
+Neu in 0.2.2 (27.12.2026):
 - Jetforce und Kawasaki Ninja 125 sind dabei. Hast du schon einen Spielstand, darfst du dir einmal das Moped gratis aussuchen, das du in echt fährst.
 - Die Lenkung ist neu und viel ruhiger, die Kamera auch. Im Stand drehst du dich nicht mehr, nur weil du A oder D drückst.
 - Wheelies gehen jetzt auch über 90 Grad, und das Heck kann auf der Straße schleifen. Die Anzeige zeigt nur noch Meter und Sekunden.
@@ -16,6 +37,6 @@ Neu in 0.2.2:
 - Weniger Autos im Ort. Die Polizei ist seltener da, bleibt auf der Straße und lässt sich schwerer abhängen.
 - Neue Klänge für Motoren, Bremsen, Reifen, Stürze und die Stadt, gemacht aus echten Aufnahmen. Achtung: Die Ninja ist sehr laut.
 - Aus „Mehrspieler“ wird „Online“. Die Garage geht jetzt auch mit mehreren Leuten. Wer die Lobby aufmacht, kann Schäden und Tanken ausschalten. Alle brauchen dieselbe Version.
-- Schnell zur Garage: allein kostenlos, online für 15 Euro. Nur wenn du gerade etwas auslieferst, musst du selbst fahren.
+- Schnell zur Garage: allein kostenlos, online für 15 Euro. Dafür musst du sie einmal selbst gefunden haben und auf einem Moped sitzen, das fährt. Bei einer Lieferung oder wenn die Polizei etwas von dir will, geht es nicht.
 - Mit der Windows-Taste oder im Menü ist die Maus sofort frei. Das Spiel startet ruhiger und schließt ohne Warten.
 - Ist dein Spiel zu alt, sagt es dir, dass du es im Launcher aktualisieren musst.

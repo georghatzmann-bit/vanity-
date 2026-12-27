@@ -9,7 +9,7 @@ func _run() -> void:
 	laut = "--laut" in OS.get_cmdline_user_args(); b = load("res://dev/ui_buehne.gd").new(self); b.stelle(-104, 690); await b.bilder(3); await b.warte(1.5)
 	if "--leistung" in OS.get_cmdline_user_args(): b.ui.start_game(); await b.warte(1.0); await _leistung(); b.zurueck(); quit(); return
 	var nur := PackedStringArray(); for x in OS.get_cmdline_user_args(): if x.begins_with("--nur="): nur = x.trim_prefix("--nur=").split(",")          # z. B. --nur=hud,modi: nur diese Teile
-	await _start(); for t: String in ["groessen", "hud", "modi", "tasten", "zielpause", "belegen", "werte", "reise", "kreislauf", "leistung"]: if nur.is_empty() or t in nur: await call("_" + t)
+	await _start(); for t: String in ["groessen", "karteziehen", "hud", "modi", "tasten", "zielpause", "belegen", "werte", "reise", "kreislauf", "leistung"]: if nur.is_empty() or t in nur: await call("_" + t)
 	b.zurueck(); print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
 func ok(n: String, c: bool, info := "") -> void:
 	checks += 1; if not c: fails += 1
@@ -53,10 +53,27 @@ func _lage(s: Control, n: String) -> void:
 		var c: Control = l[i][0]; var r := c.get_global_rect(); var t := str(c.get("titel") if c.get("titel") else c.get("text")).left(30)
 		if l[i][1] == null: ok("%s ausserhalb: %s" % [n, t], bild.grow(1).encloses(r), str(r))
 		else: var q: Rect2 = l[i][1].get_global_rect(); ok("%s breiter als Rollbereich: %s" % [n, t], r.position.x >= q.position.x - 1 and r.end.x <= q.end.x + 1, "%s in %s" % [r, q])
-		if c is Label: ok("%s Text abgeschnitten: %s" % [n, t], c.clip_text or c.autowrap_mode != TextServer.AUTOWRAP_OFF and c.get_line_count() * c.get_line_height() <= r.size.y + 6 or c.autowrap_mode == TextServer.AUTOWRAP_OFF and c.get_minimum_size().x <= r.size.x + 1, "%s" % r.size)
+		if c is Label: ok("%s Text abgeschnitten: %s" % [n, t], c.clip_text or c.autowrap_mode != TextServer.AUTOWRAP_OFF and c.get_line_count() * c.get_line_height() <= c.size.y + 6 or c.autowrap_mode == TextServer.AUTOWRAP_OFF and c.get_minimum_size().x <= c.size.x + 1, "%s" % r.size)
 		for j in i:
 			var d: Control = l[j][0]; if l[j][1] != l[i][1]: continue
 			var x := r.grow(-1).intersection(d.get_global_rect().grow(-1)); ok("%s ueberlappt: %s | %s" % [n, t, str(d.get("titel") if d.get("titel") else d.get("text")).left(30)], x.size.x <= 2 or x.size.y <= 2, str(x))
+## Karte mit der Maus: Ziehen verschiebt genau so weit wie die Maus und setzt kein Ziel, ein Klick setzt eins, danach haengt sie nicht mehr an der Maus
+func _mausweg(p: Vector2, rel: Vector2, knopf_ := 0, an := false) -> void:
+	var e: InputEventMouse
+	if knopf_ > 0: e = InputEventMouseButton.new(); e.button_index = knopf_; e.pressed = an; e.button_mask = MOUSE_BUTTON_MASK_LEFT if an else 0
+	else: e = InputEventMouseMotion.new(); e.relative = rel; e.button_mask = MOUSE_BUTTON_MASK_LEFT if an else 0
+	e.position = p; e.global_position = p; root.push_input(e, true); await process_frame
+func _karteziehen() -> void:
+	print("== Karte ziehen"); root.size = Vector2i(1920, 1080); await b.bilder(4)
+	for n: String in ["pause", "karte"]:
+		var s: Control = b.ui.oeffne(n, {}); await b.warte(.6); var k: Control = s._karte if n == "pause" else s; var h: Control = b.ui.hud; h.setze_ziel(Vector2.INF); var gr := root.get_visible_rect().size; var o := gr * Vector2(.62, .42); await _mausweg(o, Vector2(4, 0)); await b.bilder(3)
+		var m0: Vector2 = k._mitte; var z: float = k._zoom; var weg := Vector2.ZERO; await _mausweg(o, Vector2.ZERO, MOUSE_BUTTON_LEFT, true); ok("%s: Druecken setzt noch kein Ziel" % n, h.ziel == Vector2.INF, str(h.ziel))
+		for i in 20: weg += Vector2(-9, 5); await _mausweg(o + weg, Vector2(-9, 5), 0, true)
+		var m1: Vector2 = k._mitte; ok("%s: die Karte geht mit der Maus mit" % n, (m1 - m0 + weg / z).length() < 2.0, "verschoben %s, soll %s" % [m1 - m0, -weg / z]); await _mausweg(o + weg, Vector2.ZERO, MOUSE_BUTTON_LEFT, false); await b.bilder(3); ok("%s: nach dem Ziehen kein Ziel" % n, h.ziel == Vector2.INF, str(h.ziel))
+		for i in 6: await _mausweg(o + weg + Vector2(10 * i, 0), Vector2(10, 0))
+		await b.warte(.4); ok("%s: losgelassen bleibt sie liegen" % n, k._mitte.distance_to(m1) < 2.0, str(k._mitte - m1)); var q := o + Vector2(-40, 70); await _mausweg(q, Vector2(3, 3)); var soll: Vector2 = k._zu_welt(q)
+		await _mausweg(q, Vector2.ZERO, MOUSE_BUTTON_LEFT, true); await _mausweg(q + Vector2(1, 1), Vector2(1, 1), 0, true); await _mausweg(q + Vector2(1, 1), Vector2.ZERO, MOUSE_BUTTON_LEFT, false); await b.bilder(2); ok("%s: ein Klick setzt das Ziel dorthin" % n, h.ziel != Vector2.INF and h.ziel.distance_to(soll) < 40.0 / z, "%s statt %s" % [h.ziel, soll])
+		h.setze_ziel(Vector2.INF); b.ui.schliesse_alle(); await b.warte(.3); b.ui.start_game(); await process_frame
 ## Kommt man mit Pfeiltasten ueberall hin?
 func _wege(s: Control, n: String) -> void:
 	var alle := []; _fokusse(s, alle); var f: Control = s.fokus_start(); if f == null: f = s.erster()

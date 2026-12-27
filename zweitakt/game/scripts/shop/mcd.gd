@@ -310,7 +310,10 @@ func _kol_boden() -> void:
 	var boden := StaticBody3D.new(); boden.collision_layer = 1; boden.collision_mask = 0; boden.set_meta("surface", "fliese"); raum.add_child(boden); _kasten(boden, -.02, 18.95, -.02, 12.1, -.30, 0.0)
 	for m: Array in orte.matten: var mk := StaticBody3D.new(); mk.collision_layer = 1; mk.collision_mask = 0; mk.set_meta("surface", "matte"); raum.add_child(mk); _kasten(mk, m[0], m[2], m[1], m[3], -.05, .012)
 	_w_ = StaticBody3D.new(); _w_.name = "koerper"; _w_.collision_layer = 2; _w_.collision_mask = 0; _w_.set_meta("surface", "fliese"); raum.add_child(_w_); _kasten(_w_, 0.0, 18.95, 0.0, 12.2, orte.decke, float(orte.decke) + .2)
-func _kol_koerper() -> void: for k: Array in orte.koerper: _kasten(_w_, k[0], k[1], k[2], k[3], k[4], k[5])
+## Die stehenden Glasfluegel an der Tuer bekommen einen eigenen Koerper: Leute stossen daran an, die Kamera nicht (sonst springt sie beim Hinausgehen in den Nacken)
+func _kol_koerper() -> void:
+	var glas := StaticBody3D.new(); glas.name = "koerper_glas"; glas.collision_layer = 2; glas.collision_mask = 0; glas.set_meta("surface", "fliese"); glas.add_to_group("kamera_durch"); raum.add_child(glas)
+	for k: Array in orte.koerper: _kasten(glas if k[6] == "glas" else _w_, k[0], k[1], k[2], k[3], k[4], k[5])
 func _kol_tische() -> void: for t: Dictionary in orte.tische: var mx := float(t.masse[0]) * .5; var my := float(t.masse[1]) * .5; _kasten(_w_, float(t.mitte[0]) - mx, float(t.mitte[0]) + mx, float(t.mitte[1]) - my, float(t.mitte[1]) + my, float(t.hoch) - .04, t.hoch); _kasten(_w_, float(t.mitte[0]) - .05, float(t.mitte[0]) + .05, float(t.mitte[1]) - .05, float(t.mitte[1]) + .05, 0.0, t.hoch)
 func _kasten(b: StaticBody3D, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float) -> void:
 	var c := CollisionShape3D.new(); var f := BoxShape3D.new(); f.size = Vector3(x1 - x0, z1 - z0, y1 - y0); c.shape = f; c.position = Vector3((x0 + x1) * .5, (z0 + z1) * .5, -(y0 + y1) * .5); b.add_child(c)

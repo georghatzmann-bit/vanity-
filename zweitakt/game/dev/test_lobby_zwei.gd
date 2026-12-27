@@ -25,6 +25,7 @@ func fahre() -> void:                        # macht im echten Spiel main.gd
 func _run() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	o = a.ordner + "/"; var ich: String = a.rolle; b = load("res://dev/ui_buehne.gd").new(self); b.g.settings.name = {anton = "Anton", mia = "Mia"}[ich]; b.g.state.erase("frisch"); b.g.state.angebot_022 = true          # die einmalige Frage nach einem neuen Moped (0.2.2) kaeme sonst vor der Runde dazwischen; die prueft test_startwahl
+	load("res://scripts/bike/figur_daten.gd").nimm({}); var zh: GDScript = load("res://scripts/shop/zuhause.gd"); zh.setze(int(zh.liste()[0 if ich == "anton" else 5][0]))          # Charakter und Haus kommen seit 0.2.3 vor der ersten Runde, die prueft dev/test_zuhause.gd
 	root.get_node("Events").net_status.connect(func(t: String, g: bool) -> void: meld.append([t, g])); b.ui.start_multiplayer.connect(func(_m: String, _c: String, _p: String) -> void: fahre())
 	n = load("res://scripts/net/net.gd").new(); n.upnp_an = false; root.add_child(n); await b.bilder(3)
 	await b.ui.show_menu(); await call("_" + ich); ok("Keine Karteileichen im Netz", true); n.leave(); await b.warte(.8); n.queue_free(); await b.bilder(2); print("%s: %d Pruefungen, %d Fehler" % [ich, zahl, fehl]); setze("fertig_" + ich, str(fehl)); b.zurueck(); quit(mini(fehl, 100))

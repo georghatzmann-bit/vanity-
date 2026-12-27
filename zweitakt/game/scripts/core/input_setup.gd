@@ -54,19 +54,21 @@ static func umzug(einst: Dictionary) -> void:
 			if not weg.has(q): l.push_front(q); break
 	if l != DEFAULT.springen: k.springen = l
 
-## 0.2.3: Die Taste zum Sprechen ist neu. Hat jemand sie schon auf etwas anderes gelegt, behaelt er das, und Sprechen nimmt die naechste freie
-static func umzug_sprechen(einst: Dictionary) -> void:
-	if not einst.get("keys") is Dictionary or einst.keys.is_empty() or einst.keys.has("sprechen"): return
+## 0.2.3: Die Tasten zum Absteigen und Sprechen sind neu. Hat jemand sie schon auf etwas anderes gelegt, behaelt er das, und die neue nimmt die naechste freie
+static func umzug_absteigen(einst: Dictionary) -> void: _umzug_neu(einst, "absteigen", ["key:O", "key:Y", "key:I", "key:Comma"])
+static func umzug_sprechen(einst: Dictionary) -> void: _umzug_neu(einst, "sprechen", ["key:U", "key:O", "key:Y", "key:I", "key:Comma"])
+static func _umzug_neu(einst: Dictionary, was: String, frei: Array) -> void:
+	if not einst.get("keys") is Dictionary or einst.keys.is_empty() or einst.keys.has(was): return
 	var weg := {}
 	for a: String in DEFAULT:
-		if a != "sprechen": for q: Variant in einst.keys.get(a, DEFAULT[a]): weg[str(q)] = true
-	if not weg.has("key:Z"): return
-	for q: String in ["key:U", "key:O", "key:Y", "key:I", "key:Comma"]:
-		if not weg.has(q): einst.keys["sprechen"] = [q]; return
-	einst.keys["sprechen"] = []
+		if a != was: for q: Variant in einst.keys.get(a, DEFAULT[a]): weg[str(q)] = true
+	if not (DEFAULT[was] as Array).any(func(q: String) -> bool: return weg.has(q)): return
+	for q: String in frei:
+		if not weg.has(q): einst.keys[was] = [q]; return
+	einst.keys[was] = []
 
 static func setup() -> void:
-	var g := _game(); if g: umzug(g.settings); umzug_sprechen(g.settings)
+	var g := _game(); if g: umzug(g.settings); umzug_absteigen(g.settings); umzug_sprechen(g.settings)
 	var own: Dictionary = g.settings.get("keys", {}) if g else {}
 	for a in DEFAULT:
 		var dz := 0.18 if a in ["links", "rechts"] else (0.45 if a in ["gewicht_hinten", "gewicht_vorn"] else 0.06)

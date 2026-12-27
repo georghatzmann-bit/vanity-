@@ -754,7 +754,9 @@ func _nach_einbau(l: Array, zeile: String) -> void:
 	_besitz_.clear(); _raum_neu(); var slots := []; for i: String in l: if not i.ends_with("_ohne"): slots.append(str(U.teil(i).slot))
 	slots.reverse(); if slots.is_empty(): raum.blick(U.teil(l[0]).slot); Stil.ton("ratsche")
 	else: raum.einbau(slots, _helfer(slots[0]))
-	if seite in ["Werkstatt", "Laden"] and offen != "" and suche == "": var y := _lr.scroll_vertical; teil = ""; _seite(seite, "t:" + zeile); _lr.set_deferred("scroll_vertical", y); if U.teil(zeile).size() > 0 and _finde("t:" + zeile): _waehle(zeile)
+	if seite in ["Werkstatt", "Laden"] and offen != "" and suche == "":
+		var y := _lr.scroll_vertical; teil = ""; _seite(seite, "t:" + zeile); _lr.set_deferred("scroll_vertical", y)
+		if U.teil(zeile).size() > 0 and _finde("t:" + zeile): _waehle(zeile)
 	elif suche != "" and zeile != "": _nach_kauf(zeile)
 ## In der Spaetschicht packt jemand mit an und stellt gleich alles fein ein (kostet nichts, bringt 90 km lang etwas mehr Kraft)
 func _helfer(s: String) -> String:

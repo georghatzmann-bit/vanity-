@@ -12,6 +12,7 @@ const Karte := preload("res://scripts/shop/mcd_karte.gd")
 const HAPPEN := {schuette_pommes_m = "griff_pommes", schuette_pommes_l = "griff_pommes", tuete_pommes_s = "griff_pommes", becher_eis = "griff_eis", schale_salat = "griff_salat"}
 const INNEN := Vector2(.386, .272)      ## Stellflaeche
 static var _plan := {}; static var _netze := {}; static var _stoffe := {}; static var _datei: PackedByteArray
+var _platte: Node3D                      ## das leere Tablett selbst
 var _l: Array = []                       ## je Ding {i, nr, d (Plan), rest, voll, auf, knoten, wurzel, netze [{k, t}]}
 
 # ================================================================ Netze und Stoffe
@@ -62,7 +63,7 @@ static func _teil(n: String, x := Transform3D(), weit := 16.0) -> MeshInstance3D
 static func baue(sachen: Array) -> Node3D:
 	var t: Node3D = (load("res://scripts/shop/mcd_tablett.gd") as GDScript).new(); t._bau(sachen); return t
 func _bau(sachen: Array) -> void:
-	name = "tablett"; add_child(_teil("tablett", Transform3D(), 40.0)); add_child(_teil("einlage", Transform3D(), 30.0))
+	name = "tablett"; _platte = _teil("tablett", Transform3D(), 40.0); add_child(_platte); add_child(_teil("einlage", Transform3D(), 30.0))
 	for g: float in [-1.0, 1.0]: var x := Vector3(-g * .55, -.10, -.83).normalized(); add_child(_punkt([[g * .207, .008, .010], [x.x, x.y, x.z], [-g * .20, -.97, .13]], "griff_r" if g > 0 else "griff_l"))
 	var i := 0; var nrn := Karte.flach(sachen).filter(func(n: int) -> bool: return gibt(n)); var lage := _ordne(nrn)
 	for nr: int in nrn: _stell(i, nr, lage[i]); i += 1
@@ -145,6 +146,9 @@ func setze_stufen(a: Array) -> void:
 		if n == z.rest: continue
 		z.rest = n; z.auf = z.auf or n < z.voll; _zeig(z)
 		if n < z.voll and z.d.griff == "happen": _dips_auf()
+## In die Klappe gekippt: auf dem Tablett liegt nichts mehr, auch kein leerer Becher und kein Papier
+func ausgekippt() -> void:
+	for k: Node in get_children(): if k is Node3D and k != _platte: k.visible = false
 func oeffne(i: int) -> void: if i >= 0 and i < _l.size() and not _l[i].auf: _l[i].auf = true; _zeig(_l[i])
 func oeffne_alles() -> void: for i in _l.size(): oeffne(i)
 func _dips_auf() -> void:

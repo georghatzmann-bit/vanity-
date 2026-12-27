@@ -3,14 +3,18 @@ config_version=5
 [application]
 
 config/name="ZWEITAKT: HEIMSHEIM"
-config/version="0.2.2"
-config/version_anzeige="0.2.2 Beta"
+config/version="0.2.3"
+config/version_anzeige="0.2.3 Beta"
 config/icon="res://assets/ui/icon.png"
 run/main_scene="res://scenes/main.tscn"
 run/flush_stdout_on_print=true
 boot_splash/bg_color=Color(0.0314, 0.0353, 0.0471, 1)
 boot_splash/show_image=false
 config/features=PackedStringArray("4.7", "Forward Plus")
+
+[audio]
+
+driver/enable_input=true
 
 [autoload]
 

@@ -83,7 +83,11 @@ func bild(rig: Node, dt: float) -> bool:
 	return true
 ## Im Raum: naeher heran. Am Tisch: Punkt ueber der Platte statt ueber der Schulter
 func _sitzend(f: Node3D, dt: float) -> void:
-	_raum_t -= dt; if _raum_t <= 0.0: _raum_t = .2; var m := get_tree().get_first_node_in_group("mcd"); _innen = m != null and m.innen(f.global_position)
+	_raum_t -= dt
+	if _raum_t <= 0.0:
+		_raum_t = .2; var m := get_tree().get_first_node_in_group("mcd"); _innen = m != null and m.innen(f.global_position)
+		var durch: Array[RID] = []; for g: Node in get_tree().get_nodes_in_group("kamera_durch"): durch.append(g.get_rid())
+		_q.exclude = durch          # Glasfluegel neben der Tuer
 	_nah = lerpf(_nah, 1.0 if _innen else 0.0, 1.0 - exp(-dt * 2.2)); var s: Node = f.sitz; var am: bool = f.zustand == f.Z.SITZT and s != null and s.phase in ["setzt", "sitzt"] and s.p.has("tisch_ort")
 	if am:
 		var t: Vector3 = s.p.tisch_ort; var z := Vector3(t.x, float(s.p.ort.y) + float(s.p.get("tisch_hoch", .75)) + TISCH_UEBER, t.z); var o: Vector3 = s.p.ort; var weit := Vector2(z.x - o.x, z.z - o.z); if weit.length() > .62: weit = weit.normalized() * .62
