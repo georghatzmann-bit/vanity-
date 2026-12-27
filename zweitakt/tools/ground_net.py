@@ -263,7 +263,7 @@ def luecken(R_,BU,BEET,HOF,town,B,S,log):
                             n[1]+=1;aus[WALK if q.distance(wk)<.05 else DRIVE].append(q)
     G={k:shapely.union_all([q.buffer(.012,join_style=2) for q in v],grid_size=.002) for k,v in aus.items()};ne=shapely.STRtree([g for g,*_ in HOF]) if HOF else None;HOF+=[(q,4,0.) for q in aus[DRIVE] if ne is None or not len(ne.query(q,predicate='dwithin',distance=1.))];log('Streifen am Weg laut Luftbild befestigt',{int(k):(len(v),round(G[k].area)) for k,v in aus.items()},'geprueft',n[0]);return G
 def schlitze(R_,log):
-    """Haarrisse (bis 0,4 m) zwischen Gehweg und Fahrbahn, Hof oder Asphalt: dort wuchs ein Grasstreifen quer ueber den Weg (Radfurt am Edeka). Sie gehoeren zum Gehweg."""
+    """Haarrisse und schmale Grasstreifen (bis 0,6 m) zwischen Gehweg und Fahrbahn, Hof oder Asphalt: dort wuchs ein Grasstreifen quer ueber den Weg (Radfurt am Edeka). Sie gehoeren zum Gehweg."""
     HA=(ASPH,PAVE,WALK,PARKA,PARKP,DRIVE,CONC);wk=[p for k,g,*_ in R_ if k==WALK for p in polys(g)];ha=[p for k,g,*_ in R_ if k in HA for p in polys(g)];al=[p for k,g,*_ in R_ for p in polys(g)]
     TW,TH,TA=shapely.STRtree(wk),shapely.STRtree(ha),shapely.STRtree(al);aus=[];C=128.
     for r in range(int(H/C)):
@@ -271,7 +271,7 @@ def schlitze(R_,log):
             K_=shapely.box(c*C-W/2,r*C-H/2,(c+1)*C-W/2,(r+1)*C-H/2);Z=K_.buffer(3,join_style=2);iw=TW.query(Z)
             if not len(iw):continue
             v=lambda T,L,i:shapely.union_all([shapely.intersection(L[j],Z).buffer(0) for j in i],grid_size=.002)
-            w=v(TW,wk,iw);o=v(TH,ha,TH.query(Z));g=o.buffer(.2,join_style=2).buffer(-.2,join_style=2).difference(v(TA,al,TA.query(Z)).buffer(.001)).intersection(w.buffer(.45)).intersection(K_)
+            w=v(TW,wk,iw);o=v(TH,ha,TH.query(Z));g=o.buffer(.3,join_style=2).buffer(-.3,join_style=2).difference(v(TA,al,TA.query(Z)).buffer(.001)).intersection(w.buffer(.65)).intersection(K_)
             aus+=[p for p in polys(g) if p.area>.01 and p.distance(w)<.02]
     log('Schlitze am Gehweg zu',len(aus),'m2',round(sum(p.area for p in aus),1))
     return shapely.union_all([p.buffer(.004,join_style=2) for p in aus],grid_size=.002) if aus else None
@@ -443,7 +443,12 @@ def build(m,bld,S,cache,hof=None):
     SW=U([p for p in polys(opening(SW,.38)) if p.area>2.5])
     # belegte Bordsteine ohne kartierten Gehweg: dahinter Rasen oder ein schmaler Asphaltstreifen; dazu gezeichnete Gehwege und Einzelflaechen
     FL=BELEGT['flaechen']['liste'];BG=[];BA=[]
-    for q in BELEGT['bord']['liste']:(BG if q['art']=='gras' else BA).append(CL.buffer(q['breite'],quad_segs=8).difference(CL).intersection(Polygon(q['maske']).buffer(0)))
+    BUE=[]                                                                     # 'an': 'einfahrt' = der Bordstein steht an der buendigen Einfahrt (Asphalt ohne eigenen Bord), nicht an der Fahrbahn
+    for q in BELEGT['bord']['liste']:
+        mk=Polygon(q['maske']).buffer(0);an=CL
+        if q.get('an')=='einfahrt':an=UE;BUE.append(UE.intersection(mk.buffer(1.5)))
+        (BG if q['art']=='gras' else BA).append(an.buffer(q['breite'],quad_segs=8).difference(U([CL,an])).intersection(mk))
+    BUE=U(BUE)
     SW=U([SW.difference(UB),UW,U(BA)]+[Polygon(q['p']).buffer(0) for q in FL if q['k']==WALK]).difference(U([CL,HW,RAB,UE,BU]));BG=opening(U(BG).difference(U([SW,UE,BU,P2])),.2);ISLG_=U([ISLG_,BG]);log('Gehweg m2',round(SW.area),'Bordstein mit Rasen m2',round(BG.area))
     # ---- Absenkungen (x,z,r)
     low=[]
@@ -562,4 +567,4 @@ def build(m,bld,S,cache,hof=None):
     if sl is not None:R_.append((WALK,sl,False));SW=U([SW,sl])
     out={}
     for k,g,_ in R_:out.setdefault(k,[]).append(g)
-    return dict(ch=ch,reg=R_,CL=CL,SW=SW,HW=HW,low=np.array(list(low)+tief_furt(R_,UE)),isl=ISL,ring=RING,disc=ISG,hatch=hatch,osm=osm,jn=[(n,tuple(p),deg[n]) for n,p in jn],ndx=ndx,cor=dict(COR=COR,CORD=CORD,DECK=DECK,A8=A8,line=cu['p'],s=cu['s'],s0=s0,s1=s1,hw=hwU),park=[(g,'') for g in pf+pp+pg]+[(g,'ss') for g,_ in ps],P2=P2,hof=HOF,hofg=HOFG,pflaster=PF)
+    return dict(ch=ch,reg=R_,CL=CL,bue=BUE,SW=SW,HW=HW,low=np.array(list(low)+tief_furt(R_,UE)),isl=ISL,ring=RING,disc=ISG,hatch=hatch,osm=osm,jn=[(n,tuple(p),deg[n]) for n,p in jn],ndx=ndx,cor=dict(COR=COR,CORD=CORD,DECK=DECK,A8=A8,line=cu['p'],s=cu['s'],s0=s0,s1=s1,hw=hwU),park=[(g,'') for g in pf+pp+pg]+[(g,'ss') for g,_ in ps],P2=P2,hof=HOF,hofg=HOFG,pflaster=PF)

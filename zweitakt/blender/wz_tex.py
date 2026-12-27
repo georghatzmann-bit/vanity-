@@ -24,18 +24,18 @@ def normal(h,staerke):
     """Normalkarte (OpenGL) aus Hoehe; h in Pixeln"""
     gx=(np.roll(h,-1,1)-np.roll(h,1,1))*staerke/2;gy=(np.roll(h,-1,0)-np.roll(h,1,0))*staerke/2;L=np.sqrt(gx**2+gy**2+1);return np.stack([(1/L)*.5+.5,(gy/L)*.5+.5,(-gx/L)*.5+.5],2)  # BGR
 def bgr(h):h=h.lstrip('#');return np.array([int(h[i:i+2],16)/255 for i in(4,2,0)],np.float32)
-def bruchstein(N=1024,m=3.0,name='bruchstein',farben=('#8b5147','#9a6153','#a97264','#7a453e','#b58a79','#6c4540','#a0786c','#8d5a4c','#c09a85','#7d5450','#94503f'),moertel='#c3ad8d',fuge=(.009,.017)):
+def bruchstein(N=1024,m=3.0,name='bruchstein',farben=('#8b5147','#9a6153','#a97264','#7a453e','#b58a79','#6c4540','#a0786c','#8d5a4c','#c09a85','#7d5450','#94503f'),moertel='#c3ad8d',fuge=(.009,.017),lagen=((.055,.07,.085,.11,.15,.20),(.20,.25,.22,.16,.11,.06)),lang=(1.3,4.2),rau=0.):
     """Lagiges Buntsandstein-Bruchsteinmauerwerk mit hellem Kalkmoertel (3 m Kachel), frei erzeugt nach dem Muster des Schleglerschlosses"""
     S=2;W=N*S;px=W/m;r=np.random.default_rng(42);co=np.zeros((W,W,3),np.float32);H=np.zeros((W,W),np.float32);ID=np.zeros((W,W),np.int32)
     PAL=[bgr(q) for q in farben];wx=(noise(W,190,5,3)-.5)*.085*px;wy=(noise(W,150,6,3)-.5)*.06*px;yy,xx=np.mgrid[0:W,0:W].astype(np.float32)
     # Lagen mit wechselnder Hoehe
     hs=[]
-    while sum(hs)<m:hs.append(r.choice([.055,.07,.085,.11,.15,.20],p=[.20,.25,.22,.16,.11,.06])*r.uniform(.85,1.15))
+    while sum(hs)<m:hs.append(r.choice(list(lagen[0]),p=list(lagen[1]))*r.uniform(.85,1.15))
     hs=np.array(hs)*m/sum(hs);z=0;B=[]
     for h in hs:
         x=r.uniform(0,.4);x0=x
         while x<x0+m-.02:
-            l=min(h*r.uniform(1.3,4.2) if h<.12 else h*r.uniform(1.0,2.0),x0+m-x)
+            l=min(h*r.uniform(*lang) if h<.12 else h*r.uniform(1.0,2.0),x0+m-x)
             if x0+m-x-l<.07:l=x0+m-x
             if h>.13 and r.random()<.3:B+=[(x,z,l,h*.5),(x,z+h*.5,l*.55,h*.5),(x+l*.55,z+h*.5,l*.45,h*.5)]
             else:B.append((x,z,l,h))
@@ -52,11 +52,13 @@ def bruchstein(N=1024,m=3.0,name='bruchstein',farben=('#8b5147','#9a6153','#a972
     # Verzug fuer natuerliche Kanten
     mx=(xx+wx)%W;my=(yy+wy)%W;w3=lambda a:cv2.remap(np.pad(a,((0,2),(0,2))+((0,0),)*(a.ndim-2),mode='wrap'),mx,my,cv2.INTER_LINEAR);H=w3(H);co=w3(co);fein=noise(W,14,11,3);mit=noise(W,60,12,4);gro=noise(W,420,13,3)
     st=np.clip(H*3.2,0,1);sc=co*(.72+.34*fein+.26*mit)[...,None]*(1+.10*(noise(W,40,17,2)-.5))[...,None];mo=bgr(moertel)*(.74+.26*fein+.22*mit)[...,None]*(.80+.35*gro)[...,None];ver=np.clip((gro-.55)*2.2,0,.45)[...,None]
+    if rau:            # verwittert: helle Flechten in Flecken, dunkle Laufspuren, abgeplatzte Stellen
+        fl=np.clip((noise(W,110,31,4)-.56)*5,0,1)*np.clip((noise(W,22,32,3)-.36)*3,0,1)*rau;dk=np.clip((noise(W,150,33,4)-.52)*4,0,1)*rau;sc=sc*(1-.42*dk[...,None]);sc=sc*(1-.5*fl[...,None])+bgr('#a59c8b')*.5*fl[...,None];H=H*(1-.30*rau*np.clip((noise(W,30,34,3)-.45)*4,0,1))+.10*rau*(noise(W,9,35,2)-.5)*st
     c=mo*(1-st[...,None])+sc*st[...,None];c=c*(1-ver*.6)+mo*ver*.6;hh=np.clip(H,0,1)*.75+.16*mit*st+.07*fein;ao=np.clip(1-(cv2.GaussianBlur(np.pad(hh,64,mode='wrap'),(0,0),14)[64:-64,64:-64]-hh)*2.2,.45,1);k=lambda a:cv2.resize(a,(N,N),interpolation=cv2.INTER_AREA)
     spei(name+'_diff.jpg',k(np.clip(c,0,1)));spei(name+'_nor.jpg',normal(k(hh)*26,1.));spei(name+'_arm.jpg',np.stack([np.zeros((N,N),np.float32),k(.86+.10*fein-.08*st),k(ao)],2))
 def bruch_dunkel():
-    """Mauer am Marktplatz (Foto 2025): verwitterter, braungrauer Sandstein, dicht gesetzt, kaum Moertel zu sehen"""
-    bruchstein(name='bruch_dunkel',farben=('#6b5a4d','#7a6858','#5f5148','#857263','#74604f','#665c54','#8c7a68','#6f5f55','#594d46'),moertel='#54493f',fuge=(.004,.008))
+    """Mauer am Marktplatz (Foto 2025): verwitterter graubrauner Sandstein in kleinen, duennen Schichten (4 bis 9 cm hoch, 8 bis 30 cm lang), dicht gesetzt, rau, helle Flechten"""
+    bruchstein(name='bruch_dunkel',farben=('#645b50','#72685b','#57504a','#7d7263','#6c5f51','#605a53','#857a6b','#69604f','#544c44','#77695a'),moertel='#474139',fuge=(.003,.006),lagen=((.038,.048,.058,.07,.09),(.22,.27,.25,.17,.09)),lang=(1.9,4.6),rau=1.)
 def putz(N=1024):
     """Feiner Reibeputz ohne auffaellige Wiederholung"""
     f=noise(N,5,21,3,.7);m=noise(N,22,22,3);g=noise(N,300,23,4);h=f*.75+m*.45;d=np.clip(.50+.055*(f-.5)+.05*(m-.5)+.05*(g-.5),0,1);spei('putz_diff.jpg',np.repeat(d[...,None],3,2)**.45455 if 0 else np.repeat(np.where(d>0,1.055*d**(1/2.4)-.055,0)[...,None],3,2));spei('putz_nor.jpg',normal(h*3.4,1.));spei('putz_arm.jpg',np.stack([np.zeros_like(h),.86+.08*f,np.clip(.90+.10*(h-h.mean())/h.std()*.6,.6,1)],2))

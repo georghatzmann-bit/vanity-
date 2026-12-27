@@ -30,10 +30,10 @@ func _spiel(m: String, auf: Dictionary, bis := 99.0, was := "") -> Dictionary:
 func _luft(d: Variant) -> float:
 	var weit := 0.0; var pt := PackedVector3Array()
 	for mi: Node in ([d.k] if d.k is MeshInstance3D else []) + d.k.find_children("*", "MeshInstance3D", true, false):
-		var x: Transform3D = (d.k as Node3D).global_transform.affine_inverse() * (mi as Node3D).global_transform; if mi.mesh: for f: Vector3 in mi.mesh.get_faces(): pt.append(x * f)
+		var x: Transform3D = (d.k as Node3D).global_transform.affine_inverse() * (mi as Node3D).global_transform; var fl: PackedVector3Array = mi.mesh.get_faces() if mi.mesh else PackedVector3Array(); for i in range(0, fl.size() - 2, 3 * maxi(1, fl.size() / 15000)): for j in 3: pt.append(x * fl[i + j])
 	if pt.is_empty(): return 0.0
 	for s: String in d.rel:
-		var o: Transform3D = d.rel[s]; var nah := INF; for i in range(0, pt.size() - 2, 3): for j in 3: nah = minf(nah, o.origin.distance_to(Geometry3D.get_closest_point_to_segment(o.origin, pt[i + j], pt[i + (j + 1) % 3])))
+		var o: Transform3D = d.rel[s]; var nah := INF; for i in range(0, pt.size() - 2, 3 * maxi(1, pt.size() / 15000)): for j in 3: nah = minf(nah, o.origin.distance_to(Geometry3D.get_closest_point_to_segment(o.origin, pt[i + j], pt[i + (j + 1) % 3])))
 		weit = maxf(weit, nah)
 	return weit
 func _sicht() -> Dictionary:

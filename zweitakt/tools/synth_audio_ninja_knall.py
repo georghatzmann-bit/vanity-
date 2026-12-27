@@ -12,6 +12,7 @@ import os, sys
 import numpy as np
 from scipy.io import wavfile
 from scipy import signal
+from scipy.ndimage import uniform_filter1d
 import synth_audio_ninja_echt as E
 from synth_audio_dsp import *
 F = E.FQ; FREI = os.environ.get("NINJA_FREI", ""); ZIEL = E.ZIEL
@@ -48,12 +49,26 @@ def schuss(k):
     if k >= 5: dazu(y, feld(1 - q, r * 1.05), .6, rng.uniform(.045, .085))        # Doppelknall
     return fertig(y, 3.0, .4, 7.)
 
+# Ausklang je Band (Hoehen, Mitten, Tiefen): [(ms, dB unter dem Anriss)...]. Gemessen an der echten Fehlzuendung im Freien (feld 0/1) und an den Schlaegen in den Videos (dort sind die Hoehen nach 10 ms 11 dB weg).
+# Das Saettigen in fertig() zieht den Ausklang hoch, dann rauscht jeder Schlag 100 ms lang als harter Block: genau das hat ein Pruefer als "nicht echt" erkannt
+AUSKLANG = {"patsch": ([(0, 0), (8, -10), (15, -14), (40, -24), (100, -50)], [(0, 0), (10, -9), (25, -15), (60, -26), (120, -50)], [(0, 0), (20, -3), (50, -10), (90, -20), (130, -45)]),
+            "knall": ([(0, 0), (10, -9), (20, -11), (50, -18), (100, -29), (200, -50)], [(0, 0), (12, -7), (25, -9), (60, -15), (120, -24), (250, -44)], [(0, 0), (30, -3), (60, -9), (120, -17), (250, -40)]),
+            "schuss": ([(0, 0), (10, -10), (40, -13), (80, -21), (150, -33), (300, -55)], [(0, 0), (12, -8), (40, -10), (80, -16), (150, -23), (300, -37)], [(0, 0), (40, -3), (80, -9), (150, -17), (300, -32)])}
+def schlank(x, art):
+    """Hoehen (ab 2,8 kHz), Mitten (700 Hz bis 2,8 kHz) und Tiefen klingen hoechstens so lange aus wie in der Aufnahme (sonst droehnt jeder Schlag 0,3 s nach). Nur leiser, nie lauter"""
+    n = 256; h = 32; f, t, Z = signal.stft(x, F, "hann", n, n - h); G = np.zeros((3, len(t))); P = np.abs(Z) ** 2
+    for b, (lo, hi) in enumerate(((2800, 14000), (700, 2800), (0, 700))):
+        e = 10 * np.log10(uniform_filter1d(P[(f >= lo) & (f < hi)].sum(0), 5) + 1e-14); k = int(e[:int(.05 * F / h)].argmax()); d, z = np.array(AUSKLANG[art][b], float).T
+        G[b] = np.minimum(0, np.interp((np.arange(len(t)) - k) * h / F * 1000, d, z) + e[k] - e); G[b, :k] = 0; G[b] = uniform_filter1d(G[b], 5)
+    u = np.clip(np.log2(np.maximum(f, 1) / 500) , 0, 1)[:, None]; o = np.clip(np.log2(np.maximum(f, 1) / 2000), 0, 1)[:, None]; g = 10 ** ((G[2] * (1 - u) + G[1] * u * (1 - o) + G[0] * o) / 20)
+    _, y = signal.istft(Z * g, F, "hann", n, n - h); y = y[:len(x)]; return y / np.abs(y).max() * np.abs(x).max()
+
 def alles():
     A = E.haus(); D = ZIEL or os.path.join(OUT, "fx")
     def w(n, x, g, fs=SR): E.schreib(os.path.join(D, n + ".wav"), x * g, fs, 2); print(n, "%.2f s %.1f LUFS" % (len(x) / fs, lufs(x * g, fs, False)), flush=True)
-    for i in range(len(PATSCH)): w("ninja_patsch_%d" % (i + 1), patsch(i), .80)
-    for i in range(len(KNALL)): w("ninja_knall_%d" % (i + 1), knall(i), .87)
-    S = [schuss(i) for i in range(8)]
+    for i in range(len(PATSCH)): w("ninja_patsch_%d" % (i + 1), schlank(patsch(i), "patsch"), .80)
+    for i in range(len(KNALL)): w("ninja_knall_%d" % (i + 1), schlank(knall(i), "knall"), .87)
+    S = [schlank(schuss(i), "schuss") for i in range(8)]
     for i, x in enumerate(S): w("ninja_schuss_%d" % (i + 1), x, .89)
     for i in range(4): w("ninja_fern_%d" % (i + 1), A.fern(S[2 * i], i), .80, SR // 2)
 if __name__ == "__main__": alles()

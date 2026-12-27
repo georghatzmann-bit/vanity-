@@ -25,7 +25,9 @@ func _spiel(k: String, bus: StringName, ort: Vector3, us: float, eigen: bool) ->
 	var p := AudioStreamPlayer3D.new(); p.stream = _satz[k]; p.bus = bus; p.position = ort; p.unit_size = us; p.max_db = 0.0; p.attenuation_filter_cutoff_hz = 6000.0; p.panning_strength = .6; p.set_meta(&"schnell", eigen and k != "kette"); add_child(p); _p[k] = p; _v[k] = 0.0
 func _pegel(k: String, ziel: float, hoehe: float, dt: float, auf := 16.0, ab := 10.0) -> void:
 	var v: float = lerpf(_v[k], ziel, 1.0 - exp(-dt * (auf if ziel > _v[k] else ab))); _v[k] = v; var p: AudioStreamPlayer3D = _p[k]
-	if v < .003 and ziel < .003: if p.playing: p.stop(); return
+	if v < .003 and ziel < .003:                                                             # still bleiben. Das return darf nicht hinter ein zweites if in dieselbe Zeile: es galt sonst nur, solange der Ton lief, und er startete jedes zweite Bild neu
+		if p.playing: p.stop()
+		return
 	if not p.playing: p.play(randf() * p.stream.get_length() * .9)
 	p.volume_db = linear_to_db(maxf(v * float(VOLL[k]), .0001)); p.pitch_scale = clampf(hoehe, .05, 3.2)
 

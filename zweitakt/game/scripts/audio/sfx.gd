@@ -30,7 +30,7 @@ const DEF := {
 	ratsche = [1.0, 4.0, .04, "UI"], schlagschrauber = [-3.0, 5.0, .03, "UI"], teil_einbau = [-1.0, 4.0, .05, "UI"], spraydose = [-3.0, 4.0, .02, "UI"], kasse = [-1.0, 5.0, .02, "Stimmen"], paket = [0.0, 4.0, .04, "FX"], handy_brummt = [0.0, 3.0, .02, "Stimmen"], geld_aus = [-1.0, 5.0, .03, "Stimmen"], tanken = [-3.0, 4.0, 0.0, "FX"], tank_pumpe = [-2.0, 4.0, 0.0, "FX"], tank_rauscht = [-2.0, 2.5, 0.0, "FX"], tank_haengt = [0.0, 4.0, .04, "FX"], tank_klack = [1.0, 4.0, .03, "FX"], tank_steckt = [-2.0, 3.0, .05, "FX"], tank_greif = [-2.0, 3.0, .05, "FX"], tank_deckel = [-2.0, 3.0, .06, "FX"],
 	sirene = [3.5, 24.0, 0.0, "Umgebung"], auto_hupe = [1.5, 14.0, .02, "Umgebung"], auto_hupe_tief = [1.5, 14.0, .02, "Umgebung"], lkw_hupe = [3.5, 20.0, .02, "Umgebung"], auto_benzin = [-6.5, 5.0, 0.0, "Umgebung"], auto_diesel = [-4.5, 6.0, 0.0, "Umgebung"], auto_lkw = [-1.5, 8.0, 0.0, "Umgebung"], auto_sport = [-2.5, 7.0, 0.0, "Umgebung"], auto_rollen = [-3.5, 7.0, 0.0, "Umgebung"], auto_rollen_lkw = [-2.0, 8.0, 0.0, "Umgebung"], auto_nass = [-3.0, 7.0, 0.0, "Umgebung"], bus_tuer = [-1.0, 6.0, .02, "Umgebung"], auto_bremsen = [-1.5, 9.0, .06, "Umgebung"], auto_tuer = [-2.5, 5.0, .05, "Umgebung"], vorbei = [0.0, 6.0, .10, "FX"],
 	blitzer = [4.0, 9.0, 0.0, "FX"], foto = [0.0, 5.0, 0.0, "UI"], menge = [0.0, 12.0, 0.0, "Stimmen"], jubel = [1.0, 14.0, .03, "Stimmen"], donner = [0.0, 60.0, .06, "Umgebung"], regen = [0.0, 10.0, 0.0, "Umgebung"],
-	amsel = [0.0, 9.0, .04, "Umgebung"], ui_hover = [0.0, 5.0, .02, "UI"], ui_klick = [0.0, 5.0, .02, "UI"], ui_zurueck = [0.0, 5.0, 0.0, "UI"], ui_auf = [0.0, 5.0, 0.0, "UI"], ui_zu = [0.0, 5.0, 0.0, "UI"], ui_erfolg = [0.0, 5.0, 0.0, "Stimmen"], ui_fehler = [0.0, 5.0, 0.0, "Stimmen"], ui_info = [0.0, 5.0, 0.0, "Stimmen"], ui_warnung = [0.0, 5.0, 0.0, "Stimmen"], ui_level = [0.0, 5.0, 0.0, "Stimmen"], stunt = [-1.0, 5.0, .03, "Stimmen"],
+	amsel = [0.0, 9.0, .04, "Umgebung"], ui_hover = [0.0, 5.0, .02, "UI"], ui_klick = [0.0, 5.0, .02, "UI"], ui_zurueck = [0.0, 5.0, 0.0, "UI"], ui_auf = [0.0, 5.0, 0.0, "UI"], ui_zu = [0.0, 5.0, 0.0, "UI"], ui_erfolg = [0.0, 5.0, 0.0, "Stimmen"], ui_fehler = [0.0, 5.0, 0.0, "Stimmen"], ui_info = [0.0, 5.0, 0.0, "Stimmen"], ui_warnung = [0.0, 5.0, 0.0, "Stimmen"], ui_level = [0.0, 5.0, 0.0, "Stimmen"], stunt = [0.0, 5.0, .03, "Stimmen"],
 }
 ## Andere Schreibweisen, damit niemand den genauen Namen kennen muss
 const ALIAS := {
@@ -52,6 +52,7 @@ var _last := {}                            ## Name -> ms, gegen doppeltes Ausloe
 var _vol_t := 0.0
 var _vols := {}
 var _hover: Control = null
+var _tempo_t := 0.0; var _laut := -30.0    ## Rest der Ruhe nach einem Tempo-Rekord (s, Spielzeit); wie laut Motor, Fahrt und Umgebung gerade sind (dB, geglaettet)
 var _enden: Array = []                     ## laufende Schleifen aus play(): [Ende ms, Player, Kennung oder -1, dB]
 var _lade := -1; var _motor: GDScript = null
 var _probe: AudioStreamPlayer; var _probe_k := ""; var _probe_db := 0.0; var _probe_bis := 0; var _probe_ms := 0; var _merken_t := -1.0          ## Hoerprobe; Speichern kurz nach der letzten Aenderung
@@ -142,7 +143,8 @@ func _motor_vorladen() -> void: if Game.has_save() or is_instance_valid(Game.pla
 
 func _process(dt: float) -> void:
 	_vol_t -= dt
-	if _vol_t <= 0.0: _vol_t = .2; apply_volumes()
+	if _vol_t <= 0.0: _vol_t = .2; apply_volumes(); _laut_messen()
+	_tempo_t = maxf(0.0, _tempo_t - dt)
 	if not _enden.is_empty(): _ausklingen()
 	if _probe and _probe.playing: _probe_lauf()
 	if _merken_t > 0.0: _merken_t -= dt; if _merken_t <= 0.0: Game.save_settings()
@@ -251,12 +253,28 @@ func _on_toast(_a: String, _b: String, kind: String) -> void:
 		_: play("ui_info")
 
 func _on_money(_v: int, d: int) -> void:
-	if d > 0: play("kasse")
+	if d > 0:
+		if not _faehrt(): play("kasse")
+		elif d > 2: play("stunt", null, _neben_moped())                  # unterwegs springt keine Kassenschublade auf. Das Kilometergeld (1 Euro) bleibt still
 	elif d < 0: play("geld_aus")
 
 func _on_stunt(kind: String, points: int, _t: String) -> void:
 	if kind == "nearmiss": play("vorbei"); return
-	play("stunt", null, clampf(points * .01 - 3.0, -3.0, 2.0), clampf(1.0 + points * .00006, 1.0, 1.10))
+	if kind == "speed":                                                       # beim Hochdrehen kommt alle 10 km/h eine Meldung (E Ride: 5 in 2,4 s). Nur die erste klingt, sonst haemmert es ueber den Motor
+		var still := _tempo_t > 0.0; _tempo_t = 20.0
+		if still: return
+	play("stunt", null, clampf(points * .005 - 1.5, -1.5, 0.0) + _neben_moped())
+
+## Punkte und Trickgeld klingen NEBEN dem Moped, nie darueber: ist es leise (E Ride, Stand), sind sie es auch. Ziel im Mitschnitt: nur in den Hoehen (3-11 kHz) 5 bis 9 dB da,
+## die lauteste Stelle insgesamt nicht hoeher, als die Fahrt selbst schwankt. Gemessen wird, was gerade wirklich laeuft
+func _neben_moped() -> float: return clampf(_laut * .35 + 9.5, -3.0, 7.0)
+func _laut_messen() -> void:
+	var p := -60.0
+	for b: String in ["Motor", "FX", "Umgebung"]: var i := AudioServer.get_bus_index(b); if i >= 0: p = maxf(p, maxf(AudioServer.get_bus_peak_volume_left_db(i, 0), AudioServer.get_bus_peak_volume_right_db(i, 0)))
+	_laut = lerpf(_laut, p, .4)
+func _faehrt() -> bool:
+	if not is_instance_valid(Game.player): return false
+	var st: Variant = Game.player.get("st"); return st != null and absf(float(st.speed)) > 2.0
 
 # --- Knoepfe klingen von selbst. Abschalten: node.set_meta("kein_ton", true). Eigener Ton: set_meta("ton", "ui_auf") -------------------------
 func _hook_all(n: Node) -> void:

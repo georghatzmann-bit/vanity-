@@ -22,7 +22,7 @@ func _run() -> void:
 	else: for t in a[2].split(","): await _film(a[1], t.split(":")[0], t.split(":")[1], int(a[4]) if a.size() > 4 and a[4].is_valid_int() else 8)
 	if _roh: _roh.store_32(0); _roh.close()
 	quit()
-var _roh: FileAccess; var _fest := false; var _nr := 0          ## --zeiten=1.6,4.2_3.0: genau diese Sekunden, je Auftrag mit _ getrennt
+var _roh: FileAccess; var _fest := false; var _us := 0; var _uz := 0; var _um := 0; var _uw := ""; var _nr := 0          ## --zeiten=1.6,4.2_3.0: genau diese Sekunden, je Auftrag mit _ getrennt
 func bild(l: Array) -> void:          ## l = [Image, Spalte]: ein Foto mit der jetzigen Kamera
 	if _roh: _dump(); return
 	root.disable_3d = false; await process_frame; await process_frame; await RenderingServer.frame_post_draw; root.disable_3d = true
@@ -44,18 +44,25 @@ func _film(id: String, art: String, slot: String, n: int) -> void:
 		for i in n: var w := TAU * (i + .5) / n; cam.look_at_from_position(raum.visual.global_position + Vector3(sin(w) * 3.2, 1.35, cos(w) * 3.2), raum.visual.global_position + Vector3.UP * .35); cam.fov = 40.0; cam.make_current(); await bild([im0, i])
 		im0.save_png(out + "pakete.png"); return
 	var S: GDScript = load("res://scripts/ui/schraub_szene.gd"); var s: Node3D = S.new(); var auf := {art = art, slot = slot, punkt = slot}; if _opt("hinten", "") != "": auf.hinten = true
-	var kni := {}; var ende := [false]; s.fertig.connect(func(ok: bool) -> void: ende[0] = true; print("fertig ", ok)); s.start(raum, id, auf); s.set_process(false); var d: float = s.dauer(); var ab := float(_opt("ab", "0")); var bis := float(_opt("bis", str(d))); var im := Image.create(B * clampi(n, 1, SP), H * maxi(1, ceili(float(n) / SP)), false, Image.FORMAT_RGB8); var i := 0; var t := 0.0; var dt := 1.0 / 30.0; var schlimm := 0.0; var wo := ""; var je := {}
+	var kni := {}; var ende := [false]; s.fertig.connect(func(ok: bool) -> void: ende[0] = true; print("fertig ", ok)); if _opt("teil", "") != "": auf.teil = _opt("teil", "")
+	s.start(raum, id, auf); s.set_process(false); var d: float = s.dauer(); var ab := float(_opt("ab", "0")); var bis := float(_opt("bis", str(d))); var im := Image.create(B * clampi(n, 1, SP), H * maxi(1, ceili(float(n) / SP)), false, Image.FORMAT_RGB8); var i := 0; var t := 0.0; var dt := 1.0 / 30.0; var schlimm := 0.0; var wo := ""; var je := {}
 	var zl := _opt("zeiten", "").split("_", false); var zeiten: PackedStringArray = zl[_nr].split(",") if _nr < zl.size() else PackedStringArray(); _nr += 1; if zeiten.size() > 0: n = zeiten.size()
 	print("%s %s %s: %.1f s" % [id, art, slot, d]); var kam := _opt("kam", "film")
+	for q in 3000:          # hier laeuft die Zeit schneller als in echt: auf die Sichtkarte warten, die im Spiel nach etwa einer Sekunde da ist
+		if s._voll_lager.has(id): break
+		s._dicht_takt(); OS.delay_msec(2)
 	while not ende[0] and t < 60.0:
-		s.takt(dt); t += dt; if ende[0]: break
+		var us := Time.get_ticks_usec(); s.takt(dt); us = Time.get_ticks_usec() - us; _us += us; _uz += 1; if us > _um: _um = us; _uw = s.schritt()
+		t += dt; if ende[0]: break
 		var f: float = s.fehler(); je[s.schritt()] = maxf(je.get(s.schritt(), 0.0), f * 1000.0); 
-		for sd: String in ["l", "r"]: if s.g.greif.has(sd) and float(s.g.greif[sd].k) > .8: var kn: float = s.g.knick(sd); var ke := "%s/%s" % [s.schritt(), sd]; kni[ke] = maxf(kni.get(ke, 0.0), kn)
+		for sd: String in ["l", "r"]: if s.g.greif.has(sd) and float(s.g.greif[sd].k) > .8: var kn: float = s.g.knick(sd); var ke := "%s/%s" % [s.schritt(), sd]; kni[ke] = maxf(kni.get(ke, 0.0), kn); if kn > 78.0 and _opt("knick", "") != "": print("   %.2f %s %.0f  Hand %s Finger %s" % [t, ke, kn, (s.g.lage() as Transform3D).affine_inverse() * (s.g.hand_welt(sd) as Transform3D).origin, (s.g.lage() as Transform3D).basis.inverse() * (s.g.hand_welt(sd) as Transform3D).basis.x])
+		if _opt("knick", "") != "" and absf(fmod(t, .2) - .1) < .017: var lg: Transform3D = (s.g.lage() as Transform3D).affine_inverse(); print("   %.2f %-13s wohin %.2f lehn %.2f dreh %.2f neig %.2f tief %.2f fehlt %.2f  l %s r %s  gr %s eins %s" % [t, s.schritt(), s.g.wohin, s.g.lehn, s.g.dreh, s.g.neig, s.g._tf, s.g._fehlt, str(lg * (s.g.hand_welt("l") as Transform3D).origin), str(lg * (s.g.hand_welt("r") as Transform3D).origin), str(s.neu.hi - s.neu.lo), s.neu.eins])
 		if f > schlimm: schlimm = f; wo = "%.2f s %s" % [t, s.schritt()]
 		if i < n and t >= (float(zeiten[i]) if i < zeiten.size() else ab + (bis - ab) * (i + .5) / n):
 			var c: Camera3D = s.kam
 			if kam != "film": var z: Vector3 = s.blickziel(); var w: Vector3 = {s = Vector3(0, .35, 2.4), v = Vector3(-1.9, .7, -1.7), o = Vector3(-.5, 2.2, .6), h = Vector3(-2.4, .6, 0), n = Vector3(-.75, .5, -.55)}[kam]; w.x *= -s.seite(); cam.look_at_from_position(z + w, z); cam.fov = 38.0; c = cam
-			c.make_current(); await bild([im, i]); i += 1; print("  Bild %d  t=%.2f  %s" % [i, t, s.schritt()])
+			c.make_current(); await bild([im, i]); i += 1; print("  Bild %d  t=%.2f  %s  Sicht %.1f" % [i, t, s.schritt(), s._guete])
+	print("  Rechenzeit je Bild: Mittel %.2f ms, laengstes %.1f ms bei %s" % [_us / 1000.0 / maxi(_uz, 1), _um / 1000.0, _uw])
 	var z2 := ""; for q: String in kni: if kni[q] > 78.0: z2 += "%s %d  " % [q, kni[q]]
 	print("  Handgelenk ueber 78 Grad: ", z2)
 	var z_ := ""; for q: String in je: if je[q] > 5.0: z_ += "%s %d  " % [q, je[q]]

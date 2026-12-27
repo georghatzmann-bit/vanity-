@@ -43,14 +43,15 @@ func _lehnen(dt: float) -> void:
 	var bi: Dictionary = r.bi; var sn := 0.0; var dr := 0.0; var n := 0
 	for s: String in greif:
 		var q: Dictionary = greif[s]; if not q.has("x"): continue
-		var z: Vector3 = lage().affine_inverse() * (q.get("fern", q.x) as Transform3D).origin; var d := z - (r.P[bi["upperarm_" + s]] as Vector3); n += 1; sn += clampf(d.x + (.02 if s == "l" else -.02), -.6, .6) * clampf((d.length() - .40) * 3.0, 0.0, 1.0); dr += atan2(-z.x, -minf(z.z, -.10))
+		var z: Vector3 = lage().affine_inverse() * (q.get("fern", q.x) as Transform3D).origin; var d := z - (r.P[bi["upperarm_" + s]] as Vector3); if q.get("ruht", false) and greif.size() > 1: continue
+		n += 1; sn += clampf(d.x + (.02 if s == "l" else -.02), -.6, .6) * clampf((d.length() - .40) * 3.0, 0.0, 1.0); dr += atan2(-z.x, -minf(z.z, -.10))
 	var zl := 0.0 if n == 0 else lehn + (_fehlt * 3.0 if _fehlt > 0.0 else clampf(_fehlt + .05, -.3, 0.0) * 2.0)
 	lehn = _weich(lehn, clampf(zl, -.04, 1.22), dt, 11.0 if n > 0 else 5.0); neig = _weich(neig, clampf(sn / maxf(n, 1) * .75, -.30, .30) if n > 0 else 0.0, dt, 6.0); dreh = _weich(dreh, clampf(dr / maxf(n, 1) * .80, -.95, .95) if n > 0 else 0.0, dt, 7.0)
-	var ri := 0.0; var rn := 0.0          # gebeugt wird dorthin, wo die Hand gerade ist; das naechste Ziel dreht ihn erst, wenn er sich wieder aufrichtet
+	var ri := 0.0; var rn := 0.0          # gebeugt wird dorthin, wo die Hand gerade ist; das naechste Ziel dreht ihn erst, wenn er sich wieder aufrichtet. Eine Hand, die nur auf dem Knie liegt (ruht), zaehlt kaum
 	for s: String in greif:
 		var q: Dictionary = greif[s]; if not q.has("x"): continue
-		var z: Vector3 = lage().affine_inverse() * (q.x if float(q.k) > .4 else q.get("fern", q.x) as Transform3D).origin; ri += atan2(-z.x, -minf(z.z, -.16)); rn += 1.0
-	wohin = _weich(wohin, clampf(ri / maxf(rn, 1.0), -1.1, 1.1) * lerpf(1.0, .55, clampf(lehn * 1.2, 0.0, 1.0) * (1.0 - kk)) if rn > 0.0 else 0.0, dt, 5.0)
+		var z: Vector3 = lage().affine_inverse() * (q.x if float(q.k) > .4 else q.get("fern", q.x) as Transform3D).origin; var gw := .06 if q.get("ruht", false) else 1.0; ri += atan2(-z.x, -minf(z.z, -.16)) * gw; rn += gw
+	wohin = _weich(wohin, clampf(ri / maxf(rn, .1), -1.1, 1.1) * lerpf(1.0, .55, clampf(lehn * 1.2, 0.0, 1.0) * (1.0 - kk)) if rn > 0.0 else 0.0, dt, 5.0)
 	if absf(lehn) + absf(neig) + absf(dreh) + absf(stemm) > .001:
 		var vk := .46 * lerpf(1.0, .45, absf(sin(wohin))); _becken(lehn * vk, dreh * .22, wohin)
 		var L: Array[Quaternion] = r.L; var um := dreh * .22 * (1.0 - kk)          # er beugt sich dorthin, wo er hinlangt, nicht stur nach vorn

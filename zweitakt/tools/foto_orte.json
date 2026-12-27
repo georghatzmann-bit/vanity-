@@ -26,7 +26,7 @@
 {"name": "ortseingang_west", "x": -809.3, "z": 347.7, "blick": 140},
 {"name": "lailberg2_steinkauzweg", "x": -757.2, "z": 703.3, "blick": 97},
 {"name": "lidl", "x": -175.1, "z": 301.7, "blick": 223, "fov": 68.0, "neig": -8.0},
-{"name": "dm", "x": -124.8, "z": 466.4, "blick": 334, "fov": 68.0, "neig": -8.0},
+{"name": "dm", "x": -123.7, "z": 470.5, "blick": 334, "fov": 68.0, "neig": -8.0},
 {"name": "mcd_parkplatz", "x": 467, "z": -1178, "blick": 32},
 {"name": "esso", "x": 437, "z": -1167, "blick": 330},
 {"name": "schule", "x": -259, "z": 500, "blick": 205},

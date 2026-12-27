@@ -26,7 +26,10 @@ class Ctx:
                 # Fahrbahn: auch kleinste Stuecke, sonst laeuft der Randstein um die Luecke herum (spitze Zacken)
                 if p.geom_type=='Polygon' and p.area>(.004 if c else .3):P.append(p);K.append(k);C.append(c)
         s.P,s.K,s.C=P,np.array(K),np.array(C);s.PT=shapely.STRtree(P)
-        s.low=s.n['low'];s.lowt=cKDTree(s.low[:,:2])
+        # Enden der Wege an den Radfurten: ganz buendig (Foto Edeka), sonst hebt der Weg den Asphalt daneben an und die gestrichelten Linien verschwinden darunter
+        F=unary_union([LineString([a,b]).buffer(w/2+1.2) for a,b,w in gn.BELEGT['marken']['furt']]);L=unary_union([p for p,k in zip(P,K) if k==WALK and p.intersects(F)]).boundary.intersection(unary_union([p for p,k,ca in zip(P,K,C) if k==ASPH and not ca and p.intersects(F)]).buffer(.12)).intersection(F)
+        q=shapely.get_coordinates(shapely.segmentize(L,.25));s.bund=cKDTree(q) if len(q) else None
+        s.low=np.vstack([s.n['low'],np.c_[q,np.full(len(q),.9)]]);s.lowt=cKDTree(s.low[:,:2])
         ch=s.n['ch'];s.ch=ch
         q=[];ci=[];ix=[];pr=[];
         for i,c in enumerate(ch):
@@ -44,7 +47,7 @@ class Ctx:
                     if r.length>1:o.append(shapely.get_coordinates(shapely.segmentize(r,.4)))
             return np.vstack(o)
         # Gehweg: Abstand zum hinteren Rand (Tiefbord). Hoefe: Belag und Richtung. Belegte Bereiche aus daten/boden.json
-        gw=[p for p,k in zip(P,K) if k==WALK];q=dens(gw);cl=s.n['CL'];q=q[~shapely.contains_xy(cl.buffer(.3),q[:,0],q[:,1])];s.eW=cKDTree(q)
+        gw=[p for p,k in zip(P,K) if k==WALK];q=dens(gw);cl=s.n['CL'];q=q[~shapely.contains_xy(cl.buffer(.3),q[:,0],q[:,1])];ha=unary_union([p for p,k,ca in zip(P,K,C) if k==ASPH and not ca]).buffer(.12);q=q[~shapely.contains_xy(ha,q[:,0],q[:,1])];s.eW=cKDTree(q)          # wo der Weg in Asphalt uebergeht (Einfahrt), ist kein Rand: sonst Tiefbord und Schmutz quer vor dem Wegende
         bp=lambda k:unary_union([Polygon(f).buffer(0) for f in gn.BELEGT[k]['flaechen']]);s.gp,s.rinne,s.rot=bp('gehweg_pflaster'),bp('rinne'),bp('rot');s.hof=s.n.get('hof') or [];s.HT=shapely.STRtree([g for g,*_ in s.hof]) if s.hof else None
         s.ohne=bp('kein_bord');s.kf=[(float(k[0]),float(k[1]),float(ra)) for k,ra in s.n['disc'] if any(math.hypot(k[0]-x,k[1]-z)<6 for x,z in gn.BELEGT['kreisel_flach']['liste'])]      # Kreisel mit flachem Innenring
         for g in(s.gp,s.rinne,s.rot,s.ohne):shapely.prepare(g)
@@ -60,7 +63,9 @@ class Loc:
     def __init__(s,c,x0,z0,pad=12,size=TS):
         s.c=c;a=int(max(0,z0+H/2-pad));b=int(min(H,z0+H/2+size+pad));l=int(max(0,x0+W/2-pad));r=int(min(W,x0+W/2+size+pad));s.o=(a,l);s.f={k:np.array(v[a:b,l:r]) for k,v in c.f.items()}
     def r(s,k,x,z):return nd.map_coordinates(s.f[k],[np.asarray(z)+H/2-.5-s.o[0],np.asarray(x)+W/2-.5-s.o[1]],order=1,mode='nearest')
-    def curb(s,x,z):return s.c.bg.CURB_LOW+(s.c.bg.CURB-s.c.bg.CURB_LOW)*s.lf(x,z)
+    def curb(s,x,z):
+        h=s.c.bg.CURB_LOW+(s.c.bg.CURB-s.c.bg.CURB_LOW)*s.lf(x,z)
+        return h if s.c.bund is None else h*np.minimum(s.c.bund.query(np.c_[x,z])[0]/.9,1)
     def lf(s,x,z,r=1.35):
         f=np.ones(len(x));d,i=s.c.lowt.query(np.c_[x,z],k=6)
         q=s.c.low[np.minimum(i,len(s.c.low)-1),2];return np.min(np.where(np.isfinite(d),smooth01(q,q+r,d),1),axis=1)
@@ -227,7 +232,10 @@ def grad_normals(c,L,P,k,ca):
     
     n=np.stack([F(x-e,z)-F(x+e,z),np.full(len(x),2*e),F(x,z-e)-F(x,z+e)],1);return n/np.linalg.norm(n,axis=1,keepdims=True)
 def jfac(c,P):
-    d,i=c.JT.query(P,k=3,distance_upper_bound=40);i=np.minimum(i,len(c.J)-1);r=c.J[i,2]+4.5;f=np.where(np.isfinite(d),(1-smooth01(r-1.5,r+2.5,d))*c.J[i,3],0);return f.max(1)
+    d,i=c.JT.query(P,k=3,distance_upper_bound=40);i=np.minimum(i,len(c.J)-1);r=c.J[i,2]+4.5;f=np.where(np.isfinite(d),(1-smooth01(r-1.5,r+2.5,d))*c.J[i,3],0).max(1)
+    for k,ra in c.n['disc']:                                                                    # Kreisel: ein Guss, keine Flicken und Laengsnaehte (Fotos 2020, Luftbild 2026)
+        f=np.maximum(f,.14*(1-smooth01(ra+10.,ra+15.,np.hypot(P[:,0]-k[0],P[:,1]-k[1]))))
+    return f
 @nb.njit(cache=True)
 def raster(P,Y,T,C,x0,z0,h,n,out,cls):
     for a in range(len(T)):
@@ -325,7 +333,8 @@ def make_tile(c,col,row):
 def build_curbs(c):
     """Echter Randstein: 15 cm breit, gefast, abgesenkt an Einfahrten; Stossfugen im Shader (UV.x = Meter)"""
     from shapely.geometry.polygon import orient
-    CLP=unary_union([p for p,k,ca in zip(c.P,c.K,c.C) if ca and k!=HWY]).buffer(.006,join_style=2).buffer(-.006,join_style=2)
+    CLP=unary_union([p for p,k,ca in zip(c.P,c.K,c.C) if ca and k!=HWY]);bue=c.n.get('bue');bue=bue if bue is not None and not bue.is_empty else None;nurF=CLP.buffer(.03) if bue is not None else None      # bue: Einfahrten, an denen ein Bordstein belegt ist (daten/boden.json 'bord')
+    CLP=(unary_union([CLP,bue]) if bue is not None else CLP).buffer(.006,join_style=2).buffer(-.006,join_style=2)
     wk=unary_union([p for p,k in zip(c.P,c.K) if k==WALK]);isl=unary_union([p for p,k in zip(c.P,c.K) if k in(ISLG,ISLP)]);oth=unary_union([p for p,k,ca in zip(c.P,c.K,c.C) if not ca and k not in(WALK,ISLG,ISLP)]);hw=unary_union([p for p,k in zip(c.P,c.K) if k==HWY]).buffer(.2);pav=unary_union([p for p,k in zip(c.P,c.K) if k==PAVE])
     for g in(wk,isl,oth,hw,pav):shapely.prepare(g)
     out={};tot=0;L=Loc.__new__(Loc);L.c=c
@@ -340,9 +349,11 @@ def build_curbs(c):
             mid=q+d*ln[:,None]*.5+nx*.28;mx,mz=mid.T;iw=shapely.contains_xy(wk,mx,mz);ii=shapely.contains_xy(isl,mx,mz);io=shapely.contains_xy(oth,mx,mz);ih=shapely.contains_xy(hw,mx,mz);g,j=c.kB.query(q);tn=c.ctn[j];ipv=shapely.contains_xy(pav,*(q-nx*.3).T)
             gr=shapely.contains_xy(c.rinne,mx,mz)|shapely.contains_xy(c.rot,mx,mz)                 # Granitbord nur, wo auch die Rinne aus Granit ist
             seg=np.where(iw,1,np.where(ii,2,np.where(tn&~ipv,3,0)));seg[ih]=0;seg[(seg==3)&shapely.contains_xy(c.ohne,mx,mz)]=0
+            if nurF is not None:seg[(seg!=2)&~shapely.contains_xy(nurF,*(q+d*ln[:,None]*.5).T)&(shapely.distance(shapely.points(q+d*ln[:,None]*.5),bue)<.05)]=0        # an der Einfahrt nur dort, wo der Bordstein belegt ist
             # Bordsteinhoehe an den Punkten
             lf=L.lf(q[:,0],q[:,1]);kh=c.bg.CURB_LOW+(c.bg.CURB-c.bg.CURB_LOW)*lf;y=samp(c.f['SA'],q[:,0],q[:,1]);s=np.r_[0,np.cumsum(ln)];n=len(q);nxt=(np.arange(n)+1)%n
-            pr=np.array([[-.004,-.07,0],[.004,.0,0],[.018,.80,0],[.034,1.0,0],[.150,1.02,0],[.158,.3,0]])
+            # Vorderkante und Fase stehen 3,4 cm VOR der Belaggrenze: Gehweg und Rasen beginnen genau an der Grenze, auf voller Hoehe, und schauten sonst als dunkler Streifen zwischen Stein und Fahrbahn heraus (Hornung)
+            pr=np.array([[-.038,-.07,0],[-.030,.0,0],[-.016,.80,0],[.0,1.0,0],[.116,1.02,0],[.124,.3,0]])
             for ty,w in((1,1.),(2,1.),(3,.7)):
                 m=np.nonzero(seg==ty)[0]
                 if not len(m):continue

@@ -3,6 +3,7 @@ Jedes Band (Last x Drehzahl) kommt aus genau einer Aufnahme. Alle paar Umdrehung
 das Spiel (scripts/audio/motor_stimmen.gd) springt an diesen Stellen in zufaelliger Folge -> nie dieselbe Schleife, nie zwei Aufnahmen uebereinander.
 Aufruf:  TONROH=<Ordner> TONCACHE=<Ordner> TONZIEL=<Ordner> python3 synth_audio_band.py [satz ...]  |  glatt [satz ...]  |  tabelle      Quellen: docs/QUELLEN.md"""
 import json, zlib
+from scipy import ndimage
 import synth_audio_echt as E
 from synth_audio_echt import *
 from synth_audio_echt import _passt, _blende
@@ -73,6 +74,15 @@ def wahl(namen, r, cls, form, need, vor=""):
 def kreisfrei(y, M, rev, r, stark=.8):
     """langsame Schwankung (Wind, Entfernung) glaetten; Zuendung zu Zuendung bleibt"""
     e = (y[:rev * M].reshape(rev, M) ** 2).mean(1); g = gaussian_filter1d(e, max(1.5, .09 * r / 60), mode="nearest"); g = np.maximum(g, 1e-9) ** (-.5 * stark); return y * np.interp(np.arange(len(y)) / M, np.arange(rev) + .5, g)
+def eben(y, fs, r, stark=.9):
+    """Klangfarbe im Band ruhig halten: je Oktave ab 400 Hz folgt der Pegel dem Mittel des ganzen Bandes. In den Aufnahmen faehrt das Moped vorbei oder dreht den Auspuff weg, die Hoehen fallen dann
+    um 8 dB. Beim Sprung an eine fruehere Naht hoerte man das bei gleichem Gas als harte Stufe. Gerechnet mit einem gleitenden Mittelwert (Median, haelt Kanten scharf) ueber mindestens 6 Umdrehungen: Zuendung zu Zuendung bleibt echt"""
+    n = max(64, int(.022 * fs) // 4 * 4); h = n // 4; f, t, X = signal.stft(y, fs, nperseg=n, noverlap=n - h); c = np.array([500., 900, 1500, 2400, 3700, 5400, 7600]); c = c[c * 1.3 < fs / 2]
+    if len(c) < 2 or X.shape[1] < 12: return y
+    m = int(max(.13, 6 * 60. / r) * fs / h) // 2 * 2 + 1; m = min(m, X.shape[1] // 3 * 2 - 1); G = []
+    for k in c: e = 10 * np.log10((np.abs(X[(f > k / 1.3) & (f <= k * 1.3)]) ** 2).sum(0) + 1e-9); e = ndimage.median_filter(e, m, mode="nearest"); G.append(np.clip(stark * (np.mean(e) - e), -13, 10))
+    G = gaussian_filter1d(gaussian_filter1d(np.array(G), .6, axis=0), 1., axis=1); lf = np.log(np.maximum(f, 1)); H = np.array([np.interp(lf, np.log(np.concatenate([[330.], c])), np.concatenate([[0.], G[:, i]])) for i in range(G.shape[1])]).T
+    u = signal.istft(X * db(H), fs, nperseg=n, noverlap=n - h)[1]; u = np.concatenate([u, np.zeros(max(0, len(y) - len(u)))])[:len(y)]; return u
 def tiefpass(y, fs, fc):
     X = np.fft.rfft(y); f = np.fft.rfftfreq(len(y), 1 / fs); return np.fft.irfft(X * np.clip((fc * 1.06 - f) / (fc * .1), 0, 1), len(y))
 def band_roh(namen, r, cls, form, sek, vor=""):
@@ -135,7 +145,7 @@ def baue(n):
     for b in R: v, b["g"] = terz(b["y"], S * b["r"] / 60.); m = FB < 6000; b["b"] = v - v[m].mean()
     for b in R:
         W = np.array([np.exp(-(np.log(b["r"] / c["r"]) / .3) ** 2) * (1. if c["cls"] == b["cls"] else .3) for c in R]); G = np.array([c["g"] for c in R]) * W[:, None]; soll = (G * np.array([c["b"] for c in R])).sum(0) / np.maximum(G.sum(0), 1e-6); d = np.clip(gaussian_filter1d(soll - b["b"], 1.2) * .85, -15, 7); fs = S * b["r"] / 60.; f = np.fft.rfftfreq(len(b["y"]), 1 / fs)
-        ob = b["g"]; b["y"] = np.fft.irfft(np.fft.rfft(b["y"]) * db(np.interp(np.log(np.maximum(f, 1)), np.log(FB[ob]), d[ob])) * regler2(s["art"], f, hub), len(b["y"]))
+        ob = b["g"]; b["y"] = np.fft.irfft(np.fft.rfft(b["y"]) * db(np.interp(np.log(np.maximum(f, 1)), np.log(FB[ob]), d[ob])) * regler2(s["art"], f, hub), len(b["y"])); b["y"] = eben(b["y"], fs, b["r"])
     # Kurbelstellung angleichen (Kette): ueberblendet wird dann Schlag auf Schlag
     def bild(b): y = b["y"]; k = len(y) // S; return signal.resample(y[:k * S].reshape(k, S).mean(0), 256)
     zug = [b for b in R if b["cls"] == "zug"]; ket = [(b, a) for a, b in zip(zug[:-1], zug[1:])] + [(b, min(zug, key=lambda c: abs(np.log(c["r"] / b["r"])))) for b in R if b["cls"] != "zug"]

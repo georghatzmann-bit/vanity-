@@ -107,8 +107,11 @@ def build(c):
             while u<s[-1]-4:
                 i=min(int(np.searchsorted(s,u)),N_-2)
                 if C['town'][i] and C['cl'][min(i,len(sg)-1)] in(ASPH,PAVE):
-                    x=p[i]+n[i]*rng.choice([-1,1])*rng.uniform(.3,.9);d=p[i+1]-p[i];m.stamp(x,d if rng.random()<.5 else [1,.3],.80,.80,1,'A')
-                    if rng.random()<.4:x=p[i]+d/np.hypot(*d)*rng.uniform(1,2)+n[i]*rng.uniform(-1.3,1.3);m.stamp(x,d,.2,.2,3,'A')
+                    x=p[i]+n[i]*rng.choice([-1,1])*rng.uniform(.3,.9);d=p[i+1]-p[i];o=d if rng.random()<.5 else [1,.3];oh=any(np.hypot(x[0]-a_,x[1]-b_)<r_ for a_,b_,r_ in gn.BELEGT['kein_deckel']['liste'])      # Foto zeigt dort keinen
+                    if not oh:m.stamp(x,o,.80,.80,1,'A')
+                    if rng.random()<.4:
+                        x=p[i]+d/np.hypot(*d)*rng.uniform(1,2)+n[i]*rng.uniform(-1.3,1.3)
+                        if not oh:m.stamp(x,d,.2,.2,3,'A')
                 u+=rng.uniform(28,46)
             u=rng.uniform(4,18);sd=1
             while u<s[-1]-4:

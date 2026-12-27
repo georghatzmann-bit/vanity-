@@ -26,7 +26,7 @@ var _sk_d := 0.0; var _sk_t := 0.0; var _sk_gap := 0.0                      ## S
 var _dr_d := 0.0; var _dr_t := 0.0; var _dr_gap := 0.0; var _dr_a := 0.0
 var _bo_t := 0.0; var _bo_yaw := 0.0
 var _in_air := false; var _air_t := 0.0; var _rot_x := 0.0; var _rot_y := 0.0; var _air_v := Vector3.ZERO; var _air_p := Vector3.ZERO; var _whip := 0.0; var _tricks := {}
-var _near := {}; var _near_cd := 0.0; var _n := 0; var _mile := 0.0
+var _near := {}; var _near_cd := 0.0; var _n := 0; var _mile := 0.0; var _neu := 0.0; var _neu_t := 0.0
 var _front := Vector3.ZERO; var _front_v := 0.0      ## frontal gegen Wand oder Auto: Fahrtrichtung davor und so schnell prallt es zurueck (m/s), siehe _prallen()
 const DREHT := 8.0; const DREHT_Y := 4.0                ## rad/s: schneller dreht sich das Moped im Sturz nicht lange (ueberhaupt / um die Hochachse)
 const PRALL := 0.13; const NASE := 0.95              ## Anteil vom Tempo, der zurueckkommt · rad, so hoch darf das Heck dabei steigen
@@ -263,7 +263,7 @@ func _spark(b: RigidBody3D) -> void:
 # --- Stunts ---------------------------------------------------------------------------------------------------------------
 func _cancel(b: Node) -> void:
 	if _wh_t > 0.0: b._emit("wheelie_live", [0.0, 0.0, 0.0])
-	_vr.clear(); _wh_t = 0.0; _wh_d = 0.0; _wh_max = 0.0; _st_t = 0.0; _st_d = 0.0; _sk_t = 0.0; _sk_d = 0.0; _dr_t = 0.0; _dr_d = 0.0; _bo_t = 0.0; _bo_yaw = 0.0; _tricks.clear(); _in_air = false; _near.clear()
+	_vr.clear(); _wh_t = 0.0; _wh_d = 0.0; _wh_max = 0.0; _st_t = 0.0; _st_d = 0.0; _sk_t = 0.0; _sk_d = 0.0; _dr_t = 0.0; _dr_d = 0.0; _bo_t = 0.0; _bo_yaw = 0.0; _tricks.clear(); _in_air = false; _near.clear(); _neu = 0.0
 
 func _stat(b: Node, key: String, v: float, best := true) -> void:
 	if not mine(b): return
@@ -321,7 +321,10 @@ func _stunts(b: RigidBody3D, st: RefCounted, dt: float) -> void:
 		var s: Variant = b._game("state"); var old := float(s.stats.get("top", 0.0)) if s is Dictionary and s.has("stats") else 0.0
 		if kmh > old and mine(b):
 			_stat(b, "top", kmh); var m := floorf(kmh / 10.0) * 10.0
-			if m >= 60.0 and m > maxf(floorf(old / 10.0) * 10.0, _mile): _mile = m; _score(b, "speed", m, "Neuer Rekord: über %d km/h" % int(m))
+			if m >= 60.0 and m > maxf(floorf(old / 10.0) * 10.0, _mile): _mile = m; _neu = m; _neu_t = 0.0
+		if _neu > 0.0:                       # erst melden, wenn sie nicht mehr schneller wird: EIN Rekord statt fuenf hintereinander
+			_neu_t += dt * 12.0
+			if _neu_t > 1.6 or kmh < _neu - 3.0: _score(b, "speed", _neu, "Neuer Rekord: über %d km/h" % int(_neu)); _neu = 0.0
 	if _n % 6 == 0: _nearmiss(b, v, dt * 6.0)
 
 func _air(b: RigidBody3D, st: RefCounted, dt: float) -> void:

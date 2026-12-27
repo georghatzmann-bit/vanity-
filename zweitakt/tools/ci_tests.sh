@@ -19,6 +19,8 @@ test_netz|400||--only=code,paket,serie,puffer,verteiler,fern,abbruch,version,mue
 test_freunde|200|||2
 test_ui2|300||--nur=lobby
 test_bestellen|200||
+test_heimreise|200||
+test_rat|400||--moped=eride,jet --sekunden=20
 test_auspacken|300|--fixed-fps 60|--mopeds=s51,ninja --slots=auspuff,kerze,reifen,verkleidung,gabel
 test_anzeige|120||'
 while IFS='|' read -r n sek gs ts mal <&3; do

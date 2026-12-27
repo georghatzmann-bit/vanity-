@@ -100,9 +100,13 @@ func knallen() -> void:
 		for i in 60: st.rpm = 10500.0; st.load = 1.0; st.throttle = 1.0; st.gear = 3; st.speed = 18.0; n.rpm = st.rpm; n._on = true; n._t += 1.0 / 60.0; n._schuesse(st, 1.0 / 60.0)
 		am.clear()
 		for i in 150: st.rpm = 10500.0 - i * 45.0; st.load = 0.0; st.throttle = 0.0; n.rpm = st.rpm; n._t += 1.0 / 60.0; n._schuesse(st, 1.0 / 60.0)
-		je.append(am.size()); if am.size() > 3: folgen.append(snappedf(float(am[1][0]) - float(am[0][0]), .001)); folgen.append(snappedf(float(am[2][0]) - float(am[1][0]), .001))
-	var viele := je.filter(func(x: int) -> bool: return x >= 6).size(); ok(viele >= 7, "im Schub aus voller Fahrt knallt es meist kraeftig, nicht jedes Mal gleich: %s" % [je]); var u := {}; for f: float in folgen: u[f] = 1
-	ok(u.size() > folgen.size() / 3, "Abstaende unregelmaessig (%d verschiedene von %d)" % [u.size(), folgen.size()])
+		je.append(am.size())
+		for i in range(1, am.size()): folgen.append(float(am[i][0]) - float(am[i - 1][0]))
+	var viele := je.filter(func(x: int) -> bool: return x >= 6).size(); ok(viele >= 7, "im Schub aus voller Fahrt knallt es meist kraeftig, nicht jedes Mal gleich: %s" % [je])
+	# Alle Abstaende statt nur der ersten zwei je Lauf: Mit 24 Werten auf ganze Bilder gerundet fiel der Test ab und zu zufaellig durch. Ein Maschinengewehr haette Streuung 0, reiner Zufall 1
+	var mw := 0.0; var qs := 0.0; for f: float in folgen: mw += f / maxi(1, folgen.size())
+	for f: float in folgen: qs += (f - mw) * (f - mw) / maxi(1, folgen.size())
+	ok(folgen.size() > 40 and sqrt(qs) / maxf(mw, .001) > .45, "Abstaende unregelmaessig (Streuung %.2f vom Mittel %.0f ms, %d Werte)" % [sqrt(qs) / maxf(mw, .001), mw * 1000.0, folgen.size()])
 	for k: String in ["ninja_patsch", "ninja_knall", "ninja_schuss"]:
 		var doppelt := 0; var vor := -1
 		for i in 60: n.schlag(k); var z: Array = n._zuletzt[k]; doppelt += int(z.back() == vor); vor = z.back()

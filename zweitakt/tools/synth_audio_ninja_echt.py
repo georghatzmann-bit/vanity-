@@ -190,6 +190,14 @@ def fett(y, fs, abstand, kraft=.45):
     for _ in range(14):
         k = np.sqrt(a * c); w = np.fft.irfft(np.fft.rfft(np.tanh(u * k))[:n // 2 + 1], n) / 4; d = 20 * np.log10(np.abs(w).max()) - lufs(w, fs); a, c = (k, c) if d > abstand else (a, k)
     return w / np.abs(w).max() * .89
+def ohne_pfeifen(y, fs, ab=2.5):
+    """Schmale Pfeiftoene (2 bis 9 kHz) weg: In der Aufnahme steht einer fest bei 4,4 kHz. Auf eine andere Drehzahl gezogen wandert er in jedem Stueck von neuem, das klingt (und im Klangbild
+    sieht es) nach Baukasten aus. Was mehr als ab dB aus den Nachbartoenen ragt, kommt herunter. Fenster so kurz, dass die Zuendungen selbst nicht als Toene gelten. Im Kreis gerechnet (Naht bleibt)"""
+    from scipy.signal import stft, istft
+    from scipy.ndimage import median_filter, uniform_filter1d
+    n = 512; h = 64; r = 16 * n; x = np.concatenate([y[-r:], y, y[:r]]) if len(y) > r else np.tile(y, 3); r = r if len(y) > r else len(y)
+    f, t, Z = stft(x, fs, "hann", n, n - h); e = 10 * np.log10(uniform_filter1d(np.abs(Z) ** 2, max(3, int(.045 * fs / h)), axis=1) + 1e-14); v = e - median_filter(e, (25, 1)); g = -np.clip(v - ab, 0, 9)
+    g[(f < 2000) | (f > 9000)] = 0; g = uniform_filter1d(g, 3, axis=0); _, z = istft(Z * db(g), fs, "hann", n, n - h); return z[r:r + len(y)]
 def dampf(f): return lp(f, 950, 1) * lp(f, 3200, 2) * bell(f, 160, 5, .8) * bell(f, 480, -5, 1.4) * bell(f, 1100, 3, 1.5) * hp(f, 45)
 LANG = [(2, 5), (3, 6), (4, 9), (5, 11), (6, 13), (7, 16), (8, 18), (9, 20)]      # Laenge der zusammenhaengenden Stuecke in Arbeitsspielen
 def roh(last, i, seed=0):
@@ -224,7 +232,7 @@ def motor():
     def saug(i):
         y = roh("zug", i, 7)[0]; f = np.fft.rfftfreq(len(y), 1 / fs[i]); y = np.fft.irfft(np.fft.rfft(y) * bell(f, 190, 6, .9) * bell(f, 520, 5, 1.2) * bell(f, 1350, 3, 1.2) * lp(f, 2600, 2) * hp(f, 90, 2), len(y)); e = np.sqrt(np.maximum(np.fft.irfft(np.fft.rfft(y * y) * np.exp(-(f / 120.) ** 2), len(y)), 0) + .02 * np.mean(y * y)); return decim(norm(np.roll(y * (e / e.mean()) ** -.4, int(.6 * SPR[i])), fs[i], -17.), 2)
     w = lambda n, L: (schreib(os.path.join(D, n + ".wav"), np.concatenate(L), SR, 0), print(n, "%.2f MB, Spitze %.2f" % (sum(map(len, L)) * 2 / 1e6, max(np.abs(x).max() for x in L)), flush=True))
-    ENG = {"zug": [9.5, 8.6] + [7.8] * 6, "teil": [11.] * 3 + [9.8] * 5, "schub": [11.5] * 3 + [10.5] * 5}; w("ninja_offen", [fett(O[(l, i)], fs[i], ENG[l][i]) for l in LAST for i in range(N)] + [fett(O["begr"], fs[-1], 7.8)]); w("ninja_topf", [topf(l, i) for l in ("zug", "schub") for i in range(N)]); w("ninja_motor", [mech(i) for i in range(N)] + [saug(i) for i in range(N)])
+    ENG = {"zug": [9.5, 8.6] + [7.8] * 6, "teil": [11.] * 3 + [9.8] * 5, "schub": [11.5] * 3 + [10.5] * 5}; w("ninja_offen", [ohne_pfeifen(fett(O[(l, i)], fs[i], ENG[l][i]), fs[i]) for l in LAST for i in range(N)] + [ohne_pfeifen(fett(O["begr"], fs[-1], 7.8), fs[-1])]); w("ninja_topf", [topf(l, i) for l in ("zug", "schub") for i in range(N)]); w("ninja_motor", [mech(i) for i in range(N)] + [saug(i) for i in range(N)])
     w("ninja_hall", [norm(A.hall(O[("zug", i)], fs[i], 4), fs[i] / 4, -17.) for i in range(N)] + [norm(A.hall(O["begr"], fs[-1], 4), fs[-1] / 4, -17.)])
     t = ["extends RefCounted", "## ERZEUGT von tools/synth_audio_ninja_echt.py - nicht von Hand aendern. Schleifen aus echten Aufnahmen einer Ninja 125 ohne Endtopf.", "## Lage der Schleifen: ninja_offen = 8x Zug, 8x Teillast, 8x Schub, Begrenzer; ninja_topf (halbe Rate) = 8x Zug, 8x Schub;",
          "## ninja_motor = 8x Mechanik, 8x Ansaugen (halbe Rate); ninja_hall (Viertelrate) = 8x Zug, Begrenzer. Umdrehungszahlen immer gerade (Viertakt).", "const REF := %.1f           ## Umdrehungen/s bei pitch_scale 1" % REF, "const RPM: Array[float] = %s" % [float(r) for r in RPM], "const SPR: Array[int] = %s" % SPR, "const REV: Array[int] = %s" % REV,

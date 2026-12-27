@@ -1,24 +1,37 @@
 """Schotterbeete mit Steinen, junge Baeume, Kletterwuerfel, Gabelleuchten: Teile fuer die Orte an der Hauptstrecke (nach Fotos vom McDonald's 05/2023 und KartaView 2020)."""
 from wz_teile import *
-from scipy.spatial import ConvexHull
-STEIN=[srgb(q) for q in('#b9b1a6','#a49a90','#cfc8bd','#8f8780','#b7a493','#9c938c')]
+def _kugel(n):
+    """Ikosaeder, n mal unterteilt: Ecken auf der Einheitskugel, Dreiecke"""
+    g=(1+5**.5)/2;P=[unit(p) for p in((-1,g,0),(1,g,0),(-1,-g,0),(1,-g,0),(0,-1,g),(0,1,g),(0,-1,-g),(0,1,-g),(g,0,-1),(g,0,1),(-g,0,-1),(-g,0,1))]
+    F=[(0,11,5),(0,5,1),(0,1,7),(0,7,10),(0,10,11),(1,5,9),(5,11,4),(11,10,2),(10,7,6),(7,1,8),(3,9,4),(3,4,2),(3,2,6),(3,6,8),(3,8,9),(4,9,5),(2,4,11),(6,2,10),(8,6,7),(9,8,1)]
+    for _ in range(n):
+        M={};G=[]
+        def m(a,c):
+            k=(min(a,c),max(a,c))
+            if k not in M:M[k]=len(P);P.append(unit(P[a]+P[c]))
+            return M[k]
+        for a,c,d in F:x,y,z=m(a,c),m(c,d),m(d,a);G+=[(a,x,z),(c,y,x),(d,z,y),(x,y,z)]
+        F=G
+    return np.array(P),np.array(F)
+_KU=(_kugel(0),_kugel(1))
 def stein(b,x,y,z,s,r,n=11,flach=.62,farben=None):
-    """Bruchstein: Huelle aus Zufallspunkten, flache Seiten; s = Durchmesser"""
-    P=np.array([unit((r.gauss(0,1),r.gauss(0,1),r.gauss(0,1)))*V(1.,r.uniform(.62,.9),flach)*r.uniform(.82,1.)*s/2 for _ in range(n)]);a=r.uniform(0,6.28);c,q=math.cos(a),math.sin(a);P=P@np.array([[c,-q,0],[q,c,0],[0,0,1]]);H=ConvexHull(P);k=r.uniform(.82,1.12);f=[v*k for v in r.choice(farben or STEIN)]
-    for s_,e in zip(H.simplices,H.equations):
-        T_=P[s_]
-        if e[2]<-.55:continue                                             # Unterseite sieht niemand
-        if np.cross(T_[1]-T_[0],T_[2]-T_[0])@e[:3]<0:T_=T_[::-1]
-        b.poly(T_+V(x,y,z+s*flach*.22),'beton',f)
+    """Feldstein, Bruchbrocken: Kugel mit ein paar abgeschlagenen Seiten, weiche Kanten (gemittelte Normalen), ein Drittel im Boden; s = Durchmesser, n > 11 = fein"""
+    P,F=_KU[1 if n>11 else 0];P=P*np.array([[1+r.uniform(-.10,.10)] for _ in P])
+    for _ in range(6):e=unit((r.gauss(0,1),r.gauss(0,1),r.gauss(.1,.9)));d=r.uniform(.52,.86);q=P@e;P=np.where((q>d)[:,None],P-np.outer(q-d,e),P)
+    P=P*np.array([1.,r.uniform(.62,.92),flach*r.uniform(.85,1.2)])*s/2;a=r.uniform(0,6.28);c,q=math.cos(a),math.sin(a);P=P@np.array([[c,-q,0],[q,c,0],[0,0,1]]);P[:,2]+=s*flach*.18
+    N=np.zeros_like(P);E=np.cross(P[F[:,1]]-P[F[:,0]],P[F[:,2]]-P[F[:,0]])
+    for i in range(3):np.add.at(N,F[:,i],E)
+    F=F[(E[:,2]>-.35*np.linalg.norm(E,axis=1))&(P[F][:,:,2].max(1)>-.01)];k=r.uniform(.78,1.14);b.tris(P+V(x,y,z),N,np.c_[P[:,0]+P[:,2]*.7+x,P[:,1]+P[:,2]*.7+y],col([v*k for v in(farben and r.choice(farben) or srgb(r.choice(STEINFARBEN)))]),F,'sandstein')
+STEINFARBEN=('#a19c93','#8f8b84','#b0aaa0','#7d7972','#9b8f80','#8a857c','#a8a49b')            # graue Kalkbrocken mit braunen Stellen (Foto McDonald's 05/2023)
 def steinbeet(b,poly,hz,r,dichte=1.6,gross=.05,graeser=.35,dz=.03,frei=(),brocken=(.42,.85),halm=(.35,.75),farben=None):
     """Beet aus hellem Schotter mit Bruchsteinen und Graesern. dichte = Steine je m2, gross = Anteil grosser Brocken, graeser je m2; frei = [(x,y,Radius)] ohne Steine"""
-    belag(b,poly,'kies',hz,srgb('#cbc4b8'),dz=dz,kante=.25)
+    belag(b,poly,'kies',hz,srgb('#a19c94'),dz,uvs=.5,kante=.25)      # grob: die Kachel auf doppelte Groesse, damit es Schotter ist und kein Sand
     for g_ in geoms(poly.buffer(-.22)):
         x0,y0,x1,y1=g_.bounds
         for i in range(int(g_.area*dichte*(x1-x0)*(y1-y0)/max(g_.area,.1))):
             x,y=r.uniform(x0,x1),r.uniform(y0,y1)
             if not g_.contains(Point(x,y)) or any(math.hypot(x-a,y-c)<q for a,c,q in frei):continue
-            s=r.uniform(*brocken) if r.random()<gross else r.uniform(.11,.27);stein(b,x,y,hz(x,y)+dz,s,r,15 if s>.4 else 9,farben=farben)
+            s=r.uniform(*brocken) if r.random()<gross else r.uniform(.11,.27);stein(b,x,y,hz(x,y)+dz,s,r,15 if s>.58 else 9,farben=farben)
         for i in range(int(g_.area*graeser*(x1-x0)*(y1-y0)/max(g_.area,.1))):
             x,y=r.uniform(x0,x1),r.uniform(y0,y1)
             if g_.contains(Point(x,y)):grasbusch(b,x,y,hz(x,y)+dz-.02,r.uniform(*halm),r,5)

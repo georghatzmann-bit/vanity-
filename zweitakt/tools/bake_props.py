@@ -537,6 +537,7 @@ def ampeln():
 def leitpfosten():
     """ausserorts alle 50 m; wo eine Schutzplanke laeuft, steht der Pfosten dicht dahinter und schaut oben heraus (Strassenfotos Nordtangente)"""
     n=0;L=[LineString(P) for a,h,P in m['lines'] if a in('guard_rail','cable_barrier')]+[LineString(P) for a,h,P in AUS['linien'] if a=='schutzplanke'];T=STRtree(L)
+    for x,z,dx,dz in AUS.get('leitpfosten',{}).get('liste',[]):put('leitpfosten',x,z,yawf(dx,dz));PF.append((x,z));n+=1       # laut Foto
     for c in CH:
         if c['k'] not in('secondary','tertiary','unclassified','motorway_link') or c['s'][-1]<40:continue
         p,s=c['p'],c['s']
@@ -608,7 +609,10 @@ BAUT=dict(zaun_masche=('zaun_masche',2.5),zaun_draht=('zaun_masche',2.5),zaun_dr
     mauer_naturstein=('mauer_stein',2.),mauer_bruchstein=('mauer_stein',2.),mauer_formstein=('mauer_beton',2.),mauer_beton=('mauer_beton',2.),mauer_putz=('mauer_putz',2.,'#d8d2c2'),mauer_sockel=('mauer_beton',2.))
 def zaeune():
     """nur Abschnitte mit Beleg, genau auf ihrer Lage und in ihrer Hoehe; nichts wird gewuerfelt"""
-    n=collections.Counter();lu=lambda M,A,B:ist(*M,ROAD|BLD) or ist(*A,ROAD) or ist(*B,ROAD)
+    n=collections.Counter()
+    # Das Raster zaehlt ganze Plaetze als Strasse: Mauer und Baumbeet am Schlossplatz fehlten deshalb. Belegt ist belegt: es zaehlt nur die genaue Fahrspur
+    st=lambda P:ist(*P,ROAD) and float(SPUR.abstand([Point(P)],1.)[0])<.25
+    lu=lambda M,A,B:ist(*M,BLD) or st(M) or st(A) or st(B)
     def setze(b,P,h,y=0.):
         t=b[0];v=modul(t,P,b[1],cu=(*lin(b[2]),0) if len(b)>2 else (0,0,0,0),luecke=lu,y=y,hoch=max(.3,min(7.,h/MOD[t]['aabb'][4])));n[t]+=v
     for art,h,P in AUS['linien']:

@@ -1,13 +1,14 @@
 extends "res://dev/test_ui.gd"
 ## Pruefstand fuer Werkstatt, Haendler, Handy, Rathaus und Lobby: jede Unterseite in sechs Fenstergroessen, dazu die Ablaeufe (kaufen, einbauen, lackieren, reparieren, anmelden ...).
-## Aufruf: cd game && nice -n 10 godot --headless --path . --script res://dev/test_ui2.gd [-- --laut] [--nur=garage,handy] [--kurz]
+## Aufruf: cd game && nice -n 10 godot --headless --path . --script res://dev/test_ui2.gd [-- --laut] [--nur=garage,handy] [--kurz] [--kurz --ablauf = nur die Ablaeufe]
 var nur := []
 func _run() -> void:
 	laut = "--laut" in OS.get_cmdline_user_args(); for s in OS.get_cmdline_user_args(): if s.begins_with("--nur="): nur = s.trim_prefix("--nur=").split(",")
 	U = load("res://scripts/ui/umbau.gd"); UB = load("res://dev/umbauten.gd"); b = load("res://dev/ui_buehne.gd").new(self); b.stelle(-104, 690); await b.bilder(3); await b.warte(1.0); await b.ui.show_menu(); await b.warte(.3); b.ui.start_game(); await b.warte(.5); b.g.state.money = 6000
+	if "rat" in nur: root.size = GROESSEN[2]; var sr: Control = b.ui.oeffne("garage", {}); await _voll(sr); print("== Rat, zwei Teile zusammen"); await _rat_paar(sr); b.ui.schliesse_alle(); await b.warte(.4)          # --nur=rat: nur der Ablauf mit Akku, Controller und Motor
 	for n: String in ["garage", "dealer", "handy", "rathaus", "lobby"]:
 		if not b.ui.gibt(n) or not (nur.is_empty() or n in nur): continue
-		var vor := _knoten(root); for g: Vector2i in GROESSEN if not "--kurz" in OS.get_cmdline_user_args() else [GROESSEN[0], GROESSEN[2]]:
+		var vor := _knoten(root); for g: Vector2i in GROESSEN if not "--kurz" in OS.get_cmdline_user_args() else [] if "--ablauf" in OS.get_cmdline_user_args() else [GROESSEN[0], GROESSEN[2]]:
 			root.size = g; await b.bilder(4); print("== %s %d x %d" % [n, g.x, g.y]); var s: Control = b.ui.oeffne(n, {}); await b.bilder(5); ok(n + " oeffnet", s != null); if s: await call("_t_" + n, s, "%s %dx%d" % [n, g.x, g.y], g == GROESSEN[0] or g == GROESSEN[2])
 			b.ui.schliesse_alle(); await b.warte(.3); ok(n + " schliesst", not b.ui.offen(), str(b.ui.stapel))
 		if has_method("_ablauf_" + n): root.size = GROESSEN[2]; await b.bilder(3); print("== %s Ablauf" % n); await call("_ablauf_" + n); b.ui.schliesse_alle(); await b.warte(.4)
@@ -52,13 +53,33 @@ func _hin(s: Control, sl: String, id: String, seite := 1) -> int:
 	if s._finde("t:" + id): await _druecke(s, "t:" + id)
 	return s.klicks
 func _knopf_wort(s: Control) -> String: return s._tun_.titel if s._tun_.visible else ""
-func _knopf_an(s: Control) -> void: if s._tun_.visible and not s._tun_.disabled: s._tun_.pressed.emit(); await _voll(s)
+## Seit 0.2.2 rechnet der Laden vor dem Kauf, ob das Teil etwas bringt: Der Kauf wartet auf die Rechnung (hier unter Last auch mal laenger). Bringt es nichts, steht danach "Doch kaufen" da: der zweite Klick kauft
+func _knopf_an(s: Control) -> void:
+	if not s._tun_.visible or s._tun_.disabled: return
+	s._tun_.pressed.emit(); if s._kauf_dann == "": await _voll(s); return
+	var t := Time.get_ticks_msec()
+	while s._kauf_dann != "" and Time.get_ticks_msec() - t < 15000: await process_frame
+	await _voll(s); if _knopf_wort(s) == "Doch kaufen": s._tun_.pressed.emit(); s.klicks -= 1; await _voll(s)          # der zweite zaehlt nicht: wer liest, was dasteht, sieht "Doch kaufen" schon vor dem ersten
 func _satz_da(s: Control, t: String) -> bool: return s._t_zeilen.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return t in l.text)
 ## Spieltag suchen, an dem alles aus der Liste im Laden steht (die Regel selbst bleibt, wie sie ist)
 func _lager_voll(l: Array) -> void:
 	b.g.state.lager = {}; var Zul: GDScript = load("res://scripts/law/zulassung.gd"); var d0: int = Zul.tag()
 	for i in 600: Zul._kalender().tag = d0 + i; if l.all(func(id: String) -> bool: return U.lager(id, Zul.tag()) > 0): return
 	ok("Tag gefunden, an dem alles da ist", false, str(l))
+## E Ride (0.2.2, Befund der Schlusspruefung): 8399 Euro fuer 0,1 PS ohne ein Wort. Jetzt steht es vor dem Kauf da, der Rat nennt das Paar, und wer ihm folgt, wird schneller
+func _rat_paar(s: Control) -> void:
+	var g: Node = b.g; var D: GDScript = load("res://scripts/bike/dyno.gd"); _frisch("eride"); s.moped = "eride"; s.gruppe = ""; s.offen = ""; s._besitz_.clear(); g.state.money = 60000; s._alles_neu(); await _voll(s); _lager_voll(["er_con_aetos"])
+	await _hin(s, "motor", "er_mot_ryuga81"); await _ruhig(s); ok("Ryuga-Rennmotor allein: Warnung steht da", _satz_da(s, "Braucht zuerst") and (_satz_da(s, "Zusammen mit") or _satz_da(s, "Bringt dir jetzt nichts")), str(s._fertig.get(s._schl("er_mot_ryuga81"), {}).get("nicht")))
+	await _hin(s, "controller", "er_con_aetos"); await _ruhig(s); var w: Array = s._fertig.get(s._schl("er_con_aetos"), {}).get("rat", []); ok("Controller allein: sagt, was dazugehoert", _satz_da(s, "Zusammen mit") and not w.is_empty(), str(w))
+	var c: Dictionary = g.state.bikes.eride; c.parts.kettenrad = "er_kra_44"; c.parts.bremsen = "er_bre_vier"; s._besitz_.clear(); g.state.money = 900000; s.gruppe = ""; s.offen = ""; s._alles_neu(); await _voll(s); _oben(s, 0); await _voll(s); await _ruhig(s); while s._rtask >= 0: await process_frame
+	var r: Dictionary = s._rat; ok("E Ride: der Rat nennt mehrere Teile zusammen", not r.is_empty() and r.teile.size() > 1 and str(r.satz).begins_with("Zusammen"), str(r)); if r.is_empty(): return
+	var v0 := float(D.stats(c).vmax); var geld := int(g.state.money); await _druecke(s, "rat"); ok("... und fuehrt zum ersten davon", s.teil == r.teil and _satz_da(s, "Gehört zusammen mit"), s.teil)
+	for i: String in r.teile: U.montiere(s.eco, "eride", [i])
+	ok("... alle zusammen: so viel schneller wie versprochen, zum genannten Preis", str(r.satz).contains("%d km/h schneller" % roundi(float(D.stats(c).vmax) - v0)) and geld - int(g.state.money) == int(r.preis), "%s, %.0f -> %.0f, %d statt %d Euro" % [r.satz, v0, D.stats(c).vmax, geld - int(g.state.money), r.preis])
+	g.state.bikes.erase("eride"); g.state.owned.erase("eride"); s.moped = "s51"; s.gruppe = ""; s.offen = ""; s._besitz_.clear(); s._alles_neu(); await _voll(s)
+func _ruhig(s: Control) -> void:
+	var t := Time.get_ticks_msec()
+	while not s.ruhig() and Time.get_ticks_msec() - t < 15000: await process_frame
 func _ablauf_garage() -> void:
 	var g: Node = b.g; var alle: Array = g.catalog.bikes.keys(); g.state.money = 3000; var s: Control = b.ui.oeffne("garage", {}); await _voll(s)
 	ok("Hoechstens fuenf Reiter", s.SEITEN.size() <= 5); ok("Es geht mit den Baugruppen los", s.seite == "Werkstatt" and s.gruppe == "" and s._finde("g:motor") != null and s._finde("g:auspuff") != null and s._finde("rat") != null)
@@ -96,10 +117,11 @@ func _ablauf_garage() -> void:
 	g.state.money = 5000; g.state.lager = {tag = load("res://scripts/law/zulassung.gd").tag(), weg = {zyl_70 = 99}}; await _hin(s, "zylinder", "zyl_70"); ok("Heute nicht im Laden: nur auf Bestellung, mit Versand", _satz_da(s, "Heute nicht im Laden") and _knopf_wort(s) == "Bestellen", _knopf_wort(s)); ok("... auch nicht ueber die Regel", not U.kaufe(s.eco, "s51", "zyl_70").ok and int(g.state.money) == 5000)
 	_lager_voll(["zyl_70", "aus_reso"]); await _hin(s, "auspuff", "aus_reso"); var tw := Time.get_ticks_msec(); while not s.ruhig() and Time.get_ticks_msec() - tw < 9000: await process_frame
 	var x: Dictionary = s._fertig.get(s._schl("aus_reso"), {}); ok("Werte sind gerechnet, nicht geschaetzt", x.has("b") and is_equal_approx(float(x.b.vmax), float(load("res://scripts/bike/dyno.gd").stats(U.mit(g.state.bikes.s51, U.kette(g.state.bikes.s51, ["aus_reso"], s._habe))).vmax)))
-	if x.has("nicht") and not (x.nicht as Dictionary).is_empty(): ok("Lohnt sich nicht: steht vor dem Kauf da", _satz_da(s, "Bringt dir jetzt nichts") or _satz_da(s, "Merkst du"))
+	if x.has("nicht") and not (x.nicht as Dictionary).is_empty(): ok("Lohnt sich nicht: steht vor dem Kauf da", _satz_da(s, str(x.nicht.satz)))
 	# --- Vorschlag oben
 	_oben(s, 0); await _voll(s); tw = Time.get_ticks_msec(); while s._rtask >= 0 and Time.get_ticks_msec() - tw < 20000: await process_frame
-	ok("Als Naechstes sinnvoll: ein Teil mit Grund", not s._rat.is_empty() and str(s._rat.satz).length() > 15 and s._finde("rat").titel == U.name_von(s._rat.teil), str(s._rat)); if not s._rat.is_empty(): var rt: String = s._rat.teil; ok("... passt, ist da und braucht nichts anderes", rt in U.passende(U.teil(rt).slot, "s51") and U.lager(rt) > 0 and U.braucht(g.state.bikes.s51, rt, s._habe).is_empty(), rt); await _druecke(s, "rat"); ok("... ein Klick zeigt es", s.teil == rt, s.teil)
+	ok("Als Naechstes sinnvoll: ein Teil mit Grund", not s._rat.is_empty() and str(s._rat.satz).length() > 15 and s._finde("rat").titel == s._rat.titel and str(s._finde("rat").unter).contains("Kostet"), str(s._rat)); if not s._rat.is_empty(): var rt: String = s._rat.teil; ok("... passt, ist da und braucht nichts anderes", rt in U.passende(U.teil(rt).slot, "s51") and (U.lager(rt) > 0 or s._rat.art == "bestellen") and U.braucht(g.state.bikes.s51, rt, s._habe).is_empty(), rt); await _druecke(s, "rat"); ok("... ein Klick zeigt es", s.teil == rt, s.teil); if s._rat.teile.size() > 1: ok("... und sagt, dass es nur zusammen etwas bringt", _satz_da(s, "Gehört zusammen mit"))
+	await _rat_paar(s)
 	# --- Filter
 	s.gruppe = "motor"; s.offen = "zylinder"; s.teil = ""; g.state.money = 200; s._reiter.setze(1); await _voll(s); var fw: Array = s._filter.get_children(); fw[0].pressed.emit(); await _voll(s); ok("Filter Bezahlbar", s._ware("zylinder").all(func(i: String) -> bool: return s._preis_von(i) <= 200) and s._finde("t:zyl_70r") == null); fw[0].pressed.emit(); fw[2].pressed.emit(); await _voll(s); ok("Filter Erlaubt", s._ware("zylinder").all(func(i: String) -> bool: return U.recht(i, "s51").stufe != "nie")); fw[2].pressed.emit(); fw[1].pressed.emit(); await _voll(s); ok("Filter Passt sofort", s._ware("zylinder").all(func(i: String) -> bool: return U.lager(i) > 0 and U.braucht(g.state.bikes.s51, i, s._habe).is_empty())); fw[1].pressed.emit(); await _voll(s)
 	# --- Kleinteile

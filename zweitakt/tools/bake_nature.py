@@ -495,6 +495,9 @@ def bodenholz(D,K,rng,tx,tz):
 def schreiben(A,META,K,D):
     """-> nah.bin (Instanzen nach 32-m-Zelle/Art), fern.bin (256-m-Kacheln), nah.json/Indexfelder"""
     n=len(A['x']);ki=np.array([K[q]['i'] for q in A['k']],np.int32);x,z=A['x'],A['z'];y=bil(D['hoehe'],x,z)-.03;c,s_=np.cos(A['yaw']),np.sin(A['yaw']);sx,sy=A['sx'],A['sy']
+    # Buesche und Hecken am Hang: auf der Talseite hing der Rand frei in der Luft (bis 0,8 m am Feldweg). Sie sitzen so tief, dass das Laub ringsum bis zum Boden reicht, die Spitze bleibt gleich hoch
+    bu=np.nonzero([q[:5] in('busch','hecke') for q in A['k']])[0];px,pz=x[bu].astype(float),z[bu].astype(float);r=.7*np.array([K[q]['w'] for q in A['k'][bu]])*sx[bu];h=np.array([K[q]['h'] for q in A['k'][bu]])*sy[bu]
+    e=np.clip(y[bu]-np.min([bil(D['hoehe'],px+r*math.cos(w),pz+r*math.sin(w)) for w in np.arange(8)*math.pi/4],0),0,.45*h);y=np.array(y,float);y[bu]-=e;sy=np.array(sy,float);sy[bu]*=1+e/h;print('Buesche am Hang abgesenkt',int((e>.1).sum()),'hoechstens',round(float(e.max()),2))
     # leichte Schiefstellung, Baeume wachsen lotrecht
     B=np.zeros((n,16),np.float32);B[:,0]=c*sx;B[:,2]=s_*sx;B[:,3]=x;B[:,5]=sy;B[:,7]=y;B[:,8]=-s_*sx;B[:,10]=c*sx;B[:,11]=z;ph=(np.abs(x*.37+z*.71)%1)*.98+A['licht'];B[:,12]=A['hue'];B[:,13]=A['li'];B[:,14]=ph;B[:,15]=A['sh']
     cx=np.clip(((x+W/2)//32).astype(int),0,95);cz=np.clip(((z+H/2)//32).astype(int),0,127);cell=cz*96+cx;o=np.lexsort((ki,cell));B,ki,cell,b=B[o],ki[o],cell[o],A['b'][o];key=cell.astype(np.int64)*64+ki;u,i0,cn=np.unique(key,return_index=True,return_counts=True)

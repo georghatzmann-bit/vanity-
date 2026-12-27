@@ -36,7 +36,7 @@ var filter := {}; var suche := ""
 var _reiter: B.Reiter; var _sp: B.Spalte; var _titel: Label; var _unter: Label; var _lr: ScrollContainer; var _ll: VBoxContainer; var _konto: Label; var _such: LineEdit; var _filter: HBoxContainer; var _text: Label
 var _band: Band; var _leiste: Leiste; var _tafel: Tafel; var _tv: VBoxContainer; var _t_name: Label; var _t_satz: Label; var _t_balken: VBoxContainer; var _t_zeilen: VBoxContainer; var _rr: ScrollContainer; var _rv: VBoxContainer; var _tu: HBoxContainer; var _t_preis: Label; var _tun_: B.Tun; var _tb := []
 var _haupt := Callable(); var _tb_breit := TAFEL; var _seiten: Array = SEITEN; var _vor := {}; var _vorschau := ""; var _vt := 0.0; var _pannen: Node; var _mt := 0.0; var _maus := false; var _mischen := false; var _ziel: Control; var _spaet: Node
-var _warte: Array = []; var _task := -1; var _paket := {}; var _naechst := {}; var _rtask := -1; var _rpaket := {}; var _rat := {}; var _besitz_ := {}; var _zuletzt := ""
+var _warte: Array = []; var _task := -1; var _paket := {}; var _naechst := {}; var _rtask := -1; var _rpaket := {}; var _rat := {}; var _plan := {}; var _kauf_dann := ""; var _besitz_ := {}; var _zuletzt := ""
 var _kurve: T2.Kurve; var _lauf := -1.0; var _ton: Node3D; var _st: RefCounted; var _gegen := "serie"; var _pflegt := -1.0
 static var _stats := {}; static var _fertig := {}; static var _raete := {}      ## Werte je Ausstattung und je Teil, bleiben ueber das Schliessen hinweg
 
@@ -447,14 +447,18 @@ func _teil_worte(id: String, ist: Dictionary) -> void:
 	_t_zeilen.add_child(B.luft(0, 4)); if kunde == "" and (U.ist_leistung(s) or re.stufe != "frei"): _satz({frei = "Auf der Straße erlaubt.", pflicht = "Auf der Straße erlaubt, wenn du es im Rathaus eintragen lässt.", nie = "Auf der Straße verboten."}[re.stufe], "schlecht" if re.stufe == "nie" else "")
 	if da and _schaden_an():
 		var z := _zustand(s); if z < .8: _satz("Zustand %d %%. %s" % [roundi(z * 100), "Bald kaputt." if z < .4 else "Etwas müde."], "schlecht" if z < .4 else "")
-	var braucht := U.braucht(c, id, _habe) if not da else []
+	var braucht := U.braucht(c, id, _habe) if not da else []; var nicht: Dictionary = ist.get("nicht", {}); var plan := _plan_rest(id) if kunde == "" and not da else []; var doch: bool = not nicht.is_empty() and not nicht.get("gut", false) and plan.is_empty()
 	for t: String in _fehlt_noch(id): _satz("Fehlt noch: %s." % t, "wichtig"); n += 1
 	if not braucht.is_empty():
-		_satz("Braucht zuerst: %s." % U.und(_namen(braucht)), "wichtig"); var k := _knopf(_t_zeilen, "Zeig mir: " + U.slot_name(U.teil(braucht[0]).slot), "normal", _zum_teil.bind(braucht[0])); k.set_meta("zeig", braucht[0]); n += 2
+		_satz("Braucht zuerst: %s." % U.und(_namen(braucht)), "wichtig"); var k := _knopf(_t_zeilen, "Zeig mir: " + U.slot_name(U.teil(braucht[0]).slot), "normal", _zum_teil.bind(braucht[0])); k.set_meta("zeig", braucht[0]); n += 2; if doch: _satz(nicht.satz, "schlecht")
+	elif not plan.is_empty():                                                    # gehoert zum Rat: nur zusammen mit den anderen Teilen
+		_satz("Gehört zusammen mit %s. %s" % [U.und(plan.map(U.name_kurz)) if plan.size() < 4 else "%s, %s und %d mehr" % [U.name_kurz(plan[0]), U.name_kurz(plan[1]), plan.size() - 2], _plan.satz], "wichtig"); n += 1
+		var offen_ := plan.filter(func(i: String) -> bool: return not _habe(i)); if offen_.is_empty(): offen_ = plan.filter(func(i: String) -> bool: return str(U.teil(i).slot) != "ritzel" and U.kette(c, [id], _habe).find(i) < 0)
+		if not offen_.is_empty(): var k := _knopf(_t_zeilen, "Zeig mir: " + U.name_kurz(offen_[0]), "normal", _zum_teil.bind(offen_[0])); k.set_meta("zeig", offen_[0])
 	elif not da:
 		var mit: Array = U.kette(c, [id], _habe).filter(func(i: String) -> bool: return i != id); if not mit.is_empty(): _satz("Wird gleich mit eingebaut: %s." % U.und(_namen(mit))); n += 1
-		var nicht: Dictionary = ist.get("nicht", {}); var rat: Array = ist.get("rat", [])
-		if not nicht.is_empty(): _satz(nicht.satz, "schlecht"); n += 1; if nicht.teil != "" and kunde == "": var k := _knopf(_t_zeilen, "Zeig mir: " + U.name_von(nicht.teil), "normal", _zum_teil.bind(nicht.teil)); k.set_meta("zeig", nicht.teil)
+		var rat: Array = ist.get("rat", [])
+		if not nicht.is_empty(): _satz(nicht.satz, "schlecht" if doch else ""); n += 1; if nicht.teil != "" and kunde == "": var k := _knopf(_t_zeilen, "Zeig mir: " + U.name_von(nicht.teil), "normal", _zum_teil.bind(nicht.teil)); k.set_meta("zeig", nicht.teil)
 		elif not rat.is_empty() and kunde == "" and n < 2 and (hab or U.lager(id) > 0 and preis <= geld): _satz("Dazu passt gut: %s." % U.und(_namen(rat.slice(0, 2)))); n += 1; var k := _knopf(_t_zeilen, "Zeig mir: " + U.slot_name(U.teil(rat[0]).slot), "normal", _zum_teil.bind(rat[0])); k.set_meta("zeig", rat[0])
 		if n < 2: var weg: Array = ist.get("faellt", []); if not weg.is_empty(): _satz("Dafür kommt ab: %s." % U.und(_namen(weg)))
 	# --- der eine Knopf
@@ -468,7 +472,7 @@ func _teil_worte(id: String, ist: Dictionary) -> void:
 	elif U.lager(id) <= 0: _teil_bestellen(id)
 	elif preis > geld: _satz("Dir fehlen %s." % Stil.geld(preis - geld), "schlecht"); _tun("Kaufen", _kaufen.bind(id), Stil.geld(preis), false)
 	elif not laden: _tun("Im Laden", _in_laden.bind(s), Stil.geld(preis))
-	else: _tun("Kaufen", _kaufen.bind(id), Stil.geld(preis))
+	else: _tun("Doch kaufen" if doch else "Kaufen", _kaufen.bind(id), Stil.geld(preis))
 ## Der Laden hat es heute nicht: bestellen (voller Preis und Versand), abbestellen oder auspacken
 func _teil_bestellen(id: String) -> void:
 	var b: Node = Best.hol(); var e: Dictionary = b.fuer("teil", moped, id); if not e.is_empty():
@@ -494,12 +498,17 @@ func _rechne_an(id: String) -> void:
 static func _rechne(p: Dictionary) -> void:
 	_nebenfaden()
 	var hab := func(i: String) -> bool: return p.hab.has(i)
-	var l := U.kette(p.cfg, [p.id], hab); var danach := U.mit(p.cfg, l); p.b = Dyno.stats(danach); p.h = _stat_schl(danach); p.faellt = U.faellt(p.cfg, l); p.rat = U.passt_dazu(p.cfg, p.id, hab) if U.ist_leistung(U.teil(p.id).slot) and U.drin(p.cfg, U.teil(p.id).slot) != p.id else []; p.nicht = U.lohnt_nicht(p.cfg, p.id, p.a, p.b, p.rat)
+	var l := U.kette(p.cfg, [p.id], hab); var danach := U.mit(p.cfg, l); p.b = Dyno.stats(danach); p.h = _stat_schl(danach); p.faellt = U.faellt(p.cfg, l); p.rat = U.passt_dazu(p.cfg, p.id, hab) if U.ist_leistung(U.teil(p.id).slot) and U.drin(p.cfg, U.teil(p.id).slot) != p.id else []; p.nicht = U.lohnt_nicht(p.cfg, p.id, p.a, p.b, p.rat, hab)
 func _gerechnet() -> void:
 	WorkerThreadPool.wait_for_task_completion(_task); _task = -1; var p := _paket; _paket = {}; if _fertig.size() > 600: _fertig.clear()
 	_stats[p.h] = p.b; _fertig[p.k] = {b = p.b, rat = p.rat, nicht = p.nicht, faellt = p.faellt}
 	if not _naechst.is_empty(): _paket = _naechst; _naechst = {}; _task = WorkerThreadPool.add_task(_rechne.bind(_paket), true)
 	if p.id == teil and _schl(teil) == p.k: _teil_werte(teil, _fertig[p.k]); _teil_worte(teil, _fertig[p.k])
+	if _kauf_dann != "":                                                         # auf "Kaufen" gedrueckt, bevor die Rechnung da war
+		var id := _kauf_dann; if id != p.id: return
+		_kauf_dann = ""; if id != teil: return
+		if not p.nicht.is_empty() and not p.nicht.get("gut", false) and _plan_rest(id).is_empty(): _melde(str(p.nicht.satz), "ui_fehler")          # noch nicht gelesen: der Knopf heisst jetzt "Doch kaufen"
+		else: klicks -= 1; _kaufen(id)          # derselbe Klick wie eben
 ## Moped mit dem gewaehlten Teil zeigen. Erst wenn die Auswahl kurz ruht und das Modell geladen ist
 func _vorschau_zeigen() -> void:
 	if raum == null: return
@@ -514,27 +523,48 @@ func _rat_schl() -> int: var c := _cfg(); return hash([c.get("bike"), c.get("par
 func _rat_zeile() -> void:
 	var d := _defekte(); if not d.is_empty(): var x: Dictionary = d[0]; _add(Rat.new("%s reparieren" % x.slot_name, str(x.text)), "rat", func() -> void: klicks += 1; _reiter.setze(_seiten.find("Pflege"), false); _seite("Pflege", "z:" + str(x.slot))); return
 	var k := _rat_schl(); if _raete.has(k): _rat = _raete[k]; _rat_bauen(); return
-	_rat = {}; _rat_bauen(); if _rtask >= 0: return
-	var da := {}; for s: String in U.RAT_PLAETZE: for id: String in U.passende(s, _bike()): da[id] = U.lager(id)
-	_rpaket = {k = k, cfg = _cfg().duplicate(true), hab = _besitz().duplicate(), da = da, geld = _geld_da(), rabatt = _rabatt()}; _rtask = WorkerThreadPool.add_task(_rat_rechne.bind(_rpaket), true)          # true = nicht hinter ladenden Modellen anstehen
+	_rat = {}; _rat_bauen()
+	if _rtask >= 0:
+		if _rpaket.k != k: _rpaket.aus = true
+		return          # rechnet noch fuer den Stand davor: abbrechen, _rat_da faengt mit dem jetzigen neu an
+	_rat_los(k)
+func _rat_los(k: int) -> void:
+	var lg: Dictionary = Game.state.get("lager") if Game.state.get("lager") is Dictionary else {}
+	_rpaket = {k = k, cfg = _cfg().duplicate(true), hab = _besitz().duplicate(), tag = Zul.tag(), weg = (lg.get("weg", {}) as Dictionary).duplicate() if int(lg.get("tag", -1)) == Zul.tag() else {}, geld = _geld_da(), rabatt = _rabatt()}; _rtask = WorkerThreadPool.add_task(_rat_rechne.bind(_rpaket), true)          # true = nicht hinter ladenden Modellen anstehen
 ## engine.gd _catalog() holt sich den Knoten "Game" aus dem Baum. Nur gelesen, deshalb hier erlaubt. Kann weg, sobald engine.gd den Katalog selbst merkt (Bitte steht in n_fahren.md)
 static func _nebenfaden() -> void: if OS.get_thread_caller_id() != OS.get_main_thread_id(): Thread.set_thread_safety_checks_enabled(false)
-static func _rat_rechne(p: Dictionary) -> void: _nebenfaden(); var se := {bike = p.cfg.bike, parts = Game.catalog.bikes[p.cfg.bike].stock}; p.serie = [_stat_schl(se), Dyno.stats(se)]; p.erg = U.vorschlag(p.cfg, p.hab, p.da, p.geld, p.rabatt, p)
+static func _rat_rechne(p: Dictionary) -> void: _nebenfaden(); var se := {bike = p.cfg.bike, parts = Game.catalog.bikes[p.cfg.bike].stock}; p.serie = [_stat_schl(se), Dyno.stats(se)]; p.erg = U.vorschlag(p.cfg, p.hab, U.lager_alles(p.cfg.bike, p.tag, p.weg), p.geld, p.rabatt, p)
 func _rat_da() -> void:
-	WorkerThreadPool.wait_for_task_completion(_rtask); _rtask = -1; var p := _rpaket; _rpaket = {}; _raete[p.k] = p.get("erg", {}); if p.has("serie"): _stats[p.serie[0]] = p.serie[1]
-	if gruppe == "" and suche == "" and seite in ["Werkstatt", "Laden"] and kunde == "": _rat = _raete[p.k]; if p.k == _rat_schl(): _rat_bauen() 
+	WorkerThreadPool.wait_for_task_completion(_rtask); _rtask = -1; var p := _rpaket; _rpaket = {}; if not p.get("aus", false): _raete[p.k] = p.get("erg", {})
+	if p.has("serie"): _stats[p.serie[0]] = p.serie[1]
+	if gruppe == "" and suche == "" and seite in ["Werkstatt", "Laden"] and kunde == "" and _finde("rat") != null and _defekte().is_empty():
+		var k := _rat_schl(); if _raete.has(k): _rat = _raete[k]; _rat_bauen()
+		else: _rat_los(k)
 func _rat_bauen() -> void:
 	var z := _finde("rat") as Rat; if z == null: z = Rat.new("", ""); _add(z, "rat", _rat_an); _ll.move_child(z, 0)
-	if _rat.is_empty(): z.titel = "Ich schaue kurz ..." if _rtask >= 0 or not _raete.has(_rat_schl()) else "Dein Moped ist gut so"; z.unter = "Was dir am meisten bringt." if not _raete.has(_rat_schl()) else "Gerade gibt es nichts, was mehr bringt."
-	else: z.titel = U.name_von(_rat.teil); z.unter = ("Liegt schon im Regal. " if _rat.art == "einbauen" else "") + _rat.satz
+	if _rat.is_empty(): z.titel = "Ich schaue kurz ..." if _rtask >= 0 or not _raete.has(_rat_schl()) else "Dein Moped ist gut so"; z.unter = "Was dir am meisten bringt." if not _raete.has(_rat_schl()) else "Kein Teil macht es noch spürbar schneller."
+	else: z.titel = _rat.titel; z.unter = "%s %s" % [_rat.satz, "" if int(_rat.preis) == 0 and _rat.teile.size() == 1 and str(U.teil(_rat.teil).slot) == "ritzel" else "Liegt schon im Regal." if _rat.art == "einbauen" else "Kostet %s, dir fehlen %s." % [Stil.geld(_rat.preis), Stil.geld(_rat.fehlt)] if _rat.art == "sparen" else "Kostet %s." % Stil.geld(_rat.preis)]
 	z.accessibility_name = "Als Nächstes sinnvoll: " + z.titel; z.queue_redraw()
-func _rat_an() -> void: if not _rat.is_empty(): _zum_teil(_rat.teil)
+func _rat_an() -> void:
+	if _rat.is_empty(): return
+	_plan = {teile = _rat.teile, satz = _rat.satz, moped = moped, sonst = _plan_sonst(_rat.teile)} if _rat.teile.size() > 1 else {}
+	if str(U.teil(_rat.teil).slot) == "ritzel": klicks += 1; _gruppe_an("profi")          # Uebersetzung: kein Teil zum Kaufen, sondern der Regler in der Feineinstellung
+	else: _zum_teil(_rat.teil)
+## Was am Moped haengt, ohne die Plaetze des Plans. Aendert sich das, stimmt der Satz nicht mehr und der Plan ist vorbei
+func _plan_sonst(teile: Array) -> int:
+	var q: Dictionary = (_cfg().get("parts", {}) as Dictionary).duplicate(); for i: String in teile: q.erase(str(U.teil(i).slot))
+	return hash(q)
+## Der Rat war "diese Teile zusammen": die anderen davon, die noch nicht dran sind
+func _plan_rest(id: String) -> Array:
+	if _plan.is_empty() or _plan.moped != moped or not id in _plan.teile or _plan_sonst(_plan.teile) != _plan.sonst: return []
+	return _plan.teile.filter(func(i: String) -> bool: return i != id and _drin(str(U.teil(i).slot)) != i)
 
 # ================================================================== Kaufen und einbauen
 func _kaufen(id: String) -> void:
 	klicks += 1; if not _kann(): return
+	if teil == id and U.ist_leistung(str(U.teil(id).slot)) and not _fertig.has(_schl(id)): _kauf_dann = id; return          # erst rechnen, ob es etwas bringt (Bruchteil einer Sekunde), dann kaufen
 	var r := U.kaufe(eco, moped, id, _rabatt()); if not r.ok: _melde(r.grund + (" Einen Job findest du im Handy." if int(r.fehlt) > 0 else ""), "ui_fehler"); return
-	_besitz_.clear(); Stil.ton("kasse"); _melde("Gekauft. Jetzt einbauen?"); _nach_kauf(id)
+	_besitz_.clear(); Stil.ton("kasse"); var noch := _plan_rest(id).filter(func(i: String) -> bool: return not _habe(i)); _melde("Gekauft. Jetzt einbauen?" if noch.is_empty() else "Gekauft. Dazu fehlt noch: %s." % U.name_kurz(noch[0])); _nach_kauf(id)
 func _nach_kauf(id: String) -> void:
 	for c in _ll.get_children(): if c is Zeile and c.schluessel.begins_with("t:"): var i: String = c.schluessel.trim_prefix("t:"); _zeile_text(c, i, _drin(U.teil(i).slot) == i, _habe(i))
 	_konto.text = Stil.geld(int(Game.state.money)); _teil_tafel(id)

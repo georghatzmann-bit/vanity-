@@ -3,6 +3,9 @@ extends RefCounted
 ##   schau(ort, kopf, tempo) -> da = true, wenn genau eine Strassenrichtung in Frage kommt. Dann gilt:
 ##     winkel   rad, um so viel zeigt die Nase links (+) oder rechts (-) an der Strasse vorbei (+ = nach rechts drehen)
 ##     kruemm   1/m, so stark biegt die Strasse auf den naechsten Metern (+ = rechts herum)
+##   biegt(ort, kopf, gier, tempo, seite) -> nur solange eine Lenktaste gehalten wird. ecke = true, wenn auf dieser Seite wirklich eine Kurve oder Einmuendung liegt. Dann gilt:
+##     k_soll   1/m, so eng muesste er jetzt drehen, damit er in seiner Spur herauskommt (+ = rechts herum) · k_vor dasselbe fuer die engste Stelle, die gleich kommt (ohne Vorzeichen) · ueber = true: die Nase zeigt schon an der Strasse vorbei
+##     Die Lenkung macht die Taste damit nur etwas kraeftiger oder sanfter, nie dreht sie von selbst. Auf gerader Strasse (Spur wechseln, ausweichen, Einfahrt) ist ecke immer false.
 ## Daten: Spurnetz des Verkehrs (life/netz.gd). Im Spiel das schon geladene, im Pruefstand setzt man "quelle". Ohne Netz ist da immer false und die Lenkung geht wie ohne Hilfe.
 ## Rechenzeit rund 0,05 ms, 20-mal je Sekunde.
 const WEIT := 3.6                        ## m: so nah muss eine Spur sein, sonst ist man nicht auf der Strasse
@@ -11,6 +14,8 @@ const ZWEI := 0.21                       ## rad: laufen zwei moegliche Strassen 
 static var quelle: RefCounted = null
 var da := false; var winkel := 0.0; var kruemm := 0.0; var name := ""
 var _t := 0.0; var _ri := 0.0
+var ecke := false; var k_soll := 0.0; var k_vor := 0.0; var ueber := false
+var _et := 0.0; var _weg := PackedInt32Array(); var _weg_t := 9.0; var _weg_s := 0.0; var _weg_u := 0.0      ## die Ecke, durch die er gerade gefahren ist: beim Loslassen weiss der Blick damit auch mitten auf der Kreuzung, wohin
 
 func _netz() -> RefCounted:
 	if quelle: return quelle
@@ -19,10 +24,10 @@ func _netz() -> RefCounted:
 	if w and w.get("sys") is Dictionary and w.sys.get("life") and w.sys.life.get("netz"): return w.sys.life.netz if w.sys.life.netz.ok else null
 	return null
 
-func weg() -> void: da = false; _t = 0.0
+func weg() -> void: da = false; _t = 0.0; ecke = false; _et = 0.0; _weg_t = 9.0
 
 func schau(p: Vector2, kopf: float, v: float, dt: float) -> void:
-	_t -= dt
+	_t -= dt; _weg_t += dt
 	if _t > 0.0:                                                    # dazwischen nur die Nase nachfuehren
 		if da: winkel = wrapf(_ri - kopf, -PI, PI)
 		return
@@ -41,7 +46,7 @@ func schau(p: Vector2, kopf: float, v: float, dt: float) -> void:
 			var s := signf(co); ri.append(atan2(ab.x * s, -ab.y * s)); var w := d + (1.0 - absf(co)) * 6.0
 			if w < bw: bw = w; id = t; bs = (j + u) / n._st[t]; bv = s
 	if id < 0: return
-	var hier := _richt(n, id, bs, bv); for r in ri: if absf(wrapf(r - hier, -PI, PI)) > ZWEI: return
+	var hier := _richt(n, id, bs, bv); for r in ri: if absf(wrapf(r - hier, -PI, PI)) > ZWEI: _aus_ecke(n, p, kopf, v); return
 	var vor := 2.0 + v * BLICK; var dort := _dort(n, id, bs, bv, vor)
 	kruemm = wrapf(dort - hier, -PI, PI) / vor; _ri = hier; winkel = wrapf(hier - kopf, -PI, PI); da = true
 
@@ -55,3 +60,73 @@ func _dort(n: RefCounted, id: int, s: float, vz: float, vor: float) -> float:
 	if bv < 0: return letzte
 	if rest <= n.l[bv]: return _richt(n, bv, rest, 1.0)
 	var nn: int = n.nach[bv]; return _richt(n, nn, rest - n.l[bv], 1.0) if nn >= 0 else letzte
+
+## Mitten auf der Kreuzung laufen viele Strassen durcheinander. Kommt er gerade aus einer Ecke, zaehlt die, durch die er gefahren ist
+func _aus_ecke(n: RefCounted, p: Vector2, kopf: float, v: float) -> void:
+	if _weg_t > 1.5 or _weg.is_empty(): return
+	var a := _naechster(n, p, _weg); if a.y > WEIT: return
+	var hier := _auf(n, _weg, a.x); if absf(wrapf(hier - kopf, -PI, PI)) > 0.61: return
+	var vor := 2.0 + v * BLICK; kruemm = wrapf(_auf(n, _weg, a.x + vor) - hier, -PI, PI) / vor; _ri = hier; winkel = wrapf(hier - kopf, -PI, PI); da = true
+
+## Richtung nach s Metern auf aneinandergehaengten Spuren
+func _auf(n: RefCounted, w: PackedInt32Array, s: float) -> float:
+	for i in w.size():
+		if s <= n.l[w[i]] or i == w.size() - 1: return _richt(n, w[i], s, 1.0)
+		s -= n.l[w[i]]
+	return 0.0
+## (Meter ab Anfang, Abstand, um so viel liegt der Weg rechts vom Punkt) der naechsten Stelle auf diesen Spuren
+func _naechster(n: RefCounted, p: Vector2, w: PackedInt32Array) -> Vector3:
+	var o := Vector3(0, 1e9, 0); var ab := 0.0
+	for t in w:
+		var bd := 1e9; var bk := 0
+		for j in range(0, n._n[t], 3):
+			var d: float = (n.flach(t, j) as Vector2).distance_squared_to(p)
+			if d < bd: bd = d; bk = j
+		var q := _punkt(n, t, bk, p); if q.y < o.y: o = Vector3(ab + q.x, q.y, q.z)
+		ab += n.l[t]
+	return o
+
+const NAH := 5.0                         ## m: so weit neben der Spur gilt eine Ecke noch
+const LC := Vector2(3.0, 0.42)           ## m, s: auf diesem Weg (plus Tempo mal s) kommt er zurueck auf seine Linie, ohne zu schwingen
+const VOR := 0.25                        ## s: so weit vor der Ecke faengt der Bogen an (dazu 1,5 m)
+const LINKS := 0.35                      ## m: in der Ecke zielt er so weit links von der Spurmitte, weg vom rechten Bordstein. Am Ausgang einer engen Linkskurve (Bachstrasse, Grabenstrasse) ist rechts nur 1,3 bis 1,5 m Platz, links gut 4 m
+func biegt(p: Vector2, kopf: float, gier: float, v: float, seite: float, dt: float) -> void:
+	_et -= dt
+	if _et > 0.0: return
+	_et = 0.05; var drin := ecke and seite == _weg_u; ecke = false; var n := _netz(); if n == null: return
+	var c: PackedInt32Array = n.umkreis(p, 2.0); var nah := {}
+	for i in range(0, c.size(), 2):
+		var t := c[i]; var d: float = (n.flach(t, c[i + 1]) as Vector2).distance_squared_to(p)
+		if d < 36.0 and d < float(nah.get(t, [1e9])[0]): nah[t] = [d, c[i + 1]]
+	var bw := 1e9; var kopf2 := kopf + gier * 0.14; var reich := 2.0 + v * 1.1
+	for t: int in nah:
+		var bo := _punkt(n, t, nah[t][1], p); if bo.y > NAH: continue
+		if absf(wrapf(_richt(n, t, bo.x, 1.0) - kopf, -PI, PI)) > 1.35: continue
+		var wege: Array[PackedInt32Array] = []
+		if t >= n.spuren: wege.append(PackedInt32Array([t, n.nach[t]]) if n.nach[t] >= 0 else PackedInt32Array([t]))
+		else:
+			wege.append(PackedInt32Array([t]))
+			if n.l[t] - bo.x < reich:
+				for vb: int in n.nx[t]: if n.nach[vb] >= 0 and absf(n.winkel[vb]) < 150.0: wege.append(PackedInt32Array([t, vb, n.nach[vb]]))
+		for w in wege:
+			var s: float = bo.x; var kommt := wrapf(_auf(n, w, s + reich) - _auf(n, w, s), -PI, PI) * seite      # so weit biegt es auf seiner Seite noch herum
+			var bleibt: bool = drin and (w.size() > 1 and w[0] in _weg and w[1] in _weg or w[0] == _weg[-1])      # noch dieselbe Taste durch dieselbe Ecke: auch am Ausgang dranbleiben
+			if not bleibt and kommt < 0.40: continue      # hier biegt auf dieser Seite nichts ab
+			var s2 := s + v * 0.14; var vor := 1.5 + v * VOR; var r0 := _auf(n, w, s2 + vor * 0.3); var psi := wrapf(r0 - kopf2, -PI, PI); var lc := LC.x + v * LC.y      # er faengt vor dem Knick an: aus der Ecke wird ein runder Bogen
+			var kw := wrapf(_auf(n, w, s2 + vor) - _auf(n, w, maxf(s2 - 1.0, 0.0)), -PI, PI) / (vor + 1.0)
+			var k := kw + 2.0 * sin(psi) / lc + clampf(bo.z - LINKS, -2.5, 2.5) / (lc * lc)
+			var wert := bo.y * 0.10 + absf(psi) * 0.25 + absf(k * v - gier) * 0.5 - (1.0 if bleibt else 0.0)
+			if wert < bw: bw = wert; k_soll = k; ueber = psi * seite <= 0.0 and kw * seite < 0.06 and kommt < 0.20; ecke = true; _weg = w; _weg_t = 0.0; _weg_s = s
+	_weg_u = seite; if not ecke: return
+	k_vor = 0.0; var x := _weg_s; var r := _auf(n, _weg, x)
+	while x < _weg_s + reich:
+		x += 2.5; var r2 := _auf(n, _weg, x); k_vor = maxf(k_vor, wrapf(r2 - r, -PI, PI) * seite / 2.5); r = r2
+## wie _naechster, aber nur um Punkt k der Spur t
+func _punkt(n: RefCounted, t: int, k: int, p: Vector2) -> Vector3:
+	var o := Vector3(0, 1e9, 0)
+	for j in range(maxi(0, k - 3), mini(n._n[t] - 1, k + 3)):
+		var a: Vector2 = n.flach(t, j); var d: Vector2 = n.flach(t, j + 1) - a; var l2 := d.length_squared()
+		if l2 < 1e-6: continue
+		var u := clampf((p - a).dot(d) / l2, 0.0, 1.0); var q := a + d * u; var e := q.distance_to(p)
+		if e < o.y: o = Vector3((j + u) / n._st[t], e, d.normalized().cross(q - p))
+	return o

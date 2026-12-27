@@ -1,22 +1,21 @@
-0.2.1
-Neu in 0.2.1:
-- Absteigen: Mit F steigst du ab und läufst mit W, A, S, D, mit Shift rennst du. Dein Moped bleibt stehen, wo du es lässt. Auch vor der Polizei kannst du zu Fuß abhauen, dann nimmt sie aber vielleicht dein Moped mit.
-- Zusammen spielen ist jetzt einfach: Einer macht die Runde auf und schickt den kurzen Code, die anderen tippen ihn ein. Am Router musst du nichts einstellen. Alle brauchen dieselbe Version vom Spiel.
-- Lieferungen und Missionen sind viel leichter. Deine Ware geht vom normalen Fahren nicht mehr kaputt, und ein Auftrag platzt nicht mehr, nur weil du zu spät bist. Wer im Ziel ankommt, hat immer mindestens Bronze, und bei der Flucht wartet die Streife ganz in deiner Nähe.
-- Lenkung, Bremsen und Kamera sind neu gebaut. Du kommst eng um die Ecke, stehst viel schneller, und auch die Beta zieht beim Lenken sauber durch. Ein kleiner Hopser in der Kurve wirft dich kaum noch ab.
-- Die Weglinie zum Ziel liegt jetzt auch in Kurven auf der Straße und geht um Zäune und Häuser herum.
-- Wheelies musst du jetzt halten, mit Gas und Hinterradbremse. Wer den Kipppunkt überschreitet, fliegt nach hinten.
-- Benziner: Shift ist die Kupplung. Halten, Gas geben, schnalzen lassen. Eine Beta im Serienzustand schafft keinen Wheelie, die S51 nur einen kurzen Hopser.
-- E Ride: Shift schaltet den Wheelie-Modus an und aus. Mit voller Kraft kommt sie auch ohne ihn hoch.
-- Ob ein Moped nur mit Gas vorn hochkommt, hängt jetzt vom Gewicht, vom Schwerpunkt und von der Übersetzung ab, wie in echt. Magst du das nicht, stellst du unter „Fahren“ auf „Nur mit Shift“.
-- Jedes Moped fährt jetzt mit echten Werten: Gewicht, PS, Übersetzung und Tempo wie beim Original.
-- Der Tacho am Moped zeigt dein echtes Tempo, im Bild ist er jetzt größer.
-- Die Beta fährt ab Werk etwa 50. Bei Automatik schaltet nur noch die Automatik.
-- Fertige Tuning-Pakete gibt es nicht mehr. Du baust jedes Teil einzeln an.
-- Geld kommt langsamer rein, dafür hast du länger etwas vom Umbauen.
-- Die Polizei passt viel besser auf, jagt klüger und holt Verstärkung. Zu streng? In den Einstellungen gibt es „Locker“ und „Aus“.
-- Zusammen mit Freunden seht ihr jetzt alle dieselben Streifenwagen.
-- Autos im Ort sind nicht mehr unsichtbar. Fußgänger schauen, bevor sie über die Straße gehen.
-- Leuchtsäulen, schwebende Symbole und Lichttore sind weg. Ein kleiner Pfeil zeigt dir den Weg.
-- Der Absturz beim Ton ist behoben.
-- Der Launcher ist komplett neu. Er findet dein Spiel auch in anderen Ordnern, holt Updates von selbst und sagt klar, wenn etwas klemmt.
+0.2.2
+Neu in 0.2.2:
+- Jetforce und Kawasaki Ninja 125 sind dabei. Hast du schon einen Spielstand, darfst du dir einmal das Moped gratis aussuchen, das du in echt fährst.
+- Die Lenkung ist neu und viel ruhiger, die Kamera auch. Im Stand drehst du dich nicht mehr, nur weil du A oder D drückst.
+- Wheelies gehen jetzt auch über 90 Grad, und das Heck kann auf der Straße schleifen. Die Anzeige zeigt nur noch Meter und Sekunden.
+- Benziner: Die Kupplung ziehst du mit Shift. In der Luft kannst du sie nicht mehr dauernd nachdrücken, und je mehr Leistung dein Moped hat, desto weniger brauchst du sie.
+- Den Stoppie (Shift und S) hältst du jetzt selbst im Gleichgewicht.
+- Burnout: W und S gleichzeitig halten. Springen: zu Fuß mit der Leertaste.
+- Stürze, Laufen, Rennen und Absteigen sehen echter aus.
+- Runder Tacho mit Zeiger, Tempo in der Mitte, dazu Gang und Tankanzeige.
+- Tanken: Ein voller Tank reicht etwa 45 Minuten. An der Esso tankst du selbst, bezahlt wird der echte Preis.
+- Mopeds können kaputtgehen, aber nur selten und vor allem, wenn du es übertreibst oder sie nie pflegst. Neue Teile kaufst du im Laden oder bestellst sie, packst sie zuhause aus und baust sie an.
+- Über 800 Teile, viele davon nach echtem Zubehör. Die Werkstatt sagt dir in einfachen Worten, was ein Teil bringt.
+- Alle Menüs, Knöpfe und Hinweise sind neu.
+- Heimsheim ist überarbeitet: Straßen, Bordsteine, Mauern, Häuser und Pflanzen nach echten Fotos und Karten.
+- Weniger Autos im Ort. Die Polizei ist seltener da und bleibt auf der Straße.
+- Neue Klänge für Motoren, Bremsen, Reifen, Stürze und die Stadt, gemacht aus echten Aufnahmen. Achtung: Die Ninja ist sehr laut.
+- Aus „Mehrspieler“ wird „Online“. Die Garage geht jetzt auch mit mehreren Leuten. Wer die Lobby aufmacht, kann Schäden und Tanken ausschalten. Alle brauchen dieselbe Version.
+- Schnell zur Garage: allein kostenlos, online für 15 Euro.
+- Mit der Windows-Taste oder im Menü ist die Maus sofort frei. Das Spiel startet ruhiger und schließt ohne Warten.
+- Ist dein Spiel zu alt, sagt es dir, dass du es im Launcher aktualisieren musst.

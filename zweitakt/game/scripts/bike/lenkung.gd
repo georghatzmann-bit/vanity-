@@ -8,6 +8,8 @@ extends RefCounted
 ## RASTE: Man haelt die Taste, bis die Nase wieder mit der Strasse zeigt, und laesst (weil jeder Mensch spaet reagiert) ein bisschen zu spaet los. Genau dort dreht das Moped RASTE Sekunden lang nur noch mit der Strasse mit, statt ueber das Ziel hinaus.
 ##   Wer weiter haelt, dreht danach weiter. Von der Strasse weg (abbiegen, ausweichen) gibt es keine Raste. Das ist der Grund, warum man nicht mehr staendig gegentippen muss.
 ##   Es geht nur um die Richtung, nie zur Mitte: wer links faehrt, bleibt links (26.12. gemessen: ein leichter Zug weg vom Bordstein spart keine einzige Taste, also gibt es keinen). Zeigt die Nase mehr als FERN neben die Strasse, will er abbiegen: dann passiert nichts. Bei "Echt" ist der Blick aus.
+## ECKE: Haelt man die Taste in eine Einmuendung oder enge Kurve hinein, weiss der Blick, wie eng sie ist. Die Taste wirkt dann bis EK_AUF kraeftiger oder bis EK_AB sanfter, so dass man in seiner Spur herauskommt statt innen ueber den Bordstein
+##   oder aussen dagegen. Zeigt die Nase schon an der neuen Strasse vorbei, dreht sie fuer EK_T Sekunden fast nicht weiter. Wer dann immer noch haelt, bekommt wieder die ganze Taste. Von selbst dreht nie etwas, auf gerader Strasse ist alles wie ohne.
 const G := 9.81
 ## Je Einstellung "Lenkung": T = Faktor auf die Zeiten, N/V = Querbeschleunigung (m/s2) normal / voll, R = kleinster Kreis im Schritttempo (m), ROLL = hoechste Rollrate (Grad/s), M = wie flink die Masse folgt (1/s)
 const ARTEN := {
@@ -29,6 +31,7 @@ var FERN := 0.42; var FERN_AUS := 0.56   ## rad: bis hierher ganz, ab da gar nic
 var RASTE := 0.35                        ## s
 var RAST_AB := 0.035                     ## rad: so weit muss die Nase beim Druecken daneben gezeigt haben
 var RAST_F := 0.20; var RAST_D := 0.35   ## so viel dreht die Taste in der Raste noch / auf so viel faellt der Wunsch dabei zurueck
+var EK_AUF := 1.6; var EK_AB := 0.50; var EK_ENDE := 0.22; var EK_T := 0.40; var EK_W := 6.0      ## EK_W = 1/s, so weich geht das ineinander ueber
 var ZAPPEL := 0.45; var ZAPPEL_T := 0.5  ## wer auf gerader Strasse immer schneller links, rechts, links tippt, schaukelt sich selbst auf: dann wirken kurze Tipper nur noch so viel, bis es wieder ruhig ist (1/s, so schnell vergeht das). Halten wirkt wie immer
 var ZU_SCHNELL := 0.40                   ## s halten, dann nimmt der Fahrer Gas weg, wenn die Kurve es braucht
 var BREMST := 2.0                        ## m/s2: so sanft wird sie dabei langsamer
@@ -45,10 +48,10 @@ var koerper := 0.0; var koerper_d := 0.0
 var bremst := 0.0                        ## m/s2: so viel soll sie gerade langsamer werden
 var gas := 1.0                           ## so viel Gas laesst der Fahrer noch zu
 var blick := 0.0                         ## rad/s, die der Blick gerade dreht (Pruefstand)
-var _u := 0.0; var halt := 0.0; var _los := 9.0; var _h := 0.0; var _nach := 0.0; var _kn := 0.5; var _war := 0.0; var _ra := 0.0; var _rf := 0.0; var _zu := false; var _heim := false; var zappel := 0.0; var _seite := 0.0; var _gerade := false; var _auf := 9.0
+var _u := 0.0; var halt := 0.0; var _los := 9.0; var _h := 0.0; var _nach := 0.0; var _kn := 0.5; var _war := 0.0; var _ra := 0.0; var _rf := 0.0; var _zu := false; var _heim := false; var zappel := 0.0; var _seite := 0.0; var _gerade := false; var _auf := 9.0; var _ek := 1.0; var _ekt := 0.0; var ecke_eng := 0.0
 
 func neu() -> void:
-	druck = 0.0; hand = 0.0; anteil = 0.0; gier = 0.0; gier_d = 0.0; lage = 0.0; lage_d = 0.0; koerper = 0.0; koerper_d = 0.0; bremst = 0.0; gas = 1.0; blick = 0.0; halt = 0.0; _los = 9.0; _h = 0.0; _nach = 0.0; _war = 0.0; _ra = 0.0; _rf = 0.0; _zu = false; _heim = false; zappel = 0.0; _gerade = false; _auf = 9.0
+	druck = 0.0; hand = 0.0; anteil = 0.0; gier = 0.0; gier_d = 0.0; lage = 0.0; lage_d = 0.0; koerper = 0.0; koerper_d = 0.0; bremst = 0.0; gas = 1.0; blick = 0.0; halt = 0.0; _los = 9.0; _h = 0.0; _nach = 0.0; _war = 0.0; _ra = 0.0; _rf = 0.0; _zu = false; _heim = false; zappel = 0.0; _gerade = false; _auf = 9.0; _ek = 1.0; _ekt = 0.0; ecke_eng = 0.0
 ## Kritisch gedaempfte Feder, genau gerechnet: x folgt z, ohne je darueber hinaus zu schwingen
 static func feder(x: float, v: float, z: float, w: float, dt: float) -> Vector2: var e := x - z; var t := v + w * e; var f := exp(-w * dt); return Vector2(z + (e + t * dt) * f, (v - w * t * dt) * f)
 static func kurve(v: float, ay: float, r0: float) -> float: var a := r0 * r0; var b := v * v / ay; return 1.0 / sqrt(sqrt(a * a + b * b * b * b))
@@ -91,6 +94,14 @@ func takt(dt: float, v: float, rmax: float, rn: float, flott: float, einrad: flo
 	if _ra > 0.0: _ra -= dt; druck = move_toward(druck, u * minf(RAST_D, absf(druck)), dt * 4.0); halt = minf(halt, 0.1)
 	_rf = move_toward(_rf, 1.0 if _ra > 0.0 else 0.0, dt / (0.05 if _ra > 0.0 else 0.20))
 	if _rf > 0.0: var rc := _rollt(v); z = lerpf(z, z * RAST_F + (clampf(v * sb.kruemm, -rc, rc) if sb and sb.da else 0.0), _rf)
+	# Ecke: die gehaltene Taste passt sich der Kurve an
+	var ek := 1.0; var ez := 0.0
+	if u != 0.0 and sb and sb.ecke:
+		var zw: float = v * sb.k_soll * u; _ekt = _ekt + dt if sb.ueber else 0.0
+		if sb.ueber and _ekt < EK_T: druck = move_toward(druck, u * minf(RAST_D, absf(druck)), dt * 4.0); halt = minf(halt, 0.1)      # wer danach noch haelt, faengt wieder sanft an
+		ek = clampf(zw / maxf(absf(z), 0.05), lerpf(EK_ENDE, 1.0, smoothstep(EK_T, EK_T + 0.25, _ekt)) if sb.ueber else EK_AB, EK_AUF); ez = smoothstep(1.05 - 0.15 * stark, 1.40 - 0.25 * stark, v * sqrt(sb.k_vor / float(art.V)))
+	else: _ekt = 0.0
+	_ek = 1.0 if u == 0.0 else move_toward(_ek, ek, dt * EK_W); ecke_eng = ez; z = clampf(z * _ek, -rmax, rmax)
 	# Blick: nur ohne Taste
 	var an := 0.0; var hz := 0.0; var frei := _los > 0.0
 	if frei and sb and sb.da:
@@ -100,8 +111,8 @@ func takt(dt: float, v: float, rmax: float, rn: float, flott: float, einrad: flo
 	_h = move_toward(_h, an, dt / (0.08 if an < _h or _heim else WEG_T)); blick = _h * hz; z += blick
 	var wn := W_NASE * lerpf(1.0, 0.5, einrad); var q := feder(gier, gier_d, z, wn, dt); gier = q.x; gier_d = q.y
 	# zu schnell fuer die Ecke und die Taste bleibt gedrueckt: der Fahrer nimmt Gas weg
-	var zs := lerpf(ZU_SCHNELL, 0.28, stark); var eng := smoothstep(zs, zs + 0.5, halt) * smoothstep(0.85, 1.0, absf(druck) / STUFE) * smoothstep(5.0, 6.5, v) * (1.0 - einrad)
-	bremst = BREMST * (1.0 + 0.6 * stark) * eng; gas = 1.0 - eng
+	var zs := lerpf(ZU_SCHNELL, 0.28, stark); var eng := maxf(smoothstep(zs, zs + 0.5, halt) * smoothstep(0.85, 1.0, absf(druck) / STUFE), ecke_eng * smoothstep(0.12, 0.35, halt)) * smoothstep(5.0, 6.5, v) * (1.0 - einrad)
+	bremst = BREMST * (1.0 + 0.6 * stark + 0.5 * ecke_eng) * eng; gas = 1.0 - eng
 
 func _rollt(v: float) -> float: return minf(deg_to_rad(AUSROLL), AUSROLL_AY / maxf(v, 1.0))
 

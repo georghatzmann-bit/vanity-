@@ -31,8 +31,8 @@ const SITZ := {
 	seite = {abst = 3.35, hoehe = .90, ziel = .74, schau = .74, fov = .66, gier = -1.42, vor = 0.0, roll = 0.0, luft = .24, tempo = .30, w = [.45, -.10, .0, .20], s = [.45, .0, .0, .20]}}
 const ABSTAND := {nah = .84, normal = 1.0, weit = 1.26}
 const WEICH := .32                        ## Sekunden fuer den Uebergang zwischen zwei Ansichten
-const FOLGE := 7.0                        ## Drehen: so schnell (1/s) zieht die Kamera nach, weich und ohne Nachpendeln. Verzug in Sekunden = 2 / FOLGE. Weniger = traeger
-const FOLGE_WEIT := Vector2(.20, .40)     ## rad: steht die Nase weiter als das vor der Kamera, zieht sie zuegiger mit (bis 1,5-mal), sonst saehe man in engen Ecken die Ausfahrt nicht
+const FOLGE := 5.5                        ## Drehen: so schnell (1/s) zieht die Kamera nach, weich und ohne Nachpendeln. Verzug in Sekunden = 2 / FOLGE. Weniger = traeger. 27.12.: 7 -> 5,5, kurzes Gegenlenken kommt so nur noch zu 43 statt 55 % im Bild an
+const FOLGE_WEIT := Vector2(.20, .40)     ## rad: steht die Nase weiter als das vor der Kamera, zieht sie zuegiger mit (bis 1,9-mal), sonst saehe man in engen Ecken die Ausfahrt nicht
 const KURVE_BLICK := .07                  ## rad: so weit schaut sie hoechstens in die Kurve hinein, erst nach KURVE_AB Sekunden Halten und ganz langsam
 const KURVE_AB := .6
 const MITLEGEN := .05                     ## so viel der Schraeglage macht der Horizont mit (Regler auf voll) ...
@@ -297,7 +297,7 @@ func _drehen(ziel: float, hoehe: float, g: float) -> void:
 	for i in n:
 		var f := float(i + 1) / n; var a := lerpf(a0, ziel, f)
 		var z := _zieh(Vector2(_yaw_f, _yaw_v), a, 60.0, s); _yaw_f = z.x; _yaw_v = z.y
-		z = _zieh(Vector2(_yaw, _platz_v), _yaw_f, FOLGE * (1.0 + .5 * smoothstep(FOLGE_WEIT.x, FOLGE_WEIT.y, absf(_yaw_f - _yaw))), s); _yaw = z.x; _platz_v = z.y      # wo sie steht
+		z = _zieh(Vector2(_yaw, _platz_v), _yaw_f, FOLGE * (1.0 + .9 * smoothstep(FOLGE_WEIT.x, FOLGE_WEIT.y, absf(_yaw_f - _yaw))), s); _yaw = z.x; _platz_v = z.y      # wo sie steht
 		_kurve = _zieh(_kurve, kz, 2.5, s); _blick_y = _yaw + _kurve.x                                     # wohin sie schaut: aufs Moped, in langen Kurven ein wenig hinein
 		var r := lerpf(y0, hoehe, f) - _y; var q2 := 1.0 + r * r / .0225; _yv += 9.0 * q2 * r * s; _y += (_yv + 6.0 * sqrt(q2) * r) * s                  # folgt Steigungen ohne Rueckstand, glaettet Stufen
 	_yaw_z = ziel; _y_z = hoehe; if absf(hoehe - _y) > .6: _y = hoehe - signf(hoehe - _y) * .6

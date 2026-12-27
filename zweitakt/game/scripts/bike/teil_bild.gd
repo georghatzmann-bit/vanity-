@@ -22,6 +22,7 @@ static func _top(v: Node3D, slot: String) -> Array[Node3D]:
 		while e and e != v: if str(e.name).begins_with(slot + "__"): drin = true; break
 		else: e = e.get_parent()
 		if not drin: l.append(n)
+	var an: Variant = v.get("anbau"); if an is Node and an.has_method("teile"): for n: Variant in an.teile(slot): if is_instance_valid(n) and n is Node3D and (n as Node3D).visible: l.append(n)          # Zubehoer, das bike_anbau dranhaengt
 	return l
 static func _box(v: Node3D, l: Array) -> AABB:
 	var inv := v.global_transform.affine_inverse(); var a := AABB(); var leer := true
@@ -206,6 +207,27 @@ static func netz(slot: String, id: String) -> ArrayMesh:
 		"w_pruefer": _dreh(s2, [[-.004, .008], [.022, .008]], SW, Vector3.ZERO, 16); _dreh(rund, [[.020, .030], [.022, .032], [.038, .032], [.040, .030]], ST, Vector3(0, .0, 0), 30); _dreh(s2, [[.0402, .027], [.0406, .027]], WE, Vector3.ZERO, 30); kantig = false
 		"w_trichter": Z.haut(s2, [[Vector3(0, -.020, 0), Vector2(.0050, .0050), 2.0], [Vector3(0, .018, 0), Vector2(.0065, .0065), 2.0], [Vector3(0, .058, 0), Vector2(.036, .036), 2.0], [Vector3(0, .062, 0), Vector2(.036, .036), 2.0], [Vector3(0, .061, 0), Vector2(.034, .034), 2.0], [Vector3(0, .024, 0), Vector2(.006, .006), 2.0]], Color("#c22a24"), 26); kantig = false
 		"w_stecker": _dreh(s2, [[-.030, .016], [-.004, .017], [.0, .021], [.024, .021], [.030, .014]], SW, Vector3.ZERO, 22); _weg(s2, [Vector3(.028, 0, 0), Vector3(.060, -.006, 0), Vector3(.085, -.045, .01), Vector3(.080, -.110, .02)], .0075, DU, 12); kantig = false
+		"hupe": _dreh(rund, [[-.016, .030], [-.012, .040], [.004, .043], [.008, .041], [.010, .020], [.013, .018]], SW, Vector3.ZERO, 30); _dreh(rund, [[.010, .034], [.012, .034]], ST, Vector3.ZERO, 30); _kasten(st, Vector3(-.018, .036, 0), Vector3(.0014, .030, .010), ST); hat_2 = false
+		"scheinwerfer": _dreh(s2, [[-.070, .020], [-.055, .052], [-.010, .072], [.006, .074]], SW, Vector3.ZERO, 32); _dreh(rund, [[.004, .077], [.014, .078], [.018, .072]], ST, Vector3.ZERO, 36); _dreh(s2, [[.012, .071], [.018, .055], [.021, .012]], Color("#dfe4e6"), Vector3.ZERO, 32); kantig = false
+		"blinker": _dreh(s2, [[-.016, .016], [-.010, .027], [.006, .029]], SW, Vector3.ZERO, 26); _dreh(s2, [[.006, .029], [.016, .026], [.021, .012]], Color("#e07a12"), Vector3.ZERO, 26); _stab(rund, Vector3(-.012, 0, 0), Vector3(-.075, 0, 0), .0065, ST); kantig = false
+		"kennzeichen": _kasten(s2, Vector3.ZERO, Vector3(.0025, .066, .066), SW); _kasten(s2, Vector3(-.012, .062, 0), Vector3(.012, .008, .040), SW); for z: float in [-.03, .03]: _dreh(rund, [[.002, .006], [.006, .005]], ST, Vector3(0, .045, z), 10)
+		"gehaeuse":
+			Z.haut(rund, [[Vector3(-.022, 0, 0), Vector2(.112, .066), 2.8], [Vector3(-.018, 0, 0), Vector2(.118, .072), 2.8], [Vector3(.014, 0, 0), Vector2(.114, .068), 2.8], [Vector3(.022, 0, .01), Vector2(.080, .050), 2.4]], Color("#9ea2a6"), 40); _dreh(rund, [[.020, .040], [.028, .038], [.029, .016]], Color("#8d9094"), Vector3(0, .004, -.040), 30); _dreh(rund, [[.020, .026], [.027, .024], [.028, .010]], Color("#8d9094"), Vector3(0, .0, .055), 24)
+			for q: Vector2 in [Vector2(.058, .06), Vector2(.058, -.06), Vector2(-.058, .06), Vector2(-.058, -.06), Vector2(.0, .108), Vector2(.0, -.108)]: _dreh(rund, [[.010, .0085], [.024, .0080]], ST, Vector3(0, q.x, q.y), 12)
+			hat_2 = false
+		"armaturen": _dreh(rund, [[-.018, .018], [-.016, .0195], [.016, .0195], [.018, .018]], SW, Vector3.ZERO, 24); _kasten(st, Vector3(0, 0, .026), Vector3(.011, .008, .010), ST); Z.haut(rund, [[Vector3(0, 0, .034), Vector2(.006, .0045), 3.0], [Vector3(.050, -.002, .046), Vector2(.0055, .0040), 3.0], [Vector3(.115, -.004, .040), Vector2(.0060, .0045), 3.0], [Vector3(.150, -.004, .044), Vector2(.0080, .0070), 2.0], [Vector3(.156, -.004, .045), Vector2(.004, .004), 2.0]], ST, 14); hat_2 = false
+		"schwinge":
+			for x: float in [-.075, .075]: _weg(rund, [Vector3(x, 0, -.19), Vector3(x, -.004, .0), Vector3(x, 0, .17)], .0155, SW, 16); _kasten(st, Vector3(x, 0, .188), Vector3(.0035, .022, .026), ST)
+			_stab(rund, Vector3(-.105, 0, -.19), Vector3(.105, 0, -.19), .020, SW, -1.0, 20); _stab(rund, Vector3(-.075, 0, -.085), Vector3(.075, 0, -.085), .013, SW, -1.0, 16); hat_2 = false
+		"unterlicht": _weg(s2, [Vector3(0, .0, -.16), Vector3(0, .004, 0), Vector3(0, 0, .16)], .0045, Color("#d9dde0"), 8); for i in 9: _kasten(s2, Vector3(.0045, .003, -.14 + .035 * i), Vector3(.0010, .0025, .0045), Color("#f0e6b8")); _weg(s2, [Vector3(0, 0, .16), Vector3(0, -.03, .185), Vector3(0, -.07, .170)], .0022, RO, 6)
+		"verkleidung":
+			var p := []; for i in 11: var t := (i - 5) / 5.0; p.append([Vector3(-.050 * t * t, .14 * t, -.02 * t), Vector2(.115 - .045 * maxf(t, 0.0), .0018), 7.0])
+			Z.haut(s2, p, Color("#3a4046"), 20); kantig = false; for z: float in [-.08, .08]: _dreh(rund, [[-.012, .007], [-.007, .0065]], ST, Vector3(0, -.105, z), 10)
+		"buegel": for z: float in [-.045, .045]: _dreh(s2, [[-.030, .017], [-.026, .021], [.014, .023], [.026, .017], [.030, .006]], SW, Vector3(0, 0, z), 26); _dreh(rund, [[-.050, .005], [-.030, .005]], ST, Vector3(0, 0, z), 10)
+		"ladegeraet": _kasten(s2, Vector3.ZERO, Vector3(.034, .055, .095), Color("#2a2d31")); for i in 7: _kasten(s2, Vector3(.0345, -.036 + .012 * i, -.015), Vector3(.0012, .0022, .060), SW); _kasten(s2, Vector3(.0345, .030, .072), Vector3(.0012, .004, .004), Color("#3fae52")); _weg(s2, [Vector3(0, -.03, .092), Vector3(.004, -.07, .125), Vector3(0, -.115, .100), Vector3(-.004, -.120, .02), Vector3(0, -.105, -.05)], .0042, SW, 8)
+		"design":          # Folienbogen, leicht gewoelbt
+			var p := []; for i in 11: var t := (i - 5) / 5.0; p.append([Vector3(.020 * t * t, .150 * t, 0), Vector2(.105, .0006), 9.0])
+			Z.haut(s2, p, Color("#e9e6dd"), 16); for i in 3: _kasten(s2, Vector3(.0022 + .020 * pow((i - 1) * .5, 2.0), .075 * (i - 1), 0), Vector3(.0006, .020, .080), RO); kantig = false
 		_: _kasten(s2, Vector3.ZERO, Vector3(.030, .035, .055), DU); _kasten(st, Vector3(.030, 0, 0), Vector3(.0012, .018, .035), WE)
 	if kantig and _voll(st): Z.fertig(st, am, "metall")
 	var m0 := "metall" if slot != "kolben" else "metall"; if _voll(rund): Z.fertig(rund, am, m0)

@@ -58,7 +58,9 @@ static func _bauen(n: String) -> void:
 	if n == "ninja_hall":
 		for k: String in SCHLAEGE:
 			var a := []
-			for i in maxi(1, SCHLAEGE[k]): var f := "res://assets/audio/fx/%s%s.wav" % [k, "_%d" % (i + 1) if SCHLAEGE[k] > 0 else ""]; if ResourceLoader.exists(f): a.append(load(f))
+			for i in maxi(1, SCHLAEGE[k]):
+				var f := "res://assets/audio/fx/%s%s.wav" % [k, "_%d" % (i + 1) if SCHLAEGE[k] > 0 else ""]
+				if ResourceLoader.exists(f): a.append(load(f))
 			fx[k] = a
 	_fertig.call_deferred(n, out, fx)
 static func _fertig(n: String, out: Array, fx: Dictionary) -> void:
@@ -75,7 +77,29 @@ func _bauen_spieler(bus: StringName) -> void:
 		var p := AudioStreamPlayer3D.new(); p.position = ort; p.unit_size = us; p.bus = bus; p.max_db = 3.0; p.attenuation_filter_cutoff_hz = grenz; p.attenuation_filter_db = -20.0; p.panning_strength = .6; p.set_meta(&"schnell", _eigen); add_child(p); return p
 	_ex = mk.call(Vector3(.16, .31, .28), 9.0, 5600.0); _mo = mk.call(Vector3(0, .45, -.05), 3.0, 5200.0); _ha = mk.call(Vector3(0, 1.5, 0), 26.0, 3000.0); _one = mk.call(Vector3(.16, .31, .33), 11.0, 6500.0)
 	_ha.set_meta(&"schnell", false); _one.remove_meta(&"schnell"); var ps := AudioStreamPolyphonic.new(); ps.polyphony = 24; _one.stream = ps
-	if _eigen: _ex2 = mk.call(_ex.position, 9.0, 5600.0); _ex.bus = _zwillingsbus("NinjaA", bus); _ex2.bus = _zwillingsbus("NinjaB", bus)
+	if not _eigen: return
+	var k := _eigenbus("NinjaKnall", &"Welt"); if AudioServer.get_bus_effect_count(k) == 0: var h := AudioEffectHardLimiter.new(); h.resource_name = "Knallgrenze"; h.ceiling_db = 0.0; h.release = .05; AudioServer.add_bus_effect(k, h)
+	var r := _eigenbus("NinjaRohr", bus); if AudioServer.get_bus_effect_count(r) == 0: var e := AudioEffectAmplify.new(); e.resource_name = "Zurueck"; AudioServer.add_bus_effect(r, e)
+	_eigenbus("NinjaMass", &"NinjaRohr")
+	_one.bus = &"NinjaKnall"; _ex2 = mk.call(_ex.position, 9.0, 5600.0); _ex.bus = _zwillingsbus("NinjaA", &"NinjaMass"); _ex2.bus = _zwillingsbus("NinjaB", &"NinjaMass")
+static func _eigenbus(n: String, ziel: StringName) -> int:
+	var b := AudioServer.get_bus_index(n); if b < 0: AudioServer.add_bus(); b = AudioServer.bus_count - 1; AudioServer.set_bus_name(b, n)
+	AudioServer.set_bus_send(b, ziel); return b
+## KEIN LOCH NACH DEM KNALL: Lief der Knall durch die beiden Kompressoren (Motor und Welt), drueckte er den Motor danach 0,3 s lang mit weg, die Hoehen sprangen im Schub hin und her.
+## In der echten Aufnahme laeuft der Motor unter dem Knall einfach weiter. Darum hat der Knall seinen eigenen Bus an "Motor" vorbei (folgt dem Motorregler von Hand), und der Kompressor
+## auf Welt hoert, solange sie laeuft, nur auf das Rohr: "NinjaMass" macht es so leise, wie es auf Welt ankommt (dort hoert er mit), "NinjaRohr" dahinter hebt es wieder an.
+const MASS := -5.0                         ## dB, so viel nimmt der Kompressor auf Motor bei Vollgas weg
+const KNALL_LAUT := 2.0                    ## dB ueber dem Motorregler
+func _knallweg() -> void:
+	var mb := AudioServer.get_bus_index("Motor"); var kb := AudioServer.get_bus_index("NinjaKnall"); var rb := AudioServer.get_bus_index("NinjaRohr"); var ms := AudioServer.get_bus_index("NinjaMass"); if mini(mini(mb, ms), mini(kb, rb)) < 0: return
+	var v := AudioServer.get_bus_volume_db(mb); var ib := AudioServer.get_bus_index("MotorIch"); var w := v + KNALL_LAUT + (AudioServer.get_bus_volume_db(ib) if ib >= 0 else 0.0)
+	if absf(AudioServer.get_bus_volume_db(kb) - w) > .05: AudioServer.set_bus_volume_db(kb, w)
+	if AudioServer.is_bus_mute(kb) != AudioServer.is_bus_mute(mb): AudioServer.set_bus_mute(kb, AudioServer.is_bus_mute(mb))
+	var g := clampf(v + MASS, -30.0, 0.0); var e := AudioServer.get_bus_effect(rb, 0) as AudioEffectAmplify; if e and absf(e.volume_db + g) > .05: e.volume_db = -g; AudioServer.set_bus_volume_db(ms, g)
+	_hoert_auf(&"NinjaMass" if _gain > .001 else &"")
+static func _hoert_auf(n: StringName) -> void:
+	var b := AudioServer.get_bus_index("Welt"); if b < 0: return
+	for i in AudioServer.get_bus_effect_count(b): var c := AudioServer.get_bus_effect(b, i) as AudioEffectCompressor; if c and c.resource_name == "Fahrmix" and c.sidechain != n: c.sidechain = n
 ## Kleiner Bus mit weich ziehendem Verstaerker, nur fuer das Umblenden zwischen den Zwillingen
 func _zwillingsbus(n: String, ziel: StringName) -> StringName:
 	var b := AudioServer.get_bus_index(n); if b < 0: AudioServer.add_bus(); b = AudioServer.bus_count - 1; AudioServer.set_bus_name(b, n); var e := AudioEffectAmplify.new(); e.resource_name = "Umblenden"; AudioServer.add_bus_effect(b, e)
@@ -95,18 +119,21 @@ func _start() -> void: _seit = _t; _schief = -6; for p: AudioStreamPlayer3D in [
 static func _nullen(n: int) -> PackedFloat32Array: var u := PackedFloat32Array(); u.resize(n); return u
 func _stopp() -> void: for p: AudioStreamPlayer3D in [_ex, _ex2, _mo, _ha]: if p and p.playing: p.stop()
 ## Neue Pegel springen mitten in der Welle. Darum ziehen die Anteile (w) weich nach (_zieh je Bild), Tonhoehe und Gesamtpegel (dazu) folgen sofort
-var _zieh := 1.0
+const WEICH_AB := 12.0; const ABRISS := 5.0; var _zieh := 1.0; var _zieh_ab := 1.0; var _nach := 0.0
 func _setz(p: AudioStreamPlayer3D, i: int, w: float, dazu: float) -> void:
-	var q: Array = _s[p]; var v: PackedFloat32Array = q[1]; var u: PackedFloat32Array = q[2]; w = lerpf(u[i], w, _zieh); u[i] = w; q[2] = u
+	var q: Array = _s[p]; var v: PackedFloat32Array = q[1]; var u: PackedFloat32Array = q[2]; w = lerpf(u[i], w, _zieh if w > u[i] else _zieh_ab); u[i] = w; q[2] = u
 	var g := linear_to_db(w) + dazu if w > .003 else OFF
 	if p == _ex and _ex2: _soll[i] = g; return                                                  # geht ueber den stummen Zwilling (_umblenden)
 	if absf(v[i] - g) > .04: v[i] = g; q[1] = v; (q[0] as AudioStreamSynchronized).set_sync_stream_volume(i, g)
+const Waechter := preload("res://scripts/audio/waechter.gd"); var _zu_n := 0
 var _soll := PackedFloat32Array(); var _vorbereitet := false; var _seit := 0.0
 ## Rohr des eigenen Mopeds: der stumme Zwilling bekommt die neuen Anteile, dann ziehen die beiden Busse in einem Mischgang weich hinueber. Alles unter der Tonsperre, damit beide auf den Wert
 ## genau gleich weit sind. In zwei Schritten, weil Godot je Block 64 Werte vorausmischt: Anteile setzen, einen Block warten, dann blenden (sonst springt es mitten in der Blende).
 ## Die Schleifen eines Spielers laufen ganz langsam auseinander (Godot rundet das Tempo jeder Spur einzeln), nach vielen Minuten klaenge es nach zwei Motoren. Darum fangen beim Schalten,
 ## wenn die Zuendung sowieso kurz weg ist, alle zusammen vorn an (_schuesse, alle AUFFRISCHEN s)
 func _umblenden(ps: float) -> void:
+	if not Waechter.frei() and _zu_n < 3: _zu_n += 1; return                                    # Tonfaden mischt gerade: naechstes Bild, sonst steht das Spiel bis 19 ms
+	_zu_n = 0
 	var an: AudioStreamPlayer3D = _ex2 if _seite == 1 else _ex; var aus_: AudioStreamPlayer3D = _ex if _seite == 1 else _ex2
 	AudioServer.lock()
 	an.pitch_scale = ps; aus_.pitch_scale = ps
@@ -143,7 +170,7 @@ func knall(a: float) -> void:
 	if a < .45: schlag("ninja_patsch", -3.0 + a * 19.0, lerpf(1.2, .95, a * 2.2))
 	elif a < .74: schlag("ninja_knall", 6.0 + (a - .45) * 12.0, lerpf(1.1, .92, (a - .45) * 3.4)); _stoss = maxf(_stoss, .5 + .4 * a)
 	else: schlag("ninja_schuss", 10.5 + (a - .74) * 10.0, lerpf(1.06, .92, (a - .74) * 3.8)); _stoss = 1.0
-	if a > .55: var h := _haeuser(); schlag("ninja_fern", lerpf(-24.0, -9.0, h) + (a - .55) * 9.0)
+	if a > .55: var h := _haeuser(); schlag("ninja_fern", lerpf(-24.0, -9.0, h) + (a - .55) * 9.0 - (7.0 if _eigen else 0.0))      # eigene: am Kompressor vorbei, darum leiser, sonst droehnt es 0,4 s nach
 	if a > .3: backfire.emit(clampf((a - .2) * 1.25, .1, 1.0))
 ## 0 = freies Feld, 1 = enge Gasse: so stark werfen die Haeuser den Knall zurueck (raum.gd tastet die Waende ab)
 func _haeuser() -> float:
@@ -196,14 +223,16 @@ func _lauf(st: RefCounted, dt: float) -> void:
 func _kurve(l: float) -> float: return clampf((l - 22.0) * .32, -10.5, 0.0)          ## Umfang gestaucht: auch im Leerlauf laut
 func _mischen(st: RefCounted, dt: float, dop: float) -> void:
 	var l: float = st.load if _on else 0.0; if st.limiter: _lim = .14
-	_zieh = 1.0 if _gain < .02 else 1.0 - exp(-dt * (45.0 if _ex2 else 15.0)); if _ex2 and _soll.size() != (_s[_ex][1] as PackedFloat32Array).size(): _soll = (_s[_ex][1] as PackedFloat32Array).duplicate()
+	_zieh = 1.0 if _gain < .02 else 1.0 - exp(-dt * (45.0 if _ex2 else 15.0)); _zieh_ab = 1.0 if _gain < .02 else 1.0 - exp(-dt * WEICH_AB); if _ex2 and _soll.size() != (_s[_ex][1] as PackedFloat32Array).size(): _soll = (_s[_ex][1] as PackedFloat32Array).duplicate()
 	_lim -= dt; _lim_x = move_toward(_lim_x, 1.0 if _lim > 0.0 and offen else 0.0, dt * 14.0); if _lim > 0.0: l = maxf(l, .9)
-	if _seq < 0.0: _load = lerpf(_load, l, 1.0 - exp(-dt * (46.0 if l > _load else 24.0)))
+	if _seq < 0.0: _load = lerpf(_load, l, 1.0 - exp(-dt * (46.0 if l > _load else 60.0)))
+	# Gas weg hoert man sofort (bis ABRISS dB leiser, im selben Bild), der Rest klingt in 0,3 s weich aus wie in den Aufnahmen: Hoehen, die auf einen Schlag weg sind, klingen nach Schalter
+	_nach = maxf(l, lerpf(_nach, l, 1.0 - exp(-dt * WEICH_AB))) if _seq < 0.0 else _load
 	var jit := 1.0 + _noise.get_noise_1d(_t * 11.0) * lerpf(.030, .009, clampf(rpm / 6000.0, 0.0, 1.0)); var ps := maxf(.05, rpm / (60.0 * T.REF) * dop * jit)
 	_mo.pitch_scale = ps; _ha.pitch_scale = ps; if _ex2 == null: _ex.pitch_scale = ps
 	var k := 0; while k < N - 2 and rpm >= T.RPM[k + 1]: k += 1
 	var f := clampf(log(maxf(rpm, 1.0) / T.RPM[k]) / log(T.RPM[k + 1] / T.RPM[k]), 0.0, 1.0); f = f * f * (3.0 - 2.0 * f)
-	var z := smoothstep(.34, .86, _load); var s := 1.0 - smoothstep(.03, .30, _load); var m := maxf(0.0, 1.0 - z - s); var hoch := clampf(rpm / 9500.0, 0.0, 1.1); var g0 := linear_to_db(maxf(_gain, .0001)); var laut: float = (LAUT.offen if offen else LAUT.topf) + g0; var frei := sqrt(1.0 - _lim_x)
+	var z := smoothstep(.34, .86, _load); var s := 1.0 - smoothstep(.03, .30, _load); var m := maxf(0.0, 1.0 - z - s); var hoch := clampf(rpm / 9500.0, 0.0, 1.1); var g0 := linear_to_db(maxf(_gain, .0001)); var laut: float = (LAUT.offen if offen else LAUT.topf) + g0 - ABRISS * clampf(_nach - l, 0.0, 1.0); var frei := sqrt(1.0 - _lim_x)
 	var alt := _n_alt; _n_alt = rpm; _stand = move_toward(_stand, 1.0 if st.gear == 0 and rpm > alt - 900.0 * dt else 0.0, dt * 5.0)      # ohne Gang auf fester Drehzahl zuendet sie jedes Mal, nur im Schub setzt sie aus
 	for i in N:
 		var w := pow(1.0 - f, .7) if i == k else (pow(f, .7) if i == k + 1 else 0.0)
@@ -257,7 +286,7 @@ func _ohren(st: RefCounted, dt: float) -> void:
 	var voll := offen and _d < 9.0 and absf(float(st.speed)) < 2.0 and _druck > .55; _voll = minf(TAUB_NACH + 1.5, _voll + dt) if voll else maxf(0.0, _voll - dt * .6)
 	if _voll >= TAUB_NACH and not voll and _druck < .5 and _ohr_t < 0.0:
 		_ohr_t = 0.0; _voll = 0.0; _taub = 1.0
-		if _ohr == null: _ohr = AudioStreamPlayer.new(); _ohr.stream = _klingelton(); _ohr.bus = _one.bus; _ohr.volume_db = OFF; add_child(_ohr)
+		if _ohr == null: _ohr = AudioStreamPlayer.new(); _ohr.stream = _klingelton(); _ohr.bus = _ha.bus; _ohr.volume_db = OFF; add_child(_ohr)
 		_ohr.play()
 	if _ohr_t < 0.0: return
 	_ohr_t += dt; _taub = maxf(0.0, 1.0 - _ohr_t / 5.0); var g := minf(1.0, _ohr_t / .7) * _taub * _taub; var db := linear_to_db(maxf(g, .0001)) - 28.0; if absf(_ohr.volume_db - db) > .4: _ohr.volume_db = db      # wie Sfx.pegel: nicht jedes Bild neu setzen (waechter.gd)
@@ -279,7 +308,7 @@ func _druecken(d: float, dt: float) -> void:
 	_hub = lerpf(_hub, zug, 1.0 - exp(-dt * (20.0 if zug > _hub else 7.0)))
 	_druck = lerpf(_druck, ziel, 1.0 - exp(-dt * (20.0 if ziel > _druck else 3.0))); var ich := get_instance_id(); if _druck > .01: _laerm[ich] = [_druck, _hub]
 	else: _laerm.erase(ich)
-	_anwenden()
+	_anwenden(); if _eigen: _knallweg()
 	if _druck > .15: get_tree().call_group(&"music", &"duck", -13.0 * _druck, .25)
 static func _anwenden() -> void:
 	var x := 0.0; var y := 0.0; for v: Array in _laerm.values(): x = maxf(x, v[0]); y = maxf(y, v[1])
@@ -302,6 +331,6 @@ func _loslassen() -> void:
 	_druck = 0.0; _stoss = 0.0; _hub = 0.0
 	var war := _laerm.erase(get_instance_id()) or (_eigen and _taub > 0.0)
 	if _eigen:
-		_taub = 0.0; _ohr_t = -1.0
+		_taub = 0.0; _ohr_t = -1.0; _hoert_auf(&"")
 		if _ohr: _ohr.stop()
 	if war: _anwenden()

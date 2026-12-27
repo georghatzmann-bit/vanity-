@@ -59,6 +59,7 @@ vec3 regendecke(vec3 d, float px) {
 	float cs = max(dot(d, sonne), 0.0) * step(0.0, sonne.y), hell = (.86 + .42 * smoothstep(.0, .9, d.y) + .28 * pow(cs, 3.0)) * mix(1.0 + .27 * k, 1.0 - .60 * k, bauch) * (1.0 + (v2 - kl) * .55 * k); hell = mix(hell, 1.0, .5 * exp(-y * 14.0));
 	return dunst_farbe * hell * (1.0 - .24 * wolken_dunkel) * mix(vec3(1.0), vec3(.93, .985, 1.07), bauch * k) + dunst_farbe * vec3(1.10, 1.02, .90) * spalt * mix(.38, 1.05, k);
 }
+uniform float fuell_satt = 1.0;            // Farbe des Himmels als Umgebungslicht: 1 = wie er aussieht, 0 = grau (sky.gd FUELL)
 vec3 himmel(vec3 d, float px, float cam_h, bool cube, bool scharf) {
 	vec4 wk = wolken_lesen(d, px, cam_h, scharf);
 	vec3 e = d; float unten = sat(-d.y); e.y = max(d.y, 0.0); e = normalize(e + vec3(0.0, .0005, 0.0));
@@ -82,6 +83,7 @@ vec3 himmel(vec3 d, float px, float cam_h, bool cube, bool scharf) {
 	// Dunst am Horizont / Nebel
 	float du = sat(dunst * (exp(-max(d.y, 0.0) * mix(9.0, .25, dunst * dunst)) + .15 * dunst)); c = mix(c, dunst_farbe * (1.0 + .35 * dunst * max(d.y, 0.0) + .42 * dunst * dunst * pow(max(dot(d, sonne), 0.0), 5.0) * sat(sonne.y * 8.0)), du);      // im Nebel ahnt man, wo die Sonne steht
 	if (cube) { float z = smoothstep(.34, .03, d.y) * zeile; c = mix(c, boden * 1.15 + c * .16, z); }
+	if (cube) c = mix(vec3(dot(c, vec3(.3333))), c, fuell_satt);
 	if (d.y < 0.0) { vec3 b = mix(boden, dunst_farbe, dunst * .5); c = mix(c, b, cube ? smoothstep(.04, .50, unten) : smoothstep(.0, .25, unten) * .7); }
 	return max(c, vec3(0.0));
 }

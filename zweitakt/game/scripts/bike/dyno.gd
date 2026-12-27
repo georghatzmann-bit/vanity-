@@ -36,15 +36,17 @@ static var _stufen := PackedFloat64Array()
 ## Hoechste Geschwindigkeit in m/s aus Leistung, Uebersetzung und Fahrwiderstand
 static func vmax(p: Dictionary, nitro := 0.0) -> float:
 	var m := float(p.masse) + FAHRER; var best := 0.0
-	if p.antrieb == "vario":                                               # stufenlos: bei jedem Tempo die Übersetzung, die der Riemen dort hat
-		var v := 4.0; var los := Vario.n_los(p)
-		while v < 140.0:
-			var z := Vario.lage(p, v, los).z * _nitro(p, nitro) + (float(p.rakete_n) + float(p.duese_n) if nitro > 0.0 else 0.0)
-			if z > resist(p, v, m): best = v
-			v += 0.1
-		return best
+	if _stufen.is_empty():                                                 # erst fertig bauen, dann hinlegen: zwei Nebenfaeden der Werkstatt rechnen zugleich
+		var l := PackedFloat64Array(); var w := 4.0
+		while w < 140.0: l.append(w); w += 0.1
+		_stufen = l
+	if p.antrieb == "vario":                                               # stufenlos: bei jedem Tempo die Übersetzung, die der Riemen dort hat. Von oben grob in Metern je Sekunde, dann fein: gleiches Ergebnis wie Stufe für Stufe, rund achtmal schneller
+		var los := Vario.n_los(p); var mx := _nitro(p, nitro); var sx := float(p.rakete_n) + float(p.duese_n) if nitro > 0.0 else 0.0; var k := _stufen.size() - 1
+		while k >= 0 and Vario.lage(p, _stufen[k], los).z * mx + sx <= resist(p, _stufen[k], m): k -= 10
+		var o := mini(k + 9, _stufen.size() - 1) if k >= 0 else 9
+		while o > maxi(k, -1) and Vario.lage(p, _stufen[o], los).z * mx + sx <= resist(p, _stufen[o], m): o -= 1
+		return _stufen[o] if o >= 0 else 0.0
 	# Von oben nach unten: das erste Tempo, bei dem noch Kraft uebrig ist, ist die Spitze dieses Gangs. Gleiche Stufen und gleiches Ergebnis wie von unten, aber rund zehnmal schneller (die Werkstatt rechnet das fuer jedes Teil)
-	if _stufen.is_empty(): var w := 4.0; while w < 140.0: _stufen.append(w); w += 0.1
 	var schub := float(p.rakete_n) + float(p.duese_n) if nitro > 0.0 else 0.0; var mal := _nitro(p, nitro); var n_max := float(p.n_max); var rad := float(p.rad_h); var unten := -1
 	for g in p.gaenge:
 		var i := float(g) * float(p.end); var k := mini(_stufen.bsearch(n_max * rad / maxf(i * 9.5492966, 0.001), false), _stufen.size() - 1)

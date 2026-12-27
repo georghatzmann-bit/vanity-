@@ -59,7 +59,7 @@ var _ex: AudioStreamPlayer3D; var _mo: AudioStreamPlayer3D; var _one: AudioStrea
 var _exs: AudioStreamSynchronized; var _mos: AudioStreamSynchronized
 var _ev := PackedFloat32Array(); var _mv := PackedFloat32Array(); var _lev := PackedFloat32Array()
 var _nit: AudioStreamPlayer3D; var _nit_kind := ""
-var _ref := 18.0; var _load := 0.0; var _peak := 0.0; var _gain := 0.0; var _t := 0.0; var _dop := 1.0; var _dist := -1.0
+var _ref := 18.0; var _load := 0.0; var _last_roh := 0.0; var _last_lang := 0.0; var _peak := 0.0; var _gain := 0.0; var _t := 0.0; var _dop := 1.0; var _dist := -1.0
 var _on := false; var _seq := -1.0; var _seq_n := 0; var _first := true; var _nit_was := false; var _gear := -1; var _lim := 0.0; var _cut := 0.0
 var _pops: Array[float] = []; var _pop_k := 0.6
 var _own := true; var _ready_ok := false
@@ -182,13 +182,22 @@ func _load_bank() -> void:
 func _baender(w: AudioStreamWAV) -> void:
 	_band = str(_will[0]).trim_prefix("band_"); _ex.stop(); _mo.stop(); _exs = null; _mos = null
 	if _st == null: _st = Stimmen.new(); _st.position = _ex.position; add_child(_st)
-	var eigen := _eigen(); _st.setup(_band, w, 4 if eigen else 2, _bus_name(), 6.0, eigen)
+	var eigen := _eigen(); _amp = _bandbus() if eigen else null; _st.setup(_band, w, 4 if eigen else 2, &"MotorBand" if _amp else _bus_name(), 6.0, eigen)
 	var l := "50_stock" if _band == "s51" else ("50k_stock" if _band == "schwalbe" else (str(BETA.stock[1]) if _band == BETA.stock[0] else (str(BETA.sonst[1]) if _band == BETA.sonst[0] else _band)))
 	_lev = PackedFloat32Array(T.LEVEL.get(l, T.LEVEL["50_stock"])); _ref = -99.0
 	for i in N: _ref = maxf(_ref, _lev[i])
 	_ready_ok = true; _saug = 0.0; _saug_ist = 0.0; if eigen: _farbe()
 
 ## Klangregler: hell > 0 hebt Hoehen und Praesenz, hell < 0 macht dumpf und rund
+## Eigener kleiner Bus fuer die Baender des eigenen Mopeds, nur ein Verstaerker: Er wirkt im naechsten Mischblock. Lautstaerken am AudioStreamPlayer3D warten dagegen auf den naechsten Physiktakt
+var _amp: AudioEffectAmplify = null
+static func _bandbus() -> AudioEffectAmplify:
+	if AudioServer.get_bus_index("MotorIch") < 0: return null
+	var b := AudioServer.get_bus_index("MotorBand")
+	if b < 0:
+		AudioServer.add_bus(); b = AudioServer.bus_count - 1; AudioServer.set_bus_name(b, "MotorBand"); AudioServer.set_bus_send(b, &"MotorIch")
+		var e := AudioEffectAmplify.new(); e.resource_name = "Last"; AudioServer.add_bus_effect(b, e)
+	return AudioServer.get_bus_effect(b, 0) as AudioEffectAmplify
 func _farbe() -> void:
 	var b := AudioServer.get_bus_index("MotorIch")
 	if b < 0 or AudioServer.get_bus_effect_count(b) == 0: return
@@ -363,7 +372,11 @@ func _mix_band(st: RefCounted, dt: float, cam: Camera3D, d: float) -> void:
 	if cam and d > 1.5: front = clampf(-global_basis.z.dot((cam.global_position - global_position).normalized()), 0.0, 1.0)
 	var g := linear_to_db(maxf(_gain, .0001)) + laut + (1.5 if st.nitro > .1 and extra == "nitro" else 0.0) - aussetzer - front * 2.5 - helm * 3.0
 	var zug := _curve(lerpf(_lev[k], _lev[k + 1], f)); var ab := _curve(lerpf(_lev[N + k], _lev[N + k + 1], f))
-	_st.takt(rpm, _ps, _load, dt, PackedFloat32Array([g + zug, g + zug - 3.0, g + minf(ab - 5.5, zug - 7.0), g - 14.5]))
+	# Gas weg: die ersten 5 dB sofort (man hoert es im naechsten Bild), den Rest in rund 0,3 s, so wie Rohr und Topf ausklingen. Beim Schalten faellt er darum nicht in ein Loch
+	var tief := clampf(zug - ab + 7.0, 10.0, 13.0); var gleich := -5.0 * pow(1.0 - _last_roh, 3.0); var v := g + zug - (tief - 5.0) * pow(1.0 - _last_lang, 3.0)
+	if _amp: gleich = 0.0 if still else gleich; _amp.volume_db = gleich                         # eigenes Moped: ueber den Bus, ein Bild frueher zu hoeren
+	else: v += gleich
+	_st.takt(rpm, _ps, maxf(_load, .5) if _lim > 0.0 else _load, dt, PackedFloat32Array([v, v, v, g - 14.5]), -1.0 if _lim > 0.0 else _last_roh)
 	if _own and (filter_db > .3 or _saug_ist > .2):                                          # offener Filter: das Ansaugen drueckt unter Last durch
 		_saug = filter_db * smoothstep(.1, .8, _load) * smoothstep(1500.0, 4500.0, rpm)
 		if absf(_saug - _saug_ist) > .5 or _saug < .05 and _saug_ist > 0.0: _saug_ist = move_toward(_saug_ist, _saug, 1.5); _farbe()
@@ -377,7 +390,10 @@ func _lastgang(st: RefCounted, dt: float) -> void:
 	if _lim > 0.0:
 		_cut += dt * 15.0; L = 1.0 if fposmod(_cut, 1.0) < .52 else 0.0
 		if knallt > .2 and not (flammen and _own) and randf() < dt * 7.0: _pop(.55)
-	_load = lerpf(_load, L, 1.0 - exp(-dt * (48.0 if L > _load else (60.0 if _lim > 0.0 else 26.0))))
+	var band := _band != ""                                                                    # Baender: Lautstaerke folgt der Last sofort (_last_roh) und klingt langsam nach (_last_lang), _load waehlt nur die Klangfarbe
+	_load = lerpf(_load, L, 1.0 - exp(-dt * (48.0 if L > _load else (60.0 if _lim > 0.0 or band else 42.0))))
+	if band:                                                                                 # beim Schalten bleibt der Griff offen, die Zuendung setzt nur kurz aus: da klingt er weniger weit aus
+		_last_roh = clampf(lerpf(_last_roh, L, 1.0 - exp(-dt * 130.0)), 0.0, 1.0); var lang := maxf(L, .35) if float(st.throttle) > .3 else L; _last_lang = clampf(lerpf(_last_lang, lang, 1.0 - exp(-dt * (20.0 if lang > _last_lang else 9.0))), 0.0, 1.0)
 
 func _mix(st: RefCounted, dt: float, cam: Camera3D, d: float) -> void:
 	_lastgang(st, dt)
@@ -456,7 +472,7 @@ func _extras(st: RefCounted, dt: float, bike: Node) -> void:
 			var t := randf_range(.03, .10)
 			for i in n: _pops.append(_t + t); t += randf_range(.05, .24)
 		if _gear >= 0 and st.gear != _gear:
-			shot("schalt_klack", 0.0 if _own else -6.0)
+			shot("schalt_klack", (0.0 if _own else -6.0) - (7.0 + 6.0 * smoothstep(3000.0, 6000.0, rpm) if _band != "" else 0.0))        # ueber den Baendern war der Schlag im Zischen 12 dB lauter als der Motor
 			if fl == null and kind != "stock" and randf() < knallt * .35: _pops.append(_t + .05)
 		_gear = st.gear
 		while not _pops.is_empty() and _pops[0] <= _t: _pops.pop_front(); _pop(randf_range(.35, 1.0) * _pop_k / .6 if _pop_k < .6 else randf_range(.35, 1.0)); _pop_k = .6

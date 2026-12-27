@@ -49,6 +49,8 @@ const WETTER := {
 	nebel = {bed = .95, dichte = .8, basis = 1.0, dicke = .8, schleier = .3, dunkel = .0, decke = .6, dunst = .93, nebel = .0105, vol = .0050, sonne = .20, hell = 1.0, nass = .28, regen = 0.0, wind = .8, grau = .85},
 	gewitter = {bed = 1.2, dichte = 1.5, basis = .95, dicke = 2.6, schleier = .0, dunkel = .62, decke = .80, dunst = .20, nebel = .0013, vol = .0011, sonne = .02, hell = .60, nass = 1.0, regen = 1.0, wind = 10.5, grau = 1.0},
 }
+## Himmelslicht in den Schatten: grau = Anteil Grau (1 = ohne Farbe), hell = Staerke, satt = Farbe des Himmels in Umgebung und Spiegelungen (sky_lib: nur im Rundbild, der sichtbare Himmel bleibt blau)
+const FUELL := {grau = .97, grau_abend = .88, grau_nacht = .60, hell = 2.45, hell_abend = 2.15, hell_nacht = 1.9, satt = .35, satt_abend = .50}
 var hour := 15.0; var weather := "klar"; var preset := "hoch"
 var zeitraffer := 30.0
 var nacht := 0.0; var naesse := 0.0; var regen := 0.0; var wind := Vector3(2.4, 0, .9)
@@ -300,9 +302,11 @@ func _stimmung(cp: Vector3) -> void:
 	var P := func(n: String, v: Variant) -> void: _werte[n] = v; if schub: _mat.set_shader_parameter(n, v)
 	P.call("sonne", _s); P.call("mond", _m); P.call("kraft", kraft * lerpf(1.0, .55, bed * float(_w.dunkel))); P.call("sonne_wolke", sw); P.call("mondlicht", mk); P.call("himmel_mittel", himmel.lerp(Vector3.ONE * grau, .25)); P.call("boden", bodenl); P.call("dunst_farbe", dunst); P.call("dunst", _w.dunst); P.call("nacht", nacht)
 	P.call("bedeckung", _w.bed); P.call("dichte", _w.dichte); P.call("basis", _w.basis); P.call("dicke", _w.dicke); P.call("schleier", _w.schleier); P.call("wolken_dunkel", _w.dunkel); P.call("decke", _w.decke); P.call("sterne_an", smoothstep(.45, 1.0, nacht) * (1.0 - bed)); P.call("kam_hoehe", .40 + clampf(cp.y, 0.0, 400.0) * .001)
-	# Fuellicht: Schatten bleiben lesbar
-	var f := himmel.lerp(Vector3.ONE * grau, .60 + .32 * float(_w.decke)) * 1.9 + Vector3(.0078, .0092, .0132) * nacht; f = f.lerp(Vector3(.05, .047, .043), _innen); var fe := maxf(f.x, maxf(f.y, f.z)); env.ambient_light_color = Color(f.x / fe, f.y / fe, f.z / fe).linear_to_srgb(); env.ambient_light_energy = fe; env.ambient_light_sky_contribution = lerpf(.48, 0.0, _innen)
-	licht_himmel = f * .8 + Vector3.ONE * .002; licht_boden = bodenl * 2.2
+	# Fuellicht: Schatten bleiben lesbar und grau. Der blaue Himmel allein machte Asphalt und Mauern im Schatten dunkelblau (Blau/Rot 1,8, auf den Fotos 0,9 bis 1,2);
+	# im Ort kommt das Licht aber auch von hellen Waenden und Strassen zurueck. Abends bleibt ein Rest Blau (Gegensatz zur warmen Sonne), nachts alles wie bisher.
+	var tief := clampf(1.0 - absf(hoehe - 5.0) / 11.0, 0.0, 1.0); var fh := lerpf(lerpf(FUELL.hell, FUELL.hell_abend, tief), FUELL.hell_nacht, nacht); P.call("fuell_satt", lerpf(lerpf(FUELL.satt, FUELL.satt_abend, tief), 1.0, nacht))
+	var f: Vector3 = himmel.lerp(Vector3.ONE * grau, lerpf(lerpf(lerpf(FUELL.grau, FUELL.grau_abend, tief), FUELL.grau_nacht, nacht), .97, float(_w.decke))) * fh + Vector3(.0078, .0092, .0132) * nacht; f = f.lerp(Vector3(.05, .047, .043), _innen); var fe := maxf(f.x, maxf(f.y, f.z)); env.ambient_light_color = Color(f.x / fe, f.y / fe, f.z / fe).linear_to_srgb(); env.ambient_light_energy = fe; env.ambient_light_sky_contribution = lerpf(.48, 0.0, _innen)
+	licht_himmel = f * (.8 * 1.9 / fh) + Vector3.ONE * .002; licht_boden = bodenl * 2.2
 	# Nebel
 	var morgen := exp(-pow((hour - 6.9) / 1.25, 2.0)) + .45 * exp(-pow((hour - 20.6) / 1.1, 2.0)); var dn: float = _w.nebel; env.fog_enabled = _innen < .5; env.fog_density = dn * (1.0 + morgen * .9); env.fog_light_color = Color(dunst.x, dunst.y, dunst.z).linear_to_srgb(); env.fog_light_energy = 1.0; env.fog_aerial_perspective = lerpf(1.0, .35, float(_w.dunst)); env.fog_sun_scatter = .035 * float(_w.sonne) * (1.0 - nacht)
 	var vol: float = (float(_w.vol) + .0016 * morgen * (1.0 if weather in ["klar", "wolkig"] else .3)) * (1.0 + 1.2 * nacht); env.volumetric_fog_density = 0.0; env.volumetric_fog_ambient_inject = .9; env.volumetric_fog_albedo = Color(.93, .95, 1.0); env.volumetric_fog_enabled = _p.vol != Vector2i.ZERO and _innen < .5

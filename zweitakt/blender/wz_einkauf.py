@@ -146,14 +146,14 @@ def treppe(b,r):
         b.frei(sbox(-8.6,-.05,5.1,Lx+.9));b.frei(sbox(-1.1,-.4,1.1,Lx+1.2))
         with b.at(None,'kol_concrete'):b.poly([(-B,.0,0),(B,.0,0),(B,Lx,zt),(-B,Lx,zt)],'k')                                           # als Rampe befahrbar
 def ortsplan(b):
-    """Grosse Ortsplan-Tafel an der Einfahrt (OSM: Karte der Gemeinde; Fotos 6855 und 6858 zeigen die Rueckseite: grauer Metallrahmen mit Querlatten, etwa 4 x 2,6 m)"""
-    x,z=-131.4,456.9;p=b.W(x,z);g_=float(b.boden(p[:2]));w=3.9;GR_=srgb('#7f868d');GH=srgb('#a9b0b6')
+    """Ortsplan-Tafel auf dem Gruenstreifen suedlich der Einfahrt (OSM: Karte der Gemeinde). Foto 6858 zeigt die Rueckseite: grauer Metallrahmen mit Querlatten. Lage aus dem Foto (rechte Kante 5 Grad, linke 14 Grad links der Bildmitte) und dem Luftbild 05/2026: 2,6 m breit, Latten von 1,15 bis 2,45 m, weit neben dem Radweg"""
+    x,z=-132.7,459.6;p=b.W(x,z);g_=float(b.boden(p[:2]));w=2.6;GR_=srgb('#7f868d');GH=srgb('#a9b0b6')
     with b.at(lage(b,(x,z),(-1.,0.),g_)),b.at(None,'nah'):
-        for u in(-w/2,0.,w/2):b.box(u-.05,u+.05,-.05,.05,-.4,2.85,'lack_matt',GR_,bev=.008)
-        b.box(-w/2,w/2,-.075,-.05,.55,2.80,'lack_matt',srgb('#e7e8e4'),bev=.005);b.box(-w/2-.04,w/2+.04,-.09,.03,2.80,2.88,'lack_matt',GR_,bev=.006)
-        for i in range(9):v=.60+i*.27;b.box(-w/2,w/2,-.05,-.02,v,v+.20,'lack_matt',GH,bev=.004)
-        tafel(b,'stadtplan',-.95,.95,.80,2.62,-.080)
-        kol(b,-w/2,w/2,-.12,.08,0,2.8)
+        for u in(-w/2,w/2):b.box(u-.05,u+.05,-.05,.05,-.4,2.52,'lack_matt',GR_,bev=.008)
+        b.box(-w/2,w/2,-.075,-.05,1.12,2.45,'lack_matt',srgb('#e7e8e4'),bev=.005);b.box(-w/2-.04,w/2+.04,-.09,.03,2.45,2.52,'lack_matt',GR_,bev=.006)
+        for i in range(6):v=1.15+i*.215;b.box(-w/2,w/2,-.05,-.02,v,v+.165,'lack_matt',GH,bev=.004)
+        tafel(b,'stadtplan',-.64,.64,1.17,2.40,-.080)
+        kol(b,-w/2,w/2,-.12,.08,0,2.5)
     b.frei(shapely.geometry.Point(p[0],p[1]).buffer(1.2))
 def einfahrt(b):
     """Breite Tafel am Hang vor dem Edeka: drei Felder, darunter Einfahrt (Foto 6862)"""

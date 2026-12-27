@@ -425,6 +425,9 @@ for c,h,fr in MB:
     if fr or fr is not None and q_.random()>.58:continue
     if q_.random()<.3:h=-h
     rein(*(c+h*q_.uniform(-.2,.2)+rechts(h)*q_.uniform(-.1,.1)),h,TYP[int(q_.choice(7,p=[.2,.24,.2,.17,.1,.075,.015]))],2)
+# Einzeln belegte Autos (daten/boden.json 'autos', Luftbild): Parkplaetze ohne eigene Buchten, zum Beispiel rechts der Schlosshof-Einfahrt
+q_=np.random.default_rng(31);A_=json.load(open(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/daten/boden.json'))['autos']['liste']
+print('Autos vom Luftbild',sum(rein(x,z,np.array([math.sin(math.radians(w)),-math.cos(math.radians(w))]),TYP[int(q_.choice(7,p=[.2,.24,.2,.17,.1,.075,.015]))],2) for x,z,w in A_),'von',len(A_))
 # Lkw auf dem grossen Parkplatz am Motel und an der Tankstelle: Sattelzuege in einer Reihe
 nl=0
 for x,z in((848,-1371),(412,-1650)):

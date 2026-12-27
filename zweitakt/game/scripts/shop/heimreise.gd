@@ -1,7 +1,7 @@
 extends RefCounted
 ## ZUR GARAGE: Schnellreise zur eigenen Werkstatt (Spaetschicht). Karte und Handy fragen beide nur hier, damit Preis und Regeln ueberall gleich sind.
 ##   preis() 0 allein, 15 online  ·  preis_text() "kostenlos" | "15 €"  ·  grund() "" = geht, sonst ein Satz fuer den Spieler  ·  los(ui) zahlt, blendet ab, stellt das Moped vor das Tor
-## Nicht waehrend Verfolgung oder Kontrolle, nicht mit Auftrag (jeder Auftrag hat Ladung oder ein Leihmoped, sonst kaeme man umsonst zum Abholen), nicht im Sturz, nicht zu Fuss.
+## Nicht waehrend Verfolgung oder Kontrolle, nicht im Sturz, nicht zu Fuss. Auftrag: nur gesperrt, was nicht mitreisen darf (haelt_fest): Ladung, Leihmoped, ein laufendes Rennen. Mit Tricks, Fotos, Geschichte oder auf dem Weg zum Start darf man heim.
 const Orte := preload("res://scripts/ui/orte.gd")
 const ONLINE := 15
 static func _baum() -> SceneTree: return Engine.get_main_loop() as SceneTree
@@ -20,10 +20,23 @@ static func grund() -> String:
 	if Game.zu_fuss(): return "Steig erst auf dein Moped."
 	var h := _baum().get_first_node_in_group("hud"); var w: Variant = Game.world; var pol: Variant = w.sys.get("police") if is_instance_valid(w) and w.get("sys") is Dictionary else null
 	if h and int(h._stufe) > 0 or is_instance_valid(pol) and pol.has_method("aktiv") and pol.aktiv(): return "Nicht, solange die Polizei etwas von dir will."
-	if h and not (h.auftrag as Dictionary).is_empty(): return "Bring erst deinen Auftrag zu Ende."
+	if h: var fest := haelt_fest(h.auftrag); if fest != "": return fest
 	if Vector2(p.global_position.x, p.global_position.z).distance_to(ort()) < 30.0: return "Du bist schon da."
 	if int(Game.state.get("money", 0)) < preis(): return "Dafür fehlt dir das Geld."
 	return ""
+const LADUNG := ["torte", "pommes"]; const LAUFT := ["rennen", "zeit", "tempo", "ziel_wheelie", "flucht", "versteck"]          ## Missionen (missions/katalog.gd art): mit Ladung · hier zaehlt der Weg, heimreisen waere geschummelt
+## a = Auftrag aus hud.gd (jobs, wetten, missions, probefahrt, net/modus). "" = darf mit nach Hause, sonst der Satz, warum nicht
+static func haelt_fest(a: Dictionary) -> String:
+	if a.is_empty(): return ""
+	var typ := str(a.get("typ", "")); var art := str(a.get("art", ""))
+	if a.get("wette", false): return "Fahr erst deine Wette zu Ende."
+	match str(a.get("quelle", "")):
+		"netz": return "Fahrt erst eure Runde zu Ende."
+		"missionen": return "Bring erst deine Ladung ans Ziel." if typ in LADUNG else "Fahr erst deine Mission zu Ende." if typ in LAUFT else ""
+		"jobs":
+			var d: Dictionary = load("res://scripts/jobs/arten.gd").art(art); if d.has("leih"): return "Bring erst das Leihmoped ans Ziel."
+			return "" if d.has("foto") else "Bring erst deine Ladung ans Ziel."
+	return "Bring erst das Leihmoped zurück." if a.has("leih") or str(a.get("quelle", "")) == "probefahrt" else "Bring erst deinen Auftrag zu Ende."
 static func los(ui: Node) -> bool:
 	var g := grund(); if g != "": Events.toast.emit("Zur Garage", g, "warn"); return false
 	var k := preis(); var e := _baum().get_first_node_in_group("economy"); if k > 0 and (e == null or not e.bezahle(k, "Zur Garage", "fahrt")): return false

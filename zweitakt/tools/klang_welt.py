@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """WELT-KLANG, ZWEITER DURCHGANG (0.2.2): Autos, Orte, Wetter, Glocken, Polizei, Laden, Menue. Alles aus echten Aufnahmen, Liste mit Lizenz in docs/QUELLEN.md.
-  TONROH=<Ordner mit Aufnahmen> TONZIEL=<Ordner> python3 tools/klang_welt.py [teil oder name ...]        Teile: autos betten glocken wetter polizei laden menue
+  TONROH=<Ordner mit Aufnahmen> TONZIEL=<Ordner> python3 tools/klang_welt.py [teil oder name ...]        Teile: autos betten glocken wetter polizei laden punkte menue
 Aufnahmen: <Nummer>.flac = freesound-Nummer aus dem Datensatz FSD50K, a<Nummer>.mp3 = archive.org, Sammlung radio-aporee-maps (aporee_*_<Nummer>).
 VORBEIFAHRTEN: Jede Datei ist EINE echte Vorbeifahrt am Stueck, mit echtem Doppler, echter Klangfarbe von vorn, neben und hinten. Gemessen wird, wann der Wagen am naechsten war (tp)
 und wie spitz die Kurve ist (T = Abstand / Tempo). scripts/audio/vorbeifahrt.gd spielt sie so ab, dass tp genau mit der engsten Stelle im Spiel zusammenfaellt. Tabelle: scripts/audio/vorbei_table.gd"""
@@ -159,7 +159,7 @@ def polizei():
     for i, (q, a, sek) in enumerate([("l_heimarbeit_fm", 34., 1.9), ("l_sonnetxxi_db", 28., 1.7), ("l_heimarbeit_fm", 50., 2.4)]):      # Druckkammerlautsprecher auf dem Dach
         y = funkgeraet(ohneworte(q, a, sek, 30 + i, (.13, .27)), (480, 3900), 1.7, .015, i); y = y + .5 * filt(y, (1050, 1700)); raus("durchsage_%d" % (i + 1), np.concatenate([y, np.zeros(int(.1 * SR))]), soll("funk") + 5, False)
     raus("anhaltesignal_1", rand(filt(quelle(159743)[int(1.42 * SR):int(2.85 * SR)], (300, 9000)), .02, .10), soll("anhaltesignal"), False); raus("anhaltesignal_2", rand(filt(quelle(159743)[int(3.0 * SR):int(4.1 * SR)], (300, 9000)), .02, .10), soll("anhaltesignal"), False)
-# ================================================================ LADEN: Kasse aus Schublade, Muenzen, Schein; Punkte (stunt) aus Muenzklang, ohne gezogene Glocke
+# ================================================================ LADEN: Kasse aus Schublade, Muenzen, Schein, ohne gezogene Glocke
 def laden():
     if not dran("laden"): return
     lade = lambda g=1.: rand(filt(quelle(79063)[:int(.58 * SR)], (210, 0)), .003, .12) * g; mz = lambda a, b: rand(filt(quelle(407143)[int(a * SR):int(b * SR)], (250, 0)), .003, .12); st = lambda q, a, b, f=(250, 0): rand(filt(quelle(q)[int(a * SR):int(b * SR)], f), .002, .12)
@@ -173,7 +173,14 @@ def laden():
     for i, k in enumerate((2.03, 7.89, 13.68)): raus("handy_brummt_%d" % (i + 1), rand(filt(quelle(182857)[int((k - .02) * SR):int((k + .80) * SR)], (60, 9000)), .01, .06), -25., False)      # Handy auf dem Tisch, zwei Stoesse
     kl = lambda a, b: st(425641, a, b, (120, 0))
     raus("paket_1", mix(1.9, (kl(1.41, 1.90), 0, .7), (kl(6.95, 8.16), .62, .8)), -21., False); raus("paket_2", mix(2.0, (kl(14.47, 15.24), 0, .8), (kl(5.44, 5.80), .92, .8), (kl(9.50, 9.93), 1.42, .7)), -21., False); raus("paket_3", mix(2.1, (kl(15.87, 16.67), 0, .8), (kl(13.33, 13.66), .95, .7), (kl(23.37, 23.78), 1.42, .8)), -21., False)
-    for i, (a, b) in enumerate(((.255, .50), (5.20, 5.42), (7.99, 8.23), (9.42, 9.66))): raus("stunt_%d" % (i + 1), st(425590, a, b, (400, 0)), soll("stunt") - 2, False)
+# ================================================================ PUNKTE: Kunststueck geschafft, Rekord. Ein paar Muenzen, die weich ineinander rutschen (Geldbeutel).
+def punkte():
+    """Vorher fiel eine einzelne Muenze in eine Pfanne: 10 ms Metallschlag, 24 dB ueber dem Nachklang. Neben dem leisen E Ride klang das wie ein Schlag am Fahrzeug.
+    Darum: viele kleine Beruehrungen statt eines Schlags, nichts unter 900 Hz (da sitzen die Schlaege am Moped), Spitzen eingeebnet, weich hinein und hinaus."""
+    if not dran("punkte"): return
+    for i, (a, b) in enumerate(((.44, .80), (.94, 1.31), (1.66, 2.04), (.60, .97))):
+        x = filt(quelle(407143)[int(a * SR):int(b * SR)], (900, 11000)); h = np.sqrt(ndimage.uniform_filter1d(x * x, int(.008 * SR))) + 1e-6; x = x / np.maximum(h, np.percentile(h, 45)) ** .72
+        raus("stunt_%d" % (i + 1), rand(x, .012, .14), -27., False)
 if __name__ == "__main__":
     os.makedirs(ZIEL + "/fx", exist_ok=True); os.makedirs(ZIEL + "/umgebung", exist_ok=True)
-    autos(); betten(); glocken(); polizei(); laden()
+    autos(); betten(); glocken(); polizei(); laden(); punkte()

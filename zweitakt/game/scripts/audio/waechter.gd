@@ -39,13 +39,18 @@ static func _hoerbar(t: Ton) -> void:
 
 func _init() -> void: name = "Tonwaechter"; process_mode = Node.PROCESS_MODE_ALWAYS; process_physics_priority = -1000; process_priority = 1 << 30
 func _exit_tree() -> void:
+	if _tor == self: _tor = null
 	get_tree().physics_frame.disconnect(_anfang); get_tree().process_frame.disconnect(_anfang); _ende = true; _los.post(); if _faden: _faden.wait_to_finish(); _faden = null
 	for t: Ton in _l.values(): _hoerbar(t); if t.aus: t.aus = false; t.p.set_physics_process_internal(true)
 
 # --- Die Schranke gegen den Absturz (oben, 1.) ---------------------------------------------------------------------------------
+## Fuer Klangskripte, die selbst kurz die Tonsperre brauchen (motor_stimmen.gd, ninja_audio.gd): true = der Hilfsfaden ist in diesem Bild schon durch, der Tonfaden hat also gerade
+## fertig gemischt und die Sperre ist frei. Bei false das Setzen auf das naechste Bild verschieben (hoechstens zwei-, dreimal), sonst steht das Spiel, bis fertig gemischt ist.
+static var _tor: Object = null
+static func frei() -> bool: return _tor == null or _tor._ist == _tor._soll
 var _faden: Thread; var _los := Semaphore.new(); var _soll := 0; var _ist := 0; var _bild := -1; var _ende := false          ## _ist = letzter Auftrag, mit dem der Hilfsfaden durch ist; _bild = Bild des letzten Auftrags
 func _enter_tree() -> void:
-	_ende = false; _bild = -1; get_tree().physics_frame.connect(_anfang); get_tree().process_frame.connect(_anfang); _faden = Thread.new(); if _faden.start(_vorlauf) != OK: _faden = null
+	_ende = false; _bild = -1; _tor = self; get_tree().physics_frame.connect(_anfang); get_tree().process_frame.connect(_anfang); _faden = Thread.new(); if _faden.start(_vorlauf) != OK: _faden = null
 ## Erstes Zeichen in jedem Bild, also nach dem Aufraeumen des vorigen: Hilfsfaden losschicken
 func _anfang() -> void:
 	var b := Engine.get_process_frames(); if b != _bild: _bild = b; _soll += 1; _los.post()

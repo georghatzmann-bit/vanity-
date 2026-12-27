@@ -106,7 +106,9 @@ func stand_holen() -> void:
 func oeffne() -> bool: spur = 0; g.settings.name = "Leitung"; return n.host(PORT) if not n.online else true
 func zu_dritt() -> bool:
 	oeffne(); if da() >= 3: return true
-	var c := Code.mache("127.0.0.1", n._port); for i in [1, 2]: kind(i, c if i == 1 else "127.0.0.1:%s" % args.get("tor", str(n._port)))
+	## Nur den Fehlenden neu starten: Nach einem Absturz (abbruch, abbrecher) lief sonst der andere zweimal, und ein Platz war mit einem Doppelgaenger belegt
+	var c := Code.mache("127.0.0.1", n._port); var da_: Array = n.players.values().filter(func(x: Dictionary) -> bool: return not x.fehlt).map(func(x: Dictionary) -> String: return str(x.name))
+	for i in [1, 2]: if not da_.any(func(x: String) -> bool: return x.begins_with("Fahrer%d" % i)): kind(i, c if i == 1 else "127.0.0.1:%s" % args.get("tor", str(n._port)))
 	return await bis(60.0, func() -> bool: return da() >= 3)
 
 # ------------------------------------------------------------------ Pruefungen
@@ -229,7 +231,10 @@ func _steh(pid: int, an: bool) -> void: OS.execute("kill", ["-STOP" if an else "
 func _pid_von(nr: int) -> int: return kinder.keys().filter(func(k: int) -> bool: return kinder[k] == nr)[-1]
 func t_wieder() -> void:
 	if not await zu_dritt(): ok("zu dritt", false); return
-	n.wieder_s = 20.0; await bis(3.0); var nr: int = n.players.keys().filter(func(i: int) -> bool: return n.players[i].name == "Fahrer2")[0]; var pid := _pid_von(2); var k: Node3D = n.players[nr].knoten; var zurueck_ := []; var f := func(i: int) -> void: zurueck_.append(i)
+	## nr: der Fahrer2, der da ist, nicht der Geist des Abgestuerzten, dessen Platz nach "abbruch" noch frei gehalten wird. Solange der den Namen hat, heisst der Neue "Fahrer2 2"
+	for i: int in n.players: if n.players[i].fehlt: n.umzug._frist[i] = 0                              # der Geist aus "abbruch" haette noch bis zu 60 s seinen Platz: hier gleich frei geben, sonst sind es vier
+	ok("kein Geist mehr da", await bis(10.0, func() -> bool: return n.players.size() == 3)); n.wieder_s = 20.0; await bis(3.0)
+	var nr: int = n.players.keys().filter(func(i: int) -> bool: return n.players[i].name.begins_with("Fahrer2") and not n.players[i].fehlt)[0]; var heisst: String = n.players[nr].name; var pid := _pid_von(2); var k: Node3D = n.players[nr].knoten; var zurueck_ := []; var f := func(i: int) -> void: zurueck_.append(i)
 	n.wieder.connect(f)
 	for sek: float in [1.2, 3.2, 14.0]:                                                                # kurzes Zucken, Funkloch, lange weg (die alte Verbindung ist tot)
 		zurueck_.clear(); var sprung := [0.0, Vector3.INF, false]; _steh(pid, true); var t := Time.get_ticks_msec()
@@ -237,7 +242,7 @@ func t_wieder() -> void:
 			var o: Vector3 = k.st.transform.origin; if sprung[1] != Vector3.INF: sprung[0] = maxf(sprung[0], o.distance_to(sprung[1]))
 			sprung[1] = o; sprung[2] = sprung[2] or n.players[nr].fehlt; return false)
 		var steht: float = (k.st.velocity as Vector3).length(); _steh(pid, false); t = Time.get_ticks_msec(); var da := await bis(14.0, func() -> bool: return n.players.has(nr) and not n.players[nr].fehlt and k.alter < .3); var t2 := Time.get_ticks_msec() - t
-		ok("Leitung %.1f s weg: Platz, Nummer und Moped bleiben" % sek, da and is_instance_valid(k) and n.players.size() == 3 and n.players[nr].name == "Fahrer2" and bool(sprung[2]) == (sek > 2.5) and (sek < 2.5 or zurueck_ == [nr]), "wieder da nach %d ms, rollt sanft aus (hoechstens %.2f m je Bild, danach %.1f m/s)" % [t2, sprung[0], steht]); await bis(2.0)
+		ok("Leitung %.1f s weg: Platz, Nummer und Moped bleiben" % sek, da and is_instance_valid(k) and n.players.size() == 3 and n.players[nr].name == heisst and bool(sprung[2]) == (sek > 2.5) and (sek < 2.5 or zurueck_ == [nr]), "wieder da nach %d ms, rollt sanft aus (hoechstens %.2f m je Bild, danach %.1f m/s)" % [t2, sprung[0], steht]); await bis(2.0)
 	n.wieder.disconnect(f); await stand_holen(); var e := lies(2); ok("Er selbst merkt kaum etwas: online, alle da", e.get("n", 0) == 3 and e.get("regeln", {}).size() > 0, str(e.get("toast", []).slice(-2))); var g_: float = n.players[nr].knoten.w.versatz; ok("Uhr stimmt wieder", is_finite(g_) and k.hinter() < 250.0, "%d ms" % k.hinter())
 	_steh(pid, true); n.wieder_s = 3.0; var weg := await bis(22.0, func() -> bool: return not n.players.has(nr)); ok("Kommt er nicht wieder, wird der Platz frei", weg); n.wieder_s = 60.0; OS.kill(pid); kinder.erase(pid)
 ## Der Gastgeber geht oder stuerzt ab: Runde, Nummern, Regeln und das laufende Spiel bleiben

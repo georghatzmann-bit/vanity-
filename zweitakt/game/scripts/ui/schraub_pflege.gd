@@ -17,15 +17,17 @@ static func _ort(z: Node3D, b: Vector3, s: float, ab := .56, quer := .07) -> voi
 	z.s_ = s; z.wo = "s"; z.a = z.M.basis * Vector3(s, 0, 0); z.Pj.basis = Basis(U, atan2(z.a.x, z.a.z)); z.Q = z.Pj.basis.inverse() * z.M.basis; z.B = b; z.steht = b.y - z._boden0 > .8; z.Pj.origin = Vector3(b.x, z._boden0, b.z) + z.a * ab - z.Pj.basis.x * quer
 	var x: Transform3D = z.Pj * Transform3D(Basis.IDENTITY, Vector3(.06, 0, .62)); z.g.setze(Vector3(x.origin.x, z._hoehe(x.origin), x.origin.z), z.Pj.basis.get_euler().y)
 static func _bild(z: Node3D, nah := false) -> void:
-	if nah: z._nah()
+	if nah: z.nach(.26, func() -> void: z._kn_vor = z._knochen()); z.nach(.38, z._nah)          # erst wenn er sich hinbeugt: dann weiss die Kamera, wo Kopf und Arme sind
 	else: z._ganz(true)
 ## Ding an einer Hand fuehren
 static func _fuehre(z: Node3D, d: RefCounted, s: String, x: Callable, w := .4, f := "umarmung", hoch := .03) -> void: z.hand(s, func(u: float) -> Transform3D: return (x.call(u) as Transform3D) * (d.rel[s] as Transform3D), w, f, hoch)
 static func _slot_ort(z: Node3D, l: Array) -> Array:          ## [Weltpunkt, Seite] des ersten Slots, den das Moped kennt
 	for slot: String in l:
 		var f: Dictionary = T.finde(z.visual, slot, -1.0); if f.is_empty(): continue
-		var m: Vector3 = f.mitte; var s := signf(m.x) if absf(m.x) > .035 else -1.0; var b: AABB = f.box; return [z.M * Vector3(b.end.x if s > 0.0 else b.position.x, m.y, m.z), s]
-	var o: Vector3 = z._fokus(l[0]); var q: float = float((z.visual.fokus(l[0]) as Dictionary).get("seite", 0.0)) if z.visual.has_method("fokus") else 0.0; var se := signf(o.x) if absf(o.x) > .035 else (q if q != 0.0 else -1.0); return [z.M * Vector3(se * maxf(absf(o.x), .10), o.y, o.z), se]
+		var m: Vector3 = f.mitte; var s := signf(m.x) if absf(m.x) > .035 else -1.0; var b: AABB = f.box; return _davor(z, z.M * Vector3(b.end.x if s > 0.0 else b.position.x, m.y, m.z), s)
+	var o: Vector3 = z._fokus(l[0]); var q: float = float((z.visual.fokus(l[0]) as Dictionary).get("seite", 0.0)) if z.visual.has_method("fokus") else 0.0; var se := signf(o.x) if absf(o.x) > .035 else (q if q != 0.0 else -1.0); return _davor(z, z.M * Vector3(se * maxf(absf(o.x), .10), o.y, o.z), se)
+## Liegt die Stelle hinter einer Verkleidung, wird aussen davor gearbeitet: nichts greift durchs Blech
+static func _davor(z: Node3D, p: Vector3, s: float) -> Array: z.a = z.M.basis * Vector3(s, 0, 0); var w: float = z._aussen(p); return [p + z.a * clampf(w, 0.0, .18), s]
 static func _rad(z: Node3D, hinten: bool) -> Array: var f: Dictionary = T.finde(z.visual, "reifen", -1.0, hinten); return [z.M * (f.mitte as Vector3), (f.box as AABB).size.y * .5, f.knoten[0]] if not f.is_empty() else [z.M * Vector3(0, .28, .6 if hinten else -.6), .28, null]
 static func _nebel(z: Node3D, farbe: Color, gr: float, menge: int, tempo: float, streu: float, leben: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * gr; var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.vertex_color_use_as_albedo = true; m.disable_receive_shadows = true; var g := GradientTexture2D.new(); g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(.5, .5); g.fill_to = Vector2(.5, .02); g.width = 32; g.height = 32; var v := Gradient.new(); v.set_color(0, Color.WHITE); v.set_color(1, Color(1, 1, 1, 0)); g.gradient = v; m.albedo_texture = g; q.material = m
@@ -129,9 +131,9 @@ static func _filter(z: Node3D) -> void:
 	_anfang(z)
 	z._s("greifen", .50, func() -> void: _bild(z, true); f.k.visible = true; z.hand("r", func(_u: float) -> Transform3D: return sitz * (f.rel.r as Transform3D), .45, "umarmung", .04))
 	var vor := func(u: float) -> Transform3D: var L: Transform3D = z.g.lage(); return L * Transform3D(Basis(Vector3.UP, PI * .5) * Basis(Vector3.BACK, -.25), Vector3(.045 + .055 * u, .70, -.36))
-	z._s("herausnehmen", .75, func() -> void: z.klang("teil_los"); z.nimm(f, "r"); _fuehre(z, f, "r", func(u: float) -> Transform3D: var x := sitz; x.origin += z.a * .16 * smoothstep(0.0, .5, u); return x.interpolate_with(vor.call(1.0), smoothstep(.4, 1.0, u)), .05, "umarmung", 0.0); z.hand("l", func(_u: float) -> Transform3D: return (z.g.lage() as Transform3D) * Gang.griff("l", Vector3(-.035, .70, -.36), Vector3(.10, .25, -1), Vector3(1, .1, 0)), .65, "offen", .03))
+	z._s("herausnehmen", .75, func() -> void: z.klang("teil_los"); z.nach(.45, func() -> void: z._gesicht((z.g.lage() as Transform3D) * Vector3(.045, .70, -.36))); z.nimm(f, "r"); _fuehre(z, f, "r", func(u: float) -> Transform3D: var x := sitz; x.origin += z.a * .16 * smoothstep(0.0, .5, u); return x.interpolate_with(vor.call(1.0), smoothstep(.4, 1.0, u)), .05, "umarmung", 0.0); z.hand("l", func(_u: float) -> Transform3D: return (z.g.lage() as Transform3D) * Gang.griff("l", Vector3(-.035, .70, -.36), Vector3(.10, .25, -1), Vector3(1, .1, 0)), .65, "offen", .03))
 	for k in 3: z._s("klopfen", .42, func() -> void: _fuehre(z, f, "r", func(u: float) -> Transform3D: return vor.call(1.0 - (smoothstep(.0, .40, u) - smoothstep(.45, 1.0, u))), .04, "umarmung", 0.0); z.nach(.17, func() -> void: z.klang("klopf"); staub.global_position = f.x.origin - U * .03; staub.restart()))
-	z._s("einsetzen", .85, func() -> void: z.frei("l", .4); _fuehre(z, f, "r", func(u: float) -> Transform3D: var x := sitz; x.origin += z.a * .14 * (1.0 - smoothstep(.55, 1.0, u)); return x, .45, "umarmung", .04); z.nach(.75, func() -> void: z.klang("teil_einbau")), Callable(), func() -> void: f.an = ""; f.x = sitz; f.k.visible = false)
+	z._s("einsetzen", .85, func() -> void: z.frei("l", .4); _bild(z, true); _fuehre(z, f, "r", func(u: float) -> Transform3D: var x := sitz; x.origin += z.a * .14 * (1.0 - smoothstep(.55, 1.0, u)); return x, .45, "umarmung", .04); z.nach(.75, func() -> void: z.klang("teil_einbau")), Callable(), func() -> void: f.an = ""; f.x = sitz; f.k.visible = false)
 	_schluss(z)
 
 ## Bremse reinigen: ansprühen, dann mit dem Lappen wischen

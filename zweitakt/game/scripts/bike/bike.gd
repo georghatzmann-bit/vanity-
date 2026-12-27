@@ -1273,12 +1273,16 @@ func _lenken(dt: float, X: Vector3, fl: Vector3, vf: float, phi: float, front: b
 	var rmax := _gier_max(v, _mug, _einr, _eng); var eb := maxf(_eng, 0.0 if _sto or not front else _fbrake); if eb > 0.02: rmax = lerpf(rmax, minf(rmax, G * tan(minf(AUFRICHT * v, 1.2)) / maxf(v, 0.3)), eb)      # in der Kurve bis zum Stand bremsen: ruhig aufrichten statt hochschnappen
 	_th_voll = atan(v * rmax / G); var rn := minf(_gier_max(v, _mug, _einr, _eng, "N"), rmax)
 	if _up_t <= 0.0: lenk.gier = _rz; lenk.gier_d = 0.0; lenk.lage = _phi_t; lenk.lage_d = 0.0      # eben gelandet: aus der jetzigen Lage weiter
-	# Blick auf die Strasse: nur auf zwei Raedern, in Fahrt, mit Fahrhilfe. Nie im Wheelie, Drift, Sturz oder nach einer Wand
-	var sehen := A > 0.2 and front and rear and vf > 2.3 and _wh == 0 and not _sto and _hand < 0.05 and _drift <= 0.0 and crash.wand_t > 0.8 and _f_zieht == 0.0
-	if sehen: blick.schau(Vector2(_x.x, _x.z), atan2(fl.x, -fl.z), v, dt)
-	elif blick.da: blick.weg()
+	# Blick auf die Strasse: nur auf zwei Raedern, in Fahrt, mit Fahrhilfe. Nie im Wheelie, Drift, Sturz oder nach einer Wand. Vom Gas nur vorn leicht (starke Mopeds, _wh 2) zaehlt noch als zwei Raeder: sonst verloere gerade die E Ride am Ausgang jeder Ecke die Hilfe
+	var zwei := rear and (front and _wh == 0 or _wh == 2 and st.pitch < 0.20 and _einr < 0.05)
+	var sehen := A > 0.2 and zwei and vf > 2.3 and not _sto and _hand < 0.05 and _drift <= 0.0 and crash.wand_t > 0.8 and _f_zieht == 0.0
+	if sehen:
+		blick.schau(Vector2(_x.x, _x.z), atan2(fl.x, -fl.z), v, dt)
+		if absf(_in_steer) > 0.02: blick.biegt(Vector2(_x.x, _x.z), atan2(fl.x, -fl.z), lenk.gier, v, signf(_in_steer), dt)
+		else: blick.ecke = false
+	elif blick.da or blick.ecke: blick.weg()
 	lenk.takt(dt, v, rmax, rn, _flott, _einr, blick if sehen else null)
-	if lenk.bremst > 0.0 and A > 0.2 and front and rear and _hand < 0.05: _F -= fl * (M * lenk.bremst)      # zu schnell fuer die Ecke: leicht vom Gas
+	if lenk.bremst > 0.0 and A > 0.2 and (front and rear or zwei) and _hand < 0.05: _F -= fl * (M * lenk.bremst)      # zu schnell fuer die Ecke: leicht vom Gas
 	if _f_zieht != 0.0: lenk.gier = lerpf(lenk.gier, s * rmax, 1.0 - exp(-dt * 6.0))      # verbogen
 	if _einr > 0.0: lenk.gier = lerpf(lenk.gier, rmax * tan(s * _th_voll) / tan(_th_voll) if _th_voll > 0.05 else s * rmax, _einr); lenk.gier_d *= 1.0 - _einr      # auf einem Rad fuehrt _einrad
 	var bahn := lenk.gier * (1.0 if vf >= 0.0 else -1.0)

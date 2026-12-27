@@ -48,7 +48,7 @@ void fragment() {
 		float on = (1.0 - smoothstep(.02, .12, jf)) * step(typ, .7) * (1.0 - hwy * .6) * ganz * (1.0 - rot);
 		if (on > .01) {
 			vec2 q = vec2(s + wob, t + wob); vec2 cid = vec2(floor(s / 9.0), cb); vec2 h = hash22(cid), g = hash22(cid + 71.3);
-			if (h.x < mix(.03, .13, old)) { vec2 hs = vec2(.35 + 2.3 * g.x * g.x, min(.30 + .75 * g.y, hw * .45)); vec2 ce = vec2((cid.x + .5) * 9.0 + (h.y - .5) * 2.2, (g.x * 2.0 - 1.0) * max(hw - hs.y - .15, 0.0)); flick(box2(q - ce, hs), g.y, fw, pm, seam, pnew); }
+			if (h.x < .11 * smoothstep(.35, .95, old)) { vec2 hs = vec2(.35 + 2.3 * g.x * g.x, min(.30 + .75 * g.y, hw * .45)); vec2 ce = vec2((cid.x + .5) * 9.0 + (h.y - .5) * 2.2, (g.x * 2.0 - 1.0) * max(hw - hs.y - .15, 0.0)); flick(box2(q - ce, hs), g.y, fw, pm, seam, pnew); }
 			vec2 tid = vec2(floor(s / 54.0), cid.y + 13.0); vec2 u = hash22(tid);                             // Laengsgraben
 			if (u.x < .18 && hw > 2.2) flick(box2(q - vec2((tid.x + .5) * 54.0, (u.y * 1.3 - .65) * hw), vec2(20.0 + 6.0 * u.x, .42)), step(.5, u.y) * .75 + .1, fw, pm, seam, pnew);
 			vec2 v = hash22(tid + 5.7); if (v.x < .28) flick(abs(q.x - (tid.x + .1 + .8 * v.y) * 54.0) - .38, v.y, fw, pm, seam, pnew);
@@ -56,7 +56,7 @@ void fragment() {
 			pm *= on; seam *= on;
 		}
 	}
-	if (pm > .01) { float w = pm; vec3 pc = mix(tgt * .68, tgt * 1.16, pnew) * (.90 + .24 * c2.b); if (nearf > .4) { Lay k = lay_g(p + 7.7, 9, .72, px, py); pc = mix(pc, recolor(k, 9, pc), 1.15); dn = mix(dn, k.n * .8, w); ro = mix(ro, k.r * .97, w); } alb = mix(alb, pc, w); }
+	if (pm > .01) { float w = pm; vec3 pc = mix(tgt * mix(.76, .68, geh), tgt * mix(.98, 1.16, geh), pnew) * (.90 + .24 * c2.b); if (nearf > .4) { Lay k = lay_g(p + 7.7, 9, .72, px, py); pc = mix(pc, recolor(k, 9, pc), 1.15); dn = mix(dn, k.n * .8, w); ro = mix(ro, k.r * .97, w); } alb = mix(alb, pc, w); }
 	// ---- Risse und Bitumenverguss
 	float cz = smoothstep(.55, .72, lo.a * .7 + lo.b * .3 + (old - .6) * .30) * ruhig;   // Risse nur zonenweise -> keine sichtbare Wiederholung
 	float cr = cz * max(c1.r * smoothstep(.25, .8, old + .15), c2.r * smoothstep(.55, .95, old)) * (1.0 - pm * .9) * (1.0 - hwy * .9);
@@ -68,7 +68,7 @@ void fragment() {
 	float gb = mix(.42, .62, rot); float gut = gran * (1.0 - smoothstep(.02, .3, jf)) * (1.0 - smoothstep(gb, gb + .012 + fw, de));
 	if (gut > .01) { Lay k = lay_1(mix(p, vec2(s, de + .02), ganz), 14, .46, mix(px, vec2(sx.x, dFdx(de)), ganz), mix(py, vec2(sy.x, dFdy(de)), ganz)); float j = 1.0 - smoothstep(.16, .40, k.h); vec3 gc = mix(recolor(k, 14, vec3(.215, .212, .205)).ggg, recolor(k, 14, vec3(.215, .212, .205)), .4) * (1.0 - .45 * j); gc = mix(gc, vec3(.050, .062, .022), j * smoothstep(.45, .75, c1.b + (.2 - de) * .5) * .8); alb = mix(alb, gc, gut); dn = mix(dn, k.n * 1.2, gut); ro = mix(ro, k.r, gut); ao = mix(ao, k.o * (1.0 - .3 * j), gut); }
 	float bk = geh * (1.0 - smoothstep(.075, .08 + fw, town * 2.0)); if (bk > .01) { float j = (1.0 - smoothstep(.004, .012 + fw, abs(fract(s) - .5))) * ganz; vec3 kc = vec3(.215, .208, .195) * (.75 + .5 * c2.b) * (1.0 - .5 * j); alb = mix(alb, kc, bk); dn *= 1.0 - .6 * bk; }
-	float rand_ = geh > .5 ? min(town * 2.0, de + .12) : de; float dirt = (1.0 - smoothstep(.0, .34, rand_ + (c1.b - .5) * .5)) * (1.0 - hwy * .5) * step(typ, .95); alb = mix(alb, vec3(.078, .069, .055) * (.7 + .6 * hh), dirt * .5); ro = mix(ro, .97, dirt * .7);
+	float rand_ = geh > .5 ? min(town * 2.0, de + .12) : de; float dirt = (1.0 - smoothstep(.0, .34, rand_ + (c1.b - .5) * .5)) * (1.0 - hwy * .5) * step(typ, .95); alb = mix(alb, vec3(.078, .069, .055) * (.7 + .6 * hh), dirt * mix(.5, .20, geh)); ro = mix(ro, .97, dirt * .7);
 	float moos = geh * (1.0 - smoothstep(.0, .16, abs(town * 2.0 - .10) + (c2.b - .42) * .3)); alb = mix(alb, vec3(.048, .060, .022), moos * .6);
 	float dust = (1.0 - wh) * smoothstep(.45, .8, c2.b * .6 + lo.b * .5) * .16 * (1.0 - hwy) * (1.0 - wetness) * ruhig; alb = mix(alb, vec3(.165, .150, .130), dust);
 	// ---- ohne Bordstein: Kante bricht leicht aus, Erde und Gras wachsen bis an den Asphalt (kein heller Kiesstreifen: B3)
