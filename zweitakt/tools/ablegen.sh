@@ -7,7 +7,7 @@
 # Im selben Projekt liegen andere Programme, die sich ueber "latest" aktualisieren. Darum ist hier alles prerelease und latest=false, und es werden nur Marken angefasst, die mit "zweitakt" anfangen.
 set -euo pipefail
 ORDNER=${1:?Ordner fehlt}; V=${2:?Version fehlt}; REPO=${GITHUB_REPOSITORY:?}
-[[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version sieht falsch aus: $V"; exit 1; }
+[[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "Version sieht falsch aus: $V"; exit 1; }
 FEST=zweitakt; MARKE=zweitakt-v$V
 for f in fest/ZWEITAKT-Launcher.exe fest/manifest.json; do [ -s "$ORDNER/$f" ] || { echo "Es fehlt: $f"; exit 1; }; done
 compgen -G "$ORDNER/version/*" >/dev/null || { echo "Es fehlen die Spieldateien"; exit 1; }
