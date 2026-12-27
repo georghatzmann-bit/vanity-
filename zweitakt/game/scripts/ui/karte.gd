@@ -144,7 +144,7 @@ func reise_grund(o: Dictionary) -> String:
 	if not o.get("reise", false): return "Schnellreise geht nur zu bekannten Orten."
 	if Game.zu_fuss(): return "Steig erst auf dein Moped."
 	if is_instance_valid(Game.player) and Game.player.st.crashed: return "Steh erst wieder auf."
-	if not ui.hud.auftrag.is_empty(): return "Nicht während eines Auftrags."
+	var fest: String = Heim.haelt_fest(ui.hud.auftrag); if fest != "": return fest          # nur mit Ladung, Leihmoped oder mitten im Rennen
 	if ui.hud._stufe > 0: return "Nicht, solange die Streife hinter dir her ist."
 	if _ich() != Vector2.INF and _ich().distance_to(o.pos) < 80.0: return "Du bist schon da."
 	if int(Game.state.get("money", 0)) < reise_preis(o): return "Dafür fehlt dir das Geld."

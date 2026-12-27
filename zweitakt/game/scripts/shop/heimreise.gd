@@ -30,6 +30,7 @@ static func haelt_fest(a: Dictionary) -> String:
 	if a.is_empty(): return ""
 	var typ := str(a.get("typ", "")); var art := str(a.get("art", ""))
 	if a.get("wette", false): return "Fahr erst deine Wette zu Ende."
+	if str(a.get("id", "")) == "kap4" and int(a.get("schritt", 0)) >= 1: return "Bring erst deine Ladung ans Ziel."          # Geschichte: ab da stehen die Kisten fuer die Feuerwehr drauf
 	match str(a.get("quelle", "")):
 		"netz": return "Fahrt erst eure Runde zu Ende."
 		"missionen": return "Bring erst deine Ladung ans Ziel." if typ in LADUNG else "Fahr erst deine Mission zu Ende." if typ in LAUFT else ""
