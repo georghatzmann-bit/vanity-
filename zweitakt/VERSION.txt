@@ -10,7 +10,7 @@ Neu in 0.2.2:
 - Runder Tacho mit Zeiger, Tempo in der Mitte, dazu Gang und Tankanzeige.
 - Tanken: Ein voller Tank reicht etwa 45 Minuten. An der Esso tankst du selbst, bezahlt wird der echte Preis.
 - Mopeds können kaputtgehen, aber nur selten und vor allem, wenn du es übertreibst oder sie nie pflegst. Neue Teile kaufst du im Laden oder bestellst sie, packst sie zuhause aus und baust sie an.
-- Über 800 Teile, viele davon nach echtem Zubehör. Die Werkstatt sagt dir in einfachen Worten, was ein Teil bringt.
+- Über 800 Teile, viele davon nach echtem Zubehör. Die Werkstatt sagt dir in einfachen Worten, was ein Teil bringt, und warnt dich, wenn es sich nicht lohnt.
 - Alle Menüs, Knöpfe und Hinweise sind neu.
 - Heimsheim ist überarbeitet: Straßen, Bordsteine, Mauern, Häuser und Pflanzen nach echten Fotos und Karten.
 - Weniger Autos im Ort. Die Polizei ist seltener da und bleibt auf der Straße.

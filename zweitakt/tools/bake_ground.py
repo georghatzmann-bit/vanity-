@@ -4,6 +4,7 @@ Rohdaten: $ZT_RAW (Standard: Scratchpad). Zwischenstaende: $ZT_RAW/boden. Endgue
 import os,sys,json,math,time
 import numpy as np,cv2
 from scipy import ndimage as nd
+import ground_robust                                                   # vor allen ground_*: Verschneiden bricht auf keinem Prozessor ab
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 S=os.environ.get('ZT_RAW') or os.path.expanduser('~/zt_roh')            # Rohdaten, wie in ci_backen.sh
 B=S+'/boden';G=R+'/game';BK=G+'/baked'

@@ -12,7 +12,9 @@ class M:
         p=np.asarray(p,float).reshape(-1,2)
         if kind=='H':return samp(s.c.f['SH'],p[:,0],p[:,1])+crown(ASPH,True,s.c.eA.query(p)[0])*ramp_f(s.c,p)
         if kind=='A':return samp(s.c.f['SA'],p[:,0],p[:,1])+crown(ASPH,True,s.c.eA.query(p)[0])
-        return samp(s.c.f['SB'],p[:,0],p[:,1])+crown(ASPH,False,s.c.eB.query(p)[0])
+        y=samp(s.c.f['SB'],p[:,0],p[:,1])+crown(ASPH,False,s.c.eB.query(p)[0])
+        if kind=='F':y=np.where(shapely.contains_xy(s.car,p[:,0],p[:,1]),s.hy(p,'A'),y)+.007          # Radfurt: laeuft ueber Einfahrt und Fahrbahnrand, je nach Belag die richtige Hoehe
+        return y
     def quad(s,Q,uv,ty,w,kind,wear=.3,lift=.006,seed=None):
         """Q (m,4,2) Ecken; uv (m,4,2)"""
         Q=np.asarray(Q,float).reshape(-1,4,2);m=len(Q)
@@ -43,7 +45,7 @@ class M:
         d=np.asarray(d,float);d=d/np.hypot(*d);n=np.array([-d[1],d[0]]);p=np.asarray(p,float);a,b=d*sx/2,n*sy/2;s.quad([[p-a-b,p+a-b,p+a+b,p-a+b]],[[[0,0],[0,1],[1,1],[1,0]]] if ty!=4 else [[[0,1],[0,0],[1,0],[1,1]]],ty,sx,kind,wear,lift)
 def build(c):
     m=M(c);RD=c.bg.load_map()[0];roads=RD['roads'];ch=c.ch;rng=np.random.default_rng(12);jd=c.n['ndx']
-    seal=unary_union([p for p,k in zip(c.P,c.K) if k in(1,2,3,7,8)]);shapely.prepare(seal);car=unary_union([p for p,k,ca in zip(c.P,c.K,c.C) if ca]);shapely.prepare(car);walk=unary_union([p for p,k in zip(c.P,c.K) if k==WALK]);shapely.prepare(walk)
+    seal=unary_union([p for p,k in zip(c.P,c.K) if k in(1,2,3,7,8)]);shapely.prepare(seal);car=unary_union([p for p,k,ca in zip(c.P,c.K,c.C) if ca]);shapely.prepare(car);walk=unary_union([p for p,k in zip(c.P,c.K) if k==WALK]);shapely.prepare(walk);m.car=car
     pave=unary_union([p for p,k in zip(c.P,c.K) if k==PAVE]);shapely.prepare(pave);hw_=unary_union([p for p,k in zip(c.P,c.K) if k==HWY]+[c.n['cor']['DECK']]);shapely.prepare(hw_)
     # wo von Hand gezeichnet ist, keine errechneten Linien; auf belegten Ortsstrassen keine Mittellinie
     UB=unary_union([Polygon(u['bereich']).buffer(0) for u in gn.BELEGT['umbau']['liste']]);shapely.prepare(UB);KM=gn.BELEGT['keine_mittellinie']['liste']
@@ -211,5 +213,5 @@ def build(c):
                 if l_.geom_type=='LineString' and l_.length>.4:m.band(np.array(l_.coords),.4,'A',.3)
     for a_,b_,w_ in gn.BELEGT['marken']['furt']:
         a_,b_=np.array(a_,float),np.array(b_,float);r_=(b_-a_)/np.hypot(*(b_-a_));r_=np.array([-r_[1],r_[0]])*w_/2
-        for sd in(1,-1):m.band([a_+r_*sd,b_+r_*sd],.25,'B',.3,(fs,fl))
+        for sd in(1,-1):m.band([a_+r_*sd,b_+r_*sd],.25,'F',.3,(fs,fl),lambda x:~shapely.contains_xy(walk,x[:,0],x[:,1]))       # nur bis zum Weg, nicht darauf
     c.bg.log('Markierungen',m.nq,'Zebrastreifen',nz,'Parkflaechen',np_);return m.o

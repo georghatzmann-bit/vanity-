@@ -67,11 +67,28 @@ func _run() -> void:
 			ok("%s nach %.1f s: Moped ganz" % [q[0], t], gut and raum.film == null and root.get_tree().get_nodes_in_group("schraub_szene").is_empty())
 	var e3 := await _eins(m0, {art = "anbauen", slot = "vergaser", neu = false, schnell = false}); ok("nur einstellen 4 bis 9 s", e3.ok and e3.dauer > 4.0 and e3.dauer < 9.0, "%.1f s" % e3.dauer)
 	for mi: String in ["kettenspray", "motoroel", "reiniger"]: var e := await _eins(m0, {art = "auspacken", slot = "", mittel = mi, groesse = "klein", schnell = false}); ok("Pflegemittel auspacken " + mi, e.ok and e.hand <= HAND, "%.0f mm bei %s, %.1f s" % [e.hand * 1000.0, e.wo, e.dauer])
+	await _tuning(m0); await _wartet(m0)
 	var gibt := await _eins(m0, {art = "anbauen", slot = "gibt_es_nicht", schnell = false}); ok("unbekannter Slot stuerzt nicht ab", gibt.ok)
 	await _netz(m0)
 	S.pakete(raum, [{slot = "auspuff", teil = ""}, {slot = "kerze", teil = ""}, {slot = "reifen", teil = ""}, {slot = "kolben", teil = ""}, {slot = "kolben", teil = ""}]); await process_frame; ok("hoechstens vier Kartons", root.get_tree().get_nodes_in_group("garage_pakete").size() == 4); S.pakete(raum, []); await process_frame; await process_frame; ok("Kartons wieder weg", root.get_tree().get_nodes_in_group("garage_pakete").is_empty())
 	var l := schlimm.keys(); l.sort_custom(func(x: String, y: String) -> bool: return schlimm[x][0] > schlimm[y][0]); for q: String in l.slice(0, 12): print("  Hand am weitesten weg: %-28s %.0f mm bei %s" % [q, schlimm[q][0] * 1000.0, schlimm[q][1]])
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
+## Bestelltes Tuningteil: im Karton liegt genau dieses Teil und nicht das alte, und am Moped bleibt solange alles, wie es war
+func _tuning(m: String) -> void:
+	var c: Dictionary = g.state.bikes[m]; var n := 0; var gleich := []; var vor := _sicht()
+	for sl: String in ["auspuff", "endtopf", "sitzbank", "lenker", "griffe"]:
+		for p: Dictionary in g.catalog.parts:
+			if p.slot != sl or not m in p.get("fits", []) or str(c.parts.get(sl, "")) in ["", p.id] or str(p.id).ends_with("_ohne") or str(p.get("visual", "")) in ["", "stock"]: continue
+			var s: Node3D = S.new(); s.start(raum, m, {art = "auspacken", slot = sl, teil = p.id, schnell = false}); s.set_process(false); n += 1
+			if not s.anders: gleich.append(p.id)
+			s.abbrechen(); await process_frame; break
+	var nach := _sicht(); var gut := true; for w: String in vor: gut = gut and nach.has(w) and nach[w][0] == vor[w][0]
+	ok("Tuningteil: im Karton liegt das bestellte (%d Teile)" % n, gleich.is_empty(), str(gleich)); ok("Tuningteil: das Moped bleibt solange, wie es war", gut)
+## Das Moped wird gerade erst geladen (Paket fuer ein anderes): die Szene wartet, faengt dann an und laesst sich auch vorher abbrechen
+func _wartet(m: String) -> void:
+	var pr: bool = raum.is_processing(); raum.set_process(false); raum._soll = [m]; var s: Node3D = S.new(); var e := {n = 0}; s.fertig.connect(func(_o: bool) -> void: e.n += 1); s.start(raum, m, {art = "auspacken", slot = "kerze" if m != "eride" else "kette", teil = "", schnell = false}); s.set_process(false)
+	s._process(.02); var da: bool = s.laeuft(); raum._soll = []; s._process(.02); ok("wartet, bis das Moped steht", not da and s.laeuft() and e.n == 0); s.abbrechen(); await process_frame
+	raum._soll = [m]; s = S.new(); s.fertig.connect(func(_o: bool) -> void: e.n += 1); s.start(raum, m, {art = "auspacken", slot = "kerze", teil = "", schnell = false}); s.abbrechen(); raum._soll = []; await process_frame; ok("Abbruch beim Warten", e.n == 2 and root.get_tree().get_nodes_in_group("schraub_szene").is_empty(), str(e)); raum.set_process(pr)
 ## Mitspieler (net/mitschrauben.gd): was die Szene meldet, kommt beim anderen als Knien mit den Haenden am Teil an
 class Bike extends Node3D:
 	var rider: Node3D

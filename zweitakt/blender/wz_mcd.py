@@ -114,6 +114,11 @@ def gelaende(b,hz):
     belag(b,W,'platten',hz,srgb('#b3aea5'),dz=.02)
     b.frei(unary_union([HOF,GEH,Bx,sbox(TX-.25,-1.85,48.,14.75),BEET_W,BEET_N,BEET_S,WEG_T]).buffer(1.2,join_style=2))
     with b.at(None,'kol_asphalt'):belag(b,HOF,'k',hz,raster=4.,kante=.5)
+    # Spitze suedlich vom Steinbeet: Asphalt bis ans Beet, kein Gras (Foto 05/2023, Luftbild 05/2026). Welt wie in daten/boden.json 'Spitze am Steinbeet'; hier nur der Streifen, den b.frei aus dem Boden schneidet
+    SP_=Polygon([(.785*(X-476.98)-.6194*(Z+1194.3),-.6194*(X-476.98)-.785*(Z+1194.3)) for X,Z in((463.6,-1187.4),(464.6,-1182.6),(466.4,-1177.6),(470.4,-1177.),(473.6,-1180.4),(468.4,-1186.6),(466.2,-1187.9))])
+    SPITZE=BEET_S.buffer(1.45,join_style=2).intersection(SP_).difference(unary_union([HOF,BEET_S,WEG_T]))
+    belag(b,SPITZE,'asphalt',hz,srgb('#837e77'))
+    with b.at(None,'kol_asphalt'):belag(b,SPITZE,'k',hz,raster=4.)
     hg=lambda x,y:hz(x,y)+.12
     TER=sbox(TX-.25,-.9,-.05,13.6).difference(HOF.buffer(.12));GEH=GEH.union(TER);belag(b,GEH,'platten',hg,srgb('#a8a298'))
     with b.at(None,'kol_concrete'):belag(b,GEH,'k',hg,raster=4.,kante=.3)
@@ -126,7 +131,7 @@ def gelaende(b,hz):
         L=np.array(g_.exterior.coords)
         for a,e in zip(L[:-1],L[1:]):
             m=(a+e)/2
-            if GEH.distance(Point(m))<.3 or BEET_S.distance(Point(m))<.15 or m[0]>51.3 or m[0]<-17.9 or (m[0]<-10.9 and m[1]>10):continue
+            if GEH.distance(Point(m))<.3 or BEET_S.distance(Point(m))<.15 or SP_.distance(Point(m))<.2 or m[0]>51.3 or m[0]<-17.9 or (m[0]<-10.9 and m[1]>10):continue
             if np.linalg.norm(e-a)>.05:bord(b,[e,a],lambda x,y:hz(x,y),.12,.10,'bordstein',srgb('#a8a59e'),1.0)
     b.teil='haupt'
     # Markierungen

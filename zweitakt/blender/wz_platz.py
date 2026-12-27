@@ -143,12 +143,12 @@ def marktmauer(b):
     P=lambda u,t,z:(*b.W(*marktpunkt(u,t))[:2],z);R_=np.array([MT[0],-MT[1],0.]);NA=np.array([MN[0],-MN[1],0.])
     for i in range(N-1):
         a,e,za,ze=U[i],U[i+1],ob[i],ob[i+1];ua=min(g_(a,.3),g_(e,.3),g_(a,-.3),g_(e,-.3))-.35
-        b.poly([P(e,-.17,ua),P(a,-.17,ua),P(a,-.17,za),P(e,-.17,ze)],'bruch_dunkel',srgb('#bdb8b1'));b.poly([P(a,.17,ua),P(e,.17,ua),P(e,.17,ze),P(a,.17,za)],'bruch_dunkel',srgb('#d6ccc0'))
-        f=.006;Q=[(-.23,-.23),(.23,.23)];b.poly([P(a+f,-.23,za+.10),P(a+f,.23,za+.10),P(e-f,.23,ze+.10),P(e-f,-.23,ze+.10)][::-1],'sandstein',srgb('#82766a'))
-        b.poly([P(e-f,-.23,ze),P(a+f,-.23,za),P(a+f,-.23,za+.10),P(e-f,-.23,ze+.10)],'sandstein',srgb('#74695e'));b.poly([P(a+f,.23,za),P(e-f,.23,ze),P(e-f,.23,ze+.10),P(a+f,.23,za+.10)],'sandstein',srgb('#74695e'))
+        b.poly([P(e,-.17,ua),P(a,-.17,ua),P(a,-.17,za),P(e,-.17,ze)],'bruch_dunkel',srgb('#94968c'));b.poly([P(a,.17,ua),P(e,.17,ua),P(e,.17,ze),P(a,.17,za)],'bruch_dunkel',srgb('#9f9f94'))
+        f=.006;Q=[(-.23,-.23),(.23,.23)];b.poly([P(a+f,-.23,za+.10),P(a+f,.23,za+.10),P(e-f,.23,ze+.10),P(e-f,-.23,ze+.10)][::-1],'sandstein',srgb('#7c776d'))
+        b.poly([P(e-f,-.23,ze),P(a+f,-.23,za),P(a+f,-.23,za+.10),P(e-f,-.23,ze+.10)],'sandstein',srgb('#6c685f'));b.poly([P(a+f,.23,za),P(e-f,.23,ze),P(e-f,.23,ze+.10),P(a+f,.23,za+.10)],'sandstein',srgb('#6c685f'))
         with b.at(None,'kol'):b.poly([P(e,-.23,ua),P(a,-.23,ua),P(a,-.23,za+.1),P(e,-.23,ze+.1)],'k');b.poly([P(a,.23,ua),P(e,.23,ua),P(e,.23,ze+.1),P(a,.23,za+.1)],'k');b.poly([P(a,-.23,za+.1),P(a,.23,za+.1),P(e,.23,ze+.1),P(e,-.23,ze+.1)][::-1],'k')
     for u,z_ in((0.,ob[0]),(Ue,ob[-1])):
-        s=1 if u else -1;ua=min(g_(u,.3),g_(u,-.3))-.35;q=[P(u,-.17,ua),P(u,.17,ua),P(u,.17,z_+.1),P(u,-.17,z_+.1)];b.poly(q[::-1] if s<0 else q,'bruch_dunkel',srgb('#bdb8b1'))
+        s=1 if u else -1;ua=min(g_(u,.3),g_(u,-.3))-.35;q=[P(u,-.17,ua),P(u,.17,ua),P(u,.17,z_+.1),P(u,-.17,z_+.1)];b.poly(q[::-1] if s<0 else q,'bruch_dunkel',srgb('#94968c'))
     # Zwei rote Sandsteinstufen am Ende der Mauer, danach eine flache Einfassung um den Brunnen
     for k in range(2):
         u0,u1=21.1,23.6;zz=g_(22.3,.6)+.15*(2-k);y=.1+k*.36;q=[P(u0,y,zz),P(u1,y,zz),P(u1,y+.38,zz),P(u0,y+.38,zz)];b.poly(q[::-1],'sandstein',srgb('#9a5f4c'));b.poly([P(u0,y+.38,zz-.3),P(u1,y+.38,zz-.3),P(u1,y+.38,zz),P(u0,y+.38,zz)],'sandstein',srgb('#8d5545'))

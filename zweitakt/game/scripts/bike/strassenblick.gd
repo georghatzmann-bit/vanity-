@@ -101,7 +101,7 @@ func biegt(p: Vector2, kopf: float, gier: float, v: float, seite: float, dt: flo
 	var bw := 1e9; var kopf2 := kopf + gier * 0.14; var reich := 2.0 + v * 1.1
 	for t: int in nah:
 		var bo := _punkt(n, t, nah[t][1], p); if bo.y > NAH: continue
-		if absf(wrapf(_richt(n, t, bo.x, 1.0) - kopf, -PI, PI)) > 1.35: continue
+		if absf(wrapf(_richt(n, t, bo.x, 1.0) - kopf, -PI, PI)) > (1.95 if drin and t in _weg else 1.35): continue      # traegt es ihn nach aussen, liegt die naechste Stelle der Spur schon hinter dem Knick und zeigt fast quer zu ihm
 		var wege: Array[PackedInt32Array] = []
 		if t >= n.spuren: wege.append(PackedInt32Array([t, n.nach[t]]) if n.nach[t] >= 0 else PackedInt32Array([t]))
 		else:

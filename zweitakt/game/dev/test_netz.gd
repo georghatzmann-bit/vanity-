@@ -214,8 +214,14 @@ func t_modi() -> void:
 	await bis(10.0, func() -> bool: return n.modus.phase == "aus"); ok("Wheelie-Battle startet", n.starte_modus("wheelie")); await bis(14.0); n.modus.wert(2, {m = 9999.0}); n.modus.wert(2, {m = "viel"}); ok("geschummelter Wheelie zaehlt nicht", n.modus.werte[2].m < 100.0, str(n.modus.werte[2].m)); n.modus.t = 179.0; await bis(4.0, func() -> bool: return n.modus.phase == "ende"); st = n.modus._tafel; ok("Sieger stimmt", st.size() == 3 and n.name_von(st[0][0]) == "Fahrer2" and absf(st[0][1] - 50.0) < 1.0, str(st))
 	await bis(10.0, func() -> bool: return n.modus.phase == "aus"); ok("Fangen startet", n.starte_modus("fangen")); await bis(7.0); var f0: int = n.modus.faenger; n.modus.faenger = 2; n.modus._sperre = 0.0; await bis(2.0, func() -> bool: wo = n.ort_von(2); return n.modus.faenger == 1); ok("Beruehrung gibt die Rolle weiter", n.modus.faenger == 1, "erst %d" % f0); wo = Vector3.INF; n.beende_modus(); await bis(1.0); ok("abgebrochen", not n.spielt()); await stand_holen(); var e := lies(1); ok("Mitspieler hat alle Ergebnisse", e.get("modi", []).size() >= 3, str(e.get("modi")))
 ## Einer stuerzt mitten im Rennen ab: Die anderen warten im Ziel nur kurz auf ihn, und beim naechsten Start steht er nicht mit in der Aufstellung
+## Wer in einem Teil davor abgestuerzt ist, haette noch bis zu 60 s seinen Platz: hier gleich frei geben, sonst sind es vier
+func _geister_weg() -> void:
+	ok("kein Geist mehr da", await bis(40.0, func() -> bool:
+		for i: int in n.umzug._frist: n.umzug._frist[i] = 0                                           # erst wenn seine Leitung wirklich zu ist (umzug.gd weg_mit), vorher haelt net.gd ihn noch in _nr
+		return n.players.size() == 3))
 func t_abbrecher() -> void:
 	if not await zu_dritt(): ok("zu dritt", false); return
+	await _geister_weg()
 	await bis(1.0); ok("Rennen startet", n.starte_modus("rennen", "panorama")); await bis(12.0); var m: Node = n.modus; var opfer := _pid_von(2); OS.kill(opfer); kinder.erase(opfer)
 	var t := Time.get_ticks_msec(); var fertig := await bis(60.0, func() -> bool: return m.phase == "ende"); var st: Array = m._tafel; var letzter := 0.0
 	for q: Array in st: if q[2]: letzter = maxf(letzter, q[1])
@@ -232,8 +238,7 @@ func _pid_von(nr: int) -> int: return kinder.keys().filter(func(k: int) -> bool:
 func t_wieder() -> void:
 	if not await zu_dritt(): ok("zu dritt", false); return
 	## nr: der Fahrer2, der da ist, nicht der Geist des Abgestuerzten, dessen Platz nach "abbruch" noch frei gehalten wird. Solange der den Namen hat, heisst der Neue "Fahrer2 2"
-	for i: int in n.players: if n.players[i].fehlt: n.umzug._frist[i] = 0                              # der Geist aus "abbruch" haette noch bis zu 60 s seinen Platz: hier gleich frei geben, sonst sind es vier
-	ok("kein Geist mehr da", await bis(10.0, func() -> bool: return n.players.size() == 3)); n.wieder_s = 20.0; await bis(3.0)
+	await _geister_weg(); n.wieder_s = 20.0; await bis(3.0)
 	var nr: int = n.players.keys().filter(func(i: int) -> bool: return n.players[i].name.begins_with("Fahrer2") and not n.players[i].fehlt)[0]; var heisst: String = n.players[nr].name; var pid := _pid_von(2); var k: Node3D = n.players[nr].knoten; var zurueck_ := []; var f := func(i: int) -> void: zurueck_.append(i)
 	n.wieder.connect(f)
 	for sek: float in [1.2, 3.2, 14.0]:                                                                # kurzes Zucken, Funkloch, lange weg (die alte Verbindung ist tot)

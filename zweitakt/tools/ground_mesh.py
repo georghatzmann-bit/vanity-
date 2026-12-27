@@ -27,7 +27,7 @@ class Ctx:
                 if p.geom_type=='Polygon' and p.area>(.004 if c else .3):P.append(p);K.append(k);C.append(c)
         s.P,s.K,s.C=P,np.array(K),np.array(C);s.PT=shapely.STRtree(P)
         # Enden der Wege an den Radfurten: ganz buendig (Foto Edeka), sonst hebt der Weg den Asphalt daneben an und die gestrichelten Linien verschwinden darunter
-        F=unary_union([LineString([a,b]).buffer(w/2+1.2) for a,b,w in gn.BELEGT['marken']['furt']]);L=unary_union([p for p,k in zip(P,K) if k==WALK and p.intersects(F)]).boundary.intersection(unary_union([p for p,k,ca in zip(P,K,C) if k==ASPH and not ca and p.intersects(F)]).buffer(.12)).intersection(F)
+        F=unary_union([LineString([a,b]).buffer(w/2+3) for a,b,w in gn.BELEGT['marken']['furt']]);L=unary_union([p for p,k in zip(P,K) if k==WALK and p.intersects(F)]).boundary.intersection(unary_union([p for p,k,ca in zip(P,K,C) if k==ASPH and not ca and p.intersects(F)]).buffer(.12)).intersection(F)
         q=shapely.get_coordinates(shapely.segmentize(L,.25));s.bund=cKDTree(q) if len(q) else None
         s.low=np.vstack([s.n['low'],np.c_[q,np.full(len(q),.9)]]);s.lowt=cKDTree(s.low[:,:2])
         ch=s.n['ch'];s.ch=ch

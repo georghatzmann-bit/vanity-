@@ -271,7 +271,7 @@ func _vorbereiten() -> void:
 	elif fund.is_empty(): k = T.ersatz(slot, id); k2 = T.ersatz(slot, id)
 	else: k = T.baue(visual, fund); k2 = T.baue(visual, fund)
 	# Ein anderes Teil als das, was gerade dran ist (Tuning aus dem Laden): kurz anbauen, abschauen, zuruecktauschen
-	var tid := str(auf.get("teil", "")); var cf: Dictionary = (Game.state.get("bikes", {}) as Dictionary).get(id, {}); if mi == "" and tid != "" and not cf.is_empty() and str((cf.get("parts", {}) as Dictionary).get(slot, tid)) != tid:
+	var tid := str(auf.get("teil", "")); var spiel := get_node_or_null("/root/Game"); var cf: Dictionary = (spiel.state.get("bikes", {}) as Dictionary).get(id, {}) if spiel else {}; if mi == "" and tid != "" and not cf.is_empty() and str((cf.get("parts", {}) as Dictionary).get(slot, tid)) != tid:
 		var c2 := cf.duplicate(true); c2.parts[slot] = tid; visual.setup(id, c2); var f2 := T.finde(visual, slot, s_, hinten); var war := fund.size() > 0
 		if not f2.is_empty(): k2.free(); k2 = T.baue(visual, f2); anders = true; if fund.is_empty(): k.free(); k = T.ersatz(slot, id); sitz = M * Transform3D(Basis.IDENTITY, f2.mitte); fund = {knoten = [], mitte = f2.mitte, box = f2.box, halb = f2.halb}
 		visual.setup(id, cf); if war: fund = T.finde(visual, slot, s_, hinten)

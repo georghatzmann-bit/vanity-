@@ -113,7 +113,7 @@ def dm():
     return schreibe(b,'dm')
 def treppe(b,r):
     """Betontreppe vom Gehweg zum Parkplatz, abgetreppte Winkelsteine, Edelstahl-Handlauf, Rosenbeet"""
-    F_=np.array([-127.75,465.05]);t=unit((-.438,-.899));w=np.array([-.899,.438]);wx=lambda x,y:F_+t[:2]*x+w*y;z0=float(b.boden(b.W(*F_)[:2]));bz=lambda x,y:float(b.boden(b.W(*wx(x,y))[:2]))-z0
+    F_=np.array([-127.75,465.05]);t=unit((-.438,-.899));w=np.array([-.899,.438]);wx=lambda x,y:F_+t[:2]*x+w*y;z0=float(b.boden(b.W(*F_)[:2]))+.25;bz=lambda x,y:float(b.boden(b.W(*wx(x,y))[:2]))-z0+max(.10,.29-.09*y)   # der gebaute Gehweg liegt an der Mauer 20 bis 29 cm ueber dem Gelaende (gemessen in t_11_19), sonst verschwinden Mauer und Beet im Boden
     with b.at(lage(b,F_,t,z0)):
         zt=max(.5,bz(0,2.1));n=max(4,int(round(zt/.155)));h=zt/n;tr=.31;B=.78
         for i in range(n):b.box(-B,B,.06+i*tr,.06+n*tr+.5 if i==n-1 else .06+(i+1)*tr+.02,-.5,(i+1)*h,'beton',srgb('#aaa79f'),bev=.012);b.box(-B,B,.055+i*tr,.10+i*tr,(i+1)*h-.004,(i+1)*h+.003,'lack_matt',srgb('#6d6b66'))
@@ -121,7 +121,7 @@ def treppe(b,r):
         Lx=.06+n*tr
         for s in(-1,1):
             for y0,y1,q in((.0,Lx*.5,.52),(Lx*.5,Lx+.35,1.)):b.box(s*(B+.07)-.07,s*(B+.07)+.07,y0,y1,-.5,zt*q+.12,'beton',BET,bev=.012)
-            for k,hh in enumerate((.78,.62,.46,.32) if s<0 else (.62,.48,.34)):x0=s*(B+.14)+s*k*1.0;b.box(min(x0,x0+s*.985),max(x0,x0+s*.985),.0,.13,-.5,min(zt+.05,hh),'beton',[v*r.uniform(.95,1.04) for v in BET],bev=.014);kol(b,min(x0,x0+s),max(x0,x0+s),0,.13,-.3,min(zt+.05,hh))
+            for k,hh in enumerate((.74,.64,.56,.50) if s<0 else (.62,.50,.40)):x0=s*(B+.14)+s*k*1.0;b.box(min(x0,x0+s*.985),max(x0,x0+s*.985),.0,.13,-.5,min(zt+.05,hh),'beton',[v*r.uniform(.95,1.04) for v in BET],bev=.014);kol(b,min(x0,x0+s),max(x0,x0+s),0,.13,-.3,min(zt+.05,hh))
             b.zug(rund([V(s*(B-.06),.02,0),V(s*(B-.06),.02,.92),V(s*(B-.06),Lx,zt+.92),V(s*(B-.06),Lx+.45,zt+.92),V(s*(B-.06),Lx+.45,zt)],.10,4),.021,'metall',EDEL,8)
         # zweites Rohr am oberen Teil der Handlaeufe (Foto 6858)
         for s in(-1,1):b.rohr((s*(B-.06),Lx*.45,zt*.45+.50),(s*(B-.06),Lx+.45,zt+.50),.014,'metall',EDEL,7)
