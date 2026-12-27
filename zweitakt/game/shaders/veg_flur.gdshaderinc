@@ -8,6 +8,9 @@ uniform sampler2D tint_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 cam_pos;
 uniform vec4 spur[12];                                           // letzte Fahrspurpunkte: x, z, Radius, Staerke
 uniform vec4 spieler;                                            // x, z, Suchradius, 1 = aktiv
+uniform vec4 welle = vec4(0.0);                                  // Druckwelle eines Knalls (scripts/fx/knall.gd): x, z, Radius der Front, Staerke
+uniform vec4 kahl = vec4(0.0);                                   // plattgetretener Platz (scripts/shop/schwarzmarkt.gd): Mitte x, z, halbe Breite, halbe Laenge (0 = keiner)
+uniform vec2 kahl_r = vec2(1.0, 0.0);                            // Laengsrichtung des Platzes
 const vec2 WELT = vec2(3072.0, 4096.0);
 float boden(vec2 p) { return textureLod(hoehe, p / WELT + 0.5, 0.0).r * 200.0 - 20.0; }
 vec4 stand(vec2 p) { return texelFetch(karte, ivec2(clamp(p + WELT * 0.5, vec2(0.0), WELT - 1.0)), 0); }
@@ -20,7 +23,9 @@ vec3 aufbereiten(vec3 c) {
 vec3 wiesenton(vec2 p) { return mix(vec3(.052, .088, .022), aufbereiten(textureLod(tint_tex, p / WELT + .5, 0.0).rgb), .72); }
 // Fahrspur: Richtung weg vom Rad, w = Staerke 0..1
 vec3 druck(vec2 p) {
-	vec3 o = vec3(0.0); if (spieler.w < 0.5 || distance(p, spieler.xy) > spieler.z) return o;
+	vec3 o = vec3(0.0); if (welle.w > 0.01) { vec2 v = p - welle.xy; float d = length(v); o = vec3(v / max(d, 0.02), welle.w * smoothstep(welle.z, welle.z - 0.8, d) * smoothstep(welle.z - 7.0, welle.z - 1.5, d)); }
+	if (spieler.w < 0.5 || distance(p, spieler.xy) > spieler.z) return o;
 	for (int i = 0; i < 12; i++) { vec2 v = p - spur[i].xy; float d = length(v); float f = (1.0 - smoothstep(spur[i].z * 0.25, spur[i].z, d)) * spur[i].w; if (f > o.z) o = vec3(v / max(d, 0.02), f); }
 	return o;
 }
+float halm_frei(vec2 p) { if (kahl.w < 0.01) return 1.0; vec2 v = p - kahl.xy; vec2 q = abs(vec2(dot(v, kahl_r), dot(v, vec2(-kahl_r.y, kahl_r.x)))) - vec2(kahl.w, kahl.z); return smoothstep(-0.15, 0.55, max(q.x, q.y) + sin(p.x * 3.1) * 0.12 + sin(p.y * 2.3) * 0.12); }

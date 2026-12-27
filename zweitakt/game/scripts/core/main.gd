@@ -9,7 +9,7 @@ const P := {
 	input = "res://scripts/core/input_setup.gd", ui = "res://scripts/ui/ui.gd", bike = "res://scripts/bike/bike.gd", visual = "res://scripts/bike/bike_visual.gd",
 	cam = "res://scripts/camera/camera_rig.gd", sfx = "res://scripts/audio/sfx.gd", music = "res://scripts/audio/music.gd", ambience = "res://scripts/audio/ambience.gd",
 	missions = "res://scripts/missions/missions.gd", net = "res://scripts/net/net.gd", economy = "res://scripts/career/economy.gd", bestellung = "res://scripts/career/bestellung.gd",
-	schau = "res://scripts/camera/mopedschau.gd", jobs = "res://scripts/jobs/jobs.gd", laden = "res://scripts/bike/laden.gd",
+	schau = "res://scripts/camera/mopedschau.gd", jobs = "res://scripts/jobs/jobs.gd", freunde = "res://scripts/life/freunde.gd", laden = "res://scripts/bike/laden.gd",
 }
 const START := Vector2(15, 975)            ## Marktplatz
 ## Kamerafahrten hinter dem Hauptmenue: [von, nach, Blickziel von, Blickziel nach, Sekunden]; y = Meter ueber Gelaende
@@ -70,6 +70,7 @@ func _start() -> void:
 	for k: String in ["missions", "jobs"]:
 		world.melde("Aufträge", .72); await Zeitlinie.lies(self, k); var n := _mk(k, true); await Zeitlinie.atmen(self)
 		if n and n.has_method("build"): await n.build(world)
+	await Zeitlinie.lies(self, "freunde"); _mk("freunde", true); await Zeitlinie.atmen(self)          # Maxi, Mert, Fabian und Najib (life/freunde.gd)
 	await Zeitlinie.lies(self, "net"); await get_tree().process_frame; mod.net = _mk("net"); if mod.net: mod.net.geaendert.connect(_online_neu)
 	_mk("laden"); await get_tree().process_frame; await Zeitlinie.lies(self, "fahrt")          # laden: Strom fuer die E Ride. fahrt: sonst steht das Bild beim Losfahren
 	Events.graphics_changed.emit(Game.settings.preset)

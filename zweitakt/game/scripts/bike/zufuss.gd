@@ -70,7 +70,8 @@ func geht_ab() -> String:
 	if b == null or not is_instance_valid(b) or r == null or not is_instance_valid(r) or r.get("skel") == null: return "Gerade nicht."
 	var s: RefCounted = b.st; if s.crashed: return "Steh erst mal wieder auf."
 	if not b.drive.is_empty() or b.freeze or b.remote: return "Gerade nicht."
-	if absf(s.speed) > 1.6 or (s.velocity as Vector3).length() > 2.0 or s.airborne or not (s.contact_f and s.contact_r) or absf(s.lean) > .5: return "Halt erst an."
+	if absf(s.speed) > 1.6 or (s.velocity as Vector3).length() > 2.0 or s.airborne or absf(s.lean) > .5: return "Halt erst an."
+	if not (s.contact_f and s.contact_r) and (absf(s.speed) > .5 or not (s.contact_f or s.contact_r) or absf(s.pitch) > .35): return "Halt erst an."          # ein Rad haengt ueber der Bordsteinkante: im Stand geht es trotzdem
 	if r.get("_stehend") or r.get("_puppe") or float(r.get("_auf")) < 1.0: return "Gerade nicht."
 	if _im_rennen(): return "Nicht mitten im Rennen."
 	return ""
@@ -79,14 +80,15 @@ func _im_rennen() -> bool:
 	var j := get_tree().get_first_node_in_group("jobs"); if j and j.get("wetten") and bool(j.wetten.get("laeuft")): return true
 	var p := get_tree().get_first_node_in_group("probefahrt"); return p != null and p.has_method("laeuft") and bool(p.laeuft())
 ## F gehoert gerade jemand anderem (Laden, Auftrag, Flicken, Kontrolle)
-func _f_vergeben() -> bool:
-	if not b.input_enabled or not halt.is_empty(): return true
-	var u := get_tree().get_first_node_in_group("ui"); if u and (u.has_method("offen") and bool(u.offen()) or str(u.get("zone")) != "" and u.zone_text() != "" and not tanken.gilt()): return true
-	var v: Variant = b.verschleiss; if is_instance_valid(v) and v.has_method("aktion") and not v.aktion().is_empty(): return true
+func _f_vergeben() -> bool: return _f_wem() != ""
+func _f_wem() -> String:
+	if not b.input_enabled or not halt.is_empty(): return "gesperrt"
+	var u := get_tree().get_first_node_in_group("ui"); if u and (u.has_method("offen") and bool(u.offen()) or str(u.get("zone")) != "" and u.zone_text() != "" and not tanken.gilt()): return "ort"
 	var j := get_tree().get_first_node_in_group("jobs"); if j and j.get("current") is Dictionary and str(j.current.get("typ", "")) in ["abholen", "liefern"]:
-		var z: Variant = j.current.get("ziel"); if z is Vector2 and Vector2(b.global_position.x, b.global_position.z).distance_to(z) < 6.5: return true
-	elif j and j.get("current") is Dictionary and str(j.current.get("typ", "")) == "werfen": var h: Variant = j.current.get("ziel"); if h is Vector2 and Vector2(b.global_position.x, b.global_position.z).distance_to(h) < 24.0: return true          # im Stehen die Zeitung werfen
-	return false
+		var z: Variant = j.current.get("ziel"); if z is Vector2 and Vector2(b.global_position.x, b.global_position.z).distance_to(z) < 6.5: return "auftrag"
+	elif j and j.get("current") is Dictionary and str(j.current.get("typ", "")) == "werfen": var h: Variant = j.current.get("ziel"); if h is Vector2 and Vector2(b.global_position.x, b.global_position.z).distance_to(h) < 24.0: return "auftrag"          # im Stehen die Zeitung werfen
+	var v: Variant = b.verschleiss; if is_instance_valid(v) and v.has_method("aktion") and not v.aktion().is_empty(): return "panne"
+	return ""
 func absteigen() -> bool:
 	if geht_ab() != "": return false
 	_ab_platz = _platz_neben(b.global_transform); if _ab_platz == Vector3.INF: Events.toast.emit("Kein Platz", "Hier kannst du nicht absteigen. Roll ein Stück weiter.", "info"); return false
@@ -156,7 +158,7 @@ var _id := ""
 # ================================================================ Je Takt
 func _physics_process(dt: float) -> void:
 	if b == null or not is_instance_valid(b) or r == null or not is_instance_valid(r): return
-	_pr -= dt; _anstoss = maxf(0.0, _anstoss - dt); _f_los()
+	_pr -= dt; _anstoss = maxf(0.0, _anstoss - dt); _f_los(); _will_takt(dt); _halten_takt()
 	if zustand != Z.FAHREN: _moped_takt(dt)
 	match zustand:
 		Z.FAHREN: _still = _still + dt if absf(b.st.speed) < 1.3 and not b.st.crashed else 0.0; global_position = b.global_position; _alt = global_position
@@ -223,23 +225,67 @@ func _unhandled_input(e: InputEvent) -> void:
 			if not tanken.druck(): _f_nehmen(); aufsteigen()
 			get_viewport().set_input_as_handled()
 		elif zustand == Z.SITZT or zustand == Z.LAUFEN and halt.is_empty() and _laden_f():
-			var mc := _mcd(); if halt.is_empty() and not (mc != null and mc.druck()) and zustand == Z.SITZT: sitz.aufstehen()
+			var mc := _mcd() if zustand == Z.SITZT else _f_geber(); if halt.is_empty() and not (mc != null and mc.druck()) and zustand == Z.SITZT: sitz.aufstehen()
 			get_viewport().set_input_as_handled()
-		elif zustand == Z.FAHREN and _still > .15 and not _f_vergeben() and geht_ab() == "": if absteigen(): _f_nehmen(); get_viewport().set_input_as_handled()
+		elif zustand == Z.FAHREN and not _f_vergeben(): if _ab_taste(true): _f_nehmen(); get_viewport().set_input_as_handled()
 	elif zustand == Z.SITZT and (e.is_action_pressed("reset") or InputMap.has_action(&"springen") and e.is_action_pressed("springen")): sitz.aufstehen(); get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("reset") and zustand in [Z.LAUFEN, Z.GESTUERZT]: _reset(); get_viewport().set_input_as_handled()
 	elif zustand == Z.LAUFEN and InputMap.has_action(&"springen") and e.is_action_pressed("springen"): if halt.is_empty(): springen(); get_viewport().set_input_as_handled()
-## Absteigen mit eigener Taste (U): Vor Laeden, Auftraegen, dem Garagentor und bei einer Panne gehoert F dem anderen, und man kam dort nie runter ("jeder soll absteigen koennen", 27.12.). Geht es gerade nicht, sagt sie warum
-func _ab_taste() -> void:
-	if not halt.is_empty(): return
-	var g := geht_ab(); if g == "": absteigen()
-	elif g != "Gerade nicht.": Events.toast.emit("Absteigen", g, "info")
+## Absteigen mit eigener Taste (U) oder F. Rollt er noch oder sitzt er gerade erst wieder, merkt er sich das und steigt ab, sobald es geht. Geht es nicht, sagt er warum: nie einfach nichts tun
+func _ab_taste(mit_f := false) -> bool:
+	if not halt.is_empty(): return false
+	var g := geht_ab(); if g == "": _will = 0.0; return absteigen()
+	var kurz: bool = g in ["Halt erst an.", "Gerade nicht."] and (b.st.velocity as Vector3).length() < 5.0
+	if kurz: _will = 1.8; return true
+	if mit_f and (_sag_t > 0.0 or _wirft()): return false          # F im Fahren hat auch andere Gruende (Zeitung werfen): nicht staendig melden
+	_sag_nein(g); return false
+var _will := 0.0; var _sag_t := 0.0
+func _wirft() -> bool: var j := get_tree().get_first_node_in_group("jobs"); return j != null and j.get("current") is Dictionary and str(j.current.get("typ", "")) == "werfen"
+func _sag_nein(g: String) -> void: _sag_t = 8.0; Events.toast.emit("Absteigen", "Gerade nicht. Probier es gleich noch einmal." if g == "Gerade nicht." else g, "info")
+func _will_takt(dt: float) -> void:
+	_sag_t = maxf(0.0, _sag_t - dt); if _will <= 0.0: return
+	if zustand != Z.FAHREN or not b.input_enabled or b.st.throttle > .3: _will = 0.0; return          # gibt er wieder Gas, hat er es sich anders ueberlegt
+	_will -= dt; var g := geht_ab()
+	if g == "": _will = 0.0; if absteigen() and Input.is_action_pressed(&"interagieren"): _f_nehmen()
+	elif _will <= 0.0: _sag_nein(g)
+
+## F VOR EINEM ORT (27.12.: "in online koennen andere Freunde ned absteigen"): Online starten alle vor der eigenen Garage, und dort ging mit F immer nur die Garage auf. Am Pad gab es gar keinen anderen Knopf.
+## Jetzt gilt ueberall dasselbe, auch fuer Y am Pad: F kurz = was da steht (Garage, Laden, Auftrag), F halten = absteigen. Bei einer Panne umgekehrt: halten = schrauben, kurz = absteigen
+## Der kurze Druck wird beim Loslassen nachgereicht, damit ihn Garage, Laden und Auftrag ganz normal bekommen
+## Gemessen wird mit der echten Uhr, nicht mit der Spielzeit: Ruckelt ein schwacher Rechner, laeuft das Spiel langsamer, und aus "gehalten" wurde sonst "kurz gedrueckt"
+const HALTEN := .36
+var _fh := -1.0; var _fh_ab := 0; var _fh_e: InputEvent; var _nach := 0; var _nach_f := 0; var _panne_t := -1.0
+func _input(e: InputEvent) -> void:
+	if _nach > 0 or _fh >= 0.0 or not e.is_pressed() or e.is_echo() or not e.is_action_pressed("interagieren"): return
+	if zustand != Z.FAHREN or b == null or not is_instance_valid(b) or Game.in_menu or get_tree().paused or not b.input_enabled or _still <= .15 or get_viewport().gui_get_focus_owner() is LineEdit: return
+	var u := get_tree().get_first_node_in_group("ui"); if u and (bool(u.offen()) or u.dialog_offen()): return
+	match _f_wem():
+		"ort", "auftrag": _fh = 0.0; _fh_ab = Time.get_ticks_msec(); _fh_e = e.duplicate(); get_viewport().set_input_as_handled()
+		"panne": _panne_t = 0.0; _fh_ab = Time.get_ticks_msec()
+## Wie weit F gehalten ist: 0..1, sonst -1 (hud.gd zeigt den Balken)
+func f_halten() -> float: return clampf(_uhr() / HALTEN, 0.0, 1.0) if _fh >= 0.0 else -1.0
+func _uhr() -> float: return (Time.get_ticks_msec() - _fh_ab) * .001
+func _halten_takt() -> void:
+	if _panne_t < 0.0 and _fh < 0.0: return
+	var an := Input.is_action_pressed(&"interagieren"); var t := _uhr()
+	if _panne_t >= 0.0:
+		if not an: if t < .28 and zustand == Z.FAHREN: _ab_taste()
+		if not an or t >= .28: _panne_t = -1.0
+	if _fh < 0.0: return
+	if zustand != Z.FAHREN or not b.input_enabled or not an and t > 1.5: _fh = -1.0; return          # nach einer Pause nicht nachtraeglich
+	if t >= HALTEN: _fh = -1.0; _f_nehmen(); _ab_taste(); return
+	if not an: _fh = -1.0; _nach = 1; _nach_f = Engine.get_physics_frames() + 2          # kurz gedrueckt: gehoert dem Ort
+## Aus _process, damit alle den Druck im selben naechsten Takt sehen (missions.gd und jobs.gd fragen die Taste dort selbst ab)
+func _nachreichen() -> void:
+	if _nach == 0 or Engine.get_physics_frames() < _nach_f: return
+	if _nach == 3: _nach = 0; return
+	var e: InputEvent = _fh_e.duplicate(); e.set("pressed", _nach == 1); Input.parse_input_event(e); _nach_f = Engine.get_physics_frames() + 3; _nach += 1
 ## Ein Druck auf F tut nur eine Sache: Wer damit auf- oder absteigt, startet nicht zugleich Mission, Wette oder Laden. Erst loslassen, dann neu druecken
 var _f_haelt := false; var _f_takt := 0
 func _f_nehmen() -> void: _f_haelt = true; _f_takt = Engine.get_physics_frames()
 func _f_los() -> void: if _f_haelt and Engine.get_physics_frames() > _f_takt + 3 and not Input.is_action_pressed(&"interagieren"): _f_haelt = false
 ## Auch im Liegen und beim Aufstehen: sonst startete F im Startkreis die Mission, und er sass schlagartig auf dem Moped
-func f_meins() -> bool: return _f_haelt or zustand == Z.SITZT or zustand == Z.LAUFEN and _laden_f() or zustand == Z.GESTUERZT or zustand == Z.LAUFEN and _steif > 0.0 or aktiv and (nahe or sperre != "" or tanken.an()) or zustand == Z.FAHREN and _still > .15 and tanken.gilt() or kontrolle != "" and zustand == Z.FAHREN and is_instance_valid(b) and not b.input_enabled
+func f_meins() -> bool: return _f_haelt or _fh >= 0.0 or _nach == 1 and Engine.get_physics_frames() < _nach_f or zustand == Z.SITZT or zustand == Z.LAUFEN and _laden_f() or zustand == Z.GESTUERZT or zustand == Z.LAUFEN and _steif > 0.0 or aktiv and (nahe or sperre != "" or tanken.an()) or zustand == Z.FAHREN and _still > .15 and tanken.gilt() or kontrolle != "" and zustand == Z.FAHREN and is_instance_valid(b) and not b.input_enabled
 ## R: liegt das Moped in der Naehe, sofort aufrecht auf die Strasse und drauf. Sonst zu Fuss zurueck ans Moped
 ## Mit Freunden gibt es das nicht: aufstehen, hinlaufen, aufheben, aufsteigen. R hilft dort nur, wenn man feststeckt (an die naechste Strasse)
 func _reset() -> void:
@@ -562,7 +608,12 @@ func _sitz_ende() -> void:
 	var o: Vector3 = sitz.p.get("gang", global_position); _sitz_weg(); zustand = Z.LAUFEN; _auf_die_fuesse(o); gang.setze(o, gier)
 func _mcd() -> Node: return get_tree().get_first_node_in_group("mcd") if is_inside_tree() else null
 ## F gehoert gerade dem Laden: Saeule, Stuhl, Tablett, Rueckgabe
-func _laden_f() -> bool: var m := _mcd(); return m != null and bool(m.f_meins())
+func _laden_f() -> bool: return _f_geber() != null
+## Wem F gerade gehoert: dem Schnellrestaurant oder einem Freund (life/freunde.gd). Beide haben f_meins(), hinweis(), druck()
+func _f_geber() -> Node:
+	var m := _mcd(); if m != null and bool(m.f_meins()): return m
+	var fr := _freunde(); return fr if fr != null and bool(fr.f_meins()) else null
+func _freunde() -> Node: return get_tree().get_first_node_in_group("kumpels") if is_inside_tree() else null
 
 # ================================================================ Zurueck zum Moped, Moped holen
 ## Etwas geht nur mit dem Moped: sitzt der Spieler drauf oder steht es gleich hier (dann sitzt er sofort auf), true. Sonst ein kurzer Hinweis und false
@@ -634,7 +685,7 @@ func stelle(x: Transform3D) -> void:
 # ================================================================ Umschau: Hinweis und Schild
 func _umschau() -> void:
 	nahe = false; _schild = {}; if not aktiv or zustand != Z.LAUFEN: return
-	var d := b.global_position - global_position; nahe = _steif <= 0.0 and halt.is_empty() and Vector2(d.x, d.z).length() < NAH and absf(d.y) < 1.7
+	var d := b.global_position - global_position; nahe = _steif <= 0.0 and halt.is_empty() and Vector2(d.x, d.z).length() < NAH and absf(d.y) < 1.7; if nahe: var fr := _freunde(); if fr and fr.f_meins(Vector2(d.x, d.z).length()): nahe = false          # der Freund steht naeher als das eigene Moped
 	if Vector2(d.x, d.z).length() < 3.4 and absf(d.y) < 2.0: _schild = _schild_von(b, b.cfg, _mein_original(str(b.cfg.get("bike", ""))))
 	else:
 		var net := get_tree().get_first_node_in_group("net"); var andere: Dictionary = net.players if net and net.get("players") is Dictionary else {}
@@ -657,16 +708,22 @@ func hinweis() -> Dictionary:
 		if sperre != "": return {taste = "interagieren", text = sperre}
 		if tanken.an() or nahe: var ta: Dictionary = tanken.hinweis(); if tanken.an() or not ta.is_empty(): return ta
 		if nahe: return {taste = "interagieren", text = "Auslösen für %d €" % Verwahrt.gebuehr() if Verwahrt.da() else "Aufheben und aufsteigen" if moped_liegt else "Aufsteigen"}
-		if _laden_f(): return _mcd().hinweis()
+		if _laden_f(): return _f_geber().hinweis()
 		return {taste = "reset", text = "Zur Straße" if mit_freunden() else "Zurück zum Moped"} if _fest_t > 2.0 and _gesucht == 0 else {}
 	if zustand == Z.SITZT: var mc := _mcd(); var h: Dictionary = mc.hinweis() if mc else {}; return h if not h.is_empty() else {taste = "interagieren", text = "Aufstehen"} if sitz.sitzt() else {}
 	if kontrolle != "" and zustand == Z.FAHREN: return {taste = "interagieren", text = kontrolle} if geht_ab() == "" else {}
 	if zustand == Z.GESTUERZT and _vom_moped and _lieg_t > .6 and not mit_freunden(): return {taste = "reset", text = "Zurück auf die Straße"}
 	if zustand == Z.FAHREN and _still > .15 and tanken.gilt() and not _f_vergeben() and geht_ab() == "": return {taste = "interagieren", text = "Absteigen und tanken" if tanken.angebot().art == "saeule" else "Absteigen, Kanister einfüllen"}
+	if zustand == Z.FAHREN and _still > .5: var fr := _freunde(); if fr and fr.hinweis_moped() != "" and not _f_vergeben() and geht_ab() == "": return {taste = "interagieren", text = fr.hinweis_moped()}
 	if zustand == Z.FAHREN and _still > 1.4 and int(Game.settings.get("zufuss_gelernt", 0)) < 4 and not _f_vergeben() and geht_ab() == "": return {taste = "interagieren", text = "Absteigen"}
 	return {}
-## Kleiner Zusatz unter dem Hinweis eines Ladens oder Auftrags: Hier geht F nicht zum Absteigen, U schon
-func hinweis_ab() -> Dictionary: return {taste = "absteigen", text = "Absteigen"} if zustand == Z.FAHREN and _still > 1.0 and InputMap.has_action(&"absteigen") and _f_vergeben() and b.input_enabled and geht_ab() == "" else {}
+## Zusatz ueber dem Hinweis eines Ladens, Auftrags oder einer Panne: so kommt man trotzdem runter. Steht immer da, sobald das Moped steht
+func hinweis_ab() -> Dictionary:
+	if zustand != Z.FAHREN or _still <= .3 or f_halten() >= .3 or not b.input_enabled or geht_ab() != "": return {}
+	match _f_wem():
+		"ort", "auftrag": return {taste = "interagieren", text = "Halten: absteigen"}
+		"panne": return {taste = "interagieren", text = "Kurz: absteigen"}
+	return {}
 func _gelernt() -> void: var n := int(Game.settings.get("zufuss_gelernt", 0)); if n < 4: Game.settings["zufuss_gelernt"] = n + 1; Game.save_settings()
 
 # ================================================================ Spielstand
@@ -692,6 +749,7 @@ static func _zahlen(l: Variant, n: int) -> bool: return l is Array and l.size() 
 
 # ================================================================ Bild
 func _process(dt: float) -> void:
+	_nachreichen()
 	if not aktiv or gang.r == null or not zustand in [Z.LAUFEN, Z.HIN, Z.AUFRICHTEN, Z.SITZT]: return
 	if zustand == Z.SITZT: sitz.bild(dt); return
 	var p := get_global_transform_interpolated().origin; _y = p.y if absf(p.y - _y) > .8 or _luft > .12 or _sprung or _satz_t >= 0.0 else lerpf(_y, p.y, 1.0 - exp(-dt * 17.0)); gang.ort = Vector3(p.x, gang.treppen_y(_y), p.z); gang.gier = lerp_angle(gang.gier, gier, 1.0 - exp(-dt * 30.0)); gang.v = _echt; gang.luft = _luft if _luft > .12 or (_sprung or _satz_t >= 0.0) and _luft > 0.0 else 0.0; sitz.bild(dt)

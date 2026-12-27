@@ -24,7 +24,7 @@ void fragment() {
 		if (gl) {
 			float art = vorhang_art(s), xr = abs(p.x) / sz.x * 2., yr = p.y / sz.y, vo = ty == 1 ? 0. : art < .34 ? smoothstep(.55, .70, xr) : art < .66 ? .6 : art < .76 ? step(yr, .52) * .75 : art < .84 ? step(.6, yr) : 0.;
 			vec3 c = mix(vec3(.085, .078, .070), vec3(.66, .64, .59) * (.86 + .1 * sin(p.x * 34.)), vo); alb = c * mix(ty == 1 ? .34 : .20, .30, vo); ro = .06; sp = .95; ao = 1.;
-			float on = licht_an(s, ty == 1); EMISSION = c * warm(h11(s * 5.1)) * on * (ty == 1 ? 3.0 : mix(2.4, 1.35, vo)) * licht_kraft(s) + c * mix(.022, .006, night) * (1. - on);
+			float on = max(licht_an(s, ty == 1), ty == 1 ? 0. : licht_weckt(s, (INV_VIEW_MATRIX * vec4(VERTEX, 1.)).xz)); EMISSION = c * warm(h11(s * 5.1)) * on * (ty == 1 ? 3.0 : mix(2.4, 1.35, vo)) * licht_kraft(s) + c * mix(.022, .006, night) * (1. - on);
 		}
 	} else {
 		if (lay == 6 || lay >= 10 && lay <= 15) { if (cu.b * 255. > .5) { alb = texture(dachatlas, UV2).rgb; if (lay >= 11 && lay <= 13) alb = ziegelton(alb); } ro = lay == 6 ? .5 : .8; }

@@ -36,6 +36,7 @@ const Teilen := preload("res://scripts/life/police_teilen.gd")
 const ZuFuss := preload("res://scripts/life/police_fuss.gd")
 const Dienst := preload("res://scripts/life/police_dienst.gd")
 const Stelle := preload("res://scripts/life/police_stelle.gd")
+const Anruf := preload("res://scripts/life/police_anruf.gd")
 enum Ph {STREIFE, ANHALTEN, VERFOLGUNG, SUCHE, KONTROLLE}
 const PH_NAME := ["streife", "anhalten", "verfolgung", "suche", "kontrolle"]
 
@@ -111,6 +112,7 @@ var zustand := "ruhe"; var _zustand_t := 0.0; var _mahnungen := 0; var _mahn_t :
 var _spruch := false; var fuss := false; var _papier: Array[Dictionary] = []          ## Maengel an Papieren und Bauzustand, die man gerade sehen koennte
 var zuf := ZuFuss.new(self); var jagd: Jagd; var teilen := Teilen.new(self); var merken := Merken.new(); var reserve: Array[Wagen] = []       ## reserve: fertig gebaute Wagen auf der Wache
 var dienst := Dienst.new(self); var stelle := Stelle.new(self)
+var anruf := Anruf.new(self)                   ## nach dem 50-g-Boeller kommt jemand nachsehen (shop/boeller.gd)
 var us := 0.0                                  ## Rechenzeit des letzten Takts (Mikrosekunden, zum Messen)
 var _um := {}; var _knall := {}; var _lag := false; var _stuerze := 0; var _ruf := 0; var _gier := PackedFloat32Array(); var _ve_alt := Vector2.ZERO; var _zick := 0.0; var _zick_v := 0.0; var _druck := 0.0
 var _platz_an := {}                            ## Runde -> Parkplaetze am Weg
@@ -163,7 +165,7 @@ func _moped() -> Node3D:
 	if b == null or not is_instance_valid(b) or not b.is_inside_tree() or Game.in_menu or b.get("st") == null or b.get("remote") == true: return null
 	fuss = Game.has_method("zu_fuss") and bool(Game.call("zu_fuss"))                         # abgestiegen (Vollversion): Wer nichts getan hat, ist fuer sie ein Fussgaenger. In der Jagd laufen sie ihm nach
 	if fuss:
-		if phase == Ph.STREIFE: return null
+		if phase == Ph.STREIFE and not anruf.gesucht(): return null
 		var f: Variant = Game.call("ich"); if f is Node3D and (f as Node3D).is_inside_tree() and f.get("st") != null: return f
 	return b
 func _ort(b: Node3D) -> Vector2: return Vector2(b.global_position.x, b.global_position.z)
@@ -178,7 +180,7 @@ func _takt(dt: float) -> void:
 	if _t1 >= 1.0:
 		_t1 = 0.0; if teilen.net == null and is_inside_tree(): teilen.verbinde(get_tree().get_first_node_in_group("net"))
 		_einstellung(); _naehe(); _pflegen(); if not teilen.gast(): dienst.takt(b0)
-	var b := b0; zuf.takt(dt)
+	var b := b0; zuf.takt(dt); anruf.takt(dt)
 	if teilen.gast():                                              # ein anderer Rechner lenkt die Wagen, hier wird nur geschaut und gezeigt
 		if phase != Ph.STREIFE: _ende()
 		teilen.takt_gast(dt); if _t10 >= 0.1: _wahrnehmen(b, _t10); _t10 = 0.0
@@ -209,7 +211,7 @@ func sieht_es(w: Wagen, b: Node3D) -> bool:
 	var m := _ort(b); var rel := m - w.mitte(); var d := rel.length()
 	if d > sichtweite(b, w) or absf(b.global_position.y - w.y) > 14.0: return false
 	var winkel := absf(w.h.angle_to(rel))
-	if d > NAH and not (stelle.w == w and stelle.steht()) and winkel > deg_to_rad(KEGEL if phase == Ph.STREIFE else KEGEL_JAGD) and not (d < SPIEGEL and winkel > 2.62): return false          # dazu der Blick in den Spiegel
+	if d > (26.0 if fuss and phase == Ph.ANHALTEN else NAH) and not (stelle.w == w and stelle.steht()) and winkel > deg_to_rad(KEGEL if phase == Ph.STREIFE else KEGEL_JAGD) and not (d < SPIEGEL and winkel > 2.62): return false          # dazu der Blick in den Spiegel
 	var raum := get_world_3d().direct_space_state; _strahl.collision_mask = 1 | 2 | 8; var aus: Array[RID] = [w.get_rid()]
 	if b is CollisionObject3D: aus.append((b as CollisionObject3D).get_rid())
 	_strahl.exclude = aus; _strahl.from = w.auge()
@@ -244,6 +246,7 @@ func _wahrnehmen(b: Node3D, dt: float) -> void:
 		if s: naechst = minf(naechst, d); wer = w if wer == null or _wert(w, m, ve) < _wert(wer, m, ve) else wer
 		if s and not _gesehen_alt.get(w.nr, false): statistik.begegnungen += 1
 		if d > 90.0 or s: _gesehen_alt[w.nr] = s
+	if phase == Ph.STREIFE and (anruf.gesucht() or fuss) and _ruhe <= 0.0 and anruf.schau(b, wer, dt): return
 	# Weit weg oder abseits der Strasse verlieren sie dich schneller
 	if sieht: letzte = {pos = m, vel = ve, y = b.global_position.y}; ausser_sicht = 0.0; _spur_t = float(hw.dran) if phase in [Ph.VERFOLGUNG, Ph.SUCHE] and not fuss else 0.0
 	elif _spur_t > 0.0 and not fuss and hoerbar < float(hw.spur) and tempo > 3.0 and ctx.get("strasse", true) and phase == Ph.VERFOLGUNG:
@@ -456,15 +459,17 @@ func _funk(topf: String, sek := 4.0) -> void:
 func _anhalten(w: Wagen, satz := "") -> void:
 	if teilen.gast(): teilen.will(w); return
 	_erster = w; verdacht = 1.0; _halt_t = 0.0; _frist = float(hw.frist); _jagd_t = 0.0; _tipp = false; statistik.anhalten += 1; _grund = grund(); _blick.routine = false; _neu(Ph.ANHALTEN); _signal(w, true, true)
-	_stufe(1); _zustand("haelt_an", {wagen = w, grund = _grund}); Events.say.emit("Streife", satz if satz != "" else Texte.hole("anhalten"), 4.0); Events.toast.emit("Polizei", "%s Fahr bitte rechts ran und halte an." % _grund.satz, "warn")
+	_stufe(1); _zustand("haelt_an", {wagen = w, grund = _grund}); Events.say.emit("Streife", satz if satz != "" else Texte.hole("anhalten"), 4.0); Events.toast.emit("Polizei", ("%s Bleib bitte stehen." if fuss else "%s Fahr bitte rechts ran und halte an.") % _grund.satz, "warn")
 
 func _verfolgen() -> void:
+	var oa := _optik(_erster); if fuss and oa and not oa.im_wagen(): oa.einsteigen()          # stand schon draussen und hat nachgesehen
 	statistik.verfolgungen += 1; _jagd_t = 0.0; _halt_t = 0.0; _eng_t = 0.0; ausser_sicht = 0.0; akte = Bussgeld.sammeln(akte, [Bussgeld.flucht(1)]); _neu(Ph.VERFOLGUNG); _zustand("verfolgung", {wagen = _erster, grund = _grund}); var wer := Game.ich(); letzte = {pos = _ort(wer), vel = Vector2(wer.st.velocity.x, wer.st.velocity.z), y = wer.global_position.y}; jagd.beginn(); _druck = 0.0; _stuerze = 0; _ruf = 0; _stufe(2); _signal(_erster, true, true); _funk_t = -99.0; jagd.sage("flucht", _erster, 5.0)
 
 ## Alles auf Anfang: Blaulicht aus, zurueck auf Streife
 func _ende() -> void:
 	var war := phase != Ph.STREIFE; dienst.abblasen(); if jagd: jagd.ende()
 	if war: teilen.fertig()
+	if war: anruf.ende()
 	zuf.frei(); _knall = {}; _um = {}; verdacht = 0.0; akte.clear(); _spruch = false; _halt_t = 0.0; _warten = 0.0; _kschritt = 0; _mahnungen = 0; _mahn_t = 0.0; _extern.clear(); _unfall = {}; _beinah.clear(); _stufe(0)
 	for w in wagen: _signal(w, false, false); w.folge = {}; w.stil = Wagen.STIL.streife; w.tempo_max = 99.0; w.set_meta("auftrag", "streife"); w.set_meta("vorrat", PackedInt64Array())
 	_erster = null; _ruhe = 12.0 if war else _ruhe
@@ -530,7 +535,7 @@ func _regie(b: Node3D, dt: float) -> void:
 func _da(b: Node3D) -> bool:
 	for w: Wagen in ([_erster] if _erster and not _erster.krad else []) + wagen.filter(func(x: Wagen) -> bool: return not x.krad) + wagen:      # Kontrolle macht die Besatzung im Kombi, das Kraftrad nur, wenn keiner da ist
 		var d := _ort(b).distance_to(w.mitte())
-		if w.sonder and absf(w.v) < 0.6 and d < (55.0 if _halt_t > 6.0 and not fuss else 36.0 if stelle.spieler and w == stelle.w else 26.0) and bool(w.get_meta("sieht")): _erster = w; return true
+		if w.sonder and absf(w.v) < 0.6 and d < (55.0 if _halt_t > (4.5 if fuss else 6.0) and (not fuss or phase == Ph.ANHALTEN) else 36.0 if stelle.spieler and w == stelle.w else 26.0) and bool(w.get_meta("sieht")): _erster = w; return true
 	return false
 
 ## Irgendwo in der Umgebung aufsetzen, wo das Blech nicht in einer Mauer oder einem parkenden Auto steckt
@@ -663,6 +668,7 @@ func _frei(b: Node3D) -> void:
 
 # ================================================================ Fuehren: Wer faehrt wohin?
 func _fuehren(b: Node3D, w: Wagen) -> void:
+	if anruf.lenkt(w): anruf.fuehre(w); return
 	if stelle.w == w and (stelle.spieler and phase == Ph.ANHALTEN and int(w.get_meta("posten", 0)) > 0 or phase == Ph.STREIFE and w.parken): w.folge = {}; w.tempo_max = 0.0; return          # Kontrollstelle: stehen bleiben
 	if b and phase in [Ph.ANHALTEN, Ph.VERFOLGUNG, Ph.SUCHE]: _uebernehmen(b)
 	if w.fern and phase == Ph.STREIFE:
@@ -698,7 +704,7 @@ func stil_jagd(w: Wagen) -> Dictionary:
 func _jagen(w: Wagen, b: Node3D) -> void:
 	w.set_meta("auftrag", "jagd"); w.parken = false; w.halt_bei = Vector2.INF; var o := _optik(w)
 	if o and not o.im_wagen(): w.folge = {}; w.tempo_max = 0.0; w.set_meta("aussteigen", true); return             # erst muessen beide wieder sitzen
-	if fuss and phase != Ph.ANHALTEN: zuf.jagen(w, b); return
+	if fuss: zuf.jagen(w, b); return
 	# Er liegt da oder steht schon einen Moment: anhalten und aussteigen statt weiter zu rangieren
 	if phase == Ph.VERFOLGUNG and bool(w.get_meta("sieht")) and (_lag or _halt_t > 0.8) and w.mitte().distance_to(_ort(b)) < 22.0: w.folge = {}; w.tempo_max = 0.0; w.set_meta("aussteigen", true); return
 	if bool(w.get_meta("aussteigen", false)): w.set_meta("aussteigen", false); w.tempo_max = 99.0

@@ -1,4 +1,15 @@
-0.2.3
+0.2.3.2
+Neu in 0.2.3.2 (28.12.2026):
+- Deine Freunde sind jetzt in Heimsheim. Wo sie genau sind, findest du selbst heraus.
+- Maxi steht irgendwo mit seiner kaputten Schwalbe am Straßenrand. Halt an und hilf ihm (F), dann fährt er ein Stück mit dir mit. Lange hält sie nie.
+- Mert ist abends mit seiner E Ride im Industriegebiet hinter dem McDonald's und sagt, er gappt jeden. Fahr gegen ihn um Geld.
+- Fabian geht beim Rathaus mit seinem Hund spazieren. Du kannst den Hund streicheln. Er hat Angst vor Böllern: Läuft er weg, hilf Fabian beim Suchen.
+- Najib hat nachts einen kleinen Schwarzmarkt. Bei ihm gibt es Kracher, Dicke Böller und den 50-g-Böller. Gezündet wird mit J, zu Fuß und nur auf leeren Plätzen wie dem Edeka-Parkplatz bei Nacht. In echt ist das gefährlich und verboten. Hier ist es nur ein Spiel.
+- Online ist alles für alle gleich: Ihr seht dieselben Freunde und hört dieselben Knaller. Alle brauchen dafür diese Version.
+Neu in 0.2.3.1 (27.12.2026):
+- Absteigen geht jetzt wirklich bei jedem, auch online. Vor deiner Garage, vor Läden und bei Aufträgen: F gedrückt halten, am Gamepad Y halten. Überall sonst reicht ein kurzer Druck.
+- Wie du absteigst, steht jetzt immer groß daneben. Es klappt auch, wenn dein Rechner ruckelt. Drückst du noch im Rollen, steigst du ab, sobald du stehst. Geht es gerade nicht, steht da, warum.
+- Bei einer Panne: F halten schraubt, F kurz drücken steigt ab.
 Neu in 0.2.3 (27.12.2026):
 - Alle fangen einmal neu an: Geld, Teile und Mopeds werden beim ersten Start zurückgesetzt, bei jedem. Dein alter Spielstand bleibt als Kopie liegen. Der Geld-Trick geht nicht mehr.
 - Am Anfang machst du deinen Charakter, suchst dir ein Haus in Heimsheim aus und dann dein Startmoped. Deine Garage ist direkt am Haus. Online startest du dort in jede Runde, und bestellte Pakete kommen dorthin.

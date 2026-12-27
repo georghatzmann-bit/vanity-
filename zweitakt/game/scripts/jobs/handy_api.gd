@@ -99,6 +99,7 @@ static func nachrichten() -> Array:
 	var v: Dictionary = j.sponsoren.vertrag(); if not v.is_empty() and not v.pflicht_ok: o.append(_brief("s%s%d" % [v.id, j.tag], v.name, "Denk an deinen Vertrag: %s" % v.pflicht, "sponsor", v.id))
 	if bool(j.spaet.fach().get("nachricht", false)): o.append(_brief("unbekannt", j.spaet.NACHRICHT.wer, j.spaet.NACHRICHT.text, "schuppen", ""))
 	for e: Dictionary in Best.hol().da(): o.append(_brief("p%d" % e.nr, "Paketdienst", "Dein Paket ist da: %s%s. Es liegt in deiner Garage." % [e.name, " für %s" % Best.kurz(e.moped) if e.moped != "" else ""], "teile", e.nr))
+	var fr := _baum().get_first_node_in_group("kumpels"); if fr: for q: Dictionary in fr.post(): o.append(_brief(q.id, q.wer, q.text, "freund", ""))
 	for q: Dictionary in o: q.neu = not q.id in g and not (q.id == "unbekannt" and bool(_game().state.get("werkstatt_entdeckt", false)))
 	o.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.neu and not b.neu); return o
 static func _brief(id: String, wer: String, text: String, app: String, ziel: Variant) -> Dictionary: return {id = id, wer = wer, text = text, app = app, ziel = str(ziel), neu = true}

@@ -18,6 +18,7 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform vec4 farbe : source_color = vec4(1.0, 1.0, 1.0, 0.0); // a = 1: Grundstoff umfaerben (Streifen, Naehte, Metall bleiben)
 uniform vec3 grund = vec3(1.0);      // Farbton des Grundstoffs (Farbe / Helligkeit)
 uniform float grund_hell = 0.05;     // mittlere Helligkeit des Grundstoffs
+uniform float farbe_glatt = 0.0;  // beim Umfaerben: 0 = Flecken und Schmutz der Vorlage bleiben, 1 = ganz sauberer Stoff
 uniform vec4 wind = vec4(0.0, 0.0, 0.0, 0.0); // xyz Richtung der Luft (Figurraum), w Staerke 0..1
 uniform float naesse = 0.0;
 varying float v_innen;
@@ -38,7 +39,7 @@ void fragment() {
 	if (farbe.a > 0.001) {
 		float l = dot(a, vec3(0.2126, 0.7152, 0.0722));
 		float w = farbe.a * (1.0 - smoothstep(0.35, 0.72, distance(a / (l + 0.004), grund)));
-		a = mix(a, farbe.rgb * clamp(l / grund_hell, 0.25, 2.2), w);
+		a = mix(a, farbe.rgb * mix(clamp(l / grund_hell, 0.25, 2.2), 1.0, farbe_glatt), w);
 	}
 	vec4 m = texture(tex_m, UV);
 	vec4 f = texture(tex_f, UV * kachel);

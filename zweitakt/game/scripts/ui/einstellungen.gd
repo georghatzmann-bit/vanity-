@@ -15,7 +15,7 @@ const GASTGEBER := "Das legt der Gastgeber fest."
 const ANSICHTEN := [["verfolger", "Verfolger", "Hinter dir. Beim Wheelie geht sie runter und wird weiter."], ["nah", "Nah dran", "Dicht hinter dir, wirkt schneller."], ["tief", "Tief am Hinterrad", "Knapp über dem Boden: Reifen, Qualm und Funken ganz groß."], ["seite", "Von der Seite", "Fährt neben dir her. So siehst du den Wheelie-Winkel am besten."], ["lenker", "Am Lenker", "Tacho und Vorderrad im Blick."], ["helm", "Helmkamera", "Durch deine eigenen Augen."], ["kino", "Kino", "Kameras am Straßenrand, wie im Film."]]
 ## Die ersten sechs braucht man wirklich, alles andere steht unter "Mehr"
 const WICHTIG := ["gas", "bremse", "links", "rechts", "kupplung", "springen"]
-const GRUPPEN := [["Schalten und Tricks", ["hoch", "runter", "schaltmodus", "absteigen", "gewicht_hinten", "gewicht_vorn", "handbremse", "vorderbremse", "nitro", "trick1", "trick2", "trick3"]], ["Sonstiges", ["interagieren", "handy", "karte", "kamera", "musik", "radio", "licht", "hupe", "reset", "foto", "sprechen", "pause"]]]
+const GRUPPEN := [["Schalten und Tricks", ["hoch", "runter", "schaltmodus", "absteigen", "gewicht_hinten", "gewicht_vorn", "handbremse", "vorderbremse", "nitro", "trick1", "trick2", "trick3"]], ["Sonstiges", ["interagieren", "handy", "karte", "kamera", "musik", "radio", "licht", "hupe", "reset", "foto", "sprechen", "boeller", "pause"]]]
 var _reiter: Rubriken; var _rolle: ScrollContainer; var _liste: VBoxContainer; var _satz: Label; var _warte := -1.0; var _wartet: Array = []; var _takt := 0.0; var _merken := -1.0; var _reden: Reden; var _ab := -1; var _knopf: Control; var _offen := {}          ## Zugeklapptes: ab welcher Zeile, Knopf, welche Reiter offen sind
 
 static func ergaenzen() -> void:

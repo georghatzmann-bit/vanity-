@@ -39,6 +39,7 @@ func _marken() -> void:
 	if _b == null: return
 	if weg.size() > 1 and streif > .3: var q := _x * weg; _auf.draw_polyline(q, Color("#1d2420"), 13.0, true); _auf.draw_polyline(q, ziel_farbe, 8.0, true)
 	if _t >= _orte_t or _t < _orte_t - 2.0: _orte_t = _t + 1.0; _wichtig = Orte.liste().filter(func(o: Dictionary) -> bool: return o.wichtig)          # einmal je Sekunde reicht
+	for o in _wichtig: if o.has("umkreis"): _auf.draw_circle(_x * o.pos, float(o.umkreis) * _zoom, Color(Stil.SCHILD, .22), true, -1, true)
 	for o in _wichtig: var p: Vector2 = _x * o.pos; if _drin(p): _auf.draw_rect(Rect2(p - Vector2(11, 11), Vector2(22, 22)), Stil.RUSS); Sym.male(_auf, str(o.symbol), p, 16, Stil.PAPIER)
 	for w in streifen():
 		var r: Vector2 = _x * Vector2(w.global_position.x, w.global_position.z); if r.distance_to(_ich) > 260.0: continue

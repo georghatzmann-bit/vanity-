@@ -18,7 +18,7 @@ const FEDER_K := 95.0
 const FEDER_D := 11.0
 const KOPF_AUFRECHT := 0.72
 const ERSATZ := {ik_seat = Vector3(0, .764, .345), ik_hand_l = Vector3(-.31, 1.0, -.30), ik_hand_r = Vector3(.31, 1.0, -.30), ik_foot_l = Vector3(-.138, .259, .123), ik_foot_r = Vector3(.138, .259, .123)}
-const EMOTE_ZEIT := {jubel = 2.2, angst = 1.8, lachen = 2.4, schimpfen = 2.6, winken = 2.6, daumen = 1.8}
+const EMOTE_ZEIT := {jubel = 2.2, angst = 1.8, lachen = 2.4, schimpfen = 2.6, winken = 2.6, daumen = 1.8, drei = 1.6, zwei = 1.6, eins = 1.6, los = .55}          ## drei, zwei, eins, los: Startzeichen auf dem Moped (life/mert_rennen.gd)
 const SEITE := Vector3(-.62, 0, .34)      ## Standplatz neben dem Moped beim Auf-/Absteigen
 const FINGER := ["index", "middle", "ring", "pinky"]
 ## Fingerhaltungen: [Grundglied, Mittelglied, Endglied (rad), Spreizung], Daumen [beugen, einwaerts]
@@ -37,6 +37,9 @@ const GRIFF := {
 	aufsteller = [[.95, 1.00, .55], [1.00, 1.05, .60], [1.05, 1.10, .60], [1.08, 1.10, .60], [.45, .70]],
 	zwicken = [[.72, .78, .38], [.86, .88, .46], [1.02, 1.05, .60], [1.12, 1.10, .62], [.52, .60]],
 	zeigen = [[.10, .12, .08], [1.10, 1.30, .80], [1.18, 1.35, .85], [1.18, 1.30, .85], [.55, .75]],
+	eins = [[-.02, .06, .04], [1.40, 1.55, .95], [1.40, 1.55, .95], [1.40, 1.50, .95], [.70, .85]],
+	zwei = [[-.02, .06, .04], [-.02, .06, .04], [1.40, 1.55, .95], [1.40, 1.50, .95], [.70, .85]],
+	drei = [[-.02, .06, .04], [-.02, .06, .04], [-.02, .08, .05], [1.40, 1.50, .95], [.70, .85]],
 }
 ## Vorschlaege fuer die Umkleide (Namen sichtbar)
 const LOOKS := [
@@ -431,6 +434,9 @@ func _ziel_fahrer(st: RefCounted, dt: float) -> void:
 				"daumen": z2 = sch + Vector3(-.12, .08, -.42); v2 = Vector3(.35, .15, -.9); q2 = Vector3(.1, -1.0, -.1); f2 = "daumen"
 				"jubel": z2 += Vector3(0, .05 * sin(_t * 13.0), 0)
 				"schimpfen": z2 = sch + Vector3(-.10, .22 + .05 * sin(_t * 17.0), -.32)
+				"drei", "zwei", "eins", "los":
+					z2 = sch + Vector3(-.22, .40, -.12); v2 = Vector3(-.10, 1.0, -.08); q2 = Vector3(.80, .05, .70); f2 = _emo          # Handfläche schräg nach hinten links: dort steht der Gegner mit seiner Kamera
+					if _emo == "los": var ab := smoothstep(0.0, .20, float(EMOTE_ZEIT.los) - _emo_t); z2 = z2.lerp(sch + Vector3(-.22, -.16, -.46), ab); v2 = v2.lerp(Vector3(-.15, -.35, -1.0), ab); q2 = q2.lerp(Vector3(-.9, .1, .1), ab); f2 = "offen"
 			ziel = ziel.lerp(z2, e); vor = vor.slerp(v2.normalized(), e); qx = qx.lerp(q2, e); gr_ = f2 if e > .4 else "locker"; pol = pol.lerp(Vector3(sg, -.6, .2), e)
 		if nh > .01:
 			var o := nh * (1.0 - su); ziel = ziel.lerp(sch + Vector3(sg * .46, .26 + .03 * sin(_t * 8.0 + sg), .06), o) + Vector3(sg * .12, .10, .1) * sin(PI * o); vor = vor.slerp(Vector3(sg * .62, .78, .05).normalized(), o); qx = qx.lerp(Vector3(0, .2, 1.0), o); pol = pol.lerp(Vector3(sg * .3, -.7, .7), o); gr_ = "offen" if o > .3 else gr_

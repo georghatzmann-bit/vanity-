@@ -288,8 +288,8 @@ func druck(a: String) -> void:
 func _spiel() -> void:
 	g.settings.zufuss_gelernt = 0; print("\n== Tasten, Laeden, Handy, Karte, Missionen"); var ui: Node = load("res://scripts/ui/ui.gd").new(); root.add_child(ui); root.move_child(ui, 0); var mi: Node = load("res://scripts/missions/missions.gd").new(); root.add_child(mi); await mi.build(w); var jo: Node = load("res://scripts/jobs/jobs.gd").new(); root.add_child(jo); await jo.build(w)
 	var cam: Node = load("res://scripts/camera/camera_rig.gd").new(); root.add_child(cam); cam.follow(bike); ui.start_game()
-	for i in 30:                                                                            # ein Platz ohne Laden und ohne Mission
-		var q := _ort(); await _steh(q[0], q[1]); await takte(20); if ui.zone == "" and f.geht_ab() == "" and not bike.st.crashed: break
+	for i in 30:                                                                            # ein Platz ohne Laden und ohne Mission, an dem es auch nach zwei Sekunden noch steht (am Hang rollt es sonst weg)
+		var q := _ort(); await _steh(q[0], q[1]); await takte(110); if ui.zone == "" and f.geht_ab() == "" and not bike.st.crashed: break
 	await takte(90); g.state.money = 800; var ev := root.get_node("Events"); var Orte: GDScript = load("res://scripts/ui/orte.gd"); var Api: GDScript = load("res://scripts/jobs/handy_api.gd")
 	ok("Hinweis zum Absteigen, solange es neu ist", f.hinweis().get("text", "") == "Absteigen", "%s | Grund: %s | F vergeben: %s, Zone %s, Stand %.1f" % [f.hinweis(), f.geht_ab(), f._f_vergeben(), ui.zone, f._still]); await druck("interagieren"); ok("F steigt ab", await bis(120, func() -> bool: return f.zustand == f.Z.LAUFEN)); await takte(20); ok("Kamera haengt an der Figur", cam.cam.global_position.distance_to(f.global_position) < 5.0 and cam._zf._an, "%.1f m" % cam.cam.global_position.distance_to(f.global_position))
 	ev.zone_entered.emit("rathaus", {name = "Rathaus"}); await takte(12); ok("nie zwei F-Hinweise: Moped geht vor", f.nahe and not ui.zone_frei()); var wg: Vector3 = f.global_position - bike.global_position; f.fern = {weg = Vector2(wg.x, wg.z).normalized()}; await takte(150); f.fern = {}; await takte(20); ok("weiter weg: der Laden ist dran", ui.zone_frei() and f.hinweis().is_empty(), "Zone %s, Dialog %s, im Spiel %s, %s" % [ui.zone, ui._dialog != null, ui.im_spiel, ui._zonen.keys()]); await druck("interagieren"); await takte(10); ok("F oeffnet zu Fuss das Rathaus", ui.offen(), str(ui.stapel.map(func(s: Node) -> String: return s.name)))
@@ -322,7 +322,7 @@ func _ein_druck(ui: Node, mi: Node, jo: Node) -> void:
 			ok("%s, %s: F steigt nur auf" % [id, fall], kreis and f.zustand == f.Z.FAHREN and mi.current.is_empty() and not auch, "im Kreis und am Moped: %s, Hinweis '%s', Mission '%s', Auftrag haette F auch bekommen: %s" % [kreis, wer, mi.current.get("titel", ""), auch])
 			if fall != "daneben": await druck("interagieren"); await takte(10); ok("%s: der naechste Druck startet sie" % id, not mi.current.is_empty(), "'%s' Zone '%s'" % [mi.current.get("titel", ""), ui.zone])
 	mi.abort()
-	for i in 30:                                                                            # ein Platz ohne Laden und ohne Mission
+	for i in 30:                                                                            # ein Platz ohne Laden und ohne Mission, an dem es auch nach zwei Sekunden noch steht (am Hang rollt es sonst weg)
 		var o := _ort(); await _steh(o[0], o[1]); await takte(20); if ui.zone == "" and f.geht_ab() == "" and not bike.st.crashed: break
 	await takte(90); var auch2 := await _druck_lang(jo, 6); ok("F zum Absteigen gilt nur dem Absteigen", await bis(150, func() -> bool: return f.zustand == f.Z.LAUFEN) and not auch2 and mi.current.is_empty(), "Auftrag haette F auch bekommen: %s" % auch2); f.aufs_moped()
 	for m: Dictionary in mi.list(): if m.id == "z_altstadt": await _steh(m.pos, 0.0)
