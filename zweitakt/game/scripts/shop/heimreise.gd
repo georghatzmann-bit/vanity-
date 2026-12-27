@@ -38,7 +38,8 @@ static func grund() -> String:
 static func panne() -> String:
 	var p: Variant = Game.player; if not is_instance_valid(p): return ""
 	if float(p.st.tank) == 0.0: return "Dein Tank ist leer."
-	var v: Variant = p.get("verschleiss"); if not is_instance_valid(v) or not v.has_method("laeuft") or not v.laeuft(): return ""
+	var v: Variant = p.get("verschleiss"); if is_instance_valid(v) and v.has_method("baustelle") and not v.baustelle().is_empty(): return "Dein Moped ist noch nicht fertig."
+	if not is_instance_valid(v) or not v.has_method("laeuft") or not v.laeuft(): return ""
 	if float(p.klemmer) > 0.0: return "Der Motor klemmt. Lass ihn erst abkühlen."
 	return "Dein Moped fährt nicht." if v.liegen() else ""
 ## Statt der Schnellreise: abschleppen lassen. {} = hier nicht noetig oder nicht moeglich, sonst {preis}. Ohne fahrbereites Moped und zu Fuss, dich nehmen sie mit

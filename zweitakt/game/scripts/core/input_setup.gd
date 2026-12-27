@@ -13,13 +13,14 @@ const DEFAULT := {
 	karte = ["key:M", "joy:4"], pause = ["key:Escape", "joy:6"], foto = ["key:P"], handbremse = ["key:X", "joy:2"],
 	schaltmodus = ["key:G"],                        ## am Pad: Gang hoch + runter zusammen (bike.gd _gangtaste)
 	handy = ["key:T", "joy:11"],                    ## Steuerkreuz: hoch = Handy, links/rechts = schalten, runter = zuruecksetzen
+	sprechen = ["key:Z"],                           ## deutsche Tastatur: Y, links unten neben X (V ist die Kamera). Am Pad ist ab Werk kein Knopf mehr frei
 	radio = ["key:B"], musik = ["key:K"],         ## Sender wechseln, Musik stumm (scripts/audio/music.gd)
 }
 const NAMES := {
 	gas = "Gas", bremse = "Bremse", links = "Links", rechts = "Rechts", gewicht_hinten = "Nach hinten lehnen", gewicht_vorn = "Nach vorn lehnen",
 	springen = "Springen", vorderbremse = "Nur Vorderbremse", kupplung = "Kupplung (Wheelie, Stoppie)", hoch = "Gang hoch", runter = "Gang runter", nitro = "Nitro", hupe = "Hupe", licht = "Licht",
 	kamera = "Kamera wechseln", reset = "Zurücksetzen", interagieren = "Benutzen, ab- und aufsteigen", trick1 = "Trick 1", trick2 = "Trick 2", trick3 = "Trick 3", karte = "Karte",
-	pause = "Pause", foto = "Foto", handbremse = "Hinterrad blockieren (Drift)", handy = "Handy", radio = "Radio: nächster Sender", musik = "Musik aus / an", schaltmodus = "Automatik an/aus",
+	pause = "Pause", foto = "Foto", handbremse = "Hinterrad blockieren (Drift)", handy = "Handy", radio = "Radio: nächster Sender", musik = "Musik aus / an", schaltmodus = "Automatik an/aus", sprechen = "Sprechen (online)",
 }
 const JOY := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "Ansicht", 6: "Menü", 7: "L3", 8: "R3", 9: "LB", 10: "RB", 11: "Kreuz ↑", 12: "Kreuz ↓", 13: "Kreuz ←", 14: "Kreuz →", 15: "Teilen"}
 const AXIS := {"0-": "Stick ←", "0+": "Stick →", "1-": "Stick ↑", "1+": "Stick ↓", "4+": "LT", "5+": "RT", "2-": "R-Stick ←", "2+": "R-Stick →", "3-": "R-Stick ↑", "3+": "R-Stick ↓"}
@@ -53,8 +54,19 @@ static func umzug(einst: Dictionary) -> void:
 			if not weg.has(q): l.push_front(q); break
 	if l != DEFAULT.springen: k.springen = l
 
+## 0.2.3: Die Taste zum Sprechen ist neu. Hat jemand sie schon auf etwas anderes gelegt, behaelt er das, und Sprechen nimmt die naechste freie
+static func umzug_sprechen(einst: Dictionary) -> void:
+	if not einst.get("keys") is Dictionary or einst.keys.is_empty() or einst.keys.has("sprechen"): return
+	var weg := {}
+	for a: String in DEFAULT:
+		if a != "sprechen": for q: Variant in einst.keys.get(a, DEFAULT[a]): weg[str(q)] = true
+	if not weg.has("key:Z"): return
+	for q: String in ["key:U", "key:O", "key:Y", "key:I", "key:Comma"]:
+		if not weg.has(q): einst.keys["sprechen"] = [q]; return
+	einst.keys["sprechen"] = []
+
 static func setup() -> void:
-	var g := _game(); if g: umzug(g.settings)
+	var g := _game(); if g: umzug(g.settings); umzug_sprechen(g.settings)
 	var own: Dictionary = g.settings.get("keys", {}) if g else {}
 	for a in DEFAULT:
 		var dz := 0.18 if a in ["links", "rechts"] else (0.45 if a in ["gewicht_hinten", "gewicht_vorn"] else 0.06)

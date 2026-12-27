@@ -333,7 +333,7 @@ func _gehen() -> void:
 func _guete(nr: int) -> int: return net.anzeige.guete(nr) if net.get("anzeige") is Node else L.guete(float(net.players[net.ich if net.players[nr].gastgeber and not net.gastgeber and net.players.has(net.get("ich")) else nr].ping))
 func _zeige_leute() -> void:
 	if not is_instance_valid(_leute): return
-	var k := ""; for nr: int in net.players: var q: Dictionary = net.players[nr]; k += "%s %s %d %s %s %s %s," % [nr, q.name, _guete(nr), q.farbe, q.cfg.get("bike", ""), fr.lage(nr) if fr else "", q.get("fehlt", false)]
+	var k := ""; for nr: int in net.players: var q: Dictionary = net.players[nr]; k += "%s %s %d %s %s %s %s," % [nr, q.name, _guete(nr), q.farbe, q.cfg.get("bike", ""), fr.lage(nr) if fr else "", str(q.get("fehlt", false)) + ("x" if _stumm(nr) else "") + ("r" if _reden() else "")]
 	if k == _leute_key: return
 	_leute_key = k; _raus_k.titel = "Runde beenden" if net.gastgeber and net.players.size() < 2 else "Runde verlassen"
 	var fok := _fokus_wer(_leute); B.leeren(_leute); (_leute.get_meta("zahl") as Label).text = "%d von %d" % [net.players.size(), int(_runde().max)]
@@ -345,11 +345,15 @@ func _zeige_leute() -> void:
 		if fr and not q.ich and str(fr.lage(nr)) == "freund": w.append("Freund")
 		if fr and not q.ich and str(fr.lage(nr)) == "fragt": w = ["will dein Freund sein"]
 		var mo := Stil.label(", ".join(w), "satz_leise"); mo.clip_text = true; tv.add_child(mo); if fr and not q.ich: _freund_knoepfe(r, nr, q)
+		if not q.ich and _reden(): var sk := B.Knopf.new("Wieder hören" if _stumm(nr) else "Stumm", "leise"); sk.size_flags_vertical = SIZE_SHRINK_CENTER; sk.set_meta("wer", "stumm%d" % nr); sk.accessibility_name = ("%s wieder hören" if _stumm(nr) else "%s nicht mehr hören") % q.name; sk.pressed.connect(func() -> void: net.stimme.setze_stumm(nr, not _stumm(nr)); _zeige_leute()); r.add_child(sk)
 		if not q.ich: var le := L.Leitung.new(_guete(nr)); r.add_child(le)
 		if net.gastgeber and not q.ich and net.has_method("wirf_raus"): var x := B.Knopf.new("Raus", "leise"); x.size_flags_vertical = SIZE_SHRINK_CENTER; x.set_meta("wer", "raus%d" % nr); x.accessibility_name = "%s herausnehmen" % q.name; x.pressed.connect(func() -> void: ui.frage("%s herausnehmen?" % q.name, "Er oder sie fährt danach allein weiter.", [["Herausnehmen", "gefahr", func() -> void: net.wirf_raus(nr)], ["Dabei lassen", "normal", Callable()]])); r.add_child(x)
 		_leute.add_child(r)
 	if net.players.size() < 2: _leute.add_child(Stil.label("Noch bist du allein. Fahr ruhig schon los, deine Freunde kommen einfach dazu.", "satz", null, true))
 	_fokus_da(_leute, fok)
+## Sprechen (net/stimme.gd): in dieser Runde erlaubt? Den hier stumm gestellt?
+func _reden() -> bool: return is_instance_valid(net.get("stimme")) and net.stimme.erlaubt()
+func _stumm(nr: int) -> bool: return is_instance_valid(net.get("stimme")) and net.stimme.stumm(nr)
 func _freund_knoepfe(r: Control, nr: int, q: Dictionary) -> void:
 	match str(fr.lage(nr)):
 		"gefragt": r.add_child(_mittig(Stil.label("wartet auf Ja", "satz_leise")))

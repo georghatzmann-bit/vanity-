@@ -31,6 +31,12 @@ const GRIFF := {
 	daumen = [[1.35, 1.55, .95], [1.40, 1.55, .95], [1.40, 1.55, .95], [1.40, 1.50, .95], [-.35, -.35]],
 	umarmung = [[.40, .48, .30], [.44, .50, .30], [.48, .52, .32], [.52, .55, .34], [.12, .20]],
 	handy = [[.70, .75, .40], [.75, .80, .45], [.80, .85, .45], [.85, .85, .45], [.45, .50]],
+	burger = [[.42, .50, .30], [.46, .54, .32], [.50, .58, .34], [.55, .60, .36], [.30, .62]],
+	becher = [[.62, .72, .40], [.68, .78, .44], [.72, .82, .46], [.78, .84, .46], [.34, .62]],
+	tablett = [[.20, .30, .16], [.22, .32, .18], [.24, .34, .18], [.26, .36, .20], [.22, .30]],
+	aufsteller = [[.95, 1.00, .55], [1.00, 1.05, .60], [1.05, 1.10, .60], [1.08, 1.10, .60], [.45, .70]],
+	zwicken = [[.72, .78, .38], [.86, .88, .46], [1.02, 1.05, .60], [1.12, 1.10, .62], [.52, .60]],
+	zeigen = [[.10, .12, .08], [1.10, 1.30, .80], [1.18, 1.35, .85], [1.18, 1.30, .85], [.55, .75]],
 }
 ## Vorschlaege fuer die Umkleide (Namen sichtbar)
 const LOOKS := [
@@ -190,9 +196,14 @@ func _qualitaet(p: String) -> void:
 
 ## Helm wechseln: "integral", "jet" (mit Brille) oder "ohne"
 func helm(art: String) -> void:
-	helm_art = art
+	helm_art = art; if helm_weg: art = "ohne"
 	var z := func(n: String, an: bool) -> void: if mesh.has(n): (mesh[n] as MeshInstance3D).visible = an
 	z.call("helm_integral", art == "integral"); z.call("helm_jet", art == "jet"); z.call("brille", art == "jet"); z.call("haar_offen", art == "ohne"); z.call("haar_helm", art != "ohne")
+
+## Helm abgenommen (zufuss_sitz.gd): helm_art bleibt, wie sie ist, nur zu sehen ist er am Kopf nicht mehr
+var helm_weg := false
+func helm_ab(an: bool) -> void: helm_weg = an; helm(helm_art)
+var kaut := 0.0; var mund := 0.0             ## Sekunden, die er noch kaut; so weit ist der Mund zum Beissen offen (0..1)
 
 func farbe(c: Color) -> void: aussehen({jacke = "#" + c.to_html(false), helm_art = helm_art})
 
@@ -644,6 +655,8 @@ func _gesicht(dt: float) -> void:
 		"winken", "daumen": la = lerpf(la, .70, _emo_k)
 	la = maxf(la, _whe * .6); stau = maxf(stau, _air * .5)
 	if _sag > 0.0: stau = maxf(stau, (.5 + .5 * sin(_t * 17.0)) * (.5 + .5 * sin(_t * 7.3 + 1.0)) * .55)
+	kaut = maxf(0.0, kaut - dt); if kaut > 0.0: stau = maxf(stau, .16 * maxf(0.0, sin(_t * 8.6)) * minf(1.0, kaut)); la = lerpf(la, .05, minf(1.0, kaut))
+	stau = maxf(stau, mund * .75)
 	if _formen.is_empty(): for i in k.mesh.get_blend_shape_count(): _formen.append(str(k.mesh.get_blend_shape_name(i)))
 	for i in _formen.size():
 		var z := 0.0

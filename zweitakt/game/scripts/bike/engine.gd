@@ -77,11 +77,14 @@ const SETUP := {duese = [-3.0, 3.0, 0.0], zuendung = [-4.0, 4.0, 0.0], druck_v =
 const ROHR := 7.686e6                            ## mm * 1/min: Abstimmlaenge = 1700 ft/s x 178 Grad Auslass / Drehzahl
 
 ## --- Teile zusammenrechnen ------------------------------------------------------------------------------------------
+const Satz := preload("res://scripts/bike/motorsatz.gd")
+static var _ohne_spiel := {}
 static func _catalog() -> Dictionary:
 	var g := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Game")
 	if g and not (g.catalog as Dictionary).is_empty(): return g.catalog
 	if not FileAccess.file_exists("res://data/parts.json"): return {}
-	return JSON.parse_string(FileAccess.get_file_as_string("res://data/parts.json"))
+	if _ohne_spiel.is_empty(): _ohne_spiel = JSON.parse_string(FileAccess.get_file_as_string("res://data/parts.json")); Satz.erweitere(_ohne_spiel)
+	return _ohne_spiel
 
 static var _index := {}
 static func part(id: String) -> Dictionary:
@@ -174,6 +177,7 @@ static func zurueck(p_: Dictionary, m: float, z: float) -> float: var d := maxf(
 ## Welche Teile fehlen, damit "id" eingebaut werden darf? Ein hoeherwertiges Teil im selben Slot zaehlt auch. Leer = passt.
 static func missing(cfg: Dictionary, id: String) -> Array:
 	var out := []
+	var ist_zyl: bool = part(id).get("slot", "") == "zylinder"; var z: Dictionary = part(id) if ist_zyl else Satz.zylinder(cfg)                # Mass von Kolben, Kopf und Welle: siehe motorsatz.gd
 	for n in part(id).get("needs", []):
 		var q := part(n); if q.is_empty(): continue
 		var bike: String = cfg.get("bike", "s51")
@@ -182,8 +186,9 @@ static func missing(cfg: Dictionary, id: String) -> Array:
 			for x: Dictionary in _catalog().get("parts", []):
 				if x.slot == q.slot and bike in x.get("fits", []) and int(x.get("level", 0)) >= int(q.get("level", 0)) and (e.is_empty() or float(x.price) < float(e.price)): e = x
 			if not e.is_empty(): q = e
-		var cur := part(str(cfg.get("parts", {}).get(q.slot, "")))
-		if cur.is_empty() or int(cur.get("level", 0)) < int(q.get("level", 0)): out.append(q)
+		q = part(Satz.fuer(str(q.id), cfg, z)); var cur := part(str(cfg.get("parts", {}).get(q.slot, "")))
+		if cur.is_empty() or int(cur.get("level", 0)) < int(q.get("level", 0)) or not Satz._passt(cur, z): out.append(q)
+	if ist_zyl: for q: Dictionary in Satz.zum_zylinder(cfg, z): if not out.any(func(x: Dictionary) -> bool: return x.slot == q.slot): out.append(q)
 	return out
 
 ## --- Volllast-Drehmoment an der Kurbelwelle in Nm (ohne Reibung) ----------------------------------------------------

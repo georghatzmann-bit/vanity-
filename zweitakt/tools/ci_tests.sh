@@ -14,8 +14,12 @@ test_shop|300||
 test_jobs|500|--fixed-fps 60|--only=fahren,abbruch,arten,orte,geld,speichern,kunden,markt
 test_missionen|400||--only=katalog,kurse,scheitern,serie
 test_verschleiss|300|--fixed-fps 60|--only=daten,aus,vollgas
+test_motorsatz|200||
+test_einfahren|300|--fixed-fps 60|--only=start,kurz,teile,regeln,baustelle
 test_zufuss|400|--fixed-fps 60|--teil=kern,spiel,polizei --mal=20
+test_mcd_besuch|400|--fixed-fps 60|--teil=besuch,mitnehmen,abbruch,festnahme,tuer
 test_netz|400||--only=code,paket,serie,puffer,verteiler,fern,abbruch,version,muell,zwei,eilig,voll|2
+test_stimme|180||teil=alle|2
 test_freunde|200|||2
 test_ui2|300||--nur=lobby
 test_bestellen|200||

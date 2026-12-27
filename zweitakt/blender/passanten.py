@@ -59,12 +59,14 @@ def dreiecke(f,ft):
     for p,q in zip(f,ft):
         for k in range(1,len(p)-1):A.append((p[0],p[k],p[k+1]));B.append((q[0],q[k],q[k+1]))
     return np.array(A),np.array(B)
-def verkleinern(V,T,UV,W,ziel):
-    """Teil auf ziel Dreiecke bringen (Blender-Decimate, UV bleiben) -> V,T,UV je Ecke,W"""
+def verkleinern(V,T,UV,W,ziel,rand=False):
+    """Teil auf ziel Dreiecke bringen (Blender-Decimate, UV bleiben) -> V,T,UV je Ecke,W. rand: offene Kanten bleiben, wie sie sind (sonst klafft es zum Nachbarteil)"""
     import bpy
     if ziel>=len(T):return V,T,UV,W
     me=bpy.data.meshes.new('t');me.from_pydata(V.tolist(),[],T.tolist());u=me.uv_layers.new(name='u');u.data.foreach_set('uv',UV.reshape(-1,2).astype('f').ravel());ob=bpy.data.objects.new('t',me);bpy.context.scene.collection.objects.link(ob)
     m=ob.modifiers.new('d','DECIMATE');m.ratio=ziel/len(T);m.use_collapse_triangulate=True
+    if rand:
+        e,c=np.unique(np.sort(np.r_[T[:,:2],T[:,1:],T[:,[2,0]]],1),axis=0,return_counts=True);g=ob.vertex_groups.new(name='innen');fest=np.unique(e[c==1]);g.add([int(i) for i in np.setdiff1d(np.arange(len(V)),fest)],1.,'REPLACE');m.vertex_group='innen';m.vertex_group_factor=1.
     ev=ob.evaluated_get(bpy.context.evaluated_depsgraph_get());q=ev.to_mesh();v=np.zeros(len(q.vertices)*3,'f');q.vertices.foreach_get('co',v);v=v.reshape(-1,3);t=np.zeros(len(q.loops),'i');q.loops.foreach_get('vertex_index',t)
     uv=np.zeros(len(q.loops)*2,'f');q.uv_layers[0].data.foreach_get('uv',uv);ev.to_mesh_clear();bpy.data.objects.remove(ob);bpy.data.meshes.remove(me)
     from scipy.spatial import cKDTree

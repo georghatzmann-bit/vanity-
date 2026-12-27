@@ -21,7 +21,7 @@ var halle := 0                               ## Werkstatt (shop/spaet_netz.gd): 
 var lage := Transform3D(); var lage_v := Vector3.ZERO; var unten := false          ## unten = im Keller: die Autos auf der Strasse sehen ihn nicht
 static var auch_ohne_bild := false          ## Pruefstand: Modelle auch ohne Bild aufbauen (dev/test_garage_netz.gd)
 static var _lager := {}; static var _bau_ms := 0          ## fertig geladene Modelle bleiben da
-var _jetzt := 0.0; var _luecke := 0.0; var _lag := false; var _frisch := 1.5; var _schild: Label3D; var _rolle := ""; var _rauch_t := 0.0; var _teile := ""; var _laedt: Array = []; var _echt := 0.0; var _e := 0.0; var _stufe := 0; var _geist := false; var _stehend_war: Node3D = null
+var _jetzt := 0.0; var _luecke := 0.0; var _lag := false; var _frisch := 1.5; var _schild: Label3D; var redet := 0.0; var _ton: Sprite3D; var _rolle := ""; var _rauch_t := 0.0; var _teile := ""; var _laedt: Array = []; var _echt := 0.0; var _e := 0.0; var _stufe := 0; var _geist := false; var _stehend_war: Node3D = null
 
 func setup(id_: int, nm: String, f: Color, c: Dictionary) -> void:
 	id = id_; name_ = nm; farbe = f; cfg = c; process_mode = Node.PROCESS_MODE_ALWAYS; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; visible = false; w.boden = _boden
@@ -117,11 +117,19 @@ func _sturz(f: Node3D) -> void:
 	var ab := Crash.abwurf(art, 3.0, st.velocity, dr, vor, Bn, B * Vector3(0, .5, .2)); var zu := Vector3.ZERO
 	if letzt.get("crashed", false): zu = (letzt.pos as Vector3) - st.transform.origin; zu = zu.limit_length(4.0) if zu.dot(vor) < 0.0 else Vector3.ZERO          # das Bild war schon durch die Mauer durch: er stuerzt davor
 	f.ragdoll(true, ab.v, {w = ab.w, art = art, versatz = zu})
+## Er spricht gerade (stimme.gd setzt redet 0..1): Lautsprecher ueber dem Namen
+func _ton_bild(dt: float) -> void:
+	if _ton == null:
+		if DisplayServer.get_name() == "headless": return
+		_ton = Sprite3D.new(); _ton.texture = (load("res://scripts/ui/symbole.gd") as GDScript).bild("ton"); _ton.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _ton.fixed_size = true; _ton.pixel_size = _schild.pixel_size * 62.0 / _ton.texture.get_height(); _ton.modulate = Color(1, 1, 1, 0); _ton.render_priority = 1; add_child(_ton); _ton.top_level = true
+	_ton.modulate.a = move_toward(_ton.modulate.a, _schild.modulate.a if redet > 0.0 else 0.0, dt * (9.0 if redet > 0.0 else 3.0)); _ton.visible = _schild.visible and _ton.modulate.a > .01
+	_ton.global_position = _schild.global_position; _ton.offset.y = (_schild.text.count("\n") * 34.0 + 68.0) / 62.0 * _ton.texture.get_height()
 func _zeige(dt: float) -> void:
 	var kam := get_viewport().get_camera_3d() if is_inside_tree() else null; var o := st.transform.origin; var e := kam.global_position.distance_to(o) if kam else 0.0          # bis zum Moped
 	# er = der Mensch, zu Fuss vielleicht ganz woanders
 	var er := ort(); var ek := kam.global_position.distance_to(er) if kam else 0.0; _e = minf(e, ek); var neu := 3 if _e > 450.0 else (2 if _e > 140.0 else 0); if neu != _stufe: _stufe = neu; if n: n.set_process(neu < 3)
 	_schild.visible = visible and ek < 140.0; if _schild.visible: _schild.global_position = er + Vector3.UP * (2.05 + clampf(ek * .006, 0.0, .5)); _schild.modulate.a = 1.0 - smoothstep(90.0, 140.0, ek); _schild.outline_modulate.a = .85 * _schild.modulate.a
+	if redet > 0.0 or _ton != null: _ton_bild(dt)
 	if n == null: return
 	n.apply_remote(st); n.set("_net_v", Vector3.ZERO); n.global_transform = st.transform          # das Tempo steckt schon in der Stelle, sonst zittert es
 	if _stufe == 3: return
