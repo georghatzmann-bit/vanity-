@@ -23,6 +23,7 @@ mat4 haltung(ivec4 b, vec4 w, float z) {
 }
 void vertex() {
 	ivec4 b = ivec4(CUSTOM0 * 255.0 + 0.5); vec4 w = CUSTOM1; w /= max(dot(w, vec4(1.0)), 0.01);
+	w *= vec4(1.0, step(0.01, w.y), step(0.03, w.z), step(0.05, w.w)); w /= max(dot(w, vec4(1.0)), 0.01);          // was unten uebersprungen wird, auf die anderen verteilen: sonst rutscht der Punkt zum Nullpunkt und die Kleidung reisst
 	mat4 m = haltung(b, w, gang.x);
 	if (gang.z > 0.01) m = m * (1.0 - gang.z) + haltung(b, w, gang.y) * gang.z;
 	vec4 p = vec4(VERTEX, 1.0); VERTEX = vec3(dot(m[0], p), dot(m[1], p), dot(m[2], p));

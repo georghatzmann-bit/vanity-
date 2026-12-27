@@ -82,11 +82,6 @@ def gebaeude(b):
     b.poly([(*p,zd(40)+.03) for p in R_],'lack_matt',srgb('#cfd2d3'));b.poly([(*p,zd(40)-DD) for p in R_[::-1]],'lack_matt',UNTER);blende(b,[(30.5,.05),(30.5,YV),(43.05,YV),(43.05,YH),(39.,YH),(39.,12.2)])
     nl=int(12.0/.125)
     xs=[.14,1.6,3.2,4.8,6.4,7.6,8.8,10.,11.2,12.4,13.42]
-    with b.at(None,'innen'):                                 # Holzlamellen-Decke folgt innen der Welle
-        for i in range(nl):
-            y=.17+i*(12.2-.34)/(nl-1);k=r.uniform(.8,1.12);c=[q*k for q in SOF];a,e=y-.045,y+.045;z=lambda x:zd(x)-DD-.04
-            for xa,xe in zip(xs[:-1],xs[1:]):b.poly([(xa,e,z(xa)),(xe,e,z(xe)),(xe,a,z(xe)),(xa,a,z(xa))],'holz_lamelle',c);b.poly([(xa,a,z(xa)),(xe,a,z(xe)),(xe,a,z(xe)+.04),(xa,a,z(xa)+.04)],'holz_lamelle',c);b.poly([(xe,e,z(xe)),(xa,e,z(xa)),(xa,e,z(xa)+.04),(xe,e,z(xe)+.04)],'holz_lamelle',c)
-        for xa,xe in zip(xs[:-1],xs[1:]):b.poly([(xa,12.06,zd(xa)-DD-.006),(xe,12.06,zd(xe)-DD-.006),(xe,.14,zd(xe)-DD-.006),(xa,.14,zd(xa)-DD-.006)],'lack_matt',srgb('#2a2118'))
     # ---- Front
     H=3.05;ob=lambda x:zo(x) if x<10.6 else A;V_=[(2.85,6.95,F0,H),(8.35,12.05,F0,H),(13.65,16.6,F0,H),(20.7,24.6,F0,H),(25.3,29.0,F0,H)]
     fassade(b,0,10.6,zo,[q for q in V_ if q[1]<10.6]+[(8.35,10.61,F0,H)]);fassade(b,10.6,L_,lambda x:A,[q for q in V_ if q[0]>11]+[(10.59,12.05,F0,H)])
@@ -94,12 +89,18 @@ def gebaeude(b):
     verglasung(b,13.65,16.6,F0,H,.0,teil=.98,kaempfer=(2.45,),tuer=(14.15,16.1,2.45),c=ALU)
     for a,e,z0,z1 in((13.40,13.65,-.2,H+.25),(16.6,16.85,-.2,H+.25)):b.box(a,e,-.42,.10,z0,z1,'holz_glatt',HPL,bev=.012)
     b.box(13.40,16.85,-.42,.10,H,H+.25,'holz_glatt',HPL,bev=.012);b.text('Willkommen',.13,'leucht_weich',(1,1,1),.012,'Inter-SemiBold',x=15.12,y=-.42,z=H+.06)
-    for m,s,h_ in((4.9,1.04,2.38),(15.125,.97,2.42)):          # Tuerfluegel an beiden Eingaengen
-        for d in(-1,1):
-            xa,xe=(m-s+.03,m-.012) if d<0 else (m+.012,m+s-.03)
-            for q in((xa,xa+.06,F0,h_-.03),(xe-.06,xe,F0,h_-.03),(xa,xe,F0,F0+.10),(xa,xe,h_-.11,h_-.03)):b.box(q[0],q[1],.10,.15,q[2],q[3],'lack',ALU)
-            b.poly([(xa,.125,F0),(xe,.125,F0),(xe,.125,h_-.03),(xa,.125,h_-.03)],'glas_klar');gx=xe-.13 if d<0 else xa+.13;b.zug([V(gx,.04,1.0),V(gx,.04,1.75)],.016,'chrom',None,8);b.rohr((gx,.04,1.05),(gx,.11,1.05),.01,'chrom');b.rohr((gx,.04,1.7),(gx,.11,1.7),.01,'chrom')
-            tafel(b,'mcd_zeiten',xa+.33,xa+.66,1.35,1.79,.096)
+    for d in(-1,1):                                            # Eingang 2: feste Fluegel, bleibt zu
+        m,s,h_=15.125,.97,2.42;xa,xe=(m-s+.03,m-.012) if d<0 else (m+.012,m+s-.03)
+        for q in((xa,xa+.06,F0,h_-.03),(xe-.06,xe,F0,h_-.03),(xa,xe,F0,F0+.10),(xa,xe,h_-.11,h_-.03)):b.box(q[0],q[1],.10,.15,q[2],q[3],'lack',ALU)
+        b.poly([(xa,.125,F0),(xe,.125,F0),(xe,.125,h_-.03),(xa,.125,h_-.03)],'glas_klar');gx=xe-.13 if d<0 else xa+.13;b.zug([V(gx,.04,1.0),V(gx,.04,1.75)],.016,'chrom',None,8);b.rohr((gx,.04,1.05),(gx,.11,1.05),.01,'chrom');b.rohr((gx,.04,1.7),(gx,.11,1.7),.01,'chrom')
+        tafel(b,'mcd_zeiten',xa+.33,xa+.66,1.35,1.79,.096)
+    for d,na in((-1,'nah_tuer1l'),(1,'nah_tuer1r')):             # Eingang 1: Schiebetuer, je Fluegel ein eigenes Teil (scripts/shop/mcd_tuer.gd schiebt es entlang x)
+        with b.at(None,na):
+            xa,xe=(3.84,4.895) if d<0 else (4.905,5.96);h_=2.36
+            for q in((xa,xa+.055,F0+.015,h_),(xe-.055,xe,F0+.015,h_),(xa+.055,xe-.055,F0+.015,F0+.135),(xa+.055,xe-.055,h_-.075,h_)):b.box(q[0],q[1],.150,.198,q[2],q[3],'lack',ALU,bev=.004)
+            b.box(xe-.004 if d<0 else xa-.005,xe+.005 if d<0 else xa+.004,.158,.190,F0+.02,h_-.005,'lack_matt',ANT2)
+            b.poly([(xa+.05,.172,F0+.13),(xe-.05,.172,F0+.13),(xe-.05,.172,h_-.07),(xa+.05,.172,h_-.07)],'glas_klar');tafel(b,'mcd_zeiten',xa+.33,xa+.66,1.35,1.79,.166)
+            for z in(1.02,1.06):b.box(xa+.06,xe-.06,.1700,.1712,F0+z,F0+z+.022,'lack',srgb('#d9d7d2'))       # Sichtstreifen
     # Holzblock an der Suedecke
     xa,xe,ya,ye=-.46,1.72,-.56,2.10;b.poly([(xa,ya,-.4),(xe,ya,-.4),(xe,ya,.12),(xa,ya,.12)],'lack_matt',ANT2);HB=zd(0)-DD
     for M,l in((T(xa,ya,0),xe-xa),(T(xa,ye,0,-90),ye-ya),(T(xe,ya,0,90),-ya),(T(0,ye,0,180),-xa)):
@@ -135,8 +136,10 @@ def gebaeude(b):
             for j in range(3):solar(x0+k*1.95,y0+j*1.02,4.62,-10)
     # ---- Suedwest-Seite zur Terrasse (x' = 12.2-y)
     with b.at(T(0,12.2,0,-90)):
-        S_=[(.9,4.7,F0,H),(5.6,9.4,F0,H)];fassade(b,0,12.2,lambda x:zo(0),S_);fenster(b,.9,4.7,F0,H,1.27);fenster(b,5.6,9.4,F0,H,.95,(2.38,),(7.5,8.45,2.38));schriftzug(b,3.3,-.02,3.75,.56)
-        b.zug([V(8.32,-.03,1.0),V(8.32,-.03,1.7)],.016,'chrom',None,8);b.rohr((8.32,-.03,1.05),(8.32,.06,1.05),.01,'chrom');b.rohr((8.32,-.03,1.65),(8.32,.06,1.65),.01,'chrom')
+        S_=[(1.35,3.3,F0,H),(3.95,7.45,F0,H),(8.1,10.1,F0,H)];fassade(b,0,12.2,lambda x:zo(0),S_);fenster(b,1.35,3.3,F0,H,1.0);fenster(b,3.95,7.45,F0,H,1.17,(2.53,),(5.16,6.12,2.53));fenster(b,8.1,10.1,F0,H,1.0);schriftzug(b,3.3,-.02,3.75,.56)      # Lage nach Foto: drei Oeffnungen, Tuer in der mittleren
+        for q in((5.19,5.25,F0+.01,2.50),(6.03,6.09,F0+.01,2.50),(5.25,6.03,F0+.01,F0+.13),(5.25,6.03,2.42,2.50)):b.box(q[0],q[1],.055,.125,q[2],q[3],'lack',ALU)
+        b.poly([(5.24,.09,F0+.12),(6.04,.09,F0+.12),(6.04,.09,2.43),(5.24,.09,2.43)],'glas_klar')
+        b.zug([V(5.99,-.02,1.0),V(5.99,-.02,1.7)],.016,'chrom',None,8);b.rohr((5.99,-.02,1.05),(5.99,.06,1.05),.01,'chrom');b.rohr((5.99,-.02,1.65),(5.99,.06,1.65),.01,'chrom')
     # ---- Rueckseite zur McDrive-Spur (x' = 41.65-x)
     with b.at(T(41.65,12.2,0,180)):
         fx=lambda x:41.65-x;E_=[(27.6,30.6),(17.1,20.1)];HF=[(.55,4.15),(5.75,8.95),(9.55,12.75)]
@@ -174,7 +177,7 @@ def gebaeude(b):
     b.licht((-1.9,6.,5.2),WARM,10.,3.2,'spot',(-1.,6.,0),70,'vordach');b.licht((4.6,13.8,5.1),WARM,10.,3.0,'spot',(4.6,12.9,0),70,'vordach');b.licht((42.7,6.6,3.4),WARM,8.,2.6,'spot',(42.2,6.6,0),70,'vordach')
     b.licht((4.85,-2.3,1.0),WARM,8.,1.7,name='portal')
     # ---- Kollision
-    kol(b,0,41.65,0,.12,-.5,3.8);kol(b,0,41.65,12.08,12.2,-.5,3.8);kol(b,0,.12,0,12.2,-.5,3.8);kol(b,41.53,41.65,0,12.2,-.5,5.)
+    kol(b,0,3.86,0,.12,-.5,3.8);kol(b,5.94,41.65,0,.12,-.5,3.8);kol(b,3.86,5.94,0,.12,2.38,3.8);kol(b,0,41.65,12.08,12.2,-.5,3.8);kol(b,0,.12,0,12.2,-.5,3.8);kol(b,41.53,41.65,0,12.2,-.5,5.)
     with b.at(None,'kol'):
         for xa,xe in((-2.2,4.),(4.,8.),(8.,12.),(12.,16.),(16.,25.)):b.poly([(xa,YV,zd(xa)),(xe,YV,zd(xe)),(xe,YH,zd(xe)),(xa,YH,zd(xa))],'k')
         b.poly([(25.,0,4.6),(41.65,0,4.6),(41.65,12.2,4.6),(25.,12.2,4.6)],'k');b.poly([(30.5,YV,3.92),(43.,YV,3.92),(43.,YH,3.92),(30.5,YH,3.92)],'k')

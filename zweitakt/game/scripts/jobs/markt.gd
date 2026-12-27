@@ -12,6 +12,8 @@ extends Node
 ##                          wrack_verkaufen(id) -> bool · wrack_behalten(id) -> bool · wrack_config(id) -> Dictionary (Farben + Teile)
 const W := preload("res://scripts/jobs/wirtschaft.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
+const Motor := preload("res://scripts/bike/engine.gd")
+const Satz := preload("res://scripts/bike/motorsatz.gd")
 const LEUTE := [["Teile-Toni", "Hab zehn Kisten davon. Wirklich."], ["Flohmarkt-Fritz", "Anfassen kostet nix."], ["Garagen-Gabi", "Mein Ex wollte es nicht abholen."], ["Rost-Rolf", "Das ist kein Rost, das ist Patina."], ["Uschi vom Hof", "Lag im Hühnerstall. Funktioniert aber."], ["Schnäppchen-Schorsch", "Letzter Preis steht dran. Fast."],
 	["Keller-Kalle", "Trocken gelagert, seit 1996."], ["Heidi H.", "Privatverkauf, keine Rückgabe, kein Umtausch."], ["Zweitakt-Zeki", "Nur drei Rennen gefahren. Alle verloren."], ["Dachboden-Dieter", "Weiß nicht genau, was es ist. War an einer Simson."]]
 const SCHEUNE := [["Bauer Eugen", "Steht seit der Wende hinterm Heu. Abholen musst du selbst."], ["Erbin Sabine", "Vom Großonkel. Ich will nur, dass der Schuppen leer wird."], ["Hof-Hanne", "Steht unter einer Plane. Zustand unbekannt."], ["Alt-Schultes Karl", "Lief beim letzten Mal. Das war 1991."], ["Schäfer Matz", "Der Bock hat sie umgeworfen. Seither liegt sie da."]]
@@ -176,9 +178,10 @@ func sell_part(bike: String, teil: String) -> bool:
 	if int(p.get("price", 0)) <= 0: return _nein("Serienteile will keiner kaufen.")
 	var c: Dictionary = Game.state.bikes.get(bike, {}); var war: bool = str(c.get("parts", {}).get(p.slot, "")) == teil
 	if war:
+		var danach := c.duplicate(true); danach.parts[p.slot] = W.serie(bike).get(p.slot, "")
 		for s: String in c.parts:                                    # haengt noch etwas anderes davon ab?
-			var q := W.teil(str(c.parts[s])); if s != p.slot and teil in q.get("needs", []): return _nein("Das brauchst du noch für: %s." % q.name)
-		c.parts[p.slot] = W.serie(bike).get(p.slot, "")
+			if s != p.slot and not (p.slot == "zylinder" and str(c.parts[s]) == str(W.serie(bike).get(s, ""))) and not Motor.missing(danach, str(c.parts[s])).is_empty(): return _nein("Das brauchst du noch für: %s." % W.teil(str(c.parts[s])).name)
+		c.parts[p.slot] = W.serie(bike).get(p.slot, ""); for q: Dictionary in Satz.zum_zylinder(c, Satz.zylinder(c)): c.parts[q.slot] = q.id          # Zylinder verkauft: Kolben und Kopf dazu liegen wieder im Regal
 	letzter_betrag = preis_teil(bike, teil); e.erase(teil); zustand_weg(bike, teil); j.konto.buche(letzter_betrag, "Verkauft: " + str(p.name), "markt"); j.zaehl("teile_verkauft")
 	if j.tagesauftrag: j.tagesauftrag.melde("verkauft", 1)
 	if war and bike == Game.state.current: Events.bike_config_changed.emit()
@@ -269,7 +272,7 @@ func wrack_behalten(id: String) -> bool:
 	if Game.state.bikes.has(o.bike): return _nein("So ein Moped hast du schon. Dieses kannst du verkaufen.")
 	var c := Game.stock_config(o.bike); c.colors.lack = o.farbe; var e := {}
 	for s: String in o.parts: if not W.teil(str(o.parts[s])).is_empty(): c.parts[s] = o.parts[s]; if W.teil_neu(str(o.parts[s])) > 0.0: e[o.parts[s]] = true
-	Game.state.bikes[o.bike] = c; Game.state.owned[o.bike] = e; fach().zustand["moped/" + str(o.bike)] = snappedf(.55 + float(o.z) * .42, .01); fach().meine.erase(o); j.zaehl("wracks_fertig"); j.gib_ruf(20 + j.level * 4); Events.toast.emit("Neues Moped!", "%s gehört jetzt zu deiner Sammlung." % W.moped_name(o.bike), "epic"); Game.save(); j.melden(); return true
+	Satz.angleichen(c); Game.state.bikes[o.bike] = c; Game.state.owned[o.bike] = e; fach().zustand["moped/" + str(o.bike)] = snappedf(.55 + float(o.z) * .42, .01); fach().meine.erase(o); j.zaehl("wracks_fertig"); j.gib_ruf(20 + j.level * 4); Events.toast.emit("Neues Moped!", "%s gehört jetzt zu deiner Sammlung." % W.moped_name(o.bike), "epic"); Game.save(); j.melden(); return true
 
 # ------------------------------------------------------------------ Scheunenfund in der Welt
 func _weg() -> void:

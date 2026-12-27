@@ -1,13 +1,12 @@
 extends "res://scripts/ui/schirm.gd"
-## Kleiner Laden-Bildschirm fuer Edeka, McDonald's und Tankstelle: Snacks (Bonus auf Trickgeld), Klebeband (flickt Pannen), Nitro, dazu Auftraege in der Naehe. Alles steht in der Spalte links, daneben sieht man weiter den Ort.
+## Kleiner Laden-Bildschirm fuer Edeka und Tankstelle (im McDonald's bestellt man innen an der Saeule, ui/mcd_saeule.gd): Snacks (Bonus auf Trickgeld), Klebeband (flickt Pannen), Nitro, dazu Auftraege in der Naehe. Alles steht in der Spalte links, daneben sieht man weiter den Ort.
 const Orte := preload("res://scripts/ui/orte.gd")
 const T2 := preload("res://scripts/ui/teil2.gd")
 ## [Name, Preis, Hilfe, Symbol, Art, Wert, Minuten]
 const WARE := {
 	edeka = [["Energydrink", 3, "Tricks bringen 5 Minuten lang 50 % mehr Geld.", "flasche", "bonus", 1.5, 5], ["Belegtes Brötchen", 4, "Tricks bringen 10 Minuten lang 30 % mehr Geld.", "brezel", "bonus", 1.3, 10], ["Klebeband und Kabelbinder", 6, "Flickt sofort alles, was gerade kaputt ist. Hält ein paar Kilometer.", "werkzeug", "flicken", 0, 0]],
-	mcdonalds = [["Pommes", 3, "Tricks bringen 5 Minuten lang 30 % mehr Geld.", "burger", "bonus", 1.3, 5], ["Großes Menü", 11, "Tricks bringen 12 Minuten lang 60 % mehr Geld.", "burger", "bonus", 1.6, 12]],
 	tankstelle = [["Nitro auffüllen", 15, "Macht die Flasche unter der Sitzbank wieder voll.", "extra", "nitro", 1.0, 0], ["Kaffee", 2, "Tricks bringen 6 Minuten lang 20 % mehr Geld.", "flasche", "bonus", 1.2, 6], ["Klebeband und Kabelbinder", 8, "Flickt sofort alles, was gerade kaputt ist. Hält ein paar Kilometer.", "werkzeug", "flicken", 0, 0]]}
-const TITEL := {edeka = ["Edeka", "Mönsheimer Straße"], mcdonalds = ["McDonald's", "Drive-in, auch für Mopeds"], tankstelle = ["Tankstelle", "Benzin gibt es an der Säule"]}
+const TITEL := {edeka = ["Edeka", "Mönsheimer Straße"], tankstelle = ["Tankstelle", "Benzin gibt es an der Säule"]}
 var _id := "edeka"; var _links: VBoxContainer; var _rechts: VBoxContainer
 func _init() -> void: super(); vorhang = -1.0
 func hinweise() -> Array: return [["rauf_runter", "Wählen"], ["ui_accept", "Kaufen"], ["ui_cancel", "Rausgehen"]]

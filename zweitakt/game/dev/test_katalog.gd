@@ -30,7 +30,8 @@ const VOLL := {
 	neu = ["zyl_125", "ver_32", "luf_box", "aus_doppel", "krm_ti40", "zue_race", "kol_schmiede", "kup_renn", "kw_renn", "geh_weit", "mem_doppel", "kpf_sport", "krz_race", "get_5r", "ket_race", "bre_race", "rei_slick", "fel_gold"],
 	alt = ["zyl_75", "ver_26", "luf_box", "aus_titan", "krm_ti34", "zue_race", "kol_schmiede", "kup_renn", "kw_renn", "geh_weit", "mem_doppel", "kpf_sport", "krz_race", "get_5r", "ket_race", "bre_race", "rei_slick", "fel_gold"],
 	star = ["zyl_75", "ver_24", "luf_box", "aus_titan", "krm_ti34", "zue_race", "kol_schmiede", "kup_renn", "kw_renn", "geh_weit", "mem_doppel", "kpf_sport", "krz_race", "get_5r", "ket_race", "bre_race", "rei_slick", "fel_gold"]}
-var teile := []
+var teile := []; var alle := []
+const Satz := preload("res://scripts/bike/motorsatz.gd")
 var nach_id := {}
 var mopeds := []
 var rng := RandomNumberGenerator.new()
@@ -39,7 +40,7 @@ func _run() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	game = root.get_node("Game"); game.state = game.new_state(); root.get_node("Geo").free(); rng.seed = 7
 	for s in ["stunt", "crash", "toast"]: root.get_node("Events").connect(s, func(a = null, c = null, d = null): events.append([s, a, c, d]))
-	teile = game.catalog.parts; for t: Dictionary in teile: nach_id[t.id] = t
+	alle = game.catalog.parts; teile = alle.filter(func(t: Dictionary) -> bool: return not t.has("groesse_von")); for t: Dictionary in alle: nach_id[t.id] = t          # weitere Groessen (Kolben 45 mm ...) haben dieselben Werte wie ihr Grundteil: fuer den Spielwert zaehlt jede Sorte einmal
 	mopeds = Array(str(args.moped).split(",")) if args.has("moped") else SERIE.keys()               # Beta und E Ride haben eigene Teile: Abschnitt "neue" und test_strom.gd
 	Eingabe.setup(); _terrain()
 	_mesh(func(_x, z): return 0.0 if absf(z + 60.0) > 22.0 else 0.035 * (1.0 - cos((z + 38.0) / 1.9 * TAU)) * 0.5, 156, 164, -90, -30, 0.2, "asphalt")      # Flickenteppich: 3,5 cm Wellen
@@ -55,9 +56,11 @@ func gruppe(bk: String) -> String: return "neu" if passt(nach_id.zyl_125, bk) el
 func bau(bk: String, ids: Array) -> Dictionary:
 	var c: Dictionary = game.stock_config(bk)
 	for id: String in ids: if passt(nach_id[id], bk): c.parts[nach_id[id].slot] = id
-	return c
+	Satz.angleichen(c); return c
 func voll(bk: String) -> Array: return VOLL.star if bk == "star" else VOLL[gruppe(bk)]
-func mit(c: Dictionary, id: String) -> Dictionary: var d := c.duplicate(true); d.parts[nach_id[id].slot] = id; return d
+func mit(c: Dictionary, id: String) -> Dictionary: var d := c.duplicate(true); d.parts[nach_id[id].slot] = id; Satz.angleichen(d); return d
+## Einbaubar, wenn Kolben und Kopf in der Groesse des Zylinders gleich mitgekauft werden (0.2.3: einzeln, prueft test_motorsatz.gd)
+func einbaubar(c: Dictionary, id: String) -> bool: var d := mit(c, id); return (Motor.missing(d, str(d.parts[nach_id[id].slot])) as Array).is_empty()
 func fahr(c: Dictionary, assist := 0.6) -> void: game.settings.assist = assist; game.settings.auto_shift = true; b.setup(c); b.assist = assist; b.motor.auto = true; b.hitze = 0.35
 func im_slot(slot: String, bk: String) -> Array: return teile.filter(func(t): return t.slot == slot and passt(t, bk))
 ## Was der Fahrer merkt: gerichtete Werte + Messwerte in einem Aufbau
@@ -94,7 +97,7 @@ func p_schema() -> void:
 		if slots.has(s.id): bad.append("Slot doppelt " + s.id)
 		slots[s.id] = 0; gruppen[s.group] = int(gruppen.get(s.group, 0)) + 1
 		for k in ["id", "name", "group", "desc", "sichtbar"]: if not s.has(k): bad.append("%s ohne %s" % [s.id, k])
-	for t: Dictionary in teile:
+	for t: Dictionary in alle:
 		if ids.has(t.id): bad.append("doppelt " + t.id)
 		ids[t.id] = 1
 		if not slots.has(t.slot): bad.append(t.id + ": Slot " + t.slot); continue
@@ -123,12 +126,12 @@ func p_schema() -> void:
 			if not NEUE.has(bk) and im_slot(s, bk).size() < 2 and s not in ["buegel", "verkleidung", "kotfluegel"]: bad.append("%s/%s keine Auswahl" % [bk, s])
 		for s: String in m.stock: if not slots.has(s): bad.append("%s: Serie in unbekanntem Slot %s" % [bk, s])
 	# Ein Teil fuer 0 € ist entweder irgendwo Serie oder ein "ohne"
-	for t: Dictionary in teile: if float(t.price) == 0.0 and not t.visual == "ohne" and not c.bikes.values().any(func(m): return m.stock.get(t.slot) == t.id): bad.append(t.id + ": geschenkt")
-	for t: Dictionary in teile: if float(t.price) == 0.0 and t.visual != "ohne" and not (t.fits as Array).all(func(f): return c.bikes[f].stock.get(t.slot) == t.id or int(t.level) == 0): bad.append(t.id + ": gratis, aber nicht Serie")
+	for t: Dictionary in alle: if float(t.price) == 0.0 and not t.visual == "ohne" and not t.has("groesse_von") and not c.bikes.values().any(func(m): return m.stock.get(t.slot) == t.id): bad.append(t.id + ": geschenkt")
+	for t: Dictionary in alle: if float(t.price) == 0.0 and t.visual != "ohne" and not (t.fits as Array).all(func(f): return c.bikes[f].stock.get(t.slot) == t.id or int(t.level) == 0): bad.append(t.id + ": gratis, aber nicht Serie")
 	ok("Aufbau der Datei", bad.is_empty(), "%s" % [bad.slice(0, 12)])
-	ok("Umfang", teile.size() >= 200 and slots.size() >= 38 and c.bikes.size() == SERIE.size() + NEUE.size(), "%d Teile, %d Slots in %d Gruppen, %d Mopeds" % [teile.size(), slots.size(), gruppen.size(), c.bikes.size()])
+	ok("Umfang", alle.size() >= 200 and slots.size() >= 38 and c.bikes.size() == SERIE.size() + NEUE.size(), "%d Teile, %d Slots in %d Gruppen, %d Mopeds" % [alle.size(), slots.size(), gruppen.size(), c.bikes.size()])
 	var sicht := {}; for s: Dictionary in c.slots: if s.sichtbar: sicht[s.id] = 1
-	ok("Sichtbare Teile", teile.filter(func(t): return sicht.has(t.slot)).size() >= 120, "%d" % teile.filter(func(t): return sicht.has(t.slot)).size())
+	ok("Sichtbare Teile", alle.filter(func(t): return sicht.has(t.slot)).size() >= 120, "%d" % alle.filter(func(t): return sicht.has(t.slot)).size())
 	var preise: Array = SERIE.keys().map(func(k): return float(c.bikes[k].price)); preise.sort(); var steigt := preises_ok(preise)
 	ok("Moped-Preise gestaffelt", steigt and preise[0] == 0.0, "%s" % [preise])
 	var tun: Array = c.tuning; var tb := []
@@ -143,7 +146,7 @@ func preises_ok(p: Array) -> bool:
 
 func p_texte() -> void:
 	var bad := []; var namen := {}; var texte := {}; var alles := []
-	for t: Dictionary in teile: alles.append([t.id, t.name, t.desc])
+	for t: Dictionary in alle: alles.append([t.id, t.name, t.desc])
 	for s: Dictionary in game.catalog.slots: alles.append(["slot " + s.id, s.name, s.desc])
 	for bk in game.catalog.bikes: alles.append([bk, game.catalog.bikes[bk].name, game.catalog.bikes[bk].desc])
 	for t: Dictionary in game.catalog.tuning: alles.append(["regler " + t.id, t.name, t.desc])
@@ -153,10 +156,10 @@ func p_texte() -> void:
 		if d.length() < 5 or d.length() > 190: bad.append("%s: Laenge %d" % [a[0], d.length()])
 		if not d.right(1) in [".", "!", "?"]: bad.append(a[0] + ": Satzende")
 		if falsch.search(d) or falsch.search(a[1]): bad.append(a[0] + ": Schreibweise")
-		if texte.has(d): bad.append("%s = %s" % [a[0], texte[d]])
+		if texte.has(d) and not nach_id.get(a[0], {}).has("groesse_von"): bad.append("%s = %s" % [a[0], texte[d]])
 		texte[d] = a[0]
 		for satz in d.split(". "): if satz.split(" ").size() > 22: bad.append(a[0] + ": Satz zu lang")
-	for t: Dictionary in teile:                                         # gleicher Name nur, wenn nie beide zur Auswahl stehen
+	for t: Dictionary in alle:                                         # gleicher Name nur, wenn nie beide zur Auswahl stehen
 		for u: Dictionary in namen.get(t.name, []): if (t.fits as Array).any(func(f): return f in u.fits): bad.append("Name doppelt: " + t.name)
 		if not namen.has(t.name): namen[t.name] = []
 		namen[t.name].append(t)
@@ -166,7 +169,7 @@ func p_texte() -> void:
 func p_voraussetzung() -> void:
 	var bad := []; var tief := 0
 	for bk in mopeds:
-		for t: Dictionary in teile:
+		for t: Dictionary in alle:
 			if not passt(t, bk): continue
 			for n: String in t.needs:
 				if not nach_id.has(n): bad.append(t.id + " -> " + n); continue
@@ -259,7 +262,7 @@ func p_kaufreihenfolge() -> void:
 		for lauf in 14:
 			var c: Dictionary = game.stock_config(bk); var m := merkmale(c)
 			for schritt in 60:
-				var l := teile.filter(func(t): return passt(t, bk) and t.slot not in LOOK and int(t.level) > int(nach_id[c.parts[t.slot]].level) and (Motor.missing(c, t.id) as Array).is_empty())
+				var l := teile.filter(func(t): return passt(t, bk) and t.slot not in LOOK and int(t.level) > int(nach_id[c.parts[t.slot]].level) and einbaubar(c, t.id))
 				if l.is_empty(): break
 				var t: Dictionary = l[rng.randi() % l.size()]
 				if not sinnvoll(c, t): unsinn += 1; continue
@@ -272,12 +275,12 @@ func p_kaufreihenfolge() -> void:
 		for schritt in 60:
 			var best := {}; var wert := 0.0; var best_ps := ps
 			for t: Dictionary in teile:
-				if not t.slot in KAUF or not passt(t, bk) or int(t.level) <= int(nach_id[c.parts[t.slot]].level) or not (Motor.missing(c, t.id) as Array).is_empty(): continue
+				if not t.slot in KAUF or not passt(t, bk) or int(t.level) <= int(nach_id[c.parts[t.slot]].level) or not einbaubar(c, t.id): continue
 				var x := _ps(mit(c, t.id)); var w := (x - ps) / sqrt(maxf(float(t.price), 5.0))
 				if x > ps + 0.02 and w > wert: wert = w; best = t; best_ps = x
 			if best.is_empty():                                           # Zwischenschritt: ein Teil, das nur den Weg frei macht (Welle, Kupplung, Zuendung)
 				for t: Dictionary in teile:
-					if t.slot in ["kurbelwelle", "zuendung", "kupplung", "gehaeuse", "zylinder", "kruemmer"] and passt(t, bk) and int(t.level) > int(nach_id[c.parts[t.slot]].level) and (Motor.missing(c, t.id) as Array).is_empty() and _ps(mit(c, t.id)) > ps * 0.82: best = t; best_ps = _ps(mit(c, t.id)); break
+					if t.slot in ["kurbelwelle", "zuendung", "kupplung", "gehaeuse", "zylinder", "kruemmer"] and passt(t, bk) and int(t.level) > int(nach_id[c.parts[t.slot]].level) and einbaubar(c, t.id) and _ps(mit(c, t.id)) > ps * 0.82: best = t; best_ps = _ps(mit(c, t.id)); break
 			if best.is_empty(): break
 			c = mit(c, best.id); geld += float(best.price); klein = minf(klein, best_ps - ps); ps = best_ps; weg.append("%s %.1f" % [best.id, ps])
 		var ziel: float = {neu = 26.0, alt = 14.0}[gruppe(bk)] * (0.9 if bk == "star" else 1.0)

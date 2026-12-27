@@ -13,7 +13,7 @@ static func last(p: Dictionary) -> float:
 static func _je(w: Dictionary) -> float:
 	var r := 0.0; for nr: int in w: r += 1000.0 / float(w[nr])
 	return r * PAKET + minf(r, BUENDEL) * UMSCHLAG
-static func plan(orte: Dictionary, leute: Dictionary, wirt: int) -> Dictionary:
+static func plan(orte: Dictionary, leute: Dictionary, wirt: int, weg := 0.0) -> Dictionary:
 	var p := {}; var l := []; var voll := leute.size() > 3; var alle: Array = leute.values(); alle.append(wirt)
 	for q: int in leute:
 		var w := {}; var o: Vector3 = orte.get(leute[q], Vector3.INF)
@@ -21,12 +21,12 @@ static func plan(orte: Dictionary, leute: Dictionary, wirt: int) -> Dictionary:
 			if nr == leute[q]: continue
 			var z: Vector3 = orte.get(nr, Vector3.INF); var e := o.distance_to(z) if o != Vector3.INF and z != Vector3.INF else 100.0; w[nr] = STUFEN[_stufe(e, voll)]; l.append([e, q, nr])
 		p[q] = w
-	var s := last(p); if s <= BUDGET: return p
+	var budget := maxf(BUDGET * .5, BUDGET - weg); var s := last(p); if s <= budget: return p          # weg = Byte je Sekunde, die gerade fuer Stimmen draufgehen
 	l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])                                   # die fernsten zuerst drosseln, in drei Runden
 	for bis: int in [66, 100, 200]:
 		for x: Array in l:
 			var w: Dictionary = p[x[1]]; if w[x[2]] >= bis: continue
-			s -= _je(w); w[x[2]] = bis; s += _je(w); if s <= BUDGET: return p
+			s -= _je(w); w[x[2]] = bis; s += _je(w); if s <= budget: return p
 	return p
 static func takt(ort: Vector3, orte: Dictionary, ich: int) -> float:
 	var e := INF; for nr: int in orte: if nr != ich and orte[nr] != Vector3.INF: e = minf(e, ort.distance_to(orte[nr]))

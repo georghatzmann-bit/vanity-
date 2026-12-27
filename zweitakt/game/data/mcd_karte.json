@@ -1,0 +1,122 @@
+{
+ "titel": "Karte für den Bestellbildschirm, Dezember 2026",
+ "stand": "26.12.2026",
+ "waehrung": "EUR",
+ "aktion": {
+  "name": "Wilde Wichtel Wochen",
+  "von": "2026-11-25",
+  "bis": "2027-01-06"
+ },
+ "menue": {
+  "gross_aufpreis_ct": 100,
+  "beilagen": [
+   [
+    35,
+    36
+   ],
+   [
+    37,
+    37
+   ],
+   [
+    38,
+    38
+   ]
+  ],
+  "getraenke": [
+   44,
+   45,
+   46,
+   47,
+   48,
+   49,
+   50
+  ],
+  "sossen": [
+   40,
+   41,
+   42,
+   43,
+   9
+  ]
+ },
+ "tischnummer": {
+  "von": 101,
+  "bis": 199
+ },
+ "tablett_hoechstens": 6,
+ "dips_hoechstens": 4,
+ "rubriken": [
+  "Highlights",
+  "Burger",
+  "McSmart Menü",
+  "McWrap",
+  "McNuggets & Fingerfood",
+  "Beilagen & Extras",
+  "Getränke",
+  "McCafé",
+  "Desserts"
+ ],
+ "sachen": [
+  {"nr": 1, "rubrik": "Highlights", "name": "Big Rösti Original", "satz": "Rind, Rösti, Speck und Käse", "ct": 749, "menue_ct": 1199, "aktion": true, "form": "schachtel_burger", "bau": ["b_u_kaese", "s_hell", "rind_dick", "kaese", "roesti", "speck", "s_hell", "b_o_kaese"]},
+  {"nr": 2, "rubrik": "Highlights", "name": "Big Rösti Alpenwinter", "satz": "Rind, Rösti, Speck, Käse und Röstzwiebeln", "ct": 799, "menue_ct": 1249, "aktion": true, "form": "schachtel_burger", "bau": ["b_u_kaese", "s_hell", "rind_dick", "kaese_hell", "roesti", "speck", "roestzwiebel", "b_o_kaese"]},
+  {"nr": 3, "rubrik": "Highlights", "name": "Big Rösti Chicken", "satz": "Knuspriges Hähnchen, Rösti, Speck und Käse", "ct": 749, "menue_ct": 1199, "aktion": true, "form": "schachtel_burger", "bau": ["b_u_kaese", "s_hell", "kross", "kaese", "roesti", "speck", "s_hell", "b_o_kaese"]},
+  {"nr": 4, "rubrik": "Highlights", "name": "Big Rösti No Bacon", "satz": "Rind, Rösti und Käse, ohne Speck", "ct": 749, "menue_ct": 1199, "aktion": true, "form": "schachtel_burger", "bau": ["b_u_kaese", "s_hell", "rind_dick", "kaese", "roesti", "eisberg", "s_hell", "b_o_kaese"]},
+  {"nr": 5, "rubrik": "Highlights", "name": "McCrispy Truffle Style", "satz": "Knuspriges Hähnchen, Salat und Trüffelsoße", "ct": 679, "menue_ct": 1089, "aktion": true, "form": "schachtel_burger", "bau": ["b_u_glatt", "s_trueffel", "kross", "blatt", "s_trueffel", "b_o_glatt"]},
+  {"nr": 6, "rubrik": "Highlights", "name": "Chicken Cheeseburger", "satz": "Hähnchen, Käse, Gurke und Ketchup", "ct": 379, "aktion": true, "form": "papier_burger", "bau": ["b_u", "huhn", "kaese", "s_rot", "gurke", "b_o"]},
+  {"nr": 7, "rubrik": "Highlights", "name": "5 Käsespätzle Snackers", "satz": "Fünf Stück, außen knusprig, innen Käsespätzle", "ct": 449, "aktion": true, "form": "schachtel_snack"},
+  {"nr": 8, "rubrik": "Highlights", "name": "Chicken & Cheese Box", "satz": "Hähnchen und Käse zum Teilen", "ct": 999, "aktion": true, "form": "schachtel_gross"},
+  {"nr": 9, "rubrik": "Highlights", "name": "Wichtel Mystery Sauce", "satz": "Was drin ist, merkst du beim Tunken", "ct": 70, "aktion": true, "form": "schale_dip"},
+  {"nr": 10, "rubrik": "Highlights", "name": "Coca-Cola Christmas Magic", "satz": "Cola mit Sahne und Streuseln", "ct": 399, "aktion": true, "form": "becher_klar_sahne"},
+  {"nr": 11, "rubrik": "Burger", "name": "Big Mac", "satz": "Zwei Mal Rind, drei Brötchen, Salat, Käse und die Soße", "ct": 639, "menue_ct": 999, "form": "schachtel_burger", "bau": ["b_u_s", "s_mac", "eisberg", "kaese", "rind", "b_m", "s_mac", "eisberg", "gurke", "rind", "b_o_s"]},
+  {"nr": 12, "rubrik": "Burger", "name": "Cheeseburger", "satz": "Rind, Käse, Gurke und Ketchup", "ct": 249, "form": "papier_burger", "bau": ["b_u", "rind", "kaese", "gurke", "s_rot", "b_o"]},
+  {"nr": 13, "rubrik": "Burger", "name": "Hamburger", "satz": "Rind, Gurke, Zwiebeln und Ketchup", "ct": 219, "form": "papier_burger", "bau": ["b_u", "rind", "gurke", "zwiebel", "s_rot", "b_o"]},
+  {"nr": 14, "rubrik": "Burger", "name": "Chickenburger", "satz": "Hähnchen, Salat und helle Soße", "ct": 249, "form": "papier_burger", "bau": ["b_u", "huhn", "eisberg", "s_hell", "b_o"]},
+  {"nr": 15, "rubrik": "Burger", "name": "Double Cheeseburger", "satz": "Zwei Mal Rind, zwei Mal Käse", "ct": 399, "form": "papier_burger", "bau": ["b_u", "rind", "kaese", "rind", "kaese", "gurke", "s_rot", "b_o"]},
+  {"nr": 16, "rubrik": "Burger", "name": "McChicken", "satz": "Großes Hähnchen, viel Salat, helle Soße", "ct": 549, "menue_ct": 999, "form": "schachtel_burger", "bau": ["b_u_s", "huhn_gross", "eisberg", "s_hell", "b_o_s"]},
+  {"nr": 17, "rubrik": "Burger", "name": "Hamburger Royal TS", "satz": "Dickes Rind, Käse, Tomate und Salat", "ct": 629, "menue_ct": 1089, "form": "schachtel_burger", "bau": ["b_u_s", "rind_dick", "kaese", "tomate", "eisberg", "zwiebel", "s_hell", "b_o_s"]},
+  {"nr": 18, "rubrik": "Burger", "name": "Hamburger Royal Cheese", "satz": "Dickes Rind, zwei Mal Käse, Zwiebeln und Gurke", "ct": 629, "menue_ct": 1089, "form": "schachtel_burger", "bau": ["b_u_s", "kaese", "rind_dick", "kaese", "zwiebel", "gurke", "s_rot", "b_o_s"]},
+  {"nr": 19, "rubrik": "Burger", "name": "McCrispy", "satz": "Knuspriges Hähnchen, Tomate und Salat", "ct": 639, "menue_ct": 1089, "form": "schachtel_burger", "bau": ["b_u_glatt", "s_hell", "kross", "tomate", "blatt", "s_hell", "b_o_glatt"]},
+  {"nr": 20, "rubrik": "Burger", "name": "Big Tasty Bacon", "satz": "Dickes Rind, Speck, Käse, Tomate und Salat", "ct": 739, "menue_ct": 1199, "form": "schachtel_burger", "bau": ["b_u_s", "s_mac", "rind_dick", "kaese_hell", "speck", "tomate", "eisberg", "zwiebel", "s_mac", "b_o_s"]},
+  {"nr": 21, "rubrik": "Burger", "name": "Fish Filet Classic", "satz": "Fisch, Käse und Remoulade", "ct": 549, "menue_ct": 999, "form": "schachtel_burger", "bau": ["b_u", "fisch", "kaese", "s_hell", "b_o"]},
+  {"nr": 22, "rubrik": "Burger", "name": "McVeggie TS", "satz": "Ohne Fleisch, mit Tomate und Salat", "ct": 499, "menue_ct": 949, "form": "schachtel_burger", "bau": ["b_u_s", "veggie", "tomate", "eisberg", "s_hell", "b_o_s"]},
+  {"nr": 23, "rubrik": "McSmart Menü", "name": "McSmart Menü mit Double Cheeseburger", "satz": "Mit mittleren Pommes und Getränk 0,4 l", "ct": 499, "teile": [15, 35, 44]},
+  {"nr": 24, "rubrik": "McSmart Menü", "name": "McSmart Menü mit 2 Cheeseburger", "satz": "Mit mittleren Pommes und Getränk 0,4 l", "ct": 599, "teile": [12, 12, 35, 44]},
+  {"nr": 25, "rubrik": "McWrap", "name": "McWrap Chicken Honig-Senf", "satz": "Hähnchen, Salat und Honig-Senf", "ct": 599, "menue_ct": 1099, "form": "huelle_wrap"},
+  {"nr": 26, "rubrik": "McWrap", "name": "McWrap Veggie Honig-Senf", "satz": "Ohne Fleisch, mit Honig-Senf", "ct": 549, "menue_ct": 1049, "form": "huelle_wrap"},
+  {"nr": 27, "rubrik": "McWrap", "name": "McWrap Chicken & Bacon", "satz": "Hähnchen, Speck und Salat", "ct": 649, "menue_ct": 1099, "aktion": true, "form": "huelle_wrap"},
+  {"nr": 28, "rubrik": "McNuggets & Fingerfood", "name": "6 Chicken McNuggets", "satz": "Sechs Stück", "ct": 549, "menue_ct": 999, "form": "schachtel_nuggets"},
+  {"nr": 29, "rubrik": "McNuggets & Fingerfood", "name": "9 Chicken McNuggets", "satz": "Neun Stück", "ct": 649, "menue_ct": 1089, "form": "schachtel_nuggets"},
+  {"nr": 30, "rubrik": "McNuggets & Fingerfood", "name": "20 Chicken McNuggets", "satz": "Zwanzig Stück zum Teilen", "ct": 1099, "form": "schachtel_gross"},
+  {"nr": 31, "rubrik": "McNuggets & Fingerfood", "name": "6 McPlant Nuggets", "satz": "Sechs Stück, ohne Fleisch", "ct": 619, "menue_ct": 1099, "form": "schachtel_nuggets"},
+  {"nr": 32, "rubrik": "McNuggets & Fingerfood", "name": "5 McWings", "satz": "Fünf Hähnchenflügel, etwas scharf", "ct": 639, "menue_ct": 1099, "form": "schachtel_snack"},
+  {"nr": 33, "rubrik": "McNuggets & Fingerfood", "name": "Chicken Box", "satz": "Nuggets und Flügel zum Teilen", "ct": 1199, "form": "schachtel_gross"},
+  {"nr": 34, "rubrik": "Beilagen & Extras", "name": "Pommes Frites klein", "satz": "Kleine Tüte", "ct": 349, "form": "tuete_pommes_s"},
+  {"nr": 35, "rubrik": "Beilagen & Extras", "name": "Pommes Frites mittel", "satz": "Mittlere Schütte", "ct": 419, "form": "schuette_pommes_m"},
+  {"nr": 36, "rubrik": "Beilagen & Extras", "name": "Pommes Frites groß", "satz": "Große Schütte", "ct": 449, "form": "schuette_pommes_l"},
+  {"nr": 37, "rubrik": "Beilagen & Extras", "name": "Curly Fries", "satz": "Gedreht und gewürzt", "ct": 469, "form": "schuette_pommes_m"},
+  {"nr": 38, "rubrik": "Beilagen & Extras", "name": "Snack Salad", "satz": "Kleiner Salat", "ct": 329, "form": "schale_salat"},
+  {"nr": 39, "rubrik": "Beilagen & Extras", "name": "Big Chicken Salad", "satz": "Großer Salat mit Hähnchen", "ct": 549, "form": "schale_salat"},
+  {"nr": 40, "rubrik": "Beilagen & Extras", "name": "Ketchup 20ml", "satz": "Zum Tunken", "ct": 70, "form": "schale_dip"},
+  {"nr": 41, "rubrik": "Beilagen & Extras", "name": "Mayonnaise 20ml", "satz": "Zum Tunken", "ct": 70, "form": "schale_dip"},
+  {"nr": 42, "rubrik": "Beilagen & Extras", "name": "Sweet Chili Sauce", "satz": "Süß und etwas scharf", "ct": 70, "form": "schale_dip"},
+  {"nr": 43, "rubrik": "Beilagen & Extras", "name": "Barbecue Sauce 25ml", "satz": "Rauchig und süß", "ct": 70, "form": "schale_dip"},
+  {"nr": 44, "rubrik": "Getränke", "name": "Coca-Cola Classic", "satz": "0,4 l", "ct": 399, "form": "becher_kalt"},
+  {"nr": 45, "rubrik": "Getränke", "name": "Coca-Cola Zero Sugar", "satz": "0,4 l, ohne Zucker", "ct": 399, "form": "becher_kalt"},
+  {"nr": 46, "rubrik": "Getränke", "name": "Fanta", "satz": "0,4 l", "ct": 399, "form": "becher_kalt"},
+  {"nr": 47, "rubrik": "Getränke", "name": "Sprite", "satz": "0,4 l", "ct": 399, "form": "becher_kalt"},
+  {"nr": 48, "rubrik": "Getränke", "name": "Lipton Ice Tea Pfirsich", "satz": "0,4 l", "ct": 399, "form": "becher_kalt"},
+  {"nr": 49, "rubrik": "Getränke", "name": "Wasser Still 0,5l", "satz": "0,5 l", "ct": 349, "form": "flasche"},
+  {"nr": 50, "rubrik": "Getränke", "name": "Milchshake Vanillegeschmack 0,4l", "satz": "0,4 l", "ct": 399, "form": "becher_kalt"},
+  {"nr": 51, "rubrik": "McCafé", "name": "Café Regular", "satz": "Schwarz, frisch gebrüht", "ct": 299, "form": "becher_heiss"},
+  {"nr": 52, "rubrik": "McCafé", "name": "Cappuccino Regular", "satz": "Mit Milchschaum", "ct": 379, "form": "becher_heiss"},
+  {"nr": 53, "rubrik": "McCafé", "name": "Latte Macchiato Regular", "satz": "Viel Milch, viel Schaum", "ct": 399, "form": "becher_heiss"},
+  {"nr": 54, "rubrik": "McCafé", "name": "Winter Spiced Latte Grande", "satz": "Mit Wintergewürz", "ct": 449, "form": "becher_heiss"},
+  {"nr": 55, "rubrik": "McCafé", "name": "Red Bull Dragonberry Energizer Grande", "satz": "Eiskalt und zweifarbig", "ct": 449, "form": "becher_klar"},
+  {"nr": 56, "rubrik": "Desserts", "name": "Heiße Pflaume Zimt Tasche", "satz": "Knusprig, innen heiß", "ct": 229, "aktion": true, "form": "huelle_tasche"},
+  {"nr": 57, "rubrik": "Desserts", "name": "McFlurry Cookie Dough mit Wichtel Knister", "satz": "Mit Keksteig und Streuseln", "ct": 449, "aktion": true, "form": "becher_eis"},
+  {"nr": 58, "rubrik": "Desserts", "name": "McFlurry Original Mix & Match", "satz": "Softeis mit Soße und Streuseln", "ct": 419, "form": "becher_eis"},
+  {"nr": 59, "rubrik": "Desserts", "name": "Heiße Apfeltasche", "satz": "Knusprig, innen heiß", "ct": 199, "form": "huelle_tasche"},
+  {"nr": 60, "rubrik": "Desserts", "name": "McPops Germknödel", "satz": "Ein Stück, mit Zucker", "ct": 89, "aktion": true, "form": "tuete_klein"}
+ ]
+}
