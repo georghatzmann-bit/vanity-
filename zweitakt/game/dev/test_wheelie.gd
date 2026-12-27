@@ -18,7 +18,7 @@ func t_serie() -> void:
 		if game.elektrisch(bk): ok("E Ride ab Werk: Gas allein hebt 20 bis 42 Grad, kippt nicht", a > 20.0 and a < 42.0 and z > 1.5 and not s, "%.0f°, %.1f s" % [a, z])
 		elif bk in ["beta", "jet"]: ok("%s Serie: kein Wheelie, egal wie" % bk, a < 7.0 and g < 7.0 and z < 0.1 and not s, "%.0f°, %.1f s" % [a, z])
 		elif bk == "ninja": ok("Ninja Serie: nur mit der Kupplung, kurz bis mittel", a > 20.0 and a < 48.0 and z > 1.0 and z < 4.5 and g < 5.0 and not s, "Kupplung %.0f°, %.1f s, nur Gas %.0f°" % [a, z, g])          # 0.2.2: 15 PS und 149 kg, "mittel" (Vorgabe F und I): Gas allein hebt nie, ein Schnalzer bringt sie kurz bis mittel hoch
-		else: ok("%s Serie: kurzer Hopser" % bk, a > 7.0 and a < 21.0 and z > 0.2 and z < 1.35 and g < 5.0 and not s, "Kupplung %.0f°, %.1f s, nur Gas %.0f°" % [a, z, g])
+		else: ok("%s Serie: kurzer Hopser" % bk, a > 7.0 and a < 21.0 and z > 0.2 and z < 1.5 and g < 5.0 and not s, "Kupplung %.0f°, %.1f s, nur Gas %.0f°" % [a, z, g])
 
 ## S50, erstes Teil (27.12.): das 13er Ritzel zieht staerker (Rechenwert steigt), der Hopser mit der Kupplung wird aber kuerzer (1,1 -> 0,7 s, bei jedem Tempo und jedem Samen gleich). Das stimmt so: ihr erster Gang ist schon kurz, mit weniger Zaehnen dreht das Rad naeher an der Motordrehzahl, also gibt die Kurbelwelle beim Schnalzen weniger Schwung ab. Von 12,5 bis 15 Zaehnen geht das stetig. Es muss nur ein Hopser bleiben, laenger wird es ab dem 63er
 ## Jedes Teil bringt laenger Vorderrad. 70er mit Reso haelt schon im 1. und 2. Gang

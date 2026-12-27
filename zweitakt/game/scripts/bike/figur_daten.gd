@@ -11,5 +11,7 @@ static func pruefe(d: Variant) -> Dictionary:
 	for k: String in SEHR: var w: Variant = q.get(k); o[k] = w if w is String and w in SEHR[k] else SEHR[k][0]
 	for k: String in STOFF: o[k] = str(q[k]).to_lower() if farbe(q.get(k)) else ""
 	o.matt = o.lack == "matt"; o.metallic = o.lack == "metallic"; return o
-static func da() -> bool: return Game.eigen("figur") is Dictionary
-static func nimm(d: Dictionary) -> void: var f := pruefe(d); Game.eigen_setzen("helm", f.helm_art); Game.eigen_setzen("figur", f); Events.bike_config_changed.emit()
+## Ueber den Baum geholt, nicht beim Namen: die Pruefstaende (dev/) laden diese Datei, bevor es Game gibt
+static func _spiel(n: String) -> Node: var b := Engine.get_main_loop() as SceneTree; return b.root.get_node_or_null(n) if b else null
+static func da() -> bool: var g := _spiel("Game"); return g != null and g.eigen("figur") is Dictionary
+static func nimm(d: Dictionary) -> void: var f := pruefe(d); var g := _spiel("Game"); g.eigen_setzen("helm", f.helm_art); g.eigen_setzen("figur", f); _spiel("Events").bike_config_changed.emit()

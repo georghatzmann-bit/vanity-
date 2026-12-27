@@ -1,4 +1,20 @@
-0.2.2.1
+0.2.3
+Neu in 0.2.3 (27.12.2026):
+- Alle fangen einmal neu an: Geld, Teile und Mopeds werden beim ersten Start zurückgesetzt, bei jedem. Dein alter Spielstand bleibt als Kopie liegen. Der Geld-Trick geht nicht mehr.
+- Am Anfang machst du deinen Charakter, suchst dir ein Haus in Heimsheim aus und dann dein Startmoped. Deine Garage ist direkt am Haus. Online startest du dort in jede Runde, und bestellte Pakete kommen dorthin.
+- McDonald's von innen: Moped abstellen, hineingehen, am Bildschirm bestellen, an einen Tisch setzen. Nach etwa 20 Sekunden bringt dir eine Mitarbeiterin das Essen. Das geht auch zusammen mit Freunden.
+- Tuning ergibt jetzt Sinn: Wie viel PS gehen, bestimmt dein Zylinder. Vergaser, Auspuff und die anderen Teile holen nur heraus, was er hergibt. Bringt ein Teil nichts, sagt dir die Werkstatt das vorher und auch, warum. Manche Umbauten haben dadurch weniger PS als vorher.
+- Viele Teile kosten jetzt so viel wie in den echten Tuning-Shops. Die meisten sind billiger geworden, ein paar teurer.
+- Wie lange Kolben und Zylinder halten, hängt jetzt davon ab, wie viel Leistung du aus dem Motor holst.
+- Große Motorteile kaufst du einzeln: Zylinder, Kolben, Kopf, Vergaser, Kurbelwelle, Kupplung, Auspuff. Fehlt noch etwas, sagt dir das Spiel, was.
+- Neuer Kolben oder Zylinder: etwa 10 Minuten nicht voll ausdrehen, dann ist er eingefahren.
+- Warenkorb: Du kannst alles auf einmal kaufen oder bestellen. Es kommt in einem Paket.
+- Zylinder und Zylinderköpfe sehen neu aus, mit Fächerkopf und als großer gefräster 130er. Jeder Auspuff hat jetzt sein eigenes Aussehen. Star und Habicht haben ihre richtigen Abziehbilder.
+- Absteigen geht jetzt überall mit der Taste U, auch online. Geht es gerade nicht, steht da, warum.
+- Die Kupplung auf Shift bleibt nicht mehr hängen.
+- Die Karte lässt sich jetzt mit der Maus ziehen, auch im Pausenmenü. Ein Klick setzt das Ziel, Ziehen verschiebt nur die Karte.
+- Schalten ist ruhiger: weniger Ruck, und die Automatik schaltet nicht mehr mitten beim Herausbeschleunigen hoch.
+- Sprechen im Spiel: Wer in deiner Nähe ist, hört dich. Du schaltest es in den Einstellungen selbst ein.
 Neu in 0.2.2.1 (27.12.2026):
 - Die Lenkung schlägt jetzt richtig ein. Der Lenker dreht sichtbar mit, die Kurven werden viel enger, und Antippen bleibt trotzdem ruhig.
 - Beim Lenken kannst du immer Gas geben. Das Moped nimmt dir das Gas nicht mehr weg.

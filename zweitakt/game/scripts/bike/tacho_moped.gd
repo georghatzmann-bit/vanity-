@@ -14,7 +14,7 @@ const HELL := ["schwalbe"]                                                  ## e
 const START_KM := {s51 = 7129.6, s50 = 18344.2, s51e = 5210.8, schwalbe = 23871.4, star = 31406.7, habicht = 27650.3, sr50 = 12093.5, eride = 1742.0, beta = 2310.0, ninja = 3180.0, jet = 14260.0}
 const SKALEN := [60.0, 80.0, 100.0, 120.0, 140.0, 160.0, 200.0, 260.0, 320.0]
 const MPH := .621371
-const RESERVE := 1.2                                                        ## so viel weiter als das Hoechsttempo auf der Ebene geht das Blatt, damit die Nadel auch bergab nicht am Anschlag steht
+const RESERVE := 1.3                                                        ## so viel weiter als das Hoechsttempo auf der Ebene geht das Blatt, damit die Nadel auch bergab nicht am Anschlag steht
 ## Moped__Lenker: so weit liegt das Kameraziel neben der Tachomitte (Meter, x rechts, y hoch, z nach hinten). camera_rig.gd setzt das Auge in festem Abstand dahinter, ein tieferes Ziel laesst es steiler von oben schauen.
 ## Zwei Gruende: Querstrebe des Enduro-Lenkers vor dem Blatt (S51 Enduro, S51) oder das Auge steckt in der Jacke, sobald der Fahrer sich nach vorn legt (alle anderen). Nachmessen mit dev/tacho_sicht.gd --lenker=alle --haltung=alle
 const BLICK := {s51e__stock = Vector3(0, -.08, -.06), s51__enduro = Vector3(0, -.08, -.09), eride__stock = Vector3(0, -.04, -.11), beta__stock = Vector3(0, -.06, -.07), ninja__stock = Vector3(0, -.03, -.05), s51__stummel = Vector3(0, 0, -.07), s51e__stummel = Vector3(0, 0, -.07), s50__stummel = Vector3(0, 0, -.06),

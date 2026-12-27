@@ -57,10 +57,14 @@ func _los() -> void:
 	for id: String in Sicht.mopeds(g):
 		for l: String in Sicht.lenker(g, id): var hh: Node3D = Sicht.halter(root, g, id, {lenker = l}); var e: Dictionary = Sicht.miss(hh, cg, "lenker"); ok("%s mit %s: Tacho frei" % [id, l], e.frei >= 90 and e.unten >= -1.0, str(e)); _koerper(Sicht, hh, cg, id, l); hh.queue_free(); await process_frame
 	cg.queue_free()
-	var best := {}; for sl: String in ["zylinder", "auspuff", "vergaser", "zuendung", "membran", "luftfilter", "ritzel", "auspuff", "vergaser", "ritzel"]:          # staerkster Umbau, Teil fuer Teil
-		var top := 0.0; for p: Dictionary in g.catalog.parts:
-			if p.slot != sl or not "s51" in p.get("fits", []): continue
-			var c: Dictionary = g.stock_config("s51"); c.parts.merge(best, true); c.parts[sl] = p.id; var vm := preload("res://scripts/bike/dyno.gd").vmax(preload("res://scripts/bike/engine.gd").params(c)); if vm > top: top = vm; best[sl] = p.id
+	var best := {}; var spitze := 0.0; for zy: Dictionary in g.catalog.parts:          # staerkster Umbau: zu jedem Zylinder die besten anderen Teile (der Zylinder setzt die Grenze, Teil fuer Teil von der Serie aus bliebe er stehen)
+		if zy.slot != "zylinder" or not "s51" in zy.get("fits", []): continue
+		var hier := {zylinder = zy.id}; var top := 0.0
+		for sl: String in ["auspuff", "vergaser", "zuendung", "membran", "luftfilter", "ritzel", "auspuff", "vergaser", "ritzel"]:
+			for p: Dictionary in g.catalog.parts:
+				if p.slot != sl or not "s51" in p.get("fits", []): continue
+				var c: Dictionary = g.stock_config("s51"); c.parts.merge(hier, true); c.parts[sl] = p.id; var vm := preload("res://scripts/bike/dyno.gd").vmax(preload("res://scripts/bike/engine.gd").params(c)); if vm > top: top = vm; hier[sl] = p.id
+		if top > spitze: spitze = top; best = hier
 	var m2 := moped("s51", best); var vm2 := preload("res://scripts/bike/dyno.gd").vmax(preload("res://scripts/bike/engine.gd").params(m2.cfg)) * 3.6; print("S51 ", best, ": %.0f km/h, Skala bis %.0f" % [vm2, m2.visual.tacho.ende]); ok("Skala nach Umbau groesser", m2.visual.tacho.ende >= vm2 and m2.visual.tacho.ende > 100.0)
 	for x: float in [30.0, 95.0, vm2]: fahre(m2, x); print("   Tempo %.1f  Zeiger %.1f  Zahl %d" % [x, zeiger(m2), m2.visual.tacho.zahl]); ok("Zeiger nach Umbau", absf(zeiger(m2) - x) < .9)
 	m2.queue_free()

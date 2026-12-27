@@ -91,7 +91,9 @@ func _maus_auf(e: InputEvent) -> void:
 		if e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: _i = -1; _zoome(1.22, e.position)
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _i = -1; _zoome(1.0 / 1.22, e.position)
 		elif e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE]:
-			if e.pressed: _ziehen = true; _weit = 0.0; if not nur_bild: _k.grab_focus()
+			if e.pressed:          # in einer Zeile gehoerte das "else" darunter zum inneren "if": die Karte liess dann nie los
+				_ziehen = true; _weit = 0.0
+				if not nur_bild: _k.grab_focus()
 			else: _ziehen = false; if _weit < 6.0 and e.button_index == MOUSE_BUTTON_LEFT: _maus = e.position; _hilfsmaus = true; _dran = _naechster(_maus); _setze()
 		elif e.pressed and e.button_index == MOUSE_BUTTON_RIGHT: _loesche()
 func taste(e: InputEvent) -> bool:

@@ -232,7 +232,7 @@ func _fertig(was: String) -> void:
 				_klang("mcd_nummer", hier); if s.an(): netz.wunsch("hin")
 			elif st == St.TRAEGT and s.an(): _klang("mcd_tablett" if n < 200 else "mcd_papier", hier); netz.wunsch("hin")
 		"geleert":
-			_klang("mcd_klappe", hier); var k: Variant = _tab.get(n); if k != null and is_instance_valid(k) and k.has_method("dinge"): k.setze_stufen(k.dinge().map(func(d: Dictionary) -> int: return 99))
+			_klang("mcd_klappe", hier); var k: Variant = _tab.get(n); if k != null and is_instance_valid(k) and k.has_method("dinge"): k.setze_stufen(k.dinge().map(func(d: Dictionary) -> int: return 99)); if k.has_method("ausgekippt"): k.ausgekippt()
 		"tippen": pass
 		"karte": _klang("mcd_karte", hier, -2.0)
 		"biss":
