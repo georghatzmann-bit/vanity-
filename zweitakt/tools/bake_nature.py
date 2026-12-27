@@ -126,7 +126,7 @@ def modelle(which):
     for i,n in enumerate(B.arten()):
         f=f'{TMP}/mesh/{n}.npz'
         if not os.path.exists(f):print('Netz fehlt',n);continue
-        d=np.load(f);m=json.loads(str(d['meta']));l=0;m|=dict(name=n,i=i,tri=[]);P=d['p0'];m['w']=float(np.abs(P[:,[0,2]]).max());m['top']=float(P[:,1].max());m['prof']=profil(P,d['u20'])
+        d=np.load(f);m=json.loads(str(d['meta']));l=0;m|=dict(name=n,i=i,tri=[]);P=d['p0'];m['w']=float(np.abs(P[:,[0,2]]).max());m['top']=float(P[:,1].max());m['prof']=profil(P,d['u20']);L_=P[d['u20'][:,1]>.5];m['b']=round(float(np.percentile(np.hypot(L_[:,0],L_[:,2]),97)),2) if len(L_) else m['w'];m['unten']=unterseite(P,d['u20'])
         while f'p{l}' in d:
             q=f'{TMP}/pack/m_{n}_{l}.bin';os.makedirs(TMP+'/pack',exist_ok=True);p=d[f'p{l}'];c=d[f'c{l}'].astype(np.float32)/255
             open(q,'wb').write(p.tobytes()+d[f'n{l}'].tobytes()+d[f't{l}'].tobytes()+d[f'uv{l}'].tobytes()+d[f'u2{l}'].tobytes()+c.astype(np.float32).tobytes()+d[f'f{l}'].astype(np.int32).tobytes())
@@ -217,6 +217,9 @@ def raus(x,z,sd,ab,maxd):
         a,b=bil(gx,x[m],z[m]),bil(gz,x[m],z[m]);l=np.hypot(a,b)+1e-6;st=np.minimum(ab-d[m]+.1,.8);x[m]+=a/l*st;z[m]+=b/l*st
     return x,z,(bil(sd,x,z)>=ab-.15)&(np.hypot(x-x0,z-z0)<=maxd)
 
+def unterseite(P,u2):
+    """Unterkante des Laubs (m) je halbem Meter Abstand vom Stamm, ab 0,5 m. scripts/camera/camera_rig.gd haelt damit die Kamera aus den Zweigen"""
+    L=P[u2[:,1]>.5];r=np.hypot(L[:,0],L[:,2]);return [round(float(np.percentile(L[m,1],4)),1) for m in((r>=a)&(r<a+.5) for a in np.arange(.5,6,.5)) if m.sum()>12]
 def platzbaum(D,x,z,h):
     """gemessener Baum (Hoehe passt zum Oberflaechenmodell) mitten im Belag, aber neben jeder Fahrspur und nicht auf einem schmalen Gehweg"""
     sys.path.insert(0,R+'/tools');import freiflaechen
@@ -319,8 +322,8 @@ def baeume_(which):
     for st in(.4,.8,1.2,1.6):
         if not len(i):break
         a,b_=bil(gx,A['x'][i],A['z'][i]),bil(gz,A['x'][i],A['z'][i]);l=np.hypot(a,b_)+1e-6;xn,zn=A['x'][i]+a/l*st,A['z'][i]+b_/l*st;d=FS.abstand(shapely.points(xn,zn),1.6);g=(d>=r[i]+.5)&(bil(D['haus'],xn,zn)>.9);A['x'][i[g]],A['z'][i[g]],ab[i[g]]=xn[g],zn[g],d[g];i=i[~g]
-    fm=fest&(ab<r+.5);print('Staemme in der Fahrspur entfernt',int(fm.sum()),'davon auf der Fahrbahn',int((fest&(ab<=r)).sum()));A={q:v[~fm] for q,v in A.items()};A=fahrbahn_frei(A,K,D);A=buesche_frei(kronen_frei(A,K,D),K,D)
-    q=gebuesch(D,K,rng,True);q['licht']=np.zeros(len(q['x']))
+    fm=fest&(ab<r+.5);print('Staemme in der Fahrspur entfernt',int(fm.sum()),'davon auf der Fahrbahn',int((fest&(ab<=r)).sum()));A={q:v[~fm] for q,v in A.items()};A['r0']=np.array([META[K[q]['i']]['r'] for q in A['k']],float)*A['sy'].astype(float);A=fahrbahn_frei(A,K,D);A=buesche_frei(kronen_frei(ortsform(A,K,D),K,D),K,D)
+    q=gebuesch(D,K,rng,True);q|={k_:np.zeros(len(q['x'])) for k_ in('licht','heb','fd','ri','r0')}
     if len(q['x']):A={k_:np.concatenate([v,q[k_].astype(v.dtype)]) for k_,v in A.items()}
     for q in Fb:      # Bekannte Ortsbaeume duerfen nicht still verschwinden
         if np.hypot(A['x'].astype(float)-q['x'],A['z'].astype(float)-q['z']).min()>1.7:print('ACHTUNG: Ortsbaum fehlt (Fahrspur oder Freiflaeche):',q['x'],q['z'],q['art'])
@@ -336,24 +339,38 @@ def fahrbahn_frei(A,K,D):
         else:weg[j]=True
     print('Hecken und Buesche von der Fahrbahn: gerueckt',n,'weggelassen',int(weg.sum()));A['x']=x2.astype(A['x'].dtype);A['z']=z2.astype(A['z'].dtype);return {q:v[~weg] for q,v in A.items()}
 LAUB=('linde','ahorn','buche','eiche','birke','apfel','kirsch','jung')
+ORTSFORM=('linde_o','ahorn_o','linde_b','ahorn_s')      # rund bis eifoermig, rund, breit und rund, schmal (blender/baeume.py ortsbaum())
+def ortsform(A,K,D):
+    """Linden und Ahorne im Ort bekommen die Form, die zu ihrem gemessenen Verhaeltnis Breite zu Hoehe passt, statt ein Modell in die Breite zu ziehen (frueher bis 1,59-fach: Schirmkronen) oder schmal zu druecken (bis 0,46-fach).
+    Standort, Hoehe und Stammdicke (Kollision, A['r0']) bleiben. Breiter als hoch wird keine Krone: Wo das Oberflaechenmodell mehr zeigt, stehen dort zwei Baeume beisammen"""
+    k=A['k'].astype(object);x,z=A['x'].astype(float),A['z'].astype(float);h=np.array([K[q]['h'] for q in k])*A['sy'].astype(float);m=np.isin(k.astype(str),['linde_g','linde_m','ahorn_g','ahorn_m'])&(bil(D['forst'],x,z)<np.where(bil(D['ort'],x,z)>.5,.60,.30))&(bil(cv2.dilate(D['ort'].astype(np.float32),np.ones((61,61),np.uint8)),x,z)>.22)&(h<14.5)
+    R=np.array([K[q]['w'] for q in k])*A['sx'].astype(float);q=np.clip(R/h,.31,.53);ah=np.char.startswith(k.astype(str),'ahorn');f=np.where(q<.37,'ahorn_s',np.where(q>.485,'linde_b',np.where(ah,'ahorn_o','linde_o')));i=np.nonzero(m)[0];form={a:K[a]['b']/K[a]['h'] for a in ORTSFORM}
+    s=np.clip(q[i]/np.array([form[a] for a in f[i]]),.80,1.18);A['sy']=A['sy'].astype(float);A['sx']=A['sx'].astype(float);A['sy'][i]=h[i]/np.array([K[a]['h'] for a in f[i]]);v=A['sx'][i]/(h[i]/np.array([K[a]['h'] for a in k[i]]));A['sx'][i]=A['sy'][i]*s;k[i]=f[i];A['k']=k
+    A['hue']=A['hue'].astype(float);A['li']=A['li'].astype(float);A['hue'][i]-=.12;A['li'][i]-=.14      # Laub im Ort ist auf allen Fotos dunkler und satter gruen als die Wiesenbaeume
+    print('Ortsform fuer',len(i),'Baeume; Streckung breit gegen hoch vorher %.2f bis %.2f, jetzt %.2f bis %.2f'%(v.min(),v.max(),s.min(),s.max()),{a:int((f[i]==a).sum()) for a in ORTSFORM});return A
+def richtung(F,x,z):
+    """Richtung zur Kante eines Abstandsfelds (dorthin, wo der Abstand kleiner wird), in Sechzehnteln: 0 = Osten (+x), 4 = Sueden (+z)"""
+    g=nd.gaussian_filter(F,1.2);gz,gx=np.gradient(g);return np.round(np.arctan2(-bil(gz,x,z),-bil(gx,x,z))/(math.pi/8)).astype(int)%16
 def kronen_frei(A,K,D):
-    """Wie in echt: ueber der Fahrbahn haengt unter 4,2 m kein Ast, ueber Gehweg und Platz keiner unter 2,6 m. Laubbaeume werden aufgeastet (lichte Hoehe in dm im ganzen Teil der Phase,
-    shaders/veg_baum.gdshader hebt die unteren Aeste), Buesche und tief beastete Fichten ruecken weg oder werden schmaler; was dann nur noch ein Rest waere, faellt weg"""
+    """Wie in echt: ueber der Fahrbahn haengt unter 4,2 m kein Ast, ueber Gehweg und Platz keiner unter 2,6 m. Die Krone bleibt dabei rund: Angehoben wird nur, was wirklich ueber die Fahrbahn haengt, nur auf dieser Seite
+    und nur um das fehlende Stueck (frueher rundum und ab Boden gerechnet: flache Schirme auf kahlen Aesten). Ergebnis je Baum fuer shaders/veg_baum.gdshader und veg_fern.gdshader: licht (dm), heb (dm), fd (halbe Meter bis zur
+    Fahrbahn, 0 = rundum), ri (Richtung). Buesche und tief beastete Fichten ruecken weg oder werden schmaler; was dann nur noch ein Rest waere, faellt weg"""
     k=A['k'];n=len(k);x,z=A['x'].astype(float).copy(),A['z'].astype(float).copy();sx,sy=A['sx'].astype(float).copy(),A['sy'].astype(float).copy();h=np.array([K[q]['h'] for q in k])*sy
     PR=np.array([K[q]['prof'] for q in k]);laub=np.array([q.startswith(LAUB) for q in k]);he=np.array(['hecke' in q for q in k]);bu=np.array([q[:4]=='busc' for q in k]);na=np.array([q.startswith(('fichte','laerche','kiefer')) for q in k])
     def unter(m):      # groesster Halbmesser des Laubs unterhalb von m Metern
         o=np.zeros(n)
         for i in range(16):o=np.maximum(o,np.where(i*.5*sy<m,PR[:,i],0))
         return o*sx
-    df,dw=bil(D['fahr'],x,z),bil(D['hart'],x,z);platz=dw<.3
-    c4,c2=laub&(unter(4.2)>df+.2),laub&((unter(2.6)>dw+.1)|platz);c=np.where(c4,4.2,np.where(c2,2.6,0.));c=np.where(c>0,np.minimum(c,np.where(h>6,.40,.34)*h),0.)
+    df,dw=bil(D['fahr'],x,z),bil(D['hart'],x,z);platz=dw<.3;kb=(PR>.35*PR.max(1,keepdims=True)).argmax(1)*.5*sy      # kb: hier beginnt die Krone
+    c4,c2=laub&(unter(4.2)>df+.2),laub&((unter(2.6)>dw+.1)|platz);c=np.where(c4,np.minimum(4.2,np.where(h>6,.47,.40)*h),np.where(c2,np.minimum(2.6,.40*h),0.));heb=np.where(c>0,np.minimum(c-kb,(.95*h-kb)/3),0.);heb=np.where(heb<.15,0.,heb)
+    fd=np.where(c4,np.clip(np.round(df*2),1,15),np.where(platz,0,np.clip(np.round(dw*2),1,15)));ri=np.where(c4,richtung(D['fahr'],x,z),richtung(D['hart'],x,z))
     # Kleine Baeume koennen nicht hoch genug aufgeastet werden: Krone schmaler
     q=laub&(c>0)&(c<np.where(c4,3.4,2.2));gr=np.maximum(np.where(c4,df+.35,99.),.9);u=unter(4.2);f=np.where(q&(u>gr),np.clip(gr/np.maximum(u,.1),.55,1.),1.);sx*=f
     # Buesche und Nadelbaeume: erst bis 1,6 m wegruecken, dann schmaler
     m=(bu|na)&(bil(D['forst'],x,z)<.6);r=unter(3.);e=m&(r>dw+.05);x1,z1,_=raus(x[e],z[e],D['hart'],0.,.1);g=nd.gaussian_filter(D['hart'],1.);gz,gx=np.gradient(g);a,b=bil(gx,x1,z1),bil(gz,x1,z1);l=np.hypot(a,b)+1e-6;st=np.clip(r[e]-dw[e],0,1.6);xn,zn=x1+a/l*st,z1+b/l*st
     gut=(bil(D['haus'],xn,zn)>np.where(na[e],1.6,.9))&(bil(D['hart'],xn,zn)>dw[e]);i=np.nonzero(e)[0];x[i[gut]],z[i[gut]]=xn[gut],zn[gut];dw=bil(D['hart'],x,z);f=np.where(m,np.clip((dw+.05)/np.maximum(r,.1),.05,1.),1.);sx*=f;sy=np.where(bu,sy*np.sqrt(np.maximum(f,.3)),sy)
     weg=(bu&(f<.34))|(na&(f<.42));print('Kronen: ueber Fahrbahn aufgeastet',int((c4&(c>0)).sum()),'ueber Gehweg',int((c2&~c4&(c>0)).sum()),'| Buesche und Nadelbaeume gerueckt',int(gut.sum()),'schmaler',int((f<.98).sum()),'weg',int(weg.sum()))
-    A['x'],A['z'],A['sx'],A['sy']=x.astype(A['x'].dtype),z.astype(A['z'].dtype),sx,sy;A['licht']=np.round(c*10);return {q:v[~weg] for q,v in A.items()}
+    A['x'],A['z'],A['sx'],A['sy']=x.astype(A['x'].dtype),z.astype(A['z'].dtype),sx,sy;A['heb']=np.round(heb*10);A['licht']=np.where(A['heb']>0,np.round((kb+heb)*10),0);A['fd']=np.where(A['heb']>0,fd,0);A['ri']=np.where(A['heb']>0,ri,0);return {q:v[~weg] for q,v in A.items()}
 def buesche_frei(A,K,D):
     """FESTE REGEL: kein Busch ragt ueber Bordstein und Gehweg oder waechst durch eine Mauer. kronen_frei rechnet im 1-m-Raster, hier die genauen Raender aus boden/net.pkl und die Mauern aus
     daten/ausstattung.json: wegruecken (hoechstens 1,6 m), sonst schmaler, und was dann nur noch ein Rest waere, faellt weg"""
@@ -500,15 +517,16 @@ def schreiben(A,META,K,D):
     bu=np.nonzero([q[:5] in('busch','hecke') for q in A['k']])[0];px,pz=x[bu].astype(float),z[bu].astype(float);r=.7*np.array([K[q]['w'] for q in A['k'][bu]])*sx[bu];h=np.array([K[q]['h'] for q in A['k'][bu]])*sy[bu]
     e=np.clip(y[bu]-np.min([bil(D['hoehe'],px+r*math.cos(w),pz+r*math.sin(w)) for w in np.arange(8)*math.pi/4],0),0,.45*h);y=np.array(y,float);y[bu]-=e;sy=np.array(sy,float);sy[bu]*=1+e/h;print('Buesche am Hang abgesenkt',int((e>.1).sum()),'hoechstens',round(float(e.max()),2))
     # leichte Schiefstellung, Baeume wachsen lotrecht
-    B=np.zeros((n,16),np.float32);B[:,0]=c*sx;B[:,2]=s_*sx;B[:,3]=x;B[:,5]=sy;B[:,7]=y;B[:,8]=-s_*sx;B[:,10]=c*sx;B[:,11]=z;ph=(np.abs(x*.37+z*.71)%1)*.98+A['licht'];B[:,12]=A['hue'];B[:,13]=A['li'];B[:,14]=ph;B[:,15]=A['sh']
-    cx=np.clip(((x+W/2)//32).astype(int),0,95);cz=np.clip(((z+H/2)//32).astype(int),0,127);cell=cz*96+cx;o=np.lexsort((ki,cell));B,ki,cell,b=B[o],ki[o],cell[o],A['b'][o];key=cell.astype(np.int64)*64+ki;u,i0,cn=np.unique(key,return_index=True,return_counts=True)
+    B=np.zeros((n,16),np.float32);B[:,0]=c*sx;B[:,2]=s_*sx;B[:,3]=x;B[:,5]=sy;B[:,7]=y;B[:,8]=-s_*sx;B[:,10]=c*sx;B[:,11]=z;ph=(np.abs(x*.37+z*.71)%1)*.98+A['licht']+64*A['heb'];B[:,12]=np.clip(A['hue'],0,.98)+A['fd'];B[:,13]=np.clip(A['li'],0,.98)+A['ri'];B[:,14]=ph;      # ganze Teile = Strasse freihalten, siehe veg_baum.gdshader
+    B[:,15]=A['sh']
+    cx=np.clip(((x+W/2)//32).astype(int),0,95);cz=np.clip(((z+H/2)//32).astype(int),0,127);cell=cz*96+cx;o=o0=np.lexsort((ki,cell));B,ki,cell,b=B[o],ki[o],cell[o],A['b'][o];key=cell.astype(np.int64)*64+ki;u,i0,cn=np.unique(key,return_index=True,return_counts=True)
     idx=np.stack([u//64,u%64,i0,cn],1).astype(np.int32);st=np.zeros(96*128+1,np.int32);np.add.at(st,(u//64)+1,1);st=np.cumsum(st).astype(np.int32)
     open(BAKED+'/nah.bin','wb').write(B.tobytes());open(BAKED+'/nah_index.bin','wb').write(st.tobytes()+idx.tobytes())
     # Fernfeld: Basis enthaelt nur Groesse/Drehung; custom = Farbton, Helligkeit, Art, Beschattung
-    F=B.copy();F[:,14]=ki;kf=~np.isin(ki,[K[q]['i'] for q in('farn','stumpf','totholz','polter')]);F=F[kf];Bv,b=B,b[kf];B=B[kf];tx=np.clip(((B[:,3]+W/2)//256).astype(int),0,11);tz=np.clip(((B[:,11]+H/2)//256).astype(int),0,15);t=(tz*12+tx)+192*b;o=np.argsort(t,kind='stable');F=F[o];t=t[o];st2=np.searchsorted(t,np.arange(385)).astype(np.int32)
+    F=B.copy();F[:,14]=ki+64*(A['heb'][o]+32*A['licht'][o]);kf=~np.isin(ki,[K[q]['i'] for q in('farn','stumpf','totholz','polter')]);F=F[kf];Bv,b=B,b[kf];B=B[kf];tx=np.clip(((B[:,3]+W/2)//256).astype(int),0,11);tz=np.clip(((B[:,11]+H/2)//256).astype(int),0,15);t=(tz*12+tx)+192*b;o=np.argsort(t,kind='stable');F=F[o];t=t[o];st2=np.searchsorted(t,np.arange(385)).astype(np.int32)
     open(BAKED+'/fern.bin','wb').write(F.tobytes());open(BAKED+'/fern_index.bin','wb').write(st2.tobytes());B=Bv;b=A['b'][np.lexsort((np.array([K[q]['i'] for q in A['k']],np.int32),np.clip(((z+H/2)//32).astype(int),0,127)*96+np.clip(((x+W/2)//32).astype(int),0,95)))]
     # Stammliste fuer Kollision: x,z,Radius je Zelle
-    r=np.array([m['r'] for m in META],np.float32)[ki]*B[:,5];m=(r>.05)&((~b)|(ki==K['stumpf']['i']));S_=np.c_[B[m,3],B[m,7],B[m,11],np.maximum(r[m],.07)].astype(np.float32);ct=cell[m];q=np.searchsorted(ct,np.arange(96*128+1)).astype(np.int32);open(BAKED+'/staemme.bin','wb').write(q.tobytes()+S_.tobytes())
+    r=A['r0'][o0].astype(np.float32);m=(r>.05)&((~b)|(ki==K['stumpf']['i']));S_=np.c_[B[m,3],B[m,7],B[m,11],np.maximum(r[m],.07)].astype(np.float32);ct=cell[m];q=np.searchsorted(ct,np.arange(96*128+1)).astype(np.int32);open(BAKED+'/staemme.bin','wb').write(q.tobytes()+S_.tobytes())
     import collections;print('Instanzen',n,'Staemme',int(m.sum()),'max je Zelle',int(np.bincount(cell).max()));print(collections.Counter(np.array([q['name'] for q in META])[ki]).most_common());print('MB',round(sum(os.path.getsize(BAKED+'/'+f) for f in os.listdir(BAKED))/1e6,1))
 
 

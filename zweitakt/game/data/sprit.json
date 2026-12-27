@@ -134,7 +134,7 @@
     ],
     "r": 0.034,
     "h": 0.026,
-    "art": "deckel"
+    "art": "deckel", "abstand": 0.45
    }
   },
   "habicht": {

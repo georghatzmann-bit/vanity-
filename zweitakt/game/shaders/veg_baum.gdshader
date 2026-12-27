@@ -18,13 +18,21 @@ varying flat vec2 lay;
 varying vec3 wpos;
 
 void vertex() {
-	vec3 root = MODEL_MATRIX[3].xyz; float d = distance(root.xz, cam_pos.xz); inst = INSTANCE_CUSTOM; float licht = floor(inst.z) * 0.1; inst.z = fract(inst.z); vc = COLOR; lay = UV2;
+	vec3 root = MODEL_MATRIX[3].xyz; float d = distance(root.xz, cam_pos.xz); inst = INSTANCE_CUSTOM; vec4 frei = floor(inst); float heb = floor(frei.z / 64.0) * 0.1, licht = mod(frei.z, 64.0) * 0.1; if (heb > 0.05) inst.xy -= frei.xy; inst.z -= frei.z; vc = COLOR; lay = UV2;
 	fade = vec2(1.0 - smoothstep(lod.x, lod.y, d), 1.0 - smoothstep(lod.z, lod.w, d));
 	if (fade.x >= 0.999 || fade.y <= 0.001) { VERTEX = root; }
 	else {
 		float hs = length(MODEL_MATRIX[1].xyz), h = max(VERTEX.y - root.y, 0.0), t = TIME + inst.z * 17.0;
-		// Aufgeastet: ueber Gehweg und Strasse haengt kein Laub unter der lichten Hoehe (dm im ganzen Teil der Phase, tools/bake_nature.py kronen_frei). Alles neben dem Stamm wird nach oben zusammengeschoben
-		if (licht > 0.1) { float q = smoothstep(0.35, 1.1, distance(VERTEX.xz, root.xz)), z1 = licht * 2.1; if (h < z1) { float n = mix(h, licht + h * (z1 - licht) / z1, max(q, step(0.5, lay.y))); VERTEX.y += n - h; h = n; } }
+		// Strasse freihalten (tools/bake_nature.py kronen_frei): Die Krone behaelt ihre runde Form. Nur was ueber die Fahrbahn haengt, hebt sich um das fehlende Stueck (heb) auf die lichte Hoehe,
+		// Aeste und Laub gemeinsam und weich ansteigend. In den ganzen Teilen stehen: x Abstand Stamm bis Fahrbahn in halben Metern (0 = rundum frei, Baum mitten im Platz), y Richtung dorthin in Sechzehnteln, z lichte Hoehe in dm + 64 * heb in dm
+		if (heb > 0.05) {
+			float b = licht - heb, z1 = b + heb * 3.0;
+			if (h < z1) {
+				vec2 rel = VERTEX.xz - root.xz; float l = length(rel), a = frei.y * 0.392699, q = smoothstep(0.35, 1.1, l);
+				float g = frei.x > 0.5 ? smoothstep(-1.4, 0.2, dot(rel, vec2(cos(a), sin(a))) - frei.x * 0.5) * q : max(q, step(0.5, lay.y));
+				float n = mix(h, h < b ? licht - (b - h) * 0.4 : licht + (h - b) * 0.6667, g); VERTEX.y += n - h; h = n;
+			}
+		}
 		vec2 w = wind.xz; float g = veg_gust(root.xz), s = length(w) * (0.35 + 1.15 * g);
 		vec2 dir = w / max(length(w), 0.001);
 		// Stamm biegt sich, Aeste schwingen, Blaetter zittern

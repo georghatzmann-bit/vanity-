@@ -286,6 +286,7 @@ def fase(P, N, F, M, U, K, breit=.0032, kipp=.8):
     kl = np.full(len(P), 1e9)
     for i in range(3): x, y, z = P[Q[:, i]], P[Q[:, (i + 1) % 3]], P[Q[:, (i + 2) % 3]]; h_ = np.linalg.norm(np.cross(y - x, z - x), axis=1) / np.maximum(np.linalg.norm(z - y, axis=1), 1e-9); np.minimum.at(kl, Q[:, i], h_)
     br = np.minimum(breit / mit, kl[r] * .45); neu = np.full(len(P), -1); neu[r] = len(P) + np.arange(len(r)); P2 = np.concatenate([P, P[r] - d * br[:, None]]); N2 = np.concatenate([N, N[r]]); gl = np.zeros(len(P), bool); gl[F[np.isin(M, [GLAS, KLAR, ROTGLAS])].reshape(-1)] = True; ki = np.where(gl[r], kipp * .4, kipp); N2[r] = unit(N[r] + d * ki[:, None]); F2 = F.copy(); q = neu[F2[pf]]; F2[pf] = np.where(q >= 0, q, F2[pf])
+    neu = np.where(neu >= 0, neu, np.arange(len(P)))      # Ecke ohne Fase bleibt sie selbst: Index -1 zog duenne Dreiecke zur letzten Ecke des Netzes (gepunktete Linie vom Heck auf den Boden)
     S = np.concatenate([np.stack([a, b, neu[b]], 1), np.stack([a, neu[b], neu[a]], 1)]); return P2, N2, np.concatenate([F2, S]), np.concatenate([M, M[f], M[f]]), np.concatenate([U, U[r]]), np.concatenate([K, K[r]])
 
 def umgebung(P, N, F, strahlen=96, weite=.9, boden=True, extra=None, bias=.004):

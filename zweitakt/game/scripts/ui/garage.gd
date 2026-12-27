@@ -937,7 +937,7 @@ func _handgriff(auftrag: Dictionary, was: String, sek: float, buchen: Callable) 
 			_szene = null; if ok: buchen.call()
 			else: _seite(seite, _zuletzt)
 			_kartons(), CONNECT_ONE_SHOT)
-		n.start(raum, moped, auftrag); return
+		n.gleich = false; n.start(raum, moped, auftrag); return
 	_buchen = buchen; _pflegt = 0.0; _pflege_dauer = sek; _tun("", Callable(), ""); B.leeren(_t_zeilen); _satz(was + " ...", "wichtig"); _pflege_balken = B.Balken.new(12); _t_zeilen.add_child(_pflege_balken); Stil.ton("ratsche")
 func _pflege_schritt(dt: float) -> void:
 	_pflegt += dt; if is_instance_valid(_pflege_balken): _pflege_balken.setze(_pflegt / _pflege_dauer, _pflegt / _pflege_dauer, true)

@@ -22,8 +22,22 @@ def stein(b,x,y,z,s,r,n=11,flach=.62,farben=None):
     N=np.zeros_like(P);E=np.cross(P[F[:,1]]-P[F[:,0]],P[F[:,2]]-P[F[:,0]])
     for i in range(3):np.add.at(N,F[:,i],E)
     F=F[(E[:,2]>-.35*np.linalg.norm(E,axis=1))&(P[F][:,:,2].max(1)>-.01)];k=r.uniform(.78,1.14);b.tris(P+V(x,y,z),N,np.c_[P[:,0]+P[:,2]*.7+x,P[:,1]+P[:,2]*.7+y],col([v*k for v in(farben and r.choice(farben) or srgb(r.choice(STEINFARBEN)))]),F,'sandstein')
+def bruchstein(b,x,y,z,s,r,farbe):
+    """Kantiger Bruchbrocken wie aus dem Steinbruch (Foto McDonald's 05/2023): Huelle um 13 zufaellige Punkte, harte Flaechen mit leicht gebrochenen Kanten, 14 bis 20 Dreiecke; s = Laenge"""
+    q=np.array([unit((r.gauss(0,1),r.gauss(0,1),r.gauss(0,1))) for _ in range(13)]);q/=(np.abs(q)**4).sum(1,keepdims=True)**.25          # eher Klotz als Kugel, sonst werden es spitze Scherben
+    P=q*np.array([[r.uniform(.86,1.)] for _ in q])*np.array([1.,r.uniform(.66,.95),r.uniform(.58,.86)])*s/2.15
+    k=r.uniform(-.5,.5);a=r.uniform(0,6.28);c,q=math.cos(a),math.sin(a);P=P@np.array([[math.cos(k),0,math.sin(k)],[0,1,0],[-math.sin(k),0,math.cos(k)]])@np.array([[c,-q,0],[q,c,0],[0,0,1]]);P[:,2]-=P[:,2].min()+s*r.uniform(.10,.22)
+    F=[];E=[]
+    for i in range(13):
+        for j in range(i+1,13):
+            for l in range(j+1,13):
+                n=np.cross(P[j]-P[i],P[l]-P[i]);h=(P-P[i])@n
+                if h.max()<1e-9:F.append((i,j,l));E.append(unit(n))
+                elif h.min()>-1e-9:F.append((i,l,j));E.append(unit(-n))
+    G=[(f,n) for f,n in zip(F,E) if P[list(f),2].max()>.0 and n[2]>-.55];m=P.mean(0);A=[P[i] for f,_ in G for i in f];N=[unit(n+.50*unit(P[i]-m)) for f,n in G for i in f];A=np.array(A);h=r.uniform(.86,1.12)
+    b.tris(A+V(x,y,z),np.array(N),np.c_[A[:,0]+A[:,2]*.7+x,A[:,1]+A[:,2]*.7+y]*1.6,col([v*h for v in farbe]),np.arange(len(A)).reshape(-1,3),'sandstein')
 STEINFARBEN=('#a19c93','#8f8b84','#b0aaa0','#7d7972','#9b8f80','#8a857c','#a8a49b')            # graue Kalkbrocken mit braunen Stellen (Foto McDonald's 05/2023)
-def steinbeet(b,poly,hz,r,dichte=1.6,gross=.05,graeser=.35,dz=.03,frei=(),brocken=(.42,.85),halm=(.35,.75),farben=None,kies='#a19c94'):
+def steinbeet(b,poly,hz,r,dichte=1.6,gross=.05,graeser=.35,dz=.03,frei=(),brocken=(.42,.85),halm=(.35,.75),farben=None,kies='#a19c94',bruch=False):
     """Beet aus hellem Schotter mit Bruchsteinen und Graesern. dichte = Steine je m2, gross = Anteil grosser Brocken, graeser je m2; frei = [(x,y,Radius)] ohne Steine"""
     belag(b,poly,'kies',hz,srgb(kies),dz,uvs=.5,kante=.25)      # grob: die Kachel auf doppelte Groesse, damit es Schotter ist und kein Sand
     for g_ in geoms(poly.buffer(-.22)):
@@ -31,7 +45,9 @@ def steinbeet(b,poly,hz,r,dichte=1.6,gross=.05,graeser=.35,dz=.03,frei=(),brocke
         for i in range(int(g_.area*dichte*(x1-x0)*(y1-y0)/max(g_.area,.1))):
             x,y=r.uniform(x0,x1),r.uniform(y0,y1)
             if not g_.contains(Point(x,y)) or any(math.hypot(x-a,y-c)<q for a,c,q in frei):continue
-            s=r.uniform(*brocken) if r.random()<gross else r.uniform(.11,.27);stein(b,x,y,hz(x,y)+dz,s,r,15 if s>.58 else 9,farben=farben)
+            s=r.uniform(*brocken) if r.random()<gross else r.uniform(.11,.27)
+            if bruch:bruchstein(b,x,y,hz(x,y)+dz,s if s>.27 else s*.92,r,r.choice(farben));continue
+            stein(b,x,y,hz(x,y)+dz,s,r,15 if s>.58 else 9,farben=farben)
         for i in range(int(g_.area*graeser*(x1-x0)*(y1-y0)/max(g_.area,.1))):
             x,y=r.uniform(x0,x1),r.uniform(y0,y1)
             if g_.contains(Point(x,y)):grasbusch(b,x,y,hz(x,y)+dz-.02,r.uniform(*halm),r,5)

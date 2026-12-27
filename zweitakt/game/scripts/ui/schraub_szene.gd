@@ -41,29 +41,40 @@ var _wart: Array = []; var _warte := 0.0
 func start(raum_: Node3D, moped: String, auftrag: Dictionary) -> void:
 	if _warte == 0.0 and raum_.get("_soll") is Array and not (raum_.get("_soll") as Array).is_empty(): _wart = [raum_, moped, auftrag]; raum = raum_; process_mode = Node.PROCESS_MODE_ALWAYS; add_to_group("schraub_szene"); raum.add_child(self); return
 	var t0_ := Time.get_ticks_usec(); raum = raum_; id = moped; auf = auftrag; process_mode = Node.PROCESS_MODE_ALWAYS; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; name = "schraub_szene"; if get_parent() == null: raum.add_child(self)
-	add_to_group("schraub_szene"); _kartons(false)
+	add_to_group("schraub_szene")
 	visual = raum.get("visual"); if visual == null or not is_instance_valid(visual): _ende.call_deferred(true); _bereit = true; return
 	M = Transform3D(visual.global_basis.orthonormalized(), visual.global_position); _boden0 = M.origin.y; var key := id + "|" + str(auf.get("slot", auf.get("punkt", ""))) + "|" + str(auf.art); tempo = TEMPO_SCHNELL if auf.get("schnell", _schon.has(key)) else 1.0; _merk = key
+	_bau = [_bau_fahrer]
+	match str(auf.art):
+		"pflege": _bau.append(func() -> void: Pflege.plane(self, str(auf.get("punkt", auf.get("slot", "")))))
+		"auspacken": _bau.append_array([_vorbereiten, func() -> void: _plan_auspacken(); _plan_schluss_paket()])
+		"anbauen": _bau.append_array([_vorbereiten, (func() -> void: _plan_tragen(); _plan_anbauen()) if auf.get("neu", true) else _plan_einstellen])
+		_: _bau.append_array([_vorbereiten, _plan_auspacken, _plan_anbauen])
+	_bau.append(_bau_los); visible = gleich
+	if gleich: while not _bau.is_empty(): _bau_schritt()
+	if OS.has_environment("ZT_ZEIT"): print("Aufbau %.0f ms" % ((Time.get_ticks_usec() - t0_) / 1000.0))
+## Der Aufbau dauert 100 bis 150 ms. Mit gleich = false (so ruft ihn die Garage) macht jedes Bild nur ein Stueck davon, sonst ruckt es beim Anfangen.
+## Bis alles steht, ist die Szene unsichtbar und am Moped sitzt noch das echte Teil: Man sieht einfach zwei, drei Bilder laenger die Garage
+var gleich := true; var _bau: Array[Callable] = []; var _echt: Array = []
+func _bau_schritt() -> void:
+	for q: Array in _echt: if is_instance_valid(q[0]): (q[0] as Node3D).visible = q[1]
+	_echt.clear(); var f: Callable = _bau.pop_front(); f.call(); if gleich or _bau.is_empty(): return
+	for n: Variant in _versteckt: if is_instance_valid(n): _echt.append([n, (n as Node3D).visible]); (n as Node3D).visible = true
+func _bau_fahrer() -> void:
 	r = load("res://scripts/bike/rider.gd").new(); add_child(r); r.setup("fahrer", null); r.helm("ohne"); r.set_process(false); g = Gang.new(); g.hoehe = _hoehe; g.an(r, M.origin, 0.0); g.bild_vor = _vor; g.bild_nach = _nach; g.tritt = _tritt
 	kam = Camera3D.new(); add_child(kam); kam.near = .03; kam.far = 60.0; kam.top_level = true; var sch: Node3D = raum.get("schau"); if sch: kam.environment = sch.cam.environment
-	match str(auf.art):
-		"pflege": Pflege.plane(self, str(auf.get("punkt", auf.get("slot", ""))))
-		"auspacken": _vorbereiten(); _plan_auspacken(); _plan_schluss_paket()
-		"anbauen":
-			_vorbereiten()
-			if auf.get("neu", true): _plan_tragen(); _plan_anbauen()
-			else: _plan_einstellen()
-		_: _vorbereiten(); _plan_auspacken(); _plan_anbauen()
-	if "film" in raum: raum.film = kam
-	if OS.has_environment("ZT_ZEIT"): print("Aufbau %.0f ms" % ((Time.get_ticks_usec() - t0_) / 1000.0))
+func _bau_los() -> void:
+	visible = true; _kartons(false); if "film" in raum: raum.film = kam
 	kam.make_current(); _tafeln(false); _bereit = true; g.knie_dauer = .75 / tempo; _naechster(); g.bild(.001); _kamera(0.0)
-func ueberspringen() -> void: if laeuft() or not _wart.is_empty(): _ende(true)
-func abbrechen() -> void: if laeuft() or not _wart.is_empty(): _ende(false)
+func ueberspringen() -> void: if laeuft() or _kommt(): _ende(true)
+func abbrechen() -> void: if laeuft() or _kommt(): _ende(false)
+## Bestellt, aber noch nicht zu sehen: Sie wartet auf das Moped oder baut noch auf
+func _kommt() -> bool: return not _wart.is_empty() or not _bau.is_empty()
 func _ende(ok: bool) -> void:
 	if _aus: return
 	if ok and _merk != "": _schon[_merk] = true          # erst wenn es fertig ist: wer abbricht, sieht beim naechsten Mal wieder die ganze Bewegung
 	_aus = true; _aufraeumen(); fertig.emit(ok); queue_free()
-func _exit_tree() -> void: if (_bereit or not _wart.is_empty()) and not _aus: _aus = true; _aufraeumen(); fertig.emit(false)
+func _exit_tree() -> void: if (_bereit or _kommt()) and not _aus: _aus = true; _aufraeumen(); fertig.emit(false)
 ## Kartons, die noch auf dem Boden warten, stehen so lange nicht im Weg
 func _kartons(an: bool) -> void:
 	for n in raum.get_tree().get_nodes_in_group("garage_pakete") if is_instance_valid(raum) and raum.is_inside_tree() else []: if n.get_parent() == raum: n.visible = an
@@ -96,6 +107,10 @@ func _process(dt: float) -> void:
 	if not _wart.is_empty():
 		_warte += dt; if _aus or (_warte < 6.0 and not (raum.get("_soll") as Array).is_empty()): return
 		var w := _wart; _wart = []; start(w[0], w[1], w[2])
+	elif not _bau.is_empty() and not _aus:
+		if is_instance_valid(visual): _bau_schritt()
+		else: _ende(true)          # das Moped ist inzwischen weg: wie beim Start ohne Moped, das Teil kommt trotzdem dran
+		return
 	if laeuft(): takt(minf(dt / maxf(Engine.time_scale, .05), .05))
 ## Fuer Pruefstand und Bilder
 func fehler() -> float:
@@ -756,15 +771,16 @@ func _plan_rad() -> void:
 			var x := sitz.interpolate_with(raus, smoothstep(.34, 1.0, u)); x.basis = Basis(U, sin(u * TAU * 2.4) * .030 * (1.0 - smoothstep(.30, .45, u))) * x.basis; return x, .06); nach(.32, func() -> void: klang("teil_los", B)))
 	# wegrollen: er schiebt an, laesst los, es laeuft allein weiter
 	_s("wegrollen", .75, func() -> void:
+		var v := "l" if rollt < 0.0 else "r"; alt.rel.erase(v); var x0: Transform3D = haende[v].soll; x0.origin += a * .24 + U * .06; hand(v, fest(x0), .24, "offen", 0.0)          # die vordere Hand geht sofort aus dem Weg, die hintere schiebt an
 		trage(alt, func(u: float) -> Transform3D: var w := .50 * pow(u, 1.7); return Transform3D(Basis(a, -rollt * w / ra) * raus.basis, raus.origin + hin * w - U * .008 * smoothstep(0.0, .15, u)), .05)
 		for s: String in alt.rel: var h: Hand = haende[s]; var mit := h.ziel; h.ziel = func(u: float) -> Transform3D: return mit.call(minf(u, .28))          # er begleitet es nur das erste Stueck, sonst wirft er sich hinterher
 		nach(.21, func() -> void:
-			for s: String in haende: var h: Hand = haende[s]; h.ziel = fest(h.soll); h.f = "offen"
+			for s: String in alt.rel: var h: Hand = haende[s]; h.ziel = fest(h.soll); h.f = "offen"
 			alt.rel = {}))          # die Haende bleiben offen in der Luft, das Rad laeuft allein weiter
 	_s("einsetzen", 1.35, func() -> void:
 		alt.an = ""; alt.faellt = -1.0; alt.x = platz; neu.an = ""; neu.x = raus; trage(neu, func(u: float) -> Transform3D:
 			var x := raus.interpolate_with(sitz, smoothstep(.06, .80, u)); x.basis = Basis(U, sin(u * 30.0) * .022 * smoothstep(.45, .7, u) * (1.0 - smoothstep(.85, 1.0, u))) * x.basis; return x, .05)
-		blick_z = (func() -> Vector3: return neu.x.origin + U * .1); for k in 16: g.bild(1.0 / 30.0)
+		blick_z = (func() -> Vector3: return neu.x.origin + U * .1); for k in 7: g.bild(1.0 / 14.0)
 		_rad_sicht(hin, true); nach(1.02, func() -> void: klang("teil_einbau", B)), Callable(), _sitzt)
 	werk.call("2", .50, .55, -1.0, .50)
 	_s("fertig", 1.50, func() -> void: _zurueck(1.6); frei("", .5); g.knie = 0.0; g.tief = 0.0; blick_z = func() -> Vector3: return B)

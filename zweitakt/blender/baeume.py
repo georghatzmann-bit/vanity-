@@ -441,6 +441,58 @@ def laubbaum(seed,H,z0,Rc,art,rinde,prof,rb,nk=34,npt=1500,D=None,leader=.5,trop
         if lod==0:rep=(bt,len(P))
     return L,dict(h=float(max((B+Di*S[:,None]*.6)[:,2].max(),1)),r=float(rb),info=rep)
 
+ORTSBAUM=('linde_o','ahorn_o','linde_b','ahorn_s');ORTS_AO=(1.,.86,.78,.80)      # Schatten in der Krone je Stufe (nah, mittel, fern, Fernbild): grosse Karten decken weniger ab und wirkten beim Stufenwechsel um ein Fuenftel heller
+def ortsbaum(seed,H,z0,Rc,art,rinde,prof,rb,nk=22,N0=760,NI=420,cs=.9,leader=.72,ex=2.2,lean=.015,rmin=.024,clump=(.27,.44),k_ao=1.0,N1=190,N2=165,ballen=.80,tief=.22,D=None,trop=.10,unrund=.21):
+    """Baum im Ort (Linde, Ahorn am Markt, an der Kirche, am Schloss): runde, dichte Krone aus weichen Laubballen, die bei z0 (2,5 bis 3 m) beginnt, innen dunkel. Aufgebaut von aussen nach innen:
+    Ballen auf der Kronenhuelle -> Blattkarten auf der Oberflaeche der Ballen (nach aussen gerichtet, keine waagerechten Lagen) -> flache dunkle Karten im Inneren (kein Durchblick) -> Aeste, die zu den Ballen fuehren.
+    prof(t) = relativer Halbmesser ueber Kronenhoehe t. Rueckgabe wie laubbaum(): 3 Stufen"""
+    rng=np.random.default_rng(seed);D=D or max(.24,H/36);hc=H-z0;cen=np.array([0,0,z0+hc*.46]);rad=np.array([Rc,Rc,hc*.54]);ct=rng.normal(0,lean*H,2);ctr=lambda z:np.array([ct[0]*(z/H)**1.5,ct[1]*(z/H)**1.5,0*z])
+    # 1) Ballen gleichmaessig auf der Huelle (Fibonacci), leicht verschoben und verschieden gross
+    K=[];g,p1,p2=rng.uniform(0,6.28,3)
+    for i in range(nk):
+        t=(i+.5)/nk;a=g+i*2.39996+rng.normal(0,.20);rk=Rc*rng.uniform(*clump)*(.74+.26*prof(t));z=z0+rk*.62+(hc-rk*1.35)*t;rr=max(Rc*prof((z-z0)/hc)*rng.uniform(.84,1.06)*(1+unrund*(math.sin(2*a+p1)*.6+math.sin(3*a+p2+t*4)*.5))-rk*.86,0);K.append([*(ctr(z)[:2]+rr*np.array([math.cos(a),math.sin(a)])),z,rk])
+    K=np.array(K);kern=np.array([[*ctr(z0+hc*t)[:2],z0+hc*t,Rc*r] for t,r in((.26,.50),(.48,.62),(.70,.46))])
+    # 2) Astgeruest: Raumbesiedlung zu Punkten in den Ballen
+    npt=900;w=K[:,3]**2.4;j=rng.choice(nk,npt,p=w/w.sum());A=K[j,:3]+nz(rng.normal(size=(npt,3)))*(rng.random(npt)**(1/2.4))[:,None]*K[j,3:4]*.80
+    zl=z0+hc*leader;nt=max(4,int(zl/D));tz=np.linspace(0,zl,nt);wob=np.cumsum(rng.normal(0,.030,(nt,2)),0)*D*2.;wob-=wob[0];tr=np.c_[[ctr(z)[:2] for z in tz]+wob*np.linspace(0,1,nt)[:,None]**.7,tz];tr[0,2]=-.35
+    # Aeste gehen erst ab Kronenbeginn vom Stamm ab
+    P,par=colonize(rng,tr,A[A[:,2]>z0*.95],D,D*7.,D*1.8,trop);r,wt,ch=radii(P,par,rb,ex);r=np.maximum(r,.004);Ps=P.copy()
+    for _ in range(3):
+        Q=Ps.copy()
+        for i in range(1,len(P)):
+            if len(ch[i])>=1:c=max(ch[i],key=lambda k:r[k]);Q[i]=Ps[i]*.5+.25*(Ps[par[i]]+Ps[c])
+        Ps=Q
+    Ps[0]=P[0]
+    # 3) Blattkarten auf der Aussenhaut der Ballen; was in einem Nachbarballen steckt, faellt weg
+    def haut(n,k0,k1):
+        """n Punkte auf den Ballen, nur die freie Oberflaeche"""
+        X=[];Y=[];I=[];m=0;wk=K[:,3]**2;wk=wk/wk.sum()
+        while m<n:
+            q=rng.choice(nk,n*3,p=wk);d=nz(rng.normal(size=(n*3,3)));f=rng.uniform(k0,k1,n*3);p=K[q,:3]+d*(K[q,3]*f)[:,None]*[1,1,.90];e=np.linalg.norm((p[:,None]-K[None,:,:3])/[1,1,.90],axis=2)/K[None,:,3];e[np.arange(len(q)),q]=9
+            o=(e.min(1)>.78)&(((p-kern[:,None,:3])**2).sum(2)>(kern[:,None,3]*.9)**2).all(0)&(p[:,2]>z0*.90);X.append(p[o]);Y.append(d[o]);I.append(q[o]);m+=int(o.sum())
+        return np.concatenate(X)[:n],np.concatenate(Y)[:n],np.concatenate(I)[:n]
+    F_,d,kk=haut(N0*3,.62,1.);i=fps(F_,N0,rng);F_,d,kk=F_[i],d[i],kk[i];S=cs*rng.uniform(.74,1.16,N0);a_=nz(F_-cen);F_=F_+d*(rng.random(N0)**5*.55)[:,None]
+    # Zweige haengen am Rand etwas ueber, oben stehen sie schraeg nach aussen. Flaeche zeigt nach aussen und nach oben, darum liegen sie wie Schindeln und nicht in Tellern
+    tan=nz(np.cross(d,UP+rng.normal(0,.25,(N0,3))));ab=nz(np.cross(tan,d));ab*=np.sign(ab[:,2:3]*-1+1e-6);Di=nz(d*.62+ab*(.55*(1-d[:,2:3]*.4))+tan*rng.normal(0,.55,(N0,1))+rng.normal(0,.20,(N0,3)));Nn=nz(d*.80+a_*.30+UP*.22+rng.normal(0,.34,(N0,3)));B=F_-Di*S[:,None]*.52;CC=K[kk,:3]-[0,0,.12]*K[kk,3:4]
+    # 4) Inneres: grosse, flache Karten zwischen Stamm und Ballen. Sie liegen im Schatten und verdecken den Himmel
+    q=rng.integers(0,len(kern),NI);dI=nz(rng.normal(size=(NI,3)));FI=np.where((rng.random(NI)<.55)[:,None],kern[q,:3]+dI*(kern[q,3]*rng.uniform(.55,1.05,NI))[:,None],0);l=rng.integers(0,nk,NI);m=(FI==0).all(1);FI[m]=(K[l,:3]+dI*(K[l,3]*rng.uniform(.10,.55,NI))[:,None])[m];FI[:,2]=np.maximum(FI[:,2],z0*1.02);SI=cs*rng.uniform(1.05,1.55,NI);DI=nz(rng.normal(size=(NI,3))*[1,1,.6]);NI_=nz(dI+rng.normal(0,.5,(NI,3)));BI=FI-DI*SI[:,None]*.5
+    ao0=ao_field(np.r_[B,BI],np.r_[Di,DI],np.r_[S,SI],h=max(.36,H/34),k=k_ao,cov=.34);ao=lambda P_,N_:np.clip(ao0(P_,N_)*(1-tief*np.clip(1.15-np.linalg.norm((P_-cen)/rad,axis=1),0,1)*1.5),.04,1);L=[]
+    for lod,(n,ni,rm,sg,cell) in enumerate(((N0,NI,rmin,(12,7,5,4,3),(0,1)),(N1,int(N1*.32),rmin*2.6,(7,5,4,3,3),(2,3)),(int(N2*.70),N2-int(N2*.70)-6,rmin*6,(5,4,3,3,3),(2,3)))):
+        M=Mesh()
+        for q,rr,root in chains(Ps,r,ch,min(max(rm,rb*(.14,.26,.50)[lod]),rb*.55)):
+            keep=rdp(q,max(.0026*H*(1+lod*2.),rr[0]*(.22+.22*lod)));q,rr=q[keep],rr[keep]
+            if root and lod<2:
+                zz=[z for z in((-.35,.0,.18,.45,1.) if lod==0 else(-.35,.12,.8)) if z<q[-1,2]];qi=np.array([[np.interp(z,q[:,2],q[:,k]) for k in(0,1)]+[z] for z in zz]);ri=np.interp(zz,q[:,2],rr);m=q[:,2]>zz[-1]+.25;q=np.r_[qi,q[m]];rr=np.r_[ri,rr[m]]
+            s_=sg[0] if root else sg[1] if rr[0]>rb*.42 else sg[2] if rr[0]>rb*.24 else sg[3] if rr[0]>rb*.13 else sg[4]
+            if len(q)>1:tube(M,q,rr,rinde,s_,rng,H,root,1.,aof=ao)
+        bt=M.tris()
+        for b_,d_,n_,s_,c_,k_,innen in((B,Di,Nn,S,CC,n,0),(BI,DI,NI_,SI,FI-dI,ni,1)):
+            i=np.arange(k_) if k_>=len(b_) else fps(b_+d_*s_[:,None]*.5,k_,rng);sc=min((len(b_)/max(k_,1))**.5*(1.02 if lod==1 else 1.05),3.1) if k_<len(b_) else 1.;s2=s_[i]*sc
+            cards(M,art,ARTEN.index(art),b_[i]-d_[i]*((s2-s_[i])*.52)[:,None],d_[i],n_[i],s2,c_[i],cen,rad,rng,cell,fold=.20,mode='f' if innen or lod==2 else 'x',ao=lambda P_,N_:ao(P_,N_)*ORTS_AO[lod],sw=(.60,.30,.10),flut=.5 if innen else 1.)
+        L.append(M)
+        if lod==0:rep=(bt,len(P))
+    return L,dict(h=float(max((F_+Di*S[:,None]*.2)[:,2].max(),1)),r=float(rb),info=rep)
+
 def nadelbaum(seed,H,z0,Rc,art,rinde,rb,whorl=.42,nb=6,ang=(-8,14),droop=.22,upt=.16,cs=1.25,percent=1.,pw=.82,dead=True,N1=1.,sparse=0.,sw=(.10,.42,.48),k_ao=.55,topr=.05,hangk=.75):
     """Fichte/Laerche: durchgehender Stamm, Quirle, haengende Zweigfaecher"""
     rng=np.random.default_rng(seed);M=[Mesh(),Mesh(),Mesh()];lean=rng.normal(0,.008*H,2);nz_=int(H/1.6);tz=np.r_[-.35,0,.2,.5,1.1,np.linspace(2.2,H,nz_)];tr=np.c_[[lean*(max(z,0)/H)**1.6 for z in tz],tz];tr[5:-1,:2]+=np.cumsum(rng.normal(0,.012,(len(tz)-6,2)),0);rr=rb*(1-np.clip(tz,0,H)/H)**.85+.012
@@ -547,6 +599,11 @@ def arten():
     A['kiefer_2']=lambda:laubbaum(92,17.,6.5,3.6,'kiefer',RI('kiefer'),sph(.7,.5),.22,nk=28,npt=1000,D=.46,leader=.75,N0=1300,cs=1.0,lean=.05,rmin=.017,clump=(.27,.40),flat=.62,sw=(.55,.27,.18),k_ao=.5,N1=195,N2=48,flare=.5)
     A['laerche']=lambda:nadelbaum(101,24.,8.,2.7,'laerche',RI('fichte'),.21,whorl=.62,nb=5,cs=1.25,droop=.10,ang=(-14,10),upt=.3,sparse=.10,percent=1.,hangk=.55,k_ao=.4,pw=.75)
     A['jung']=lambda:laubbaum(111,4.8,1.1,1.35,'hain',RI('buche'),egg,.05,nk=18,npt=700,D=.18,leader=.8,N0=460,cs=.62,rmin=.008,N1=120,N2=34,flare=.4)
+    # Baeume im Ort (Gruppe o): eigene Formen statt gestreckter Waldbaeume. Verhaeltnis Breite zu Hoehe: schmal .60, eifoermig .80, rund .90, breit und rund 1.12
+    A['linde_o']=lambda:ortsbaum(211,10.5,2.95,4.45,'linde',RI('linde'),sph(.80,.60),.19,nk=32,leader=.80,N0=1040,NI=400,cs=.77,rmin=.030,N1=200)
+    A['ahorn_o']=lambda:ortsbaum(221,10.,2.8,4.5,'ahorn',RI('linde'),sph(.86,.57),.18,nk=30,leader=.62,N0=980,NI=400,cs=.80,rmin=.030,N1=200)
+    A['linde_b']=lambda:ortsbaum(212,9.,2.65,5.0,'linde',RI('linde'),sph(.88,.54),.18,nk=34,leader=.55,N0=1100,NI=440,cs=.78,rmin=.036,N1=205)
+    A['ahorn_s']=lambda:ortsbaum(222,9.,2.5,2.7,'ahorn',RI('linde'),sph(.80,.60),.13,nk=26,leader=.85,N0=780,NI=300,cs=.66,N1=190)
     # Buesche (Gruppe b)
     A['busch_hasel']=lambda:busch(121,'hasel',3.0,1.75,540,.66)
     A['busch_wild']=lambda:busch(122,'hain',2.0,1.45,480,.52)
@@ -685,7 +742,7 @@ def fern(names):
         for k,so in(('c',vm.outputs[0]),('n',nn.outputs[0]),('a',aoo.outputs[0])):
             L(so,em.inputs[0]);s.cycles.samples=24 if k=='c' else 9;s.render.filepath=f'{TMP}/work/_f_{name}.exr';bpy.ops.render.render(write_still=True);R_.append(rd(s.render.filepath));os.remove(s.render.filepath)
         un=lambda v:v[...,:3]/np.maximum(v[...,3:],1e-3);al=np.clip(R_[0][...,3],0,1);yy,xx=np.mgrid[0:H_,0:W_];al[(yy%IH<2)|(yy%IH>IH-3)|(xx%IW<2)|(xx%IW>IW-3)]=0;col=un(R_[0]);v=un(R_[1])*2-1;v[...,2]=np.maximum(v[...,2],.05);nr=nz(v);ao=un(R_[2])[...,:2]
-        np.savez_compressed(f'{TMP}/work/fern_{name}.npz',col=col.astype(np.float16),a=al.astype(np.float16),n=nr.astype(np.float16),ao=ao[...,0].astype(np.float16),leaf=ao[...,1].astype(np.float16),size=cs,top=top,rad=rad);print(name,'fern: Bildhoehe %.1f m'%cs,'Farbe',np.round(l2s(col[al>.5].mean(0))*255).astype(int),flush=True)
+        np.savez_compressed(f'{TMP}/work/fern_{name}.npz',col=col.astype(np.float16),a=al.astype(np.float16),n=nr.astype(np.float16),ao=(ao[...,0]*(ORTS_AO[3] if name in ORTSBAUM else 1.)).astype(np.float16),leaf=ao[...,1].astype(np.float16),size=cs,top=top,rad=rad);print(name,'fern: Bildhoehe %.1f m'%cs,'Farbe',np.round(l2s(col[al>.5].mean(0))*255).astype(int),flush=True)
 
 if __name__=='__main__':
     a=sys.argv[1:]

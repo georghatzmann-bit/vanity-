@@ -25,27 +25,29 @@ func _laden(m: String) -> bool:
 	return raum.visual != null
 ## Einen Auftrag ganz durchspielen. {dauer, hand (m), wo, ok, weg}
 func _spiel(m: String, auf: Dictionary, bis := 99.0, was := "") -> Dictionary:
-	var s: Node3D = S.new(); var e := {n = 0, ok = false}; s.fertig.connect(func(o: bool) -> void: e.n += 1; e.ok = o); s.start(raum, m, auf); s.set_process(false); var t := 0.0; var h := 0.0; var wo := ""; var dt := 1.0 / 20.0; var rumpf := 0.0; var rw := {}; var pappe := 0.0; var pw := {}; var rir := 0.0; var kir := 0.0; var deck := 0.0; var dn := 0
+	var s: Node3D = S.new(); var e := {n = 0, ok = false}; s.fertig.connect(func(o: bool) -> void: e.n += 1; e.ok = o); s.start(raum, m, auf); s.set_process(false); var t := 0.0; var h := 0.0; var wo := ""; var dt := 1.0 / 20.0; var rumpf := 0.0; var rw := {}; var pappe := 0.0; var pw := {}; var rir := 0.0; var kir := 0.0; var hir := 0.0; var deck := 0.0; var dn := 0
 	var luft := 0.0; for d: Variant in s.dinge: if not d.rel.is_empty() and str(auf.art) != "pflege": luft = maxf(luft, _luft(d))
 	while e.n == 0 and t < 60.0:
 		s.takt(dt); t += dt; if e.n == 0 and s.fehler() > h: h = s.fehler(); wo = s.schritt()
 		if e.n == 0 and maxf(s.g.durch("l"), s.g.durch("r")) > .04: rumpf += dt; rw[s.schritt()] = rw.get(s.schritt(), 0.0) + dt
 		if e.n == 0 and str(auf.art) != "anbauen": var pk := _durch_pappe(s); if pk != "": pappe += dt; pw[s.schritt() + "/" + pk] = pw.get(s.schritt() + "/" + pk, 0.0) + dt
 		if e.n == 0 and str(auf.art) == "anbauen" and s.has_method("_ist_rad"):
-			if s._ist_rad(): var q := _raeder(s); rir = maxf(rir, q.x); kir = maxf(kir, q.y)
+			if s._ist_rad(): var q := _raeder(s); rir = maxf(rir, q.x); kir = maxf(kir, q.y); hir = maxf(hir, q.z)
 			if s.schritt() in ["loesen", "festziehen"]: var c: Camera3D = s.kam; var o: Vector3 = c.global_position; deck += S._gedeckt(o, o - c.global_basis.z * o.distance_to(s.B), s._knochen() + (s._kugeln(false).filter(func(x: Array) -> bool: return x[1] == .13) if s._ist_rad() else []), c.fov); dn += 1
 		if t >= bis and e.n == 0: s.call(was)
-	if t > 2.0 and str(auf.art) == "anbauen" and str(auf.get("slot", "")) in ["reifen", "felgen"]: ok("%s %s Raeder nie ineinander" % [m, auf.slot], rir <= .004, "%.0f mm" % (rir * 1000.0)); ok("%s %s Kopf nicht im Rad" % [m, auf.slot], kir <= KOPF, "%.0f mm" % (kir * 1000.0))
+	if t > 2.0 and str(auf.art) == "anbauen" and str(auf.get("slot", "")) in ["reifen", "felgen"]: ok("%s %s Raeder nie ineinander" % [m, auf.slot], rir <= .004, "%.0f mm" % (rir * 1000.0)); ok("%s %s Kopf nicht im Rad" % [m, auf.slot], kir <= KOPF, "%.0f mm" % (kir * 1000.0)); ok("%s %s Rad rollt nicht durch die Hand" % [m, auf.slot], hir <= HAND, "%.0f mm" % (hir * 1000.0))          # die vordere Hand blieb stehen, das Rad lief hindurch (auf dem Foto gesehen)
 	if dn > 5: ok("%s %s Nahaufnahme frei" % [m, auf.slot], deck / dn <= VERSTELLT, "%.0f %% verstellt" % (100.0 * deck / dn))
 	if t > 2.0 and str(auf.art) in ["auspacken", "beides"]: ok("%s %s %s Arm nicht durch Kartonwand oder Klappe" % [m, str(auf.art), str(auf.get("slot", ""))], pappe <= PAPPE + .001 and (pw.is_empty() or float(pw.values().max()) <= .21), "%.2f s %s" % [pappe, pw])
 	if t > 2.0: ok("%s %s %s Arm nicht im eigenen Koerper" % [m, str(auf.art), str(auf.get("slot", ""))], rumpf <= RUMPF * (2.5 if str(auf.art) == "anbauen" and not str(auf.get("slot", "")) in _kann_kaputt() else 1.0), "%.2f s %s" % [rumpf, rw])          # Lenker, Armaturen, Design: baut man in 0.2.2 nie von Hand an (gehen nicht kaputt), dort ist es noch OFFEN: E Ride Lenker 1,65 s. Kommt das dazu (0.2.3), muss hier dieselbe Grenze gelten
 	return {luft = luft, dauer = t, hand = h, wo = wo, ok = e.ok, n = e.n, soll = s.dauer()}
-## Raeder als volle Scheiben: [so tief steckt eins im anderen, so tief der Kopf in einem] (m)
-func _raeder(s: Node3D) -> Vector2:
-	var iq: Basis = s.Q.inverse(); var mi: Vector3 = iq * ((s.neu.lo + s.neu.hi) * .5); var ax := (iq * Vector3.BACK).normalized(); var ho := (iq * Vector3.UP).normalized(); var ra: float = (s.neu.hi.y - s.neu.lo.y) * .5; var hb: float = (s.neu.hi.z - s.neu.lo.z) * .5; var o := Vector2.ZERO
+## Raeder als volle Scheiben: [so tief steckt eins im anderen, so tief der Kopf in einem, so tief Handgelenk oder Knoechel im wegrollenden] (m)
+func _raeder(s: Node3D) -> Vector3:
+	var iq: Basis = s.Q.inverse(); var mi: Vector3 = iq * ((s.neu.lo + s.neu.hi) * .5); var ax := (iq * Vector3.BACK).normalized(); var ho := (iq * Vector3.UP).normalized(); var ra: float = (s.neu.hi.y - s.neu.lo.y) * .5; var hb: float = (s.neu.hi.z - s.neu.lo.z) * .5; var o := Vector3.ZERO
 	var tief := func(x: Transform3D, p: Vector3) -> float: var v := x.affine_inverse() * p - mi; var h := v.dot(ax); return minf(hb - absf(h), ra - (v - ax * h).length())
 	var lg: Transform3D = s.g.lage(); var k: Vector3 = lg * (s.g.r.P[s.g.r.bi.head] as Vector3); k += (k - lg * (s.g.r.P[s.g.r.bi.neck_01] as Vector3)).normalized() * .07
 	for d: Variant in [s.neu, s.alt]: if d.k.visible: o.y = maxf(o.y, .10 + tief.call(d.x, k))
+	if s.schritt() == "wegrollen":
+		for n: String in ["hand_l", "hand_r", "middle_01_l", "middle_01_r"]: o.z = maxf(o.z, tief.call(s.alt.x, lg * (s.g.r.P[s.g.r.bi[n]] as Vector3)))
 	if s.neu.k.visible and s.alt.k.visible:
 		for i in 32: for h: float in [-1.0, 0.0, 1.0]: for w: float in [1.0, .7]: o.x = maxf(o.x, tief.call(s.neu.x, s.alt.x * (mi + ax * hb * h + ho.rotated(ax, TAU * i / 32.0) * ra * w)))
 	return o
@@ -112,7 +114,7 @@ func _run() -> void:
 			ok("%s nach %.1f s: Moped ganz" % [q[0], t], gut and raum.film == null and root.get_tree().get_nodes_in_group("schraub_szene").is_empty())
 	var e3 := await _eins(m0, {art = "anbauen", slot = "vergaser", neu = false, schnell = false}); ok("nur einstellen 4 bis 9 s", e3.ok and e3.dauer > 4.0 and e3.dauer < 9.0, "%.1f s" % e3.dauer)
 	for mi: String in ["kettenspray", "motoroel", "reiniger"]: var e := await _eins(m0, {art = "auspacken", slot = "", mittel = mi, groesse = "klein", schnell = false}); ok("Pflegemittel auspacken " + mi, e.ok and e.hand <= HAND, "%.0f mm bei %s, %.1f s" % [e.hand * 1000.0, e.wo, e.dauer])
-	await _tuning(m0); await _wartet(m0)
+	await _tuning(m0); await _wartet(m0); await _verteilt(m0)
 	var gibt := await _eins(m0, {art = "anbauen", slot = "gibt_es_nicht", schnell = false}); ok("unbekannter Slot stuerzt nicht ab", gibt.ok)
 	await _netz(m0)
 	S.pakete(raum, [{slot = "auspuff", teil = ""}, {slot = "kerze", teil = ""}, {slot = "reifen", teil = ""}, {slot = "kolben", teil = ""}, {slot = "kolben", teil = ""}]); await process_frame; ok("hoechstens vier Kartons", root.get_tree().get_nodes_in_group("garage_pakete").size() == 4); S.pakete(raum, []); await process_frame; await process_frame; ok("Kartons wieder weg", root.get_tree().get_nodes_in_group("garage_pakete").is_empty())
@@ -146,6 +148,18 @@ func _wartet(m: String) -> void:
 	var pr: bool = raum.is_processing(); raum.set_process(false); raum._soll = [m]; var s: Node3D = S.new(); var e := {n = 0}; s.fertig.connect(func(_o: bool) -> void: e.n += 1); s.start(raum, m, {art = "auspacken", slot = "kerze" if m != "eride" else "kette", teil = "", schnell = false}); s.set_process(false)
 	s._process(.02); var da: bool = s.laeuft(); raum._soll = []; s._process(.02); ok("wartet, bis das Moped steht", not da and s.laeuft() and e.n == 0); s.abbrechen(); await process_frame
 	raum._soll = [m]; s = S.new(); s.fertig.connect(func(_o: bool) -> void: e.n += 1); s.start(raum, m, {art = "auspacken", slot = "kerze", teil = "", schnell = false}); s.abbrechen(); raum._soll = []; await process_frame; ok("Abbruch beim Warten", e.n == 2 and root.get_tree().get_nodes_in_group("schraub_szene").is_empty(), str(e)); raum.set_process(pr)
+## In der Garage verteilt die Szene ihren Aufbau auf mehrere Bilder (gleich = false). So lange ist sie unsichtbar und am Moped sitzt das echte Teil. Danach ist alles wie beim Aufbau am Stueck, und abbrechen geht auch mittendrin
+func _verteilt(m: String) -> void:
+	for auf: Dictionary in [{art = "auspacken", slot = "raeder" if m != "eride" else "kette", teil = "", schnell = false}, {art = "anbauen", slot = "auspuff" if m != "eride" else "controller", teil = "", schnell = false}]:
+		var pr: bool = raum.is_processing(); raum.set_process(false); var v := S.new() as Node3D; v.start(raum, m, auf.duplicate()); v.set_process(false); var soll := [v.plan.size(), snappedf(v.dauer(), .01), v.dinge.size()]; v.abbrechen(); await process_frame
+		var e := {n = 0}; var s: Node3D = S.new(); s.gleich = false; s.fertig.connect(func(_o: bool) -> void: e.n += 1); s.start(raum, m, auf.duplicate()); s.set_process(false); var bilder := 0; var gut := true; var zu := 0
+		while not s.laeuft() and bilder < 20:
+			gut = gut and not s.visible; for n: Variant in s._versteckt: gut = gut and (n as Node3D).visible
+			s._process(.016); bilder += 1; zu = s._versteckt.size()
+		var ist := [s.plan.size(), snappedf(s.dauer(), .01), s.dinge.size()]; ok("%s %s: Aufbau verteilt, vorher nichts zu sehen" % [m, auf.art], gut and s.visible and bilder >= 4, "%d Bilder, %d echte Teile" % [bilder, zu]); ok("%s %s: verteilt gleich wie am Stueck" % [m, auf.art], ist == soll, "%s / %s" % [ist, soll]); s.abbrechen(); await process_frame
+		s = S.new(); s.gleich = false; s.fertig.connect(func(_o: bool) -> void: e.n += 1); s.start(raum, m, auf.duplicate()); s.set_process(false); s._process(.016); s._process(.016); var teile: Array = s._versteckt.duplicate(); s.abbrechen(); var da := true
+		for n: Variant in teile: da = da and (n as Node3D).visible
+		await process_frame; ok("%s %s: Abbruch mitten im Aufbau" % [m, auf.art], e.n == 2 and da and root.get_tree().get_nodes_in_group("schraub_szene").is_empty(), str(e)); raum.set_process(pr)
 ## Mitspieler (net/mitschrauben.gd): was die Szene meldet, kommt beim anderen als Knien mit den Haenden am Teil an
 class Bike extends Node3D:
 	var rider: Node3D

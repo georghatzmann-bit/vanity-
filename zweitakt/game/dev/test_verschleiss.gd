@@ -178,6 +178,7 @@ func t_defekte() -> void:
 	var only: Array = Array(str(args.id).split(",")) if args.has("id") else []
 	for x: Dictionary in V.daten().defekte:
 		if not only.is_empty() and not x.id in only: continue
+		if (x.ursachen as Dictionary).is_empty(): continue          # kommt nie von selbst, nur als Folge (Riefen nach einem Fresser): prueft t_regal
 		await frisch(); var s: String = x.slot; var id: String = x.id
 		# Ursache bis zur Schwelle, dann eine normale halbe Sekunde Fahrt mit genau dieser Ursache
 		if x.get("art", "") in ["sturz", "hart"] or x.id.begins_with("kolben_klemmer") or not V._passt(x, "s51") or str(v._conf.parts.get(s, "")) in x.get("ohne_teil", []): continue                    # Sturz und Hitze haben eigene Pruefungen, der Rest gehoert zu anderen Mopeds

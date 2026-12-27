@@ -46,7 +46,8 @@ func _haeuser(e: Vector3) -> void:
 			for n: int in _zellen.get(c + Vector2i(i, j), PackedInt32Array()):
 				var b: Dictionary = Geo.buildings[n]
 				if float(b.y) + float(b.h) < e.y + 1.0 or o.distance_squared_to(Vector2(b.c[0], b.c[1])) > 6400.0: continue
-				var pg: Array = b.p; var a := Vector2(pg[-1][0], pg[-1][1])
+				var pg: Array = b.p; if pg.is_empty(): continue
+				var a := Vector2(pg[-1][0], pg[-1][1])
 				for q: Array in pg:
 					var z := Vector2(q[0], q[1]); var m := Geometry2D.get_closest_point_to_segment(o, a, z) - o; var d := m.length()
 					if d < 50.0:
