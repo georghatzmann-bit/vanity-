@@ -91,6 +91,7 @@ func _beitritt() -> void:
 	for fall: String in ["ohne", "alt"]:
 		if fall == "ohne": g.leer()
 		else: _stand01()
+		load("res://scripts/bike/figur_daten.gd").nimm({}); load("res://scripts/shop/zuhause.gd").setze(int(load("res://scripts/shop/zuhause.gd").liste()[0][0]))          # Charakter und Haus kommen seit 0.2.3 davor (dev/test_zuhause.gd)
 		await _menue(); netz.clear(); b.ui.open_lobby(); await b.warte(.3); var l: Control = b.ui.oberster();
 		l._join("K7M2-PX4Q"); await b.warte(.3); var s: Control = b.ui.oberster(); ok("Frage kommt beim Beitreten (%s)" % fall, s.name == "startwahl" and netz.is_empty()); await taste(KEY_ESCAPE); await b.warte(.3); ok("Zurueck in die Lobby, nichts blockiert", b.ui.oberster() == l and not l._warte and g.start_fehlt())
 		l._join("K7M2-PX4Q"); await b.warte(.3); s = b.ui.oberster(); s._reiter.setze(_ids().find("star")); await _da(s); s._ja.pressed.emit(); for k in 60: if netz.is_empty(): await b.warte(.05)

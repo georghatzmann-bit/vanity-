@@ -348,73 +348,7 @@ def rippe(o,w,kante=1.25,wurzel=2.5,innen=.58,seed=0,n=60,mk='alu',m='motor',sch
     r=np.random.default_rng(400+seed);o=resample(ccw(o),n,True);o=welle(o,.42,seed);c=o.mean(0);w=w+r.uniform(-.28,.28);kx,ky=r.uniform(-schief,schief,2);hz=lambda q,h:np.c_[q,w+h+q[:,0]*kx+q[:,1]*ky]
     k=kante;e=[(1.1,-k),(.26,-k*.70),(0,0),(.26,k*.70),(1.1,k)];p=P((grid(np.stack([hz(inset(o,d),h) for d,h in e],1),True,False),mk,None));i=c+(o-c)*innen;j=c+(o-c)*.80
     p.add(grid(np.stack([hz(i,-wurzel),hz(j,-(wurzel+k)*.5),hz(inset(o,1.1),-k)],1),True,False),m);p.add(grid(np.stack([hz(inset(o,1.1),k),hz(j,(wurzel+k)*.5),hz(i,wurzel)],1),True,False),m);return p
-KZ={'stock':dict(n=6,w0=96.,st=12.4,wx=55,wv=62,m=RIPP,h=RIPP,txt=None),'60':dict(n=7,w0=94.,st=10.7,wx=57,wv=64,m=RIPP,h=RIPP,txt='60'),'70':dict(n=8,w0=84.,st=8.6,wx=59,wv=66,m='schwarz',h='alu',txt='70'),
-    '90':dict(n=9,w0=84.,st=8.6,wx=62,wv=69,m='schwarz',h='rot',txt='90'),'125':dict(n=10,w0=84.,st=8.6,wx=68,wv=74,m='schwarz',h='messing',txt='125')}
-def _kopf(kind):
-    """(Verschiebung des Kopfes gegen die Serie, Sitz der Zuendkerze, Hoehe der Rippenreihe)"""
-    k=KZ[kind];top=k['w0']+k['st']*(k['n']-1);d=top-(158. if kind in('stock','60') else 144.);return d,(d+189. if kind in('stock','60') else d+150+(5 if kind=='70' else 6)*9.2-6),top
-KDUNKEL='gummi'                              # verrusster Grund zwischen den Rippen
-KROST=mt('grauguss','heiss')
-def cylinder(kind='stock'):
-    """Zylinder + Kopf in Fahrzeuglage (30 Grad nach vorn geneigt)"""
-    from shapely.geometry import Polygon,box
-    K=KZ[kind];p=P();n,wx,wv=K['n'],K['wx'],K['wv'];w0,st=K['w0'],K['st'];d,zk,top=_kopf(kind);serie=kind in('stock','60');sd=dict(zip(KZ,range(5)))[kind]*20
-    # Laufbuchse, Fussflansch, Stege: dunkel, damit zwischen den Rippen Tiefe entsteht
-    p.add(rev([(38,60),(38,top+12)],44).xf(t=(0,-5,0)),KDUNKEL if serie else K['m']);p.add(ext(rrect(92,92,10),72,79.5,1.4,k=2).xf(t=(0,-3,0)),K['m']);p.add(ext(rrect(93,93,10),79.5,80.4,0,k=1).xf(t=(0,-3,0)),'gummi')
-    for sx in(1,-1):
-        for v in(-52,38):p.add(ext(rrect(9,12,3),84,top+8,1).xf(t=(sx*(wx-14.5),v,0)),KDUNKEL if serie else K['m'])
-        for sv in(1,-1):p+=bolt(7,12,6,typ='mutter').xf(t=(sx*38,sv*38-3,79.5))
-    p.add(ext(rrect(56,82,8),62,top+4,1).xf(t=(0,-4,0)),KDUNKEL if serie else K['m'])
-    vorn=lambda i:(np.interp(w0+i*st,[96,108,121,133,158],[38,47,55,57,59]) if serie else wv)
-    for i in range(n):
-        f=vorn(i);r=wv+2 if serie else wv;s=1 if serie else 1-.05*max(0,(2-i))/2
-        o=fillet([(-wx,-r),(wx,-r),(wx,f-14),(wx*.70,f),(-wx*.70,f),(-wx,f-14)],[17,17,9,9,9,9],10,True)*s
-        p+=rippe(o,w0+i*st,1.25 if serie else 1.1,2.6 if serie else 1.7,.60,sd+i,mk='alu',m=K['m'])
-    # Auslassstutzen und Einlassstutzen am Zylinder
-    ax_,av,aw=AUSLASS;p.add(ext(rrect(50,44,9),aw-19,aw+17,3,k=2).xf(t=(0,av-30,0)),K['m']);p.add(ext(rrect(48,50,8),104,128,2).xf(t=(0,-wv+20,0)),K['m'])
-    p=zy(p);c=zp(0,-wv-4,116);fo=fillet([(-30,-9),(-20,-15),(20,-15),(30,-9),(30,9),(20,15),(-20,15),(-30,9)],4,12,True);p.add(ext(fo,0,6.4,1.2,k=2).xf(aim(-ZF[:,1],ZF[:,2]),c),'motor');p.add(ext(inset(ccw(fo),-.5),-1.2,.1,0,k=1).xf(aim(-ZF[:,1],ZF[:,2]),c),'gummi')
-    for s in(1,-1):p+=bolt(6,typ='mutter').xf(aim(-ZF[:,1]),c+[s*24,0,0]-ZF[:,1]*6.4)
-    # Ueberwurfmutter des Kruemmers: 46 breit, 20 hoch, Hakenschluesselnuten, verrostet
-    c=zp(ax_,av-6,aw);q=[]
-    for i in range(72):a=2*math.pi*i/72;q.append((23.2-(2.4 if i%12 in(5,6,7) else 0))*V3([math.cos(a),math.sin(a)]))
-    p.add(ext(V3(q),0,17,1.5,k=2).xf(aim(ZF[:,1]),c),KROST,.15);p.add(lathe([(24.6,-3),(25.4,-2),(25.4,1.6),(24,2.6),(18,2.6)],44,.6).xf(aim(ZF[:,1]),c),KROST,.1);p.add(lathe([(20.4,16.5),(20.4,18.6),(18.6,20),(14.6,20),(14.6,8)],36,.7).xf(aim(ZF[:,1]),c),KROST,.3)
-    # ---- Kopf
-    h=P()
-    if serie:
-        k=wx/55.;lo=d+167.;m=K['h'];F=V3([[0,0,1.],[1,0,0],[0,1,0]])
-        S0=fillet([(-61,167),(50,167),(62,181),(62,198),(49,219),(-57,219),(-61,213)],[9,14,9,13,13,12,8],9,True)*[wv/62.,1]+[0,d];ST=[(-80,183),(15,183),(80,213.3)]                          # Seitenplatte und Stufenlinie (v,w)
-        h.add(ext(rrect(wx*1.72,wv*1.72,12),d+161,d+190,3,k=2).xf(t=(0,-1,0)),m);h.add(ext(rrect(wx*1.5,wv*1.5,10),d+156,d+163,1).xf(t=(0,-3,0)),KDUNKEL);pg=Polygon(S0)
-        stufe=lambda y:np.interp(y,[q[0] for q in ST],[q[1]+d for q in ST]);R3=V3([[0,0,1.],[1,0,0],[0,1,0]]);ob=pg.intersection(Polygon([(ST[0][0],ST[0][1]+d),(ST[1][0],ST[1][1]+d),(ST[2][0],ST[2][1]+d),(120,d+300),(-120,d+300)]));e_=lambda q:V3(q.exterior.coords)[:-1]
-        gr=platte(ccw(S0),43.,51.6,1.6,3).xf(R3);go=platte(rundum(ob,0,.6,3),50.,54.2,1.3,3).xf(R3)
-        for g in(gr,go):g=Geo(g.V*[k,1,1],g.T);h.add(g,m);h.add(g.mir(),m)
-        v=[q for q in np.linspace(-62*wv/62.,63*wv/62.,60) if ob.buffer(-1.2).intersects(box(q-.1,stufe(q)+1.3,q+.1,stufe(q)+4))];Q=np.stack([V3([[k*51.55,q,stufe(q)-.5] for q in v]),V3([[k*53.0,q,stufe(q)-.05] for q in v]),V3([[k*54.0,q,stufe(q)+.75] for q in v]),V3([[k*54.28,q,stufe(q)+2.6] for q in v])],0);g=grid(Q);h.add(g,FRAES);h.add(g.mir(),FRAES)
-        rnd=np.random.default_rng(77+sd);bas=V3(pg.intersection(box(-200,d+186,200,d+400)).exterior.coords)[:-1]
-        for i in range(-6,7):
-            x=i*6.7*k+rnd.uniform(-.25,.25);dh=12.*(1-(abs(i)/7.6)**2)+rnd.uniform(-.3,.3);q=bas.copy();q[:,1]+=dh*np.clip((q[:,1]-(d+205))/10,0,1);f=Polygon(q).buffer(0)
-            if abs(i)<=3:f=f.difference(Polygon(circle(19,22,(1,d+203)))).difference(box(-17,d+203,20,d+400))
-            if abs(i) in(1,2,4):f=f.difference(box(30,d+223,45,d+400))                                                                 # Aussparung ueber der Stiftschraube
-            for g in(f.geoms if hasattr(f,'geoms') else [f]):
-                if g.area>50:h.add(ext(V3(g.exterior.coords)[:-1],x-1.15,x+1.15,.85,k=2).xf(F),m)
-        if K['txt']:
-            for s in(1,-1):h.add(text_geo(K['txt'],FB,13,.9,.5,.3).xf(aim((s,0,0)),(s*51.9*k,-44,d+202)),m)
-        for sx in(1,-1):
-            for v in(-34,37):h+=bolt(7,12,6,typ='mutter').xf(t=(sx*17,v,d+203))
-    else:
-        z=d+150;m=6 if kind!='70' else 5
-        for i in range(m):q=superell(wx*(.99-.035*i),wv*(.99-.035*i),3.4,76);h+=rippe(q,z+1.7+i*9.2,1.5,2.4,.6,sd+50+i,mk='alu' if K['h']=='alu' else K['h'],m=K['h'],schief=.0008)
-        h.add(lathe([(42,z-4),(42,z+m*9.2-4),(26,z+m*9.2+3),(16,z+m*9.2+3),(14,z+m*9.2-6),(0,z+m*9.2-6)],40,1.2),K['h'])
-        for a in range(8):t=rad(a*45+22.5);h+=bolt(6,10,6.5,typ='inbus').xf(t=(34*math.cos(t),34*math.sin(t),z+m*9.2-3.6))
-    # Zuendkerze + schwarzer Winkelstecker
-    pl=P();pl.add(lathe([(9,0),(9,3),(7,4)],16,.4),'stahl');pl.add(hexa(20.8,11,1.2).xf(t=(0,0,3)),'stahl');pl.add(lathe([(6.4,14),(6.2,20),(5.2,22),(5.2,30),(3,32)],16,.8),'keramik')
-    pl.add(kerzenstecker(),'gummi');pl.add(rev([(10.6,23.5),(11.0,24.3),(11.0,27),(10.6,27.8)],24),'gummi');e,ed=_KE;pl.add(rev([(6.4,-4),(6.9,-3),(6.9,0),(5.4,2),(3.8,3)],16).xf(aim(ed),e),'gummi')
-    h+=pl.xf(_KM,(0,1,zk));return p+zy(h)
-_KM=rotm((0,0,1),-24)@rotm((1,0,0),-5);_KE=(V3([0,-31,58.]),unit((0,-.96,.28)))
-@cached
-def kerzenstecker():
-    return sdf_geo(lambda x,y,z:smin(smin(s_cyl(x,y,z,(0,0,21),(0,0,58),10.2,3.5),s_cap(x,y,z,(0,0,52),(0,-29,57.5),8.8,6.8),5),np.maximum(np.abs(x)-1.6,s_cap(0*x,y,z,(0,3,28),(0,-20,60),9.5,7.5)),2),(-14,-42,17),(14,14,72),1.5,tris=1500)
-def plug_end(kind='stock'):
-    """Kabelaustritt am Kerzenstecker (Motorbezug) -> (Punkt, Richtung)"""
-    return ZF@(_KM@_KE[0]+[0,1,_kopf(kind)[1]]),ZF@(_KM@_KE[1])
+from moped_zylinder import cylinder_eng,KZ,KERZE,KROST,cylinder,plug_end,kerzenstecker,mutter,einlass,lamelle,schale   # Zylinder und Koepfe: moped_zylinder.py
 INTAKE=(zp(0,-66,116),V3([0,-32.,144.]))
 def manifold(rr=13.5):
     """Ansaugstutzen: gegossener Bogen, Klemmschelle am Vergaser, Isolierflansch"""

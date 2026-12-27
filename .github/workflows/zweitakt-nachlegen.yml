@@ -1,0 +1,61 @@
+name: ZWEITAKT Nachlegen
+
+# Legt ein Paket ab, das "ZWEITAKT Testversion" schon gebaut und auf Windows bestanden hat, bei dem aber nur das Ablegen selbst schiefging.
+# In zweitakt/tools/nachlegen.txt steht: <Nummer des Laufs> <Version>. Es wird nichts gebaut und nichts uebersprungen: Waren Bau oder Windows-Probe dort nicht gruen, bricht es ab.
+on:
+  push:
+    branches: ['claude/brave-goldberg-el1cld']
+    paths: ['zweitakt/tools/nachlegen.txt']
+
+permissions:
+  contents: read
+
+jobs:
+  nachlegen:
+    name: Geprueftes Paket ablegen
+    if: github.ref == 'refs/heads/claude/brave-goldberg-el1cld'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: zweitakt-ablegen
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /zweitakt/tools/ablegen.sh
+            /zweitakt/tools/nachlegen.txt
+          sparse-checkout-cone-mode: false
+
+      - name: War dort alles gruen?
+        id: lauf
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r LAUF VERSION < zweitakt/tools/nachlegen.txt
+          [[ "$LAUF" =~ ^[0-9]+$ && "$VERSION" =~ ^[0-9]+(\.[0-9]+){2,3}$ ]] || { echo "nachlegen.txt sieht falsch aus"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$LAUF" --jq '"\(.path) \(.head_branch)"' | tee wer.txt
+          grep -qx ".github/workflows/zweitakt-testversion.yml claude/brave-goldberg-el1cld" wer.txt || { echo "Das ist kein Bau von diesem Zweig"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$LAUF/jobs?filter=latest&per_page=100" --jq '.jobs[] | "\(.conclusion) \(.name)"' | tee jobs.txt
+          for j in "Spiel bauen" "Auf Windows ausprobieren (bild)" "Auf Windows ausprobieren (paket)"; do grep -qxF "success $j" jobs.txt || { echo "Nicht gruen: $j"; exit 1; }; done
+          echo "lauf=$LAUF" >> "$GITHUB_OUTPUT"; echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: zwischenstand-ungeprueft
+          path: ablage
+          run-id: ${{ steps.lauf.outputs.lauf }}
+          github-token: ${{ github.token }}
+
+      - name: Ablegen und nachsehen
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.lauf.outputs.version }}
+        run: |
+          python3 -I -c 'import json,sys; m=json.load(open("ablage/fest/manifest.json")); sys.exit(0 if str(m.get("version"))==sys.argv[1] else "Im Paket steht eine andere Version: %s" % m.get("version"))' "$VERSION"
+          bash zweitakt/tools/ablegen.sh ablage "$VERSION"

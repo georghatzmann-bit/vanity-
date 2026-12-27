@@ -42,6 +42,7 @@ const DEF := {
 	kw_akku = 999.0, kw_ctrl = 999.0, kw_motor = 999.0, kwd_motor = 999.0, volt = 72.0, lade_x = 1.0,      # elektro: das schwaechste Glied (Akku, Controller, Motor) bestimmt die Leistung
 	ccm = 50.0, bmep = 6.95, n_port = 5250.0, port_lo = 1.05, port_hi = 0.50, res_n = 5200.0, res_gain = 0.06, res_w = 1600.0, res_loch = 0.0,
 	carb = 16.0, n_zuend = 6900.0, n_welle = 8200.0, nm_welle = 11.0, zuend = 1.0, luft = 1.0, reib = 1.0, leerlauf = 1350.0, schwung = 0.0034,
+	bar_max = 99.0, bar_knie = 0.90,             # was der Zylinder hergibt: hoechster Mitteldruck in bar (Kanaele und Spuelung setzen die Grenze). Vergaser, Auspuff, Kopf und Zuendung holen es nur heraus, sie schaukeln sich nicht hoch
 	verd = 9.5, hitze = 0.0, kuehl = 1.0, kr_d = 28.0, kr_l = 380.0, kr_heiss = 1.0, kr_konus = 0.0, aus_d = 28.0, aus_kl = 380.0, flammen = 0.0, turbo_x = 0.0, turbo_n = 6500.0, turbo_lag = 0.8,
 	achs = 12.0, i_max = 2.55, i_min = 0.78, vario_n = 7000.0, gew = 6.0, feder = 1.0, n_ein = 3700.0, kup_fest = 1.35, eta_achs = 0.95, eta_riemen = 0.875,      # Roller mit Riemen und Fliehkraftkupplung (vario.gd)
 	# Antrieb
@@ -71,17 +72,23 @@ const BAND_HALT := 0.97
 const GAS_WEG := 0.15
 const SANFT_T := 0.15
 const UMKEHR_T := 2.0
+const SCHON_T := 0.8                              ## Einfahren: so lange darf er ueber "schonen" drehen, dann nimmt die Automatik den naechsten Gang (Beschleunigen bleibt so fluessig)
+const SCHON_ZUG := 0.15                           ## ... und nur, wenn er im naechsten Gang mit Vollgas noch so viel zulegen wuerde (m/s2). Am steilen Berg bleibt der kleine Gang drin
+const SCHON_RUHE := 6.0                           ## ... aber nicht gleich wieder, wenn sie gerade erst zurueckgeschaltet hat (Berg)
 const SETZT := ["nitro_x", "turbo_x", "lade_x"]            ## enden auf _x, sind aber feste Werte
 ## Regler ohne Eintrag im Katalog fallen auf diese Mitte zurueck
 const SETUP := {duese = [-3.0, 3.0, 0.0], zuendung = [-4.0, 4.0, 0.0], druck_v = [1.0, 2.6, 1.6], druck_h = [1.2, 3.0, 2.0], feder_v = [-5.0, 5.0, 0.0], feder_h = [-5.0, 5.0, 0.0]}
 const ROHR := 7.686e6                            ## mm * 1/min: Abstimmlaenge = 1700 ft/s x 178 Grad Auslass / Drehzahl
 
 ## --- Teile zusammenrechnen ------------------------------------------------------------------------------------------
+const Satz := preload("res://scripts/bike/motorsatz.gd")
+static var _ohne_spiel := {}
 static func _catalog() -> Dictionary:
 	var g := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Game")
 	if g and not (g.catalog as Dictionary).is_empty(): return g.catalog
 	if not FileAccess.file_exists("res://data/parts.json"): return {}
-	return JSON.parse_string(FileAccess.get_file_as_string("res://data/parts.json"))
+	if _ohne_spiel.is_empty(): _ohne_spiel = JSON.parse_string(FileAccess.get_file_as_string("res://data/parts.json")); Satz.erweitere(_ohne_spiel)
+	return _ohne_spiel
 
 static var _index := {}
 static func part(id: String) -> Dictionary:
@@ -102,7 +109,8 @@ static func params(cfg: Dictionary) -> Dictionary:
 	# erst setzen, dann addieren, dann multiplizieren - so ist die Reihenfolge der Teile egal
 	for phase in 3:
 		for s in mounted:
-			var m: Dictionary = part(str(mounted[s])).get("mods", {})
+			var t := part(str(mounted[s])); if t.has("nur_an") and not str(mounted.get("zylinder", "")) in t.nur_an: continue      # eine Membran ohne Membran-Kasten am Zylinder tut nichts
+			var m: Dictionary = t.get("mods", {})
 			for k: String in m:
 				var add := k.ends_with("_p"); var mul := k.ends_with("_x") and not SETZT.has(k)
 				if phase == 0 and not add and not mul: p[k] = m[k]
@@ -174,6 +182,7 @@ static func zurueck(p_: Dictionary, m: float, z: float) -> float: var d := maxf(
 ## Welche Teile fehlen, damit "id" eingebaut werden darf? Ein hoeherwertiges Teil im selben Slot zaehlt auch. Leer = passt.
 static func missing(cfg: Dictionary, id: String) -> Array:
 	var out := []
+	var ist_zyl: bool = part(id).get("slot", "") == "zylinder"; var z: Dictionary = part(id) if ist_zyl else Satz.zylinder(cfg)                # Mass von Kolben, Kopf und Welle: siehe motorsatz.gd
 	for n in part(id).get("needs", []):
 		var q := part(n); if q.is_empty(): continue
 		var bike: String = cfg.get("bike", "s51")
@@ -182,8 +191,11 @@ static func missing(cfg: Dictionary, id: String) -> Array:
 			for x: Dictionary in _catalog().get("parts", []):
 				if x.slot == q.slot and bike in x.get("fits", []) and int(x.get("level", 0)) >= int(q.get("level", 0)) and (e.is_empty() or float(x.price) < float(e.price)): e = x
 			if not e.is_empty(): q = e
-		var cur := part(str(cfg.get("parts", {}).get(q.slot, "")))
-		if cur.is_empty() or int(cur.get("level", 0)) < int(q.get("level", 0)): out.append(q)
+		q = part(Satz.fuer(str(q.id), cfg, z)); var cur := part(str(cfg.get("parts", {}).get(q.slot, "")))
+		if cur.is_empty() or int(cur.get("level", 0)) < int(q.get("level", 0)) or not Satz._passt(cur, z): out.append(q)
+	var nur: Array = part(id).get("nur_an", []); if not nur.is_empty() and not str(z.get("id", "")) in nur:
+		for n: String in nur: if str(cfg.get("bike", "s51")) in part(n).get("fits", []): var q := part(n).duplicate(); q.nur = nur; out.append(q); break          # nur: "mindestens so gut" reicht hier nicht, es muss einer von denen sein
+	if ist_zyl: for q: Dictionary in Satz.zum_zylinder(cfg, z): if not out.any(func(x: Dictionary) -> bool: return x.slot == q.slot): out.append(q)
 	return out
 
 ## --- Volllast-Drehmoment an der Kurbelwelle in Nm (ohne Reibung) ----------------------------------------------------
@@ -204,7 +216,10 @@ static func indicated(p: Dictionary, n: float) -> float:
 	var q := float(p.ccm) * n / (float(p.carb) * float(p.carb))          # Luftbedarf gegen Vergaserquerschnitt
 	var qmax := 1950.0 * float(p.luft)
 	var carb := 1.0 / sqrt(1.0 + pow(q / qmax, 4.0)) * (1.0 - 0.38 * exp(-q / 190.0))
-	return 0.015915 * float(p.bmep) * float(p.ccm) * port * res * carb * rohr * druck * funke * gemisch * float(p.zuend)
+	var bar := float(p.bmep) * port * res * carb * rohr * druck * funke * gemisch * float(p.zuend)
+	var knie := float(p.bar_max) * float(p.bar_knie)
+	if bar > knie: var rest := float(p.bar_max) - knie; bar = knie + rest * (1.0 - exp((knie - bar) / rest))      # weich in die Grenze
+	return 0.015915 * float(p.ccm) * bar
 
 static func friction(p: Dictionary, n: float) -> float:
 	if p.antrieb == "elektro": return 0.25 + 0.00006 * n
@@ -262,6 +277,8 @@ static func hinweise(p: Dictionary) -> Array:
 	if p.antrieb == "elektro": return _hinweise_e(p)
 	var o := []; var add := func(art: String, text: String) -> void: o.append({art = art, text = text})
 	var h := heat(p); var q := float(p.stau); var v := float(p.ccm) * float(p.n_port) / (float(p.carb) * float(p.carb)) / (1950.0 * float(p.luft))
+	var druck := 0.0; var dn := 2000.0; while dn <= float(p.n_max): druck = maxf(druck, indicated(p, dn) / (0.015915 * float(p.ccm))); dn += 500.0
+	if druck > float(p.bar_max) * 0.93: add.call("info", "Dieser Zylinder gibt nicht mehr her. Mehr PS kommen nur mit einem größeren oder schärferen Zylinder.")
 	if h >= 1.0: add.call("bad", "Zu heiß! So klemmt der Kolben bei langem Vollgas. Stell die Düse fetter oder die Zündung später.")
 	elif h > 0.93 and (float(p.s_duese) < 0.0 or float(p.s_zuendung) > 0.0): add.call("warn", "Der Motor läuft an der Grenze. Noch magerer wäre gefährlich.")
 	if q > 0.72: add.call("bad" if q > 0.95 else "warn", "Der Krümmer ist zu dünn für diesen Zylinder. Oben staut sich das Abgas.")
@@ -346,6 +363,11 @@ var _dump := 0.0; var _was_on := false
 var _hoch := PackedFloat32Array(); var _zug := false; var _zug_t := 0.0; var _gewaehlt := false; var _wuerg := 0.0; var _stark := 0.0
 var _lim_t := 0.0
 var _next := 0
+## Sauber schalten (0.2.3, "Gangschaltung cleaner"). Bis 0.2.2 fiel die Drehzahl beim Hochschalten kaum, und der ganze Schwung des Motors kam beim Einkuppeln als Schlag ans Hinterrad (Ninja 1. in 2. Gang: 6 statt 2,7 m/s2).
+## Jetzt gleitet die Drehzahl waehrend des Schaltens auf den neuen Gang, danach kommt das Gas weich wieder. Der Schwung ist weg, dafuer dauert es kuerzer: unterm Strich gleich schnell (dyno.gd rechnet unveraendert)
+const KURZ := 0.58                   ## Anteil der Schaltzeit aus dem Katalog, in dem wirklich kein Zug da ist
+const WEICH := 0.10                  ## s, so lange kommt das Gas danach zurueck
+var _seit_gang := 9.0
 var _shift_total := 0.24
 var _wait := 0.0
 var _g_auf := 0.0; var _g_ab := 0.0; var _g_lang := 1.0; var _voll_t := 0.0; var _hoch_t := 0.0      ## geglaettetes Gas fuer die Automatik (siehe _automatik)
@@ -362,6 +384,8 @@ var gut := 1.0                       ## Anteil der Leistung, der noch da ist
 var aussetzer := 0.0                 ## Anteil der Zeit ohne Zuendfunken
 var springt := 0.0                   ## 0..1 Kette springt ueber bzw. Gang springt raus
 var schalt_x := 1.0                  ## Schaltzeit mal so viel
+var schonen := 0.0                   ## 1/min, neuer Kolben (setzt verschleiss.gd): darueber schaltet die Automatik frueher hoch, und bei Handschaltung kommt der Pfeil frueher. 0 = eingefahren
+var _schon_t := 0.0
 var tot := false                     ## kein Funke, kein Sprit: der Motor geht nicht an
 var ab := false                      ## Kette gerissen: nichts kommt am Hinterrad an
 var hebel_da := true                 ## Kupplungszug heil (sonst schaltet er auch bei echter Kupplung ohne Hebel, knurrend)
@@ -415,7 +439,7 @@ func _kup_neu() -> float: return p.kupplung_nm if float(p.schnalz) > 0.0 else mi
 
 ## Alles auf Anfang (Umbau, Versetzen, nach einem Sturz)
 func ruhe() -> void:
-	_g_auf = 0.0; _g_ab = 0.0; _g_lang = 1.0; _voll_t = 0.0; _hoch_t = 0.0; _dir = 0; _dir_t = 99.0
+	_g_auf = 0.0; _g_ab = 0.0; _g_lang = 1.0; _voll_t = 0.0; _hoch_t = 0.0; _schon_t = 0.0; _dir = 0; _dir_t = 99.0
 	fehlt = false; ruck = 0.0; shifting = 0.0; knall = 0.0; knall_neu = 0.0; seit_knall = 99.0; aus = false; kratzt = 0.0; _dump = 0.0; _zug = false; _wuerg = 0.0; knall_e = 0.0; lim_lang = 0.0; _gewaehlt = false
 
 ## Was gerade kaputt ist (Schluessel siehe verschleiss.gd NEUTRAL). Heil = genau die Werte aus setup()
@@ -446,6 +470,7 @@ func rpm() -> float: return w * 9.5492966
 ## 0..1: hochschalten! (Handschaltung)
 func hinweis() -> float:
 	if auto or aus or gear == 0 or gear >= gears.size() - 1 or shifting > 0.0 or _zug or throttle < 0.2: return 0.0
+	if schonen > 0.0 and schonen < n_peak * 0.96: return smoothstep(schonen * 0.97, schonen * 1.05, rpm())
 	return smoothstep(n_peak * 0.96, minf(n_peak * 1.09, float(p.n_max) * 0.985), rpm())
 func nm_hebt() -> float: return nm_peak      ## Moment, das beim Hochziehen anliegt
 func gezogen() -> bool: return _zug      ## Kupplung ist (noch) getrennt
@@ -472,15 +497,15 @@ func shift(d: int) -> void:
 	if echt and hebel_da and not auto and not _zug and gear > 0 and shifting <= 0.0: kratzt = 1.0; return          # ohne Kupplung geht der Gang nicht rein
 	var t := clampi((_next if shifting > 0.0 else gear) + d, 0, gears.size() - 1)
 	if t == gear and shifting <= 0.0: return
-	_next = t; shifting = float(p.schaltzeit) * schalt_x; _shift_total = shifting
+	_next = t; shifting = float(p.schaltzeit) * schalt_x * KURZ; _shift_total = shifting
 
 ## Steuerung einmal je Physik-Takt: Schaltung, Kupplung, Gas.
 ## wr = Hinterraddrehzahl rad/s, hand = Kupplungshebel 0..1, hold = kein automatisches Hochschalten (Wheelie, Luft)
 func control(dt: float, gas: float, hand: float, wr: float, hold_up: bool, hold_down: bool) -> void:
 	if shifting > 0.0:
 		shifting -= dt
-		if shifting <= 0.0: gear = _next; shifting = 0.0; _wait = 0.28
-	_wait -= dt
+		if shifting <= 0.0: gear = _next; shifting = 0.0; _wait = 0.28; _seit_gang = 0.0
+	_wait -= dt; _seit_gang += dt
 	kratzt = maxf(0.0, kratzt - dt * 4.0); knall = maxf(0.0, knall - _stark * dt / 0.4); knall_neu = 0.0; seit_knall += dt
 	if aussetzer > 0.0 or springt > 0.0: _spinnen(dt)
 	var hart := echt and hebel_da and not auto                                            # echte Kupplung: nichts trennt von selbst
@@ -495,7 +520,7 @@ func control(dt: float, gas: float, hand: float, wr: float, hold_up: bool, hold_
 		_gewaehlt = true; gear = gang_dafuer(wr)
 	var g := gears[gear]
 	if auto: _automatik(dt, gas, absf(wr), shifting <= 0.0 and not zu and _wait <= 0.0 and gear > 0, hold_up, hold_down)
-	throttle = gas * (0.0 if shifting > 0.0 and _next > gear else 1.0)
+	throttle = gas * (0.0 if shifting > 0.0 and _next > gear else (1.0 if zu else clampf(_seit_gang / WEICH, 0.12, 1.0)))
 	if shifting > 0.0 and _next < gear: throttle = maxf(throttle, 0.55)      # Zwischengas
 	_dump = maxf(0.0, _dump - dt)
 	_zieh = gas if schleif > 0.0 else maxf(gas, _zieh - dt * 3.0)
@@ -546,12 +571,23 @@ func _automatik(dt: float, gas: float, wr: float, darf: bool, hold_up: bool, hol
 	if gear < gears.size() - 1: up = maxf(up, minf(voll, minf(n_nm * 0.70, lerpf(3400.0, 5000.0, clampf(_g_auf, 0.0, 1.0))) * gears[gear] / gears[gear + 1]))      # der naechste Gang muss dort auch ziehen: vom kurzen ersten in den zweiten ist der Sprung gross, sonst kriecht er in langsamen Kurven im zweiten
 	_rad_g += (wr - _rad_g) * (1.0 - exp(-dt / 0.35))                          # wird er gerade langsamer (enge Kurve, Berg), schaltet sie nicht hoch
 	_hoch_t = _hoch_t + dt if n > up and gas > GAS_WEG and wr > _rad_g * 0.99 else 0.0                # erst sehen, wie viel Gas er wirklich gibt (die Taste laeuft in 0,14 s hoch)
-	if gear < gears.size() - 1 and not hold_up and (n > voll or _hoch_t > 0.35 and (_dir >= 0 or _dir_t > UMKEHR_T)): _dir = 1; _dir_t = 0.0; _hoch_t = 0.0; shift(1)
+	var klebt := gas > 0.8 and n > voll * 0.97 and wr < _rad_g * 1.01          # haengt schon kurz vor dem Drehzahlende fest und wird nicht mehr schneller: dann nicht erst lange ueberlegen
+	var zart := schonen > 0.0 and schonen < voll and not kick                  # neuer Kolben: laenger so hoch drehen tut ihm nicht gut. Kurz ist egal, darum mit Uhr
+	_schon_t = clampf(_schon_t + (dt if n > schonen else -0.5 * dt), 0.0, SCHON_T * 1.5) if zart else 0.0
+	var frueh := zart and _schon_t >= SCHON_T and n > schonen and gas > GAS_WEG and (_dir >= 0 or _dir_t > SCHON_RUHE) and _zieht_noch(n, (wr - _rad_g) / 0.35)
+	if gear < gears.size() - 1 and not hold_up and (n > voll or frueh or _hoch_t > (0.08 if klebt else 0.35) and (_dir >= 0 or _dir_t > UMKEHR_T)): _dir = 1; _dir_t = 0.0; _hoch_t = 0.0; _schon_t = 0.0; shift(1)
 	elif gear > 1 and not hold_down:
 		var n_dn := wr * gears[gear - 1] * 9.5492966
 		var dn := lerpf(n_nm * 0.52, n_nm * 0.80, _g_ab); var schnell := kick and gas > 0.7
+		if zart: up = minf(up, schonen)                                        # sonst holt sie den kleinen Gang gleich zurueck
 		if schnell: dn = n_nm * 0.96; up = voll
 		if n < dn and n_dn < up * (0.98 if schnell else (0.90 if _voll_t > 2.0 else 0.82)) and (schnell or _dir <= 0 or _dir_t > UMKEHR_T or n < n_nm * 0.45): _dir = -1; _dir_t = 0.0; shift(-1)
+
+## Zieht das Moped auch im naechsten Gang noch? a = wie schnell das Hinterrad gerade zulegt (rad/s2). Daraus folgt, was Wind und Berg gerade schlucken
+func _zieht_noch(n: float, a: float) -> bool:
+	if gear >= gears.size() - 1: return false
+	var i := clampi(int(n * 0.01), 0, 199); var k := clampi(int(n * gears[gear + 1] / gears[gear] * 0.01), 0, 199); var f := _eta / (float(p.rad_h) * (float(p.masse) + 75.0))
+	return a * float(p.rad_h) + (tab[k] * gut * gears[gear + 1] - lerpf(-fri[i] * 1.25, tab[i] * gut, throttle) * gears[gear]) * f > SCHON_ZUG
 
 ## Kupplung packt zu: Die Drehzahl ueber dem, was das Hinterrad braucht, steckt als Energie in der Schwungmasse (J). Sie bestimmt die Staerke, zusammen mit dem Gas
 func _loslassen(rad: float, gas: float) -> void:
@@ -589,7 +625,9 @@ func step(h: float, wr: float, t_ext: float, jr: float) -> float:
 		if schleif > 0.0 and thr > 0.05 and w < n_nm * 0.10471976: te = maxf(te, FREI_NM * nm_peak)      # Vorderrad oben, Kupplung schleift: er dreht erst hoch und gibt dann weiter
 		if thr > 0.3 and w < _nmax * 0.9 or thr > 0.08 and w < _band_bei(thr) * 1.1: te = maxf(te, thr * FREI_NM * nm_peak)      # ohne Last kommt er auch von ganz unten zuegig, mit wenig Gas wenigstens bis dahin, wo er Kraft hat
 		if te > 0.0 and sanft and _zug: te *= 0.0 if _zug_t < SANFT_T else (1.75 if _zug_t < SANFT_T * 2.3 else 1.0)      # nur angetippt: kein Aufheulen
-		w = maxf(0.0, w + te / (_j * FREI_X) * h); slip = false; return 0.0
+		w = maxf(0.0, w + te / (_j * FREI_X) * h); slip = false
+		if shifting > 0.0 and not _zug and _next > 0 and running and not aus and not tot and not ab: w += (clampf(wr * gears[_next], _idle, _nmax * 0.99) - w) * (1.0 - exp(-h / (_shift_total * 0.28)))      # Drehzahl auf den neuen Gang gleiten lassen
+		return 0.0
 	# Moment, das beide Seiten in diesem Schritt gleich schnell machen wuerde
 	var t_lock := ((w - wr * g) / h + te / _j - g * t_ext / jr) / (1.0 / _j + g * g * _eta / jr)
 	var cap := clutch_cap

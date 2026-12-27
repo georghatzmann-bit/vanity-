@@ -193,7 +193,7 @@ def main():
     spiel = os.path.abspath(arg[0]); fest = json.load(open(WURZEL + "/installer/paket.json", encoding="utf8")); projekt = open(WURZEL + "/game/project.godot", encoding="utf8").read(); t0 = time.time()
     lies = lambda k, sonst: (re.search(r'^%s="([^"]*)"' % re.escape(k), projekt, re.M) or [0, sonst])[1]
     version = opt.get("version") or lies("config/version", ""); exe = fest["exe"]; launcher = opt.get("launcher", WURZEL + "/dist/ZWEITAKT-Launcher.exe"); aus = os.path.abspath(opt.get("aus", WURZEL + "/dist/ablage"))
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version): abbruch("Version muss wie 1.0.0 aussehen: " + version)
+    if not re.fullmatch(r"\d+(\.\d+){2,3}", version): abbruch("Version muss wie 1.0.0 oder 1.0.0.1 aussehen: " + version)
     for p, was in ((spiel + "/" + exe, "Spiel"), (launcher, "Launcher")):
         if not os.path.isfile(p) or open(p, "rb").read(2) != b"MZ": abbruch("%s fehlt oder ist keine Windows-EXE: %s" % (was, p))
     dateien = []

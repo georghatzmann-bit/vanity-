@@ -108,6 +108,7 @@ static func werte(s: Node) -> Dictionary:
 	var c: Dictionary = G.config(); var h := hash([c.get("parts", {}), G.state.get("current", "")]); if h != _wert_h: _wert_h = h; _wert = (load("res://scripts/bike/dyno.gd") as GDScript).stats(c)
 	var d := _wert; z.kmh = int(d.get("vmax", 60)); z.ps = str(snappedf(float(d.get("ps", 3.7)), .1)).replace(".", ",")
 	var werk: Dictionary = G.catalog.get("bikes", {}).get(str(G.state.get("current", "s51")), {}).get("stock", {}); for k: String in c.get("parts", {}): if werk.get(k, c.parts[k]) != c.parts[k]: z.serie = false
+	z.unfertig = bool(c.get("baustelle", false))
 	var v: Variant = p.get("verschleiss"); if v and v.has_method("teile"):
 		for t: Dictionary in v.teile():
 			var x := float(t.zustand) - (1.0 if not (t.defekt as Dictionary).is_empty() else 0.0); if x < float(z.zust): z.zust = x; z.teil = _der(str(t.name)); z.defekt = not (t.defekt as Dictionary).is_empty(); z.wer = str(t.wer)
@@ -126,7 +127,7 @@ static func waehle(lage: String, s: Node) -> Array:
 	var L: Array = [[w, "warten", 1.0]]; var sp: Node = (Engine.get_main_loop() as SceneTree).get_first_node_in_group("spaet"); var st := int(sp.stufe(w)) if sp else 0
 	L.append([w, ["fremd", "fremd", "freund", "freund", "familie"][clampi(st, 0, 4)], 1.6])
 	if float(z.zust) < .55: L.append([z.wer, "muede", 3.0])
-	elif float(z.zust) > .93: L.append([w, "wie_neu", .8])
+	elif float(z.zust) > .93 and not z.get("unfertig", false): L.append([w, "wie_neu", .8])
 	if z.serie: L.append([w, "serie", 1.2])
 	elif int(z.kmh) >= 90: L.append([w, "schnell", 1.6])
 	if int(z.kmh) < 66: L.append([w, "langsam", .8])

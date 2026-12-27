@@ -2,6 +2,7 @@ extends "res://scripts/ui/schirm.gd"
 ## PAUSE: links die Punkte, rechts die lebende Karte (klick = Ziel, X = hinreisen). "Fortschritt" zeigt rechts statt der Karte deinen Stand: du, heute, Meilensteine.
 const Api := preload("res://scripts/jobs/handy_api.gd")
 const Karte := preload("res://scripts/ui/karte.gd")
+const Heim := preload("res://scripts/shop/heimreise.gd")
 var _karte: Control; var _stand: Control; var _pf: B.MenueZeile
 func _init() -> void: super(); vorhang = -1.0
 func hinweise() -> Array: return []
@@ -11,6 +12,7 @@ func bauen() -> void:
 	spaltenbild("", 640.0); _karte.spalte_frei = 640.0
 	_punkt("Weiter", func() -> void: ui.zurueck()); _punkt("Karte", func() -> void: ui.open_map())
 	if ui.gibt("handy"): _punkt("Handy", func() -> void: ui.open_phone())
+	if ui.gibt("garage"): _punkt("Werkstatt", _werkstatt)
 	if ui.gibt("lobby"): _punkt("Online", func() -> void: ui.open_lobby())
 	_pf = _punkt("Fortschritt", func() -> void: var z := erster(sp_rechts); if z: z.grab_focus())
 	var lf := Api.laeuft(); if not lf.is_empty(): _punkt("Auftrag abbrechen", func() -> void: ui.frage("Auftrag abbrechen?", "Es kostet nichts, aber du bekommst auch keinen Lohn.", [["Abbrechen", "gefahr", func() -> void: Api.tu("abbrechen"); ui.zurueck()], ["Weiterfahren", "normal", Callable()]]))
@@ -60,6 +62,9 @@ func _chaos(v: Node) -> void:
 	var mi := get_tree().get_first_node_in_group("missions"); if mi == null: return
 	var frei: Array = mi.chaos_liste().filter(func(q: Dictionary) -> bool: return q.frei); if frei.is_empty(): return
 	_titel(v, "Chaos"); for c: Dictionary in frei: var z := B.schalter(c.name, c.text, c.an, func(an: bool) -> void: mi.chaos(c.id, an)); z.still = true; v.add_child(z)
+func _werkstatt() -> void:
+	var g := Heim.werkstatt(); if g != "": Events.toast.emit("Werkstatt", g, "warn"); return
+	Heim.abstellen(); ui.open_garage()
 func _reset() -> void:
 	ui.zurueck(); var f: Node3D = Game.fuss
 	if f != null and is_instance_valid(f) and f.mit_freunden() and f.zustand != f.Z.FAHREN: f.auf_strasse(); return          # mit Freunden nie von selbst zurueck aufs Moped

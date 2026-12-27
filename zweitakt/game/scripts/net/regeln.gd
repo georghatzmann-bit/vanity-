@@ -23,6 +23,7 @@ const FELDER := [
 	["tuning", "Mopeds", [["alles", "Mit Tuning", "Jeder fährt, was er gebaut hat."], ["serie", "Nur Serie", "Alle fahren mit Serienteilen. Eure Umbauten kommen nach der Runde zurück."]]],
 	["nitro", "Nitro", [[true, "Erlaubt", "Nitro darf zünden."], [false, "Verboten", "Nitro bleibt zu Hause."]]],
 	["tanken", "Tanken", [[true, "An", "Der Tank wird leer. Getankt wird an der Esso."], [false, "Aus", "Der Tank ist immer voll."]]],
+	["sprechen", "Sprechen", [[true, "An", "Wer nah genug ist, hört dich. Jeder schaltet sein Mikrofon selbst an."], [false, "Aus", "Keiner hört den anderen. Schreiben geht weiter."]]],
 ]
 const IMMER := 6                             ## so viele Zeilen ohne "Mehr"
 

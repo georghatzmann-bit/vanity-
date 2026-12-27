@@ -45,6 +45,31 @@ func b_garage(n: String, m := "s51") -> void:
 	while s._rtask >= 0 and Time.get_ticks_msec() - t < 120000: await process_frame
 	await knips(n, 1.6); await _zu(); g.state.current = "s51"
 
+## Online vor dem Start (0.2.3): haus0 Karte Anfang, haus1 ein Haus gewaehlt, figur0 Looks, figur1 Helm, figur2 Kleidung, figur3 Gesicht
+func b_haus(n: String) -> void:
+	var s := await _auf("hauswahl"); while s._warte: await process_frame
+	if n.right(1) == "1": s.blaettern(1); s._zoom = s._zz; s._mitte = s._wahl.pos
+	await b.warte(.5); await knips(n, .6); await _zu()
+func b_figur(n: String) -> void:
+	b.g.state.erase("figur"); var i := int(n.right(1)); var s := await _auf("figur"); if i > 0: s._look(load("res://scripts/bike/rider.gd").LOOKS[i]); s._reiter.setze(i)
+	s.raum.schau._setze(1.0); await knips(n, 1.2); await _zu()
+## Motorteile einzeln (0.2.3): bau0 Laden 70er Zylinder (sagt, was noch dazu muss), bau1 70er im Regal, bau2 Startseite unfertig (Zylinder drin, Kolben und Kopf fehlen), bau3 unfertig, alles im Regal, bau4 Laden Satz mit Kolben, bau5 Motorplaetze unfertig, bau6 kein Geld, bau7 Zylinder heute nicht im Laden, bau8 Prüfstand unfertig
+func b_bau(n: String) -> void:
+	var g: Node = b.g; var i := int(n.right(1)); g.state.current = "s51"; g.state.money = 12 if i == 6 else 640; g.state.bikes.s51 = g.stock_config("s51"); g.state.owned.s51 = {}; g.state.erase("bestellung"); g.state.lager = {tag = load("res://scripts/law/zulassung.gd").tag(), weg = {zyl_70 = 99 if i == 7 else -9, kol_stock_45 = -9}}
+	var U: GDScript = load("res://scripts/ui/umbau.gd"); var Raum: GDScript = load("res://scripts/ui/raum3d.gd"); Raum._merke(Raum._datei("s51")); for id: String in ["zyl_70", "zyl_125gp", "kol_stock_45", "kpf_stock_45"]: for p: String in Raum._dateien("s51", str(g.part(id).get("slot", "")), id): Raum._teile_da[p] = load(p)
+	if i in [1, 2, 3, 5, 6, 8]: g.state.owned.s51.zyl_70 = true
+	var s := await _auf("garage", {moped = "s51", seite = "Laden" if i in [0, 4, 7] else "Prüfstand" if i == 8 else "Werkstatt"})
+	if i in [2, 3, 5, 6, 8]: U.baue_ein(s.eco, "s51", ["zyl_70"])
+	if i == 3: g.state.owned.s51.kol_stock_45 = true; g.state.owned.s51.kpf_stock_45 = true
+	if i in [2, 3, 5, 6, 8]: s._alles_neu()
+	match i:
+		0, 7: s._zum_teil("zyl_70")
+		1: s._gruppe_an("motor"); s._platz_an("zylinder"); await _voll(s); s._finde("t:zyl_70").grab_focus()
+		4: s._zum_teil("zyl_125gp")
+		5: s._gruppe_an("motor")
+	await _voll(s); var t := Time.get_ticks_msec(); while not s.ruhig() and Time.get_ticks_msec() - t < 90000: await process_frame
+	await knips(n, 1.6); await _zu()
+
 ## Kaputt, bestellen, auspacken, anbauen, pflegen: bestell0 Pflege mit kaputter Kupplung, 1 unterwegs, 2 Paket da, 3 anbauen, 4 Kette ueberfaellig, 5 Laden: Teil nur auf Bestellung, 6 Laden: Pflege und Ersatzteile, 7 Handy Startseite, 8 Handy Teile, 9 Handy: Paket da
 func b_bestell(n: String) -> void:
 	var g: Node = b.g; var i := int(n.right(1)); g.state.current = "s51"; g.state.money = 340; g.state.hour = 17.4; g.state.bikes.s51 = g.stock_config("s51"); g.state.owned.s51 = {}; g.state.erase("bestellung"); var Ver: GDScript = load("res://scripts/bike/verschleiss.gd"); var c: Dictionary = g.state.bikes.s51
@@ -67,6 +92,10 @@ func b_dealer(n: String) -> void:
 	b.g.state.money = 3300; var i := int(n.right(1)); if i in [2, 3] and not b.g.state.bikes.has("schwalbe"): b.eco.moped_kaufen("schwalbe", {}, 0)
 	var s := await _auf("dealer"); if i > 0: s._reiter.setze(i); await b.bilder(3)
 	await knips(n); await _zu()
+func b_korb(n: String) -> void:                                        ## korb0 Warenkorb, korb1 ein Teil darin
+	b.g.state.bikes.s51 = b.g.stock_config("s51"); b.g.state.owned.s51 = {}; b.g.state.current = "s51"; b.g.state.money = 900; b.g.state.erase("bestellung"); b.g.state.korb = {s51 = ["zyl_60", "ver_19", "aus_sport"].filter(func(i: String) -> bool: return not b.g.part(i).is_empty())}
+	var Raum: GDScript = load("res://scripts/ui/raum3d.gd"); Raum._merke(Raum._datei("s51")); var s := await _auf("garage", {moped = "s51", seite = "Laden"}); await _voll(s); if n != "korb0": s._gruppe_an("korb"); await _voll(s); s._finde("korb" if n == "korb1" else "k:ver_19").grab_focus(); await _voll(s)
+	await b.bilder(4); await knips(n); await _zu()
 func b_handy(n: String) -> void:
 	b.g.state.money = 2140; b.g.state.hour = 17.4; var i := int(n.right(1)); if i == 7: b.j.spaet.entdecken(); b.j.spaet.gib("toni", 60)
 	if i == 5: b.j.konto.buche(84, "Döner ausgeliefert", "fahrt"); b.j.konto.buche(-45, "Leergeräumter Original-Auspuff", "laden"); b.j.konto.buche(12, "Trinkgeld", "trinkgeld"); b.j.konto.buche(130, "Kunde: Mofa wieder flott", "kunden"); b.j.konto.buche(-59, "Kleines Kennzeichen", "laden")

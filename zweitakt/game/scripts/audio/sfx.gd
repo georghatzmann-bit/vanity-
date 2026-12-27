@@ -29,6 +29,8 @@ const DEF := {
 	reifen_quietschen = [-2.0, 7.0, 0.0, "FX"], rutschen_schotter = [-1.0, 6.0, 0.0, "FX"], kette = [-6.0, 3.0, 0.0, "Motor"], fahrtwind = [-1.5, 5.0, 0.0, "Umgebung"],
 	ratsche = [1.0, 4.0, .04, "UI"], schlagschrauber = [-3.0, 5.0, .03, "UI"], teil_einbau = [-1.0, 4.0, .05, "UI"], spraydose = [-3.0, 4.0, .02, "UI"], kasse = [-1.0, 5.0, .02, "Stimmen"], paket = [0.0, 4.0, .04, "FX"], handy_brummt = [0.0, 3.0, .02, "Stimmen"], geld_aus = [-1.0, 5.0, .03, "Stimmen"], tanken = [-3.0, 4.0, 0.0, "FX"], tank_pumpe = [-2.0, 4.0, 0.0, "FX"], tank_rauscht = [-2.0, 2.5, 0.0, "FX"], tank_haengt = [0.0, 4.0, .04, "FX"], tank_klack = [1.0, 4.0, .03, "FX"], tank_steckt = [-2.0, 3.0, .05, "FX"], tank_greif = [-2.0, 3.0, .05, "FX"], tank_deckel = [-2.0, 3.0, .06, "FX"],
 	sirene = [3.5, 24.0, 0.0, "Umgebung"], auto_hupe = [1.5, 14.0, .02, "Umgebung"], auto_hupe_tief = [1.5, 14.0, .02, "Umgebung"], lkw_hupe = [3.5, 20.0, .02, "Umgebung"], auto_benzin = [-6.5, 5.0, 0.0, "Umgebung"], auto_diesel = [-4.5, 6.0, 0.0, "Umgebung"], auto_lkw = [-1.5, 8.0, 0.0, "Umgebung"], auto_sport = [-2.5, 7.0, 0.0, "Umgebung"], auto_rollen = [-3.5, 7.0, 0.0, "Umgebung"], auto_rollen_lkw = [-2.0, 8.0, 0.0, "Umgebung"], auto_nass = [-3.0, 7.0, 0.0, "Umgebung"], bus_tuer = [-1.0, 6.0, .02, "Umgebung"], auto_bremsen = [-1.5, 9.0, .06, "Umgebung"], auto_tuer = [-2.5, 5.0, .05, "Umgebung"], vorbei = [0.0, 6.0, .10, "FX"],
+	mcd_raum = [0.0, 6.0, 0.0, "FX"], mcd_stimmen = [0.0, 6.0, 0.0, "FX"], mcd_fritteuse = [0.0, 3.0, 0.0, "FX"], mcd_piep = [2.0, 5.0, .0, "FX"], mcd_dampf = [0.0, 4.0, .04, "FX"], mcd_geschirr = [0.0, 5.0, .06, "FX"], mcd_tablett = [0.0, 3.0, .05, "FX"], mcd_heben = [0.0, 3.0, .05, "FX"],
+	mcd_nummer = [0.0, 3.0, .05, "FX"], mcd_greifen = [0.0, 2.5, .05, "FX"], mcd_papier = [0.0, 2.5, .06, "FX"], mcd_klappe = [0.0, 4.0, .04, "FX"], mcd_stapel = [0.0, 4.0, .05, "FX"], mcd_tippen = [0.0, 2.0, .06, "FX"], mcd_karte = [0.0, 3.0, 0.0, "FX"], mcd_bon = [0.0, 3.0, .02, "FX"], mcd_stuhl = [0.0, 4.0, .06, "FX"],
 	blitzer = [4.0, 9.0, 0.0, "FX"], foto = [0.0, 5.0, 0.0, "UI"], menge = [0.0, 12.0, 0.0, "Stimmen"], jubel = [1.0, 14.0, .03, "Stimmen"], donner = [0.0, 60.0, .06, "Umgebung"], regen = [0.0, 10.0, 0.0, "Umgebung"],
 	amsel = [0.0, 9.0, .04, "Umgebung"], ui_hover = [0.0, 5.0, .02, "UI"], ui_klick = [0.0, 5.0, .02, "UI"], ui_zurueck = [0.0, 5.0, 0.0, "UI"], ui_auf = [0.0, 5.0, 0.0, "UI"], ui_zu = [0.0, 5.0, 0.0, "UI"], ui_erfolg = [0.0, 5.0, 0.0, "Stimmen"], ui_fehler = [0.0, 5.0, 0.0, "Stimmen"], ui_info = [0.0, 5.0, 0.0, "Stimmen"], ui_warnung = [0.0, 5.0, 0.0, "Stimmen"], ui_level = [0.0, 5.0, 0.0, "Stimmen"], stunt = [0.0, 5.0, .03, "Stimmen"],
 }
@@ -165,7 +167,7 @@ func _ausklingen() -> void:
 
 ## Bus, Einstellung, Vorgabe, Ausgleich dB. 50 % klingt halb so laut (-9,6 dB), 0 % und "stumm" sind wirklich still.
 ## Der Motor fuehrt: bei Vollgas liegt die Musik rund 10 dB darunter (gemessen mit dev/test_ton.gd)
-const MISCHUNG := [["Master", "vol_master", .9, 0.0], ["Motor", "vol_engine", .9, -4.0], ["Musik", "vol_music", .45, 0.0], ["FX", "vol_fx", .9, -1.5], ["Umgebung", "vol_umgebung", .9, 0.0], ["Stimmen", "vol_stimmen", .8, 0.0], ["UI", "vol_ui", .8, 0.0]]
+const MISCHUNG := [["Master", "vol_master", .9, 0.0], ["Motor", "vol_engine", .9, -4.0], ["Musik", "vol_music", .45, 0.0], ["FX", "vol_fx", .9, -1.5], ["Umgebung", "vol_umgebung", .9, 0.0], ["Stimmen", "vol_stimmen", .8, 0.0], ["UI", "vol_ui", .8, 0.0], ["Reden", "vol_reden", .8, 8.0]]
 ## Uebernimmt die Regler aus Game.settings (laeuft von selbst alle 0,2 s, auch in Pause und Menue; bei Bedarf sofort aufrufbar)
 func apply_volumes(force := false) -> void:
 	var s: Dictionary = Game.settings
@@ -186,7 +188,7 @@ static func setze_stumm(k: String, an: bool) -> void:
 static func uebernehmen() -> void:
 	if is_instance_valid(inst): inst.apply_volumes(); inst._merken_t = .6
 ## Hoerprobe zu einem Regler: klingt, solange daran gezogen wird, und kurz danach. Ungefiltert, auch wenn das Spiel angehalten ist.
-const PROBEN := {vol_master = "motor", vol_engine = "motor", vol_umgebung = "auto_diesel", vol_fx = "reifen_quietschen", vol_stimmen = "ui_info", vol_ui = "ui_klick"}
+const PROBEN := {vol_master = "motor", vol_engine = "motor", vol_umgebung = "auto_diesel", vol_fx = "reifen_quietschen", vol_stimmen = "ui_info", vol_reden = "funk_2", vol_ui = "ui_klick"}
 const PROBE_S := 1.0
 func probe(k: String) -> void:
 	var now := Time.get_ticks_msec(); _raum_klar(PROBE_S + .5)
@@ -207,7 +209,7 @@ func probe(k: String) -> void:
 	else: s = stream(n); db = float(def(n)[0]) - 2.0; if k == "vol_umgebung": play("amsel", null, -8.0)
 	if s == null: return
 	if _probe == null: _probe = AudioStreamPlayer.new(); add_child(_probe)
-	_probe_k = k; _probe.stop(); _probe.stream = s; _probe.bus = "Motor" if n == "motor" else str(def(n)[3]); _probe.pitch_scale = ton; _probe_db = db; _probe.volume_db = -60.0; _probe.play()
+	_probe_k = k; _probe.stop(); _probe.stream = s; _probe.bus = "Motor" if n == "motor" else ("Reden" if k == "vol_reden" else str(def(n)[3])); _probe.pitch_scale = ton; _probe_db = db; _probe.volume_db = -60.0; _probe.play()
 func _raum_klar(sek: float) -> void: (load("res://scripts/audio/raum.gd") as GDScript).klar_bis = Time.get_ticks_msec() + int(sek * 1000.0)
 func _probe_lauf() -> void:
 	var rest := (_probe_bis - Time.get_ticks_msec()) * .001; if rest <= -.02: _probe.stop(); _probe_k = ""; return

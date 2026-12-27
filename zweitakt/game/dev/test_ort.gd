@@ -66,7 +66,7 @@ func _strecke(n: String, moped: String) -> void:
 	var orte: Array = STRECKEN[n]; var ids := PackedInt32Array()
 	for i in orte.size() - 1:
 		for t in netz.route(orte[i], orte[i + 1]): if ids.is_empty() or ids[-1] != t: ids.append(t)
-	var li: PackedVector3Array = netz.linie(ids, 2.0, 1.0); var f := Fahrer.new(); f.tempo = float(arg.get("tempo", {haupt = "46", kreisel = "42", altstadt = "32", markt = "32", wohnen = "36"}[n])); f.linie(li)
+	var li: PackedVector3Array = netz.linie(ids, 2.0, 1.0); var f := Fahrer.new(); f.auslauf = float(arg.get("auslauf", f.auslauf)); f.voraus = float(arg.get("voraus", f.voraus)); f.tempo = float(arg.get("tempo", {haupt = "46", kreisel = "42", altstadt = "32", markt = "32", wohnen = "36"}[n])); f.linie(li)
 	var sprung := 0.0; for i in li.size() - 1: sprung = maxf(sprung, Vector2(li[i].x - li[i + 1].x, li[i].z - li[i + 1].z).length())
 	if sprung > 6.0: print("  Achtung, Luecke in der Linie: %.1f m" % sprung)
 	if li.size() < 100: fehler += 1; print("  FEHLER %s: keine Strecke (%d Punkte)" % [n, li.size()]); return

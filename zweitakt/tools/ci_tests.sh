@@ -14,13 +14,23 @@ test_shop|300||
 test_jobs|500|--fixed-fps 60|--only=fahren,abbruch,arten,orte,geld,speichern,kunden,markt
 test_missionen|400||--only=katalog,kurse,scheitern,serie
 test_verschleiss|300|--fixed-fps 60|--only=daten,aus,vollgas
+test_motorsatz|200||
+test_einfahren|300|--fixed-fps 60|--only=start,kurz,teile,regeln,baustelle
 test_zufuss|400|--fixed-fps 60|--teil=kern,spiel,polizei --mal=20
+test_mcd_besuch|400|--fixed-fps 60|--teil=besuch,mitnehmen,abbruch,festnahme,tuer,schilder
 test_netz|400||--only=code,paket,serie,puffer,verteiler,fern,abbruch,version,muell,zwei,eilig,voll|2
+test_stimme|180||teil=alle|2
 test_freunde|200|||2
 test_ui2|300||--nur=lobby
 test_bestellen|200||
 test_heimreise|200||
+test_werkstatt_pause|200||
+test_lenkung|300|--fixed-fps 60|--only=gas
 test_rat|400||--moped=eride,jet --sekunden=20
+test_schalten|240|--fixed-fps 60|
+test_kupplung_haengt|200||
+test_siegel|120||
+test_zuhause|200|--fixed-fps 60|
 test_auspacken|300|--fixed-fps 60|--mopeds=s51,ninja --slots=auspuff,kerze,reifen,verkleidung,gabel,spiegel
 test_anzeige|120||
 test_tacho|240||'

@@ -10,6 +10,8 @@ const Code := preload("res://scripts/net/code.gd")
 const Regeln := preload("res://scripts/net/regeln.gd")
 const Fassung := preload("res://scripts/net/fassung.gd")
 const Kurse := preload("res://scripts/missions/kurse.gd")
+const Zuhause := preload("res://scripts/shop/zuhause.gd")
+const Figur := preload("res://scripts/bike/figur_daten.gd")
 const REITER := ["Runde", "Regeln", "Rennen und Spiele"]
 const GROSS := ["entspannt", "normal", "hart"]          ## die drei grossen Vorlagen, der Rest steht unter "Mehr"
 const SCHRITTE := ["Freund suchen", "Weg finden", "Drin"]
@@ -188,21 +190,25 @@ func _fokus_da(z: Node, wer: String) -> void:
 func _b_mehr() -> void:
 	if fr:
 		var u := B.schalter("Unsichtbar", "", bool(fr.unsichtbar), func(x: Variant) -> void: fr.setze_unsichtbar(bool(x))); u.still = true; u.bund = true; u.custom_minimum_size.x = 580; u.size_flags_horizontal = SIZE_SHRINK_BEGIN; _oben.add_child(u); _start = u; _oben.add_child(_satz_label("Deine Freunde sehen dann nicht, dass du fährst.", "satz_leise", null, 580)); _oben.add_child(B.luft(24))
+	var ich := _zeile("Charakter ändern", func() -> void: ui.oeffne("figur"), 34); var haus := _zeile("Umziehen" if Zuhause.da() else "Haus aussuchen", func() -> void: ui.oeffne("hauswahl"), 34)
+	_oben.add_child(_satz_label("Du wohnst hier: %s." % Zuhause.name_() if Zuhause.da() else "Dort startest du, und deine Garage ist gleich daneben.", "satz_leise", null, 580)); _oben.add_child(B.luft(24))
 	_oben.add_child(Stil.label("Langer Code oder Adresse", "satz")); _oben.add_child(B.luft(6)); var e := _eingabe("z. B. 192.168.178.20", 40, "Langer Code oder Adresse"); e.custom_minimum_size.x = 440; e.size_flags_horizontal = SIZE_SHRINK_BEGIN; _oben.add_child(e); var w := _satz_label("Nur für den Notfall, etwa mit Radmin VPN.", "satz_leise", null, 520); w.custom_minimum_size.y = 40; w.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; _oben.add_child(w); var k := _zeile("Beitreten", func() -> void: _join(e.text), 40); k.disabled = true; k.focus_mode = FOCUS_NONE
 	e.text_changed.connect(func(t: String) -> void: var q: Dictionary = Code.lies(t); k.disabled = not q.ok or net == null; k.focus_mode = FOCUS_NONE if k.disabled else FOCUS_ALL; k.queue_redraw(); w.text = "Passt." if q.ok else ("Nur für den Notfall, etwa mit Radmin VPN." if t.length() < 5 else str(q.grund))); e.text_submitted.connect(func(t: String) -> void: if not k.disabled: _join(t))
 	_oben.add_child(B.luft(22)); var l: Array = fr.liste() if fr else []; var v := _rolle(_oben, 520); v.add_theme_constant_override("separation", 0); if l.size(): v.add_child(Stil.label("Freund löschen", "satz_leise"))
 	for q: Dictionary in l: var p := B.Listenzeile.new(q.name, "Löschen", 30); p.x_links = RAND; p.set_meta("wer", q.id); p.pressed.connect(_loesche_freund.bind(q)); v.add_child(p)
 	if _start == null: _start = _mehr
 	var weg := func(a: Control, seite_: Side, z: Control) -> void: a.set_focus_neighbor(seite_, a.get_path_to(z))
-	weg.call(_start, SIDE_BOTTOM, e); weg.call(e, SIDE_TOP, _start); weg.call(e, SIDE_BOTTOM, k); weg.call(k, SIDE_TOP, e); weg.call(_name, SIDE_BOTTOM, _mehr); weg.call(_mehr, SIDE_TOP, _name)
+	weg.call(_start, SIDE_BOTTOM, ich); weg.call(ich, SIDE_TOP, _start); weg.call(haus, SIDE_BOTTOM, e); weg.call(e, SIDE_TOP, haus); weg.call(e, SIDE_BOTTOM, k); weg.call(k, SIDE_TOP, e); weg.call(_name, SIDE_BOTTOM, _mehr); weg.call(_mehr, SIDE_TOP, _name)
 func _loesche_freund(q: Dictionary) -> void: ui.frage("%s löschen?" % q.name, "Ihr seht euch dann beide nicht mehr in der Liste. Zusammen fahren könnt ihr weiter, mit Code.", [["Löschen", "gefahr", func() -> void: fr.loesche(q.id); _baue()], ["Behalten", "normal", Callable()]])
 
 # ------------------------------------------------------------------ Aufmachen und Beitreten
 ## Noch kein eigenes Moped, oder das Angebot aus 0.2.2 noch offen? Erst aussuchen (ui/startwahl.gd), dann hierher zurueck und weiter
 func _erst(weiter: Callable) -> bool:
-	var neu: bool = not Game.angebot().is_empty()
-	if ui.im_spiel or not (neu or Game.start_fehlt()) or not ui.gibt("startwahl"): return false
-	return ui.oeffne("startwahl", {danach = _hierher.bind(weiter), angebot = neu}) != null
+	var neu: bool = not Game.angebot().is_empty(); if ui.im_spiel: return false
+	if not Figur.da() and ui.gibt("figur"): return ui.oeffne("figur", {danach = _hierher.bind(weiter)}) != null          # wer bist du, dann wo wohnst du
+	if not Zuhause.da() and ui.gibt("hauswahl"): return ui.oeffne("hauswahl", {danach = _hierher.bind(weiter)}) != null
+	if (neu or Game.start_fehlt()) and ui.gibt("startwahl"): return ui.oeffne("startwahl", {danach = _hierher.bind(weiter), angebot = neu}) != null
+	return false
 func _hierher(weiter: Callable) -> void:
 	while ui.oberster() and ui.oberster() != self: ui._weg(ui.oberster())
 	visible = true; modulate.a = 1.0; ui._zustand(); weiter.call()
@@ -333,7 +339,7 @@ func _gehen() -> void:
 func _guete(nr: int) -> int: return net.anzeige.guete(nr) if net.get("anzeige") is Node else L.guete(float(net.players[net.ich if net.players[nr].gastgeber and not net.gastgeber and net.players.has(net.get("ich")) else nr].ping))
 func _zeige_leute() -> void:
 	if not is_instance_valid(_leute): return
-	var k := ""; for nr: int in net.players: var q: Dictionary = net.players[nr]; k += "%s %s %d %s %s %s %s," % [nr, q.name, _guete(nr), q.farbe, q.cfg.get("bike", ""), fr.lage(nr) if fr else "", q.get("fehlt", false)]
+	var k := ""; for nr: int in net.players: var q: Dictionary = net.players[nr]; k += "%s %s %d %s %s %s %s," % [nr, q.name, _guete(nr), q.farbe, q.cfg.get("bike", ""), fr.lage(nr) if fr else "", str(q.get("fehlt", false)) + ("x" if _stumm(nr) else "") + ("r" if _reden() else "")]
 	if k == _leute_key: return
 	_leute_key = k; _raus_k.titel = "Runde beenden" if net.gastgeber and net.players.size() < 2 else "Runde verlassen"
 	var fok := _fokus_wer(_leute); B.leeren(_leute); (_leute.get_meta("zahl") as Label).text = "%d von %d" % [net.players.size(), int(_runde().max)]
@@ -345,11 +351,15 @@ func _zeige_leute() -> void:
 		if fr and not q.ich and str(fr.lage(nr)) == "freund": w.append("Freund")
 		if fr and not q.ich and str(fr.lage(nr)) == "fragt": w = ["will dein Freund sein"]
 		var mo := Stil.label(", ".join(w), "satz_leise"); mo.clip_text = true; tv.add_child(mo); if fr and not q.ich: _freund_knoepfe(r, nr, q)
+		if not q.ich and _reden(): var sk := B.Knopf.new("Wieder hören" if _stumm(nr) else "Stumm", "leise"); sk.size_flags_vertical = SIZE_SHRINK_CENTER; sk.set_meta("wer", "stumm%d" % nr); sk.accessibility_name = ("%s wieder hören" if _stumm(nr) else "%s nicht mehr hören") % q.name; sk.pressed.connect(func() -> void: net.stimme.setze_stumm(nr, not _stumm(nr)); _zeige_leute()); r.add_child(sk)
 		if not q.ich: var le := L.Leitung.new(_guete(nr)); r.add_child(le)
 		if net.gastgeber and not q.ich and net.has_method("wirf_raus"): var x := B.Knopf.new("Raus", "leise"); x.size_flags_vertical = SIZE_SHRINK_CENTER; x.set_meta("wer", "raus%d" % nr); x.accessibility_name = "%s herausnehmen" % q.name; x.pressed.connect(func() -> void: ui.frage("%s herausnehmen?" % q.name, "Er oder sie fährt danach allein weiter.", [["Herausnehmen", "gefahr", func() -> void: net.wirf_raus(nr)], ["Dabei lassen", "normal", Callable()]])); r.add_child(x)
 		_leute.add_child(r)
 	if net.players.size() < 2: _leute.add_child(Stil.label("Noch bist du allein. Fahr ruhig schon los, deine Freunde kommen einfach dazu.", "satz", null, true))
 	_fokus_da(_leute, fok)
+## Sprechen (net/stimme.gd): in dieser Runde erlaubt? Den hier stumm gestellt?
+func _reden() -> bool: return is_instance_valid(net.get("stimme")) and net.stimme.erlaubt()
+func _stumm(nr: int) -> bool: return is_instance_valid(net.get("stimme")) and net.stimme.stumm(nr)
 func _freund_knoepfe(r: Control, nr: int, q: Dictionary) -> void:
 	match str(fr.lage(nr)):
 		"gefragt": r.add_child(_mittig(Stil.label("wartet auf Ja", "satz_leise")))

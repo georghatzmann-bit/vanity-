@@ -339,6 +339,7 @@ jobs:
           python3 tools/ci_pruefen.py anleitung dist/ablage/fest/ANLEITUNG.txt
           python3 -I tools/ci_pruefen.py spuren dist/ablage/fest
           (cd dist/ablage && ls -la fest version && sha256sum -- fest/* version/*)
+          ZT_PROBE=1 bash tools/ablegen.sh dist/ablage ${{ steps.version.outputs.version }}   # nur zeigen: was das Ablegen ablehnt, soll hier auffallen und nicht erst ganz am Ende
 
       - name: Zwischenstand an den Windows-Rechner geben (verschwindet nach einem Tag)
         uses: actions/upload-artifact@v7

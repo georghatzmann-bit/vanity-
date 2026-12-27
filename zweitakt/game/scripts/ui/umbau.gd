@@ -15,6 +15,7 @@ extends RefCounted
 ##   uebersetzungen(bike, cfg) · abgestimmt(cfg)                           "Fuer Profis"
 const Motor := preload("res://scripts/bike/engine.gd")
 const Dyno := preload("res://scripts/bike/dyno.gd")
+const Satz := preload("res://scripts/bike/motorsatz.gd")
 const Zul := preload("res://scripts/law/zulassung.gd")
 
 ## Baugruppen, wie man sie am Moped sieht (Vorgabe 0.2.2: jemand ohne Ahnung findet sich zurecht). Reihenfolge der Plaetze = was am meisten bringt, zuerst
@@ -46,29 +47,29 @@ const HILFE := {
 	zuendung = "Zündet das Benzin. Eine bessere lässt den Motor höher drehen.", kurbelwelle = "Dreht sich im Motor. Dicke Zylinder brauchen eine starke.", kolben = "Geht im Zylinder auf und ab.", kopf = "Sitzt oben auf dem Zylinder.", gehaeuse = "Der Block um den Motor.", membran = "Eine Klappe vor dem Motor. Hilft beim Losfahren.", kerze = "Macht den Funken.", primaer = "Erstes Zahnrad nach dem Motor.", kette = "Zieht das Hinterrad.", ritzel = "Kleines Zahnrad vorn an der Kette.",
 }
 const SATZ := {
-	zyl_stock = "So kam er aus dem Werk. Hält ewig.", zyl_alt = "So kam er aus dem Werk. Hält ewig.", zyl_50s = "Etwas mehr Kraft, dreht freier.", zyl_60 = "Mehr Kraft in jedem Gang.", zyl_60p = "Der kräftige 60er. Mit Sportauspuff richtig flott.", zyl_63 = "Viel mehr Kraft für den alten Motor.", zyl_75 = "Das Meiste, was der alte Motor kann.", zyl_85 = "Viel Kraft und hält im Alltag.", zyl_50r = "Unten schwach, oben stark.", zyl_70 = "Überall mehr Druck.", zyl_77 = "Schiebt von ganz unten. Gut für Wheelies.", zyl_70r = "Dreht hoch, viel Spitze.", zyl_90 = "Viel Schub, das Vorderrad wird leicht.", zyl_90m = "Sehr viel Kraft mit Reso-Auspuff.", zyl_110 = "Sehr viel Kraft schon von unten.", zyl_125 = "Der größte für die Straße. Sehr stark.", zyl_125gp = "Rennmotor. Hebt schon mit Gas.",
+	zyl_stock = "So kam er aus dem Werk. Hält ewig.", zyl_alt = "So kam er aus dem Werk. Hält ewig.", zyl_50s = "Etwas mehr Kraft, dreht freier.", zyl_60 = "Mehr Kraft in jedem Gang.", zyl_60p = "Der kräftige 60er. Mit Sportauspuff richtig flott.", zyl_63 = "Viel mehr Kraft für den alten Motor.", zyl_75 = "Das Meiste, was der alte Motor kann.", zyl_85 = "Viel Kraft und hält im Alltag.", zyl_50r = "Unten schwach, oben stark.", zyl_70 = "Überall mehr Druck.", zyl_70r = "Dreht hoch, viel Spitze.", zyl_90 = "Viel Schub, das Vorderrad wird leicht.", zyl_90m = "Sehr viel Kraft mit Reso-Auspuff.", zyl_110 = "Sehr viel Kraft schon von unten.", zyl_125 = "Der größte für die Straße. Sehr stark.", zyl_125gp = "Rennmotor, ein Einzelstück. Hebt schon mit Gas.",
 	ext_nitro = "Extra-Taste drücken: kurz viel mehr Kraft.", ext_turbo = "Pfeift, wartet kurz, schiebt dann stark.", ext_nitro2 = "Doppelt so viel Schub auf Knopfdruck.", ext_turbo2 = "Erst nichts, dann sehr viel auf einmal.",
-	aus_stock = "Leise und brav. Ab Werk.", aus_stock_e = "Leise und liegt schön hoch. Ab Werk.", aus_leer = "Sieht brav aus, klingt aber laut.", aus_sport = "Lauter, etwas mehr Kraft überall.", aus_kurz = "Kurz und richtig laut.", aus_hoch = "Liegt hoch, gut für Feldwege.", aus_reso = "Lauter, viel mehr Spitze. Unten etwas müde.", aus_dreh = "Mehr Kraft von unten. Gut für Wheelies.", aus_flammen = "Gas weg, und hinten kommt Feuer raus.", aus_reso2 = "Oben noch mehr Druck, unten wenig.", aus_hochreso = "Hochgelegt, kräftig in der Mitte.", aus_titan = "Sehr leicht, sehr laut, sehr schnell.", aus_doppel = "Zwei Töpfe, viel Kraft, sehr laut.", aus_gp = "Nur für Rennmotoren.",
-	krm_stock = "Ab Werk. Passt zum kleinen Motor.", krm_28k = "Etwas mehr Spitze für kleine Motoren.", krm_32 = "Mehr Platz fürs Abgas. Gut ab 60 Kubik.", krm_32l = "Mehr Kraft von unten. Gut ab 60 Kubik.", krm_band32 = "Hält das Abgas heiß. Etwas mehr Kraft.", krm_36 = "Mehr Spitze. Gut ab 90 Kubik.", krm_36l = "Mehr Kraft von unten. Gut ab 90 Kubik.", krm_band36 = "Mehr Spitze für große Motoren.", krm_ti34 = "Leicht und bunt. Passt fast immer.", krm_ti40 = "Riesig. Nur für die größten Motoren.",
+	aus_stock = "Leise und brav. Ab Werk.", aus_stock_e = "Leise und liegt schön hoch. Ab Werk.", aus_leer = "Sieht brav aus, klingt aber laut.", aus_sport = "Lauter, etwas mehr Kraft überall.", aus_kurz = "Kurz und richtig laut.", aus_hoch = "Liegt hoch, gut für Feldwege.", aus_reso = "Lauter, viel mehr Spitze. Unten etwas müde.", aus_dreh = "Sieht aus wie Serie. Mehr Kraft von unten.", aus_flammen = "Gas weg, und hinten kommt Feuer raus.", aus_reso2 = "Oben noch mehr Druck, unten wenig.", aus_hochreso = "Hochgelegt, kräftig in der Mitte.", aus_titan = "Sehr leicht, sehr laut, sehr schnell.", aus_doppel = "Für den großen Rennmotor. Sehr viel Druck ganz oben.", aus_gp = "Nur für Rennmotoren.",
+	krm_stock = "Ab Werk. Passt zum kleinen Motor.", krm_28k = "Etwas mehr Spitze für kleine Motoren.", krm_32 = "Mehr Platz fürs Abgas. Gut ab 60 Kubik.", krm_32l = "Mehr Kraft von unten. Gut ab 60 Kubik.", krm_band32 = "Hält das Abgas heiß. Etwas mehr Kraft.", krm_36 = "Mehr Spitze. Gut ab 90 Kubik.", krm_36l = "Mehr Kraft von unten. Gut ab 90 Kubik.", krm_band36 = "Mehr Spitze für große Motoren.", krm_ti34 = "Leicht und bunt. Passt fast immer.", krm_ti40 = "Riesig. Nur für die Rennbirne am 130er.",
 	ver_stock = "Sparsam. Passt zum kleinen Motor.", ver_19 = "Etwas mehr Luft. Gut für 60 und 70 Kubik.", ver_21 = "Viel Luft. Gut für 70 und 90 Kubik.", ver_21m = "Reagiert sofort auf dein Gas.", ver_24 = "Für starke Motoren ab 90 Kubik.", ver_26 = "Sehr scharf. Braucht einen großen Motor.", ver_28 = "Für Rennmotoren ab 90 Kubik.", ver_32 = "Der größte. Nur für 110 Kubik und mehr.",
 	luf_stock = "Leise und sauber. Ab Werk.", luf_sport = "Etwas mehr Kraft, etwas lauter.", luf_schaum = "Gut für staubige Feldwege.", luf_race = "Volle Luft und laut. Wird etwas heißer.", luf_box = "Holt kühle Luft. Klingt tief.",
-	get_3 = "Drei Gänge. Ab Werk.", get_4 = "Vier Gänge. Ab Werk.", get_4h = "Vier Gänge. Ab Werk.", get_4n = "Ein Gang mehr für den alten Motor.", get_4k = "Kurze Gänge: schneller weg, mehr Wheelie.", get_4l = "Lange Gänge: mehr Spitze, ruhiger Motor.", get_5 = "Ein Gang mehr. Weniger Loch beim Schalten.", get_5w = "Langer erster Gang. Für starke Motoren.", get_5r = "Schaltet ohne Kuppeln. Viel Spitze.", get_6 = "Sechs Gänge für Rennmotoren.",
-	kup_3 = "Reicht für den kleinen Motor.", kup_stock = "Leicht zu ziehen. Reicht für kleine Motoren.", kup_4 = "Packt fester zu. Gut bis 70 Kubik.", kup_fein = "Greift sanft und hält trotzdem viel.", kup_5 = "Viel Biss. Gut für starke Motoren und Wheelies.", kup_renn = "Hält jede Leistung.", kup_carbon = "Ganz leicht. Hält sogar Turbo und Nitro.",
+	get_3 = "Drei Gänge. Ab Werk.", get_4 = "Vier Gänge. Ab Werk.", get_4h = "Vier Gänge. Ab Werk.", get_4n = "Ein Gang mehr für den alten Motor.", get_4k = "Kurze Gänge: schneller weg, mehr Wheelie.", get_4l = "Lange Gänge: mehr Spitze, ruhiger Motor.", get_5 = "Ein Gang mehr. Weniger Loch beim Schalten.", get_5w = "Langer erster Gang. Für starke Motoren.", get_5r = "Hält starke Motoren aus. Viel Spitze.", get_6 = "Von Hand gebaut. Sechs Gänge für Rennmotoren.",
+	kup_3 = "Reicht für den kleinen Motor.", kup_stock = "Leicht zu ziehen. Reicht für kleine Motoren.", kup_4 = "Packt fester zu. Gut bis 70 Kubik.", kup_fein = "Greift sanft und hält trotzdem viel.", kup_5 = "Viel Biss. Gut für starke Motoren und Wheelies.", kup_renn = "Hält jede Leistung.", kup_carbon = "Die stärkste Kupplung. Hält sogar Turbo und Nitro.",
 	rei_stock = "Für die Straße. Ab Werk.", rei_werk = "Für Straße und Feldweg. Ab Werk.", rei_strasse = "Für die Straße. Leise und sicher.", rei_drift = "Rutscht schön. Gut zum Driften.", rei_spar = "Rollt leicht. Etwas mehr Spitze.", rei_enduro = "Gut auf Feldwegen und Wiese.", rei_sport = "Viel Halt in Kurven.", rei_regen = "Bester Halt, wenn es nass ist.", rei_cross = "Für Matsch und Wiese. Auf der Straße wackelig.", rei_semi = "Sehr viel Halt auf trockener Straße.", rei_slick = "Mehr Halt geht nicht. Bei Regen gefährlich.",
 	fel_stock = "Chrom mit Speichen. Ab Werk.", fel_schwarz = "Schwarz. Fährt sich gleich.", fel_alu = "Leichter und moderner.", fel_gold = "Gold und ganz leicht.",
 	gab_stock = "Weich und bequem. Ab Werk.", gab_prog = "Schlägt nicht mehr so leicht durch.", gab_tief = "Vorn tiefer. Sieht schnell aus.", gab_sport = "Straffer. Mehr Ruhe in Kurven.", gab_cross = "Viel Federweg für Sprünge.", gab_usd = "Wie an der Rennmaschine. Sehr ruhig.", gab_schwinge = "Weich und bequem. Ab Werk.", gab_sfeder = "Taucht beim Bremsen nicht mehr so ein.", gab_ssport = "Straffer. Mehr Ruhe in Kurven.", gab_sgas = "Das Beste für vorn. Sehr ruhig.",
 	dae_stock = "Weich und bequem. Ab Werk.", dae_tief = "Hinten tiefer. Sieht schnell aus.", dae_sport = "Straffer. Mehr Ruhe in Kurven.", dae_offroad = "Lang und weich. Gut für Sprünge.", dae_luft = "Hinten hoch oder tief, wie du willst.", dae_gas = "Das Beste für hinten. Sehr ruhig.",
 	bre_stock = "Bremst gemütlich. Ab Werk.", bre_renn = "Bremst spürbar besser.", bre_duplex = "Vorn doppelt so kräftig.", bre_scheibe = "Starke Bremse vorn. Gut ab 70 Kubik.", bre_race = "Steht sofort. Für schnelle Mopeds.", er_bre_stock = "Zwei Scheiben ab Werk. Packt schon gut zu.", er_bre_260 = "Größere Scheibe vorn. Bremst kürzer.", er_bre_vier = "Die stärkste Bremse für die E Ride.",
 	bt_bre_stock = "Große Scheibe vorn. Ab Werk.", bt_bre_300 = "Größere Scheibe vorn. Bremst spürbar kürzer.", bt_bre_vier = "Zwei Finger reichen. Die stärkste für die Beta.",
-	kol_stock = "Ab Werk. Reicht für den kleinen Motor.", kol_sport = "Etwas leichter, dreht williger.", kol_teflon = "Schützt den Motor, wenn er heiß wird.", kol_einring = "Weniger Reibung, mehr Spitze.", kol_schmiede = "Hält viel Hitze aus. Mehr Spitze.",
+	kol_stock = "Ab Werk. Reicht für den kleinen Motor.", kol_sport = "Etwas leichter, dreht williger.", kol_teflon = "Schützt den Motor, wenn er heiß wird.", kol_einring = "Weniger Reibung, mehr Spitze.", kol_schmiede = "Hält viel Hitze und hohe Drehzahl aus. Mehr PS gibt er nicht.",
 	kw_stock = "Ab Werk. Reicht bis 70 Kubik.", kw_fein = "Läuft ruhiger und dreht höher.", kw_verst = "Hält auch starke Motoren aus.", kw_lang = "Mehr Kraft von unten, weniger Spitze.", kw_voll = "Mehr Spitze für schnelle Motoren.", kw_renn = "Hält alles aus und dreht sehr hoch.",
 	kpf_stock = "Ab Werk. Hält ewig.", kpf_plan = "Billig und etwas mehr Kraft. Wird wärmer.", kpf_kuehl = "Hält den Motor kühl.", kpf_sport = "Mehr Kraft in jedem Gang.", kpf_renn = "Viel Kraft von unten. Wird warm.",
 	geh_stock = "Ab Werk.", geh_ueber = "Der Motor atmet besser. Mehr Spitze.", geh_weit = "Platz für dicke Zylinder. Viel Spitze.", geh_cnc = "Das Beste, was es für den Motor gibt.",
-	zue_stock = "Ab Werk. Bei hoher Drehzahl ist Schluss.", zue_elek = "Der Motor dreht etwas höher.", zue_vape = "Starker Funke, dreht viel höher. Helles Licht.", zue_licht = "Ganz helles Licht, ruhiger Motor.", zue_race = "Am meisten Leistung.",
-	krz_stock = "Ab Werk.", krz_iridium = "Ein kleines bisschen mehr Kraft.", krz_kalt = "Hilft, wenn der Motor zu heiß wird.", krz_race = "Bleibt kühl und zündet kräftig.",
+	zue_stock = "Ab Werk. Bei hoher Drehzahl ist Schluss.", zue_elek = "Der Motor dreht etwas höher.", zue_vape = "Starker Funke, dreht viel höher. Helles Licht.", zue_licht = "Ganz helles Licht, ruhiger Motor.", zue_race = "Für hohe Drehzahlen. Allein bringt sie kaum etwas.",
+	krz_stock = "Ab Werk.", krz_iridium = "Hält fast doppelt so lange. Mehr PS gibt sie nicht.", krz_kalt = "Hilft, wenn der Motor zu heiß wird.", krz_race = "Bleibt kühl. Für starke Motoren.",
 	pri_stock = "Ab Werk.", pri_kurz = "Schneller weg, weniger Spitze.", pri_lang = "Mehr Spitze für starke Motoren.", pri_gerade = "Laut. Mehr Spitze.",
 	ket_stock = "Ab Werk. Reicht bis 70 Kubik.", ket_verst = "Hält mehr aus.", ket_oring = "Hält sehr viel aus und braucht kein Fett.", ket_race = "Läuft leicht. Etwas mehr Kraft am Rad.",
-	mem_gfk = "Mehr Kraft beim Losfahren.", mem_carbon = "Mehr Kraft in der Mitte.", mem_doppel = "Viel mehr Kraft im ganzen Bereich.",
+	mem_gfk = "Mehr Kraft beim Losfahren. Nur am Membran-Zylinder.", mem_carbon = "Mehr Kraft in der Mitte. Nur am Membran-Zylinder.", mem_doppel = "Kraft im ganzen Bereich. Nur am Membran-Zylinder.",
 }
 ## Aendern den Motor: danach stimmt er sich selbst neu ab
 const LEISTUNG := ["zylinder", "kolben", "kurbelwelle", "kopf", "gehaeuse", "zuendung", "kerze", "vergaser", "membran", "luftfilter", "kruemmer", "auspuff", "kupplung", "primaer", "getriebe", "ritzel", "kette", "extra", "akku", "controller", "motor", "kuehlung", "kettenrad", "variomatik", "gewichte", "gegenfeder", "riemen"]
@@ -112,7 +113,13 @@ static func _passende(slot: String, bike: String) -> Array:
 static func ohne(slot: String, bike: String) -> String:
 	for id: String in passende(slot, bike): if id.ends_with("_ohne"): return id
 	return ""
-static func karten(slot: String, bike: String) -> Array: return passende(slot, bike).filter(func(id: String) -> bool: return not id.ends_with("_ohne"))
+## Kolben, Koepfe und Wellen gibt es in vielen Groessen (bike/motorsatz.gd). Ohne cfg kommt jede Sorte einmal, mit cfg in der Groesse, die der eingebaute Zylinder braucht
+static func karten(slot: String, bike: String, cfg := {}) -> Array:
+	var l := passende(slot, bike).filter(func(id: String) -> bool: return not id.ends_with("_ohne") and not Satz.ist_groesse(id)); if cfg.is_empty() or not slot in Satz.PLATZ.values(): return l
+	var o := []; var da := drin(cfg, slot); var x := {bike = bike, parts = cfg.get("parts", {})}
+	for id: String in l: var n: String = Satz.fuer(id, x); if (Satz.passt(n, x) or n == da) and not n in o: o.append(n)
+	if da != "" and not da in o: o.push_front(da)
+	return o
 ## Kann man das, was dran ist, einfach abnehmen?
 static func abnehmbar(cfg: Dictionary, slot: String) -> bool: var o := ohne(slot, str(cfg.bike)); return o != "" and drin(cfg, slot) != o
 static func ist_leistung(slot: String) -> bool:
@@ -132,6 +139,7 @@ static func gruppen(bike: String) -> Array:
 	return o.filter(func(g: Dictionary) -> bool: return g.id != "profi")                                           # E Ride: kein Vergaser, keine Zuendung, nichts einzustellen
 static func satz(id: String) -> String:
 	if SATZ.has(id): return SATZ[id]
+	if Satz.ist_groesse(id) and SATZ.has(Satz.grund(id)) and not teil(Satz.grund(id)).get("groessen", {}).has("name"): return SATZ[Satz.grund(id)]
 	var t := str(teil(id).get("desc", ""))
 	for z: String in [". ", "! "]: var i := t.find(z); if i > 0: t = t.left(i + 1)
 	return t
@@ -142,19 +150,34 @@ static func recht(id: String, bike: String) -> Dictionary:
 
 # ------------------------------------------------------------------------------------------------ Was gehoert dazu?
 static func _fehlt(c: Dictionary, id: String) -> Array: var s := str(teil(id).get("slot", "")); return Motor.missing(c, id).filter(func(q: Dictionary) -> bool: return q.slot != s)
-## guenstigster Weg zu "mindestens so gut wie q": erst das eigene Regal, dann das verlangte Teil
-static func _nimm(q: Dictionary, bike: String, hab: Callable) -> String:
-	var best := ""
+## guenstigster Weg zu "mindestens so gut wie q": erst das eigene Regal (am liebsten dieselbe Sorte wie bisher), dann das verlangte Teil
+static func _nimm(q: Dictionary, c: Dictionary, hab: Callable) -> String:
+	var best := ""; var bike := str(c.bike); var bisher: String = Satz.grund(drin(c, q.slot))
 	for id: String in passende(q.slot, bike):
-		var p := teil(id); if int(p.get("level", 0)) >= int(q.get("level", 0)) and hab.call(id) and (best == "" or int(p.level) < int(teil(best).level)): best = id
+		if q.has("nur") and not id in q.nur: continue
+		var p := teil(id); if int(p.get("level", 0)) < int(q.get("level", 0)) or not hab.call(id) or (Satz._mass_von(p) != Satz._mass_von(q) and not p.get("passt_alle", false)): continue
+		if Satz.grund(id) == bisher: return id
+		if best == "" or int(p.level) < int(teil(best).level): best = id
 	return best if best != "" else str(q.id)
 static func _rein(c: Dictionary, id: String, o: Array, hab: Callable, tiefe: int) -> void:
-	if tiefe < 6: for q: Dictionary in _fehlt(c, id): if not _fehlt(c, id).filter(func(x: Dictionary) -> bool: return x.id == q.id).is_empty(): _rein(c, _nimm(q, str(c.bike), hab), o, hab, tiefe + 1)
+	if tiefe < 6: for q: Dictionary in _fehlt(c, id): if not _fehlt(c, id).filter(func(x: Dictionary) -> bool: return x.id == q.id).is_empty(): _rein(c, _nimm(q, c, hab), o, hab, tiefe + 1)
 	c.parts[teil(id).slot] = id; o.append(id)
+## "Sport-Kolben" heisst immer: der, der zum Zylinder passt. Wer eine bestimmte andere Groesse will, bekommt den Zylinder dazu
+static func _in_groesse(c: Dictionary, ids: Array, hab: Callable) -> Array:
+	var z := {}; for id: String in ids: if teil(id).get("slot", "") == "zylinder": z = teil(id)
+	var zf := z; if z.is_empty(): z = Satz.zylinder(c)
+	var o := ids.map(func(id: String) -> String: return id if Satz.ist_groesse(id) else Satz.fuer(id, c, z))
+	if zf.is_empty(): for id: String in o: if not Satz._passt(teil(id), z): var n := _zylinder_zu(id, str(c.bike), hab); if n != "": return [n] + o
+	return o
+static func _zylinder_zu(id: String, bike: String, hab: Callable) -> String:
+	var best := ""; for i: String in passende("zylinder", bike): if Satz._passt(teil(id), teil(i)) and (best == "" or hab.call(i) and not hab.call(best)): best = i          # nach Preis sortiert: der erste ist der billigste
+	return best
 static func kette(cfg: Dictionary, ids: Array, hab: Callable) -> Array:
 	var c := cfg.duplicate(true); var o := []; if not c.has("parts"): c.parts = {}
+	ids = _in_groesse(c, ids, hab)
 	for id: String in ids: c.parts[teil(id).slot] = id                                                             # was ohnehin mit drankommt, zaehlt schon
 	for id: String in ids: _rein(c, id, o, hab, 0)
+	for id: String in ids: if c.parts[teil(id).slot] == id and not _fehlt(c, id).is_empty(): _rein(c, id, o, hab, 0)          # ein spaeteres Teil der Liste war zu schwach fuer ein frueheres (Zylinder will die Renn-Kupplung): das staerkere bleibt
 	var e := []
 	for i in o.size(): if c.parts[teil(o[i]).slot] == o[i] and not o[i] in e: e.append(o[i])
 	return e.filter(func(id: String) -> bool: return drin(cfg, teil(id).slot) != id)
@@ -166,7 +189,9 @@ static func mit(cfg: Dictionary, ids: Array) -> Dictionary:
 	if not c.has("parts"): c.parts = {}
 	for id: String in ids: var p := teil(id); if not p.is_empty(): c.parts[p.slot] = id
 	for lauf in 4:
-		var neu := false
+		var neu := false; var z: Dictionary = Satz.zylinder(c)
+		for s: String in Satz.PLATZ.values(): if c.parts.has(s): var n: String = Satz.fuer(c.parts[s], c, z); if Satz._passt(teil(n), z): c.parts[s] = n          # gerechnet wird immer mit der passenden Groesse
+		for q: Dictionary in Satz.zum_zylinder(c, z): c.parts[q.slot] = str(q.id)
 		for s: String in (c.parts as Dictionary).keys():
 			var id := str(c.parts[s]); var st := serienteil(s, str(c.bike)); if st == "" or st == id or Motor.missing(c, id).is_empty(): continue
 			c.parts[s] = st; neu = true
@@ -200,7 +225,7 @@ static func _haelt(c0: Dictionary, hab: Callable) -> Array:
 	var c := c0; var bike := str(c.bike); var o := []; var m := Motor.params(c); var nm := float(werte(c).nm)
 	for h: Array in [["kupplung", func(q: Dictionary) -> bool: return nm <= float(q.kupplung_nm) * .97], ["kurbelwelle", func(q: Dictionary) -> bool: return nm <= float(q.nm_welle) * 1.02], ["kette", func(q: Dictionary) -> bool: return q.antrieb == "vario" or nm * float(q.gaenge[0]) * float(q.end) <= float(q.kette_nm) * 1.05]]:
 		if h[1].call(m): continue
-		var wahl := karten(h[0], bike); wahl.sort_custom(func(a: String, b: String) -> bool: return (0.0 if hab.call(a) else float(teil(a).price)) < (0.0 if hab.call(b) else float(teil(b).price)))
+		var wahl := karten(h[0], bike, c); wahl.sort_custom(func(a: String, b: String) -> bool: return (0.0 if hab.call(a) else float(teil(a).price)) < (0.0 if hab.call(b) else float(teil(b).price)))
 		for i: String in wahl: if _fehlt(c, i).is_empty(): var d := c.duplicate(true); d.parts[h[0]] = i; if h[1].call(Motor.params(d)): o.append(i); c = d; break
 	return o
 ## E Ride: so viel laesst dieses Teil durch (kW). Serie steht nicht im Teil, sondern im Moped
@@ -253,7 +278,7 @@ static func passt_dazu(cfg: Dictionary, id: String, hab: Callable) -> Array:
 	for s: String in ["vergaser", "kruemmer", "zuendung"] + (["auspuff"] if karten("kruemmer", bike).size() < 2 else []):
 		if s == str(p.slot) or o.any(func(i: String) -> bool: return teil(i).slot == s): continue
 		var da := int(teil(drin(c, s)).get("level", 0)); var best := ""; var bw := .04
-		for i: String in karten(s, bike):
+		for i: String in karten(s, bike, c):
 			var q := teil(i); if i == drin(c, s) or not _fehlt(c, i).is_empty() or (float(q.price) > basis * .75 and not hab.call(i)): continue
 			var d := c.duplicate(true); d.parts[s] = i; var w := _ps(d) / ps - 1.0 - (0.0 if hab.call(i) else float(q.price) / basis * .25) - (.03 if int(q.level) < da else 0.0)
 			if w > bw: bw = w; best = i
@@ -337,6 +362,9 @@ static func lohnt_nicht(cfg: Dictionary, id: String, a: Dictionary, b: Dictionar
 			if STROM.has(s) and gut.is_empty(): var e := engpass(mit(cfg, kette(cfg, [id], h))); if e != s: grund = "Allein bringt dir das nichts, dein %s ist zu schwach" % slot_name(e)
 			return {satz = "%s. Zusammen mit %s: %s." % [grund, (und(rat.map(name_kurz)) if rat.size() < 4 else "%s, %s und %d mehr" % [name_kurz(rat[0]), name_kurz(rat[1]), rat.size() - 2]), zu[0]], teil = rat[0], zusammen = true}
 	if arm.is_empty() and gut.size() == 1 and str(gut[0]).ends_with("weiter"): return {satz = "Schneller wirst du damit nicht. Du kommst aber %s." % gut[0], teil = "", gut = true}
+	if s in ATMET and arm.is_empty() and g <= .1 and am_ende(mit(cfg, [id])):                                   # der Zylinder setzt die Grenze, nicht dieses Teil
+		var st := int(teil(drin(cfg, "zylinder")).get("level", 0)); var mehr := karten("zylinder", str(cfg.bike)).filter(func(i: String) -> bool: return int(teil(i).get("level", 0)) > st)
+		return {satz = "Dein Zylinder gibt nicht mehr her. " + ("Mehr PS kommen nur mit einem größeren." if not mehr.is_empty() else "Mehr geht mit diesem Motor nicht."), teil = mehr[0] if not mehr.is_empty() else ""}
 	if not gut.is_empty(): return {} if arm.is_empty() and g > .1 else {satz = "%s, aber %s." % [_gut_satz(gut[0]), arm[0]] if not arm.is_empty() else "Merkst du beim Fahren kaum. Spar dein Geld lieber.", teil = ""}
 	if arm.is_empty(): var fuer := wofuer(cfg, id); if not fuer.is_empty(): return {satz = "Schneller wirst du damit allein nicht. Du brauchst es aber für: %s." % und(fuer.slice(0, 2).map(name_kurz)), teil = fuer[0], gut = true}
 	if s in ["kupplung", "kurbelwelle", "kette", "kolben", "riemen"] and arm.is_empty():
@@ -345,6 +373,9 @@ static func lohnt_nicht(cfg: Dictionary, id: String, a: Dictionary, b: Dictionar
 	if not arm.is_empty(): return {satz = "Bringt dir jetzt nichts: %s" % _arm_satz(arm[0]) + (" Dafür kommt es vorn leichter hoch." if float(b.wheelie) > float(a.wheelie) + .02 else ""), teil = ""}
 	if float(b.wheelie) > float(a.wheelie) + .04: return {satz = "Schneller wirst du damit nicht. Es kommt nur vorn leichter hoch.", teil = ""}
 	return {satz = "Merkst du beim Fahren kaum. Spar dein Geld lieber.", teil = ""}
+const ATMET := ["kopf", "vergaser", "membran", "luftfilter", "kruemmer", "auspuff", "zuendung", "kurbelwelle", "gehaeuse"]
+## Holt der Motor aus diesem Zylinder schon alles heraus? (engine.gd hinweise)
+static func am_ende(cfg: Dictionary) -> bool: return Motor.hinweise(Motor.params(cfg)).any(func(h: Dictionary) -> bool: return str(h.text).begins_with("Dieser Zylinder"))
 ## Teile, die genau dieses als Grundlage verlangen und die es an deinem Moped jetzt noch nicht gaebe
 static func wofuer(cfg: Dictionary, id: String) -> Array:
 	var p := teil(id); var bike := str(cfg.bike); var o := []; var stufe := int(teil(drin(cfg, str(p.slot))).get("level", 0)); if int(p.get("level", 0)) <= stufe: return o
@@ -383,11 +414,11 @@ const RAT_KRAFT := ["zylinder", "auspuff", "vergaser", "kruemmer", "luftfilter",
 ## "Als Naechstes sinnvoll": {teil, teile, titel, satz, preis, art = "einbauen"|"kaufen"|"bestellen"|"sparen"} oder {} = es gibt nichts mehr, was man merkt.
 ## teile = alles, was dazugehoert (Einbau-Reihenfolge), teil = damit faengt man an. Reine Rechnung ohne Knoten, laeuft im Nebenfaden (garage.gd): besitz = {id: true}, da = {id: Stueck}
 static func vorschlag(cfg: Dictionary, besitz: Dictionary, da: Dictionary, geld: int, rabatt := 0.0, stopp := {}) -> Dictionary:
-	var bike := str(cfg.bike); var hab := func(i: String) -> bool: return besitz.has(i) or i == serienteil(str(teil(i).get("slot", "")), bike) or str(teil(i).get("slot", "")) == "ritzel"
+	var bike := str(cfg.bike); var hab := func(i: String) -> bool: return besitz.has(i) or i == serienteil(str(teil(i).get("slot", "")), bike) or float(teil(i).get("price", 1)) <= 0.0 or str(teil(i).get("slot", "")) == "ritzel"
 	var a := werte(cfg); var eng := gedrosselt(cfg); var liste := []; var gesehen := {}; var best := {}; var wert := 0.0; var spar := {}; var swert := 0.0; var lang := uebersetzungen(bike, cfg); var ritzel := lang.map(func(x: Array) -> String: return x[0])
 	for s: String in RAT_PLAETZE:
 		if eng and s in LEISTUNG and s != "drossel": continue
-		for id: String in karten(s, bike): if drin(cfg, s) != id and (s != "ritzel" or id in ritzel): liste.append([kette(cfg, [id], hab), id])
+		for id: String in karten(s, bike, cfg): if drin(cfg, s) != id and (s != "ritzel" or id in ritzel): liste.append([kette(cfg, [id], hab), id])
 	if not eng and Game.elektrisch(bike): for l: Array in _strom(cfg, hab): liste.append([l, l[-1]])
 	var i := -1; var stark := []; var strom := Game.elektrisch(bike); var ps0 := _ps(cfg)
 	var ganz := false; var treffer := []; var ps := _werte_schl([bike, cfg.get("parts"), cfg.get("setup"), besitz.keys(), "paare"])
@@ -433,7 +464,7 @@ static func _paare(cfg: Dictionary, hab: Callable, ps0: float, ritzel: Array, st
 	var gut := []; var r := []; var bike := str(cfg.bike)
 	for s: String in RAT_PLAETZE:
 		if not s in LEISTUNG or s == "drossel": continue
-		for id: String in karten(s, bike):
+		for id: String in karten(s, bike, cfg):
 			if stopp.get("aus", false): return []
 			if drin(cfg, s) == id or s == "ritzel" and not id in ritzel: continue
 			if s in RAT_LANG or s == "getriebe" or _ps(mit(cfg, kette(cfg, [id], hab))) > ps0 * .8: gut.append(id)
@@ -466,6 +497,22 @@ static func montiere(eco: Node, bike: String, ids: Array, text := "", rabatt := 
 		c.parts[s] = i
 	if l.any(func(i: String) -> bool: return teil(i).slot in LEISTUNG and teil(i).slot != "ritzel"): abstimmen(c)
 	eco._abhaengige(bike); eco._melde(bike); return {ok = true, grund = "", fehlt = 0, preis = k, teile = l}
+## Baut nur ein, was wirklich da ist, auch wenn noch etwas fehlt. Dann springt das Moped nicht an (cfg.baustelle, bike/motorsatz.gd), bis der Rest drin ist oder der alte Motor wieder
+static func baue_ein(eco: Node, bike: String, ids: Array) -> Dictionary:
+	var c: Dictionary = Game.state.get("bikes", {}).get(bike, {}); if c.is_empty() or eco == null: return {ok = false, grund = "Das Moped gehört dir nicht.", teile = []}
+	if not Game.state.owned.has(bike): Game.state.owned[bike] = {}
+	var h := hat(eco, bike); var l := ids.filter(func(i: String) -> bool: return not teil(i).is_empty() and i in passende(teil(i).slot, bike) and h.call(i)); if l.is_empty(): return {ok = false, grund = "Das Teil hast du noch nicht.", teile = []}
+	for i: String in l.duplicate():
+		if teil(i).slot == "zylinder": for q: Dictionary in Satz.zum_zylinder(c, teil(i)): var e := _nimm(q, c, h); if h.call(e) and not e in l: l.append(e)          # was dazu schon im Regal liegt, kommt gleich mit
+	for i: String in l:
+		var s := str(teil(i).slot); var alt := drin(c, s); if alt != "" and alt != i and s != "ritzel" and not eco.ist_serie(alt, bike) and not eco.gratis(alt, bike): Game.state.owned[bike][alt] = true
+		c.parts[s] = i
+	c.baustelle = true; abstimmen(c); eco._abhaengige(bike); eco._melde(bike); return {ok = true, grund = "", teile = l, fehlt = Satz.baustelle(c)}
+## Der alte Motor kommt wieder rein: kostet nichts, geht immer. Die anderen Teile bleiben im Regal
+static func motor_plaetze(bike: String) -> Array: return (["zylinder"] + Satz.PLATZ.values()).filter(func(s: String) -> bool: return serienteil(s, bike) != "")
+static func motor_original(cfg: Dictionary) -> bool: return motor_plaetze(str(cfg.get("bike", ""))).all(func(s: String) -> bool: return drin(cfg, s) == serienteil(s, str(cfg.bike)))
+static func original(eco: Node, bike: String) -> Dictionary: return montiere(eco, bike, motor_plaetze(bike).map(func(s: String) -> String: return serienteil(s, bike)))
+
 ## Motor passt sich selbst an: Duese und Zuendung zurueck auf "passt genau"
 static func abstimmen(c: Dictionary) -> void:
 	if c.get("setup") is Dictionary: (c.setup as Dictionary).erase("duese"); (c.setup as Dictionary).erase("zuendung")

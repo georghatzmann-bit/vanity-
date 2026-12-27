@@ -266,7 +266,7 @@ func _cfg(id: String) -> Dictionary:
 	var r := _zufall(id, 77); var b := W.mopeds(); var c := Game.stock_config(b[r.randi() % b.size()] if b.size() > 0 else "s51"); 
 	for s: String in ["auspuff", "lenker", "sitzbank", "felgen", "kruemmer", "zylinder", "vergaser", "spiegel", "design", "kotfluegel", "luftfilter"]:
 		var l := W.teile().filter(func(p: Dictionary): return p.slot == s and W.passt(p, c.bike) and int(p.get("level", 1)) <= j.level + 2); if l.size() > 0 and r.randf() < .7: c.parts[s] = l[r.randi() % l.size()].id
-	c.colors.lack = LACKE[r.randi() % LACKE.size()]; c.colors.finish = ["metallic", "perl", "uni"][r.randi() % 3]; return c
+	(load("res://scripts/bike/motorsatz.gd") as GDScript).angleichen(c); c.colors.lack = LACKE[r.randi() % LACKE.size()]; c.colors.finish = ["metallic", "perl", "uni"][r.randi() % 3]; return c
 func _ort_gegner(id: String) -> Vector2: var n: Node3D = _g[id].n; return Vector2(n.global_position.x, n.global_position.z) if is_instance_valid(n) and n.is_inside_tree() else warteplatz(id)
 ## Modell des Gegners schon im Hintergrund laden, damit beim Hinfahren nichts ruckelt
 var _geladen := {}

@@ -2,6 +2,8 @@ extends RefCounted
 ## Netze, Farben und Bewegungen der Fussgaenger (assets/models/leute, gebaut von blender/passanten.py). Auch fuer Kunden, Zuschauer usw.
 ##   da() · namen() · person(name) -> {m0, m1 (Netze), clips, hoehe, frau} · bringe(name, eltern) -> Figur (Node3D)
 ##   Figur: clip("gehen", uebergang) · weiter(dt, tempo) · stoff(Color) · sieh(Winkel) dreht den Kopf (nur Menschen) · groesse, eile = kleine Unterschiede
+##   GAESTE (Schnellrestaurant, scripts/shop/mcd_gaeste.gd): gaeste() · bringe_gast(name, eltern) -> Gast: dieselben Leute mit Fingern, Mund und Lidern, dazu die Bewegungen
+##   sitzen_ruhe, sitzen_essen(_nimm, _halt), sitzen_pommes, sitzen_trinken, sitzen_reden(2), sitzen_lachen, sitzen_nicken, sitzen_handy(_nimm), setzen, aufstehen, ranruecken, tippen, gehen_tablett, stehen_tablett, tablett_nimm, tablett_weg (gebaut von blender/gaeste.py)
 const ORT := "res://assets/models/leute/"
 static var _js := {}                           ## Name -> Angaben (Menschen und Tiere)
 static var _menschen: Array = []
@@ -122,3 +124,87 @@ class Figur extends Node3D:
 	func sieh(w: float) -> void:
 		if absf(w - blick) < .004: return
 		blick = w; g0.set_instance_shader_parameter("schau", w); g1.set_instance_shader_parameter("schau", w)
+
+# ================================================================ Gaeste
+const GORT := "res://assets/models/gaeste/"
+static var _gjs := {}; static var _gfertig := {}
+static func gaeste() -> Array:
+	if _gjs.is_empty() and FileAccess.file_exists(GORT + "gaeste.json"): _gjs = JSON.parse_string(FileAccess.get_file_as_string(GORT + "gaeste.json")).leute
+	return _gjs.keys()
+static func gast(n: String) -> Dictionary:
+	if _gfertig.has(n): return _gfertig[n]
+	if not n in gaeste(): return {}
+	if not (_gjob.get(n, []) as Array).is_empty(): _gast_holen(n); return _gfertig[n]
+	_gfertig[n] = _gast_bau(n, _gjs[n]); return _gfertig[n]
+## Alle Gaeste nebenher laden, damit beim Hereinkommen nichts ruckelt. true = alle da. Jedes Bild rufen
+## Einer nach dem anderen, Bild und Shader holt der Hauptfaden: mit load() in elf Auftraegen zugleich warteten alle Arbeitsfaeden aufeinander und das Spiel blieb in der Physik stehen
+static var _gjob := {}; static var _gsh := {}
+static func _gshader(n: String) -> Shader:
+	if not _gsh.has(n): _gsh[n] = load("res://shaders/" + n + ".gdshader")
+	return _gsh[n]
+static func gaeste_bereit() -> bool:
+	_gshader("gast"); _gshader("gast_haar")
+	for n: String in gaeste():
+		if _gfertig.has(n): continue
+		var bild := ORT + n + ".png"
+		if not _gjob.has(n): _gjob[n] = []; ResourceLoader.load_threaded_request(bild); return false
+		if _gjob[n].is_empty():
+			if ResourceLoader.load_threaded_get_status(bild) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false
+			var d: Dictionary = _gjs[n]; var fach := []; var tx: Texture2D = ResourceLoader.load_threaded_get(bild)
+			_gjob[n] = [WorkerThreadPool.add_task(func() -> void: fach.append(_gast_bau(n, d, tx)), false, "gast"), fach]; return false
+		if not WorkerThreadPool.is_task_completed(_gjob[n][0]): return false
+		_gast_holen(n)
+	return true
+static func _gast_holen(n: String) -> void:
+	WorkerThreadPool.wait_for_task_completion(_gjob[n][0]); _gfertig[n] = _gjob[n][1][0] if not _gjob[n][1].is_empty() else {}; _gjob.erase(n)
+static func _gast_bau(n: String, d: Dictionary, bild: Texture2D = null) -> Dictionary:
+	var f := FileAccess.open(GORT + "gaeste.bin", FileAccess.READ); if f == null: return {}
+	f.seek(int(d.ab[0])); var b := f.get_buffer(int(d.ab[1])).decompress(int(d.roh), FileAccess.COMPRESSION_DEFLATE); var o := {hoehe = float(d.hoehe), frau = bool(d.frau), clips = d.clips, spur = {}}
+	var teil := func(a: Array) -> PackedByteArray: return b.slice(int(a[0]), int(a[0]) + int(a[1]))
+	var kt := ImageTexture.create_from_image(Image.create_from_data(int(d.bild[2]), int(d.bild[3]), false, Image.FORMAT_RGBAH, teil.call(d.bild))); var tx: Texture2D = bild if bild else load(ORT + n + ".png"); var mat: Array = []
+	for s: String in ["gast", "gast_haar"]: var m := ShaderMaterial.new(); m.shader = _gshader(s); m.set_shader_parameter("knochen", kt); m.set_shader_parameter("farbe", tx); m.set_shader_parameter("hals", Vector4(d.hals[0], d.hals[1], d.hals[2], 1)); mat.append(m)
+	for k in 2:
+		var s: Dictionary = d.stufen[k]; var am := ArrayMesh.new()
+		for j in 2:
+			var ix: PackedByteArray = teil.call(s["i%d" % j]); if ix.is_empty(): continue
+			var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = teil.call(s.p).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = teil.call(s.n).to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = teil.call(s.uv).to_vector2_array(); a[Mesh.ARRAY_CUSTOM0] = teil.call(s.kn); a[Mesh.ARRAY_CUSTOM1] = teil.call(s.gw); a[Mesh.ARRAY_CUSTOM2] = teil.call(s.c2); a[Mesh.ARRAY_CUSTOM3] = teil.call(s.c3); a[Mesh.ARRAY_INDEX] = ix.to_int32_array()
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT)); am.surface_set_material(am.get_surface_count() - 1, mat[j])
+		am.custom_aabb = AABB(Vector3(-.9, -.2, -1.1), Vector3(1.8, 2.3, 1.9)); o["m%d" % k] = am
+	for c: String in d.spur:
+		o.spur[c] = {}; for w: String in d.spur[c]: o.spur[c][w] = teil.call(d.spur[c][w]).to_float32_array()
+	return o
+static func bringe_gast(n: String, eltern: Node, nah := 7.0, fern := 45.0) -> Gast:
+	var p := gast(n)
+	if p.is_empty(): return null
+	var f := Gast.new(); f.art = n; f.p = p; eltern.add_child(f); f.bauen(nah, fern); return f
+
+## Gast: spiel(Bewegung, Uebergang, Tempo, rueckwaerts) · ding("burger", Knoten) = Sache, die er bewegt (folgt der Spur aus gaeste.bin, sonst bleibt sie liegen) · mund, lid, laechle 0..1 · nick rad
+class Gast extends Figur:
+	var dinge := {}; var mund := 0.0; var laechle := 0.0; var nick := 0.0; var takt := 1.0; var rueck := false; var _lid_t := 2.0; var _g_alt := Vector4.ZERO; var schau_jetzt := 0.0
+	func spiel(n: String, ueber := .25, tempo := 1.0, rueckwaerts := false, ab := -1.0) -> void:
+		alt_z = zeile(); misch = 1.0; dauer = maxf(ueber, .01); c = n; fertig = false; takt = tempo; rueck = rueckwaerts
+		t = ab if ab >= 0.0 else (randf() if p.clips[n].rund and not n.begins_with("gehen") else (1.0 if rueckwaerts else 0.0))
+	func weiter(dt: float, tempo := 0.0, _schnell := 1.0) -> void:
+		var k: Dictionary = p.clips[c]; var r: float = tempo / maxf(float(k.weg) * groesse * eile, .2) if float(k.weg) > 0.0 else takt * eile / float(k.s)
+		t += dt * (-r if rueck else r)
+		if k.rund: t = fposmod(t, 1.0)
+		elif t >= 1.0 or t <= 0.0 and rueck: t = clampf(t, 0.0, 1.0); fertig = true
+		misch = maxf(0.0, misch - dt / dauer); var x := Vector4(zeile(), alt_z, misch * misch * (3.0 - 2.0 * misch), zufall)
+		if x != _alt: _alt = x; g0.set_instance_shader_parameter("gang", x); g1.set_instance_shader_parameter("gang", x)
+		_lid_t -= dt; if _lid_t < -.16: _lid_t = randf_range(1.6, 5.5)
+		var g := Vector4(clampf(1.0 - absf(_lid_t + .08) / .08, 0.0, 1.0) if _lid_t < 0.0 else 0.0, mund, laechle, nick)
+		if not g.is_equal_approx(_g_alt): _g_alt = g; g0.set_instance_shader_parameter("gesicht", g); g1.set_instance_shader_parameter("gesicht", g)
+		if not dinge.is_empty(): _dinge()
+	func _dinge() -> void:
+		var s: Dictionary = p.spur.get(c, {})
+		for w: String in dinge:
+			if not s.has(w): continue
+			(dinge[w] as Node3D).transform = lage(w)
+	## Lage einer Sache in der laufenden Bewegung (im Raum der Figur)
+	func lage(w: String) -> Transform3D:
+		var a: PackedFloat32Array = p.spur[c][w]; var z := clampf(t, 0.0, .9999) * float(p.clips[c].n); var i := int(z) * 7; var q := z - floorf(z); var j := mini(i + 7, a.size() - 7)
+		return Transform3D(Basis(Quaternion(a[i + 3], a[i + 4], a[i + 5], a[i + 6]).normalized().slerp(Quaternion(a[j + 3], a[j + 4], a[j + 5], a[j + 6]).normalized(), q)), Vector3(a[i], a[i + 1], a[i + 2]).lerp(Vector3(a[j], a[j + 1], a[j + 2]), q))
+	func ding(w: String, k: Node3D) -> void:
+		if k == null: dinge.erase(w); return
+		if k.get_parent() != self: (k.reparent(self, false) if k.get_parent() else add_child(k))
+		dinge[w] = k

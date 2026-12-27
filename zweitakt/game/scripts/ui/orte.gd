@@ -2,9 +2,10 @@ extends RefCounted
 ## Alle Orte auf Minikarte und Karte an einer Stelle. liste() -> [{id, name, art, symbol, pos: Vector2, farbe, wichtig: bool, reise: bool, zone}]
 ## art fuer die Filter: laden | essen | tanken | amt | wahrzeichen | sonst
 const Sym := preload("res://scripts/ui/symbole.gd")
+const Zuhause := preload("res://scripts/shop/zuhause.gd")
 const FARBE := {mission = Color("#ff5f7a"), laden = Color("#58b8ff"), essen = Color("#ff8f5a"), tanken = Color("#c58bff"), amt = Color("#8fa4c8"), wahrzeichen = Color("#8bd6a4"), sonst = Color("#8f98a8"), eigen = Color("#ffb020")}
 ## [id, Name, Art, Symbol, x, z, Zone]
-const HAUPT := [["haendler", "Zweirad-Händler", "eigen", "moped", -270, 1240, "haendler"], ["werkstatt", "Spätschicht", "eigen", "werkzeug", 518, -1228, "werkstatt"], ["edeka", "Edeka", "laden", "einkauf", -205, 423, "edeka"], ["mcdonalds", "McDonald's", "essen", "burger", 489, -1212, "mcdonalds"],
+const HAUPT := [["haendler", "Zweirad-Händler", "eigen", "moped", -270, 1240, "haendler"], ["werkstatt", "Spätschicht", "eigen", "werkzeug", 518, -1228, "werkstatt"], ["edeka", "Edeka", "laden", "einkauf", -205, 423, "edeka"], ["mcdonalds", "McDonald's", "essen", "burger", 482, -1199, "mcdonalds"],
 	["lidl", "Lidl", "laden", "einkauf", -222, 363, ""], ["dm", "dm", "laden", "drogerie", -155, 499, ""], ["esso", "Esso", "tanken", "tanken", 412, -1208, "tankstelle"], ["tankpool", "tankpool24", "tanken", "tanken", 569, -1445, ""], ["rathaus", "Rathaus", "amt", "rathaus", -91, 814, "rathaus"], ["polizei", "Polizei", "amt", "polizei", -59, 969, "polizei"],
 	["feuerwehr", "Feuerwehr", "amt", "feuerwehr", 632, 807, "feuerwehr"], ["schloss", "Schleglerschloss", "wahrzeichen", "burg", -102, 846, ""], ["kirche", "Stadtkirche", "wahrzeichen", "kirche", -56, 894, "kirche"], ["marktplatz", "Marktplatz", "wahrzeichen", "brunnen", 15, 975, "marktplatz"], ["baecker", "Bäcker", "essen", "brezel", -33, 1011, ""],
 	["koesk", "Kösk Kebap & Pizza", "essen", "doener", 1, 968, ""], ["jva", "JVA Heimsheim", "wahrzeichen", "schloss_zu", -178, -1408, "jva"], ["stadthalle", "Stadthalle", "wahrzeichen", "leute", -411, 415, ""], ["schule", "Ludwig-Uhland-Schule", "amt", "schule", -313, 557, ""], ["wanne", "Sportzentrum Wanne", "wahrzeichen", "sport", 660, 290, ""], ["zehnt", "Zehntscheune", "wahrzeichen", "haus", -43, 804, ""]]
@@ -25,6 +26,8 @@ static func liste() -> Array[Dictionary]:
 	for o in _l:
 		if o.zone != "" and lm and lm.has_method("ort"): var e: Dictionary = lm.ort(o.zone); if e.has("pos"): o.pos = Vector2(e.pos.x, e.pos.z)
 		if o.id == "werkstatt": var an := entdeckt("werkstatt"); o.name = "Spätschicht" if an else "???"; o.symbol = "werkzeug" if an else "frage"; o.reise = an
+	_l = _l.filter(func(o: Dictionary) -> bool: return o.id != Zuhause.ZONE)
+	if Zuhause.da(): _l.append({id = Zuhause.ZONE, name = "Deine Garage", art = "eigen", symbol = "haus", pos = Zuhause.ort(), farbe = FARBE.eigen, wichtig = true, reise = true, zone = Zuhause.ZONE})
 	return _l
 static func auftraege() -> Array[Dictionary]:
 	var o: Array[Dictionary] = []; if Game.state.is_empty(): return o

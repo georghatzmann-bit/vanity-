@@ -13,11 +13,11 @@ void vertex() {
 	float hx = texelFetch(dach, ix, 0).r, hz = texelFetch(dach, iz, 0).r; float y = h + (abs(hx - h) < .35 ? (hx - h) * abs(f.x) : 0.0) + (abs(hz - h) < .35 ? (hz - h) * abs(f.y) : 0.0);
 	al = step(h12(id + 5.1), menge) * step(y, cam.y + .2) * step(cam.y - 14.0, y); vec3 w = vec3(p.x, y + .012, p.y); float d = distance(w, cam); al *= smoothstep(weite, weite * .55, d); li = licht;
 	if (lampe_an > .01) { vec3 l = w - lampe_pos; float ld = length(l); li += vec3(1.0, .93, .80) * smoothstep(.75, .95, dot(l / ld, lampe_dir)) / (1.0 + ld * ld * .04) * lampe_an * 1.4; }
-	vec3 q; if (art > .5) q = w + vec3(UV.x - .5, 0.0, UV.y - .5) * mix(.03, .22 + .16 * r0, sqrt(t)); else { float s = mix(.05, .11, r0); vec3 v = normalize(vec3(cam.z - w.z, 0.0, w.x - cam.x)); q = w + v * (UV.x - .5) * s * 1.6 + vec3(0.0, (1.0 - UV.y) * s, 0.0); }
+	vec3 q; if (art > .5) q = w + vec3(UV.x - .5, 0.0, UV.y - .5) * mix(.02, .10 + .07 * r0, sqrt(t)); else { float s = mix(.05, .11, r0); vec3 v = normalize(vec3(cam.z - w.z, 0.0, w.x - cam.x)); q = w + v * (UV.x - .5) * s * 1.6 + vec3(0.0, (1.0 - UV.y) * s, 0.0); }
 	VERTEX = (VIEW_MATRIX * vec4(q, 1.0)).xyz; if (al < .01) VERTEX = vec3(0.0, 0.0, 10.0);
 }
 void fragment() {
-	float a = 0.0; if (art > .5) { float r = length(UV - .5) * 2.0; a = smoothstep(.80, .92, r) * smoothstep(1.0, .94, r) * (1.0 - t) * .55 + smoothstep(.45, .55, r) * smoothstep(.68, .58, r) * (1.0 - t) * .22; ALBEDO = glanz; }
+	float a = 0.0; if (art > .5) { float r = length(UV - .5) * 2.0; a = smoothstep(.80, .92, r) * smoothstep(1.0, .94, r) * (1.0 - t) * .28 + smoothstep(.45, .55, r) * smoothstep(.68, .58, r) * (1.0 - t) * .10; ALBEDO = glanz; }
 	else { vec2 u = vec2(UV.x - .5, 1.0 - UV.y); for (int i = 0; i < 6; i++) { float f = float(i); float w = (h12(vec2(f, r0 * 91.0)) - .5) * 1.5; float v = .9 + .9 * h12(vec2(f + 3.0, r0 * 57.0)); vec2 c = vec2(w * t * .62, v * t - 1.75 * t * t); a = max(a, smoothstep(.055, .02, length(u - c) * mix(1.0, 1.6, h12(vec2(f, 8.0))))); } a = max(a, smoothstep(.11, .0, abs(length(u * vec2(1.0, 2.2)) - .1 - t * .4)) * (1.0 - t) * step(0.0, u.y) * .55); a *= (1.0 - t * t) * .62; ALBEDO = li; }
 	ALPHA = a * al; if (ALPHA < .004) discard;
 }

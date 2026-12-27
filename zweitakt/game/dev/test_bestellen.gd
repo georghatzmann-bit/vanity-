@@ -1,13 +1,13 @@
 extends "res://dev/test_ui2.gd"
 ## Pruefstand fuer Bestellen, Lieferung, Auspacken, Anbauen, Pflegen (career/bestellung.gd, ui/garage.gd Seite Pflege, ui/handy.gd Seite Teile).
-## Aufruf: cd game && nice -n 5 godot --headless --path . --script res://dev/test_bestellen.gd [-- --only=daten,geld,zeit,ruhe,speichern,verkauft,katalog,garage,szene,laden,handy,aus,festsitzen,kosten] [--laut] [--stunden=200] [--stile=brav,normal,irre]
+## Aufruf: cd game && nice -n 5 godot --headless --path . --script res://dev/test_bestellen.gd [-- --only=daten,geld,zeit,ruhe,speichern,verkauft,katalog,garage,szene,laden,korb,handy,aus,festsitzen,kosten] [--laut] [--stunden=200] [--stile=brav,normal,irre]
 ## Vorgabe (wunsch_127_128.md, schaden_soll.md): kaputt heisst neu kaufen oder bestellen, Lieferung 4 bis 6 Minuten Spielzeit, Versand 4 bis 6 Euro, nie festsitzen, die Nachricht stoert nicht im Auftrag und nicht in der Verfolgung.
 var best: Node; var g: Node; var V: GDScript; var rufe: Array = []; var only: Array = []
 func _run() -> void:
 	laut = "--laut" in OS.get_cmdline_user_args(); for s in OS.get_cmdline_user_args(): if s.begins_with("--only="): only = Array(s.trim_prefix("--only=").split(","))
 	U = load("res://scripts/ui/umbau.gd"); UB = load("res://dev/umbauten.gd"); V = load("res://scripts/bike/verschleiss.gd"); b = load("res://dev/ui_buehne.gd").new(self); b.stelle(-104, 690); await b.bilder(3); await b.warte(1.0); await b.ui.show_menu(); await b.warte(.3); b.ui.start_game(); await b.warte(.5)
 	g = b.g; best = (load("res://scripts/career/bestellung.gd") as GDScript).hol(); root.get_node("Events").toast.connect(func(t: String, x: String, a: String) -> void: rufe.append([t, x, a]))
-	for n: String in ["daten", "geld", "zeit", "ruhe", "speichern", "verkauft", "katalog", "festsitzen", "garage", "szene", "laden", "handy", "sackgasse", "aus", "kosten"]:
+	for n: String in ["daten", "geld", "zeit", "ruhe", "speichern", "verkauft", "katalog", "festsitzen", "garage", "szene", "laden", "korb", "handy", "sackgasse", "aus", "kosten"]:
 		if not only.is_empty() and not n in only: continue
 		print("== ", n); await _neu(); await call("_p_" + n); b.ui.schliesse_alle(); await b.warte(.3)
 	b.zurueck(); print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
@@ -136,7 +136,7 @@ func _p_szene() -> void:
 	b.ui.schliesse_alle(); await b.warte(.5); ok("Bildschirm zu: abgebrochen, Kette bleibt trocken", float(g.state.bikes.s51.pannen.pflege.kette) > 1.0 and get_nodes_in_group("schraub_szene").is_empty())
 func _p_laden() -> void:
 	g.state.money = 3000; var s: Control = b.ui.oeffne("garage", {seite = "Laden"}); await _voll(s); var Zul: GDScript = load("res://scripts/law/zulassung.gd"); g.state.lager = {tag = Zul.tag(), weg = {zyl_70 = 99}}
-	await _hin(s, "zylinder", "zyl_70"); ok("Nicht auf Lager: Knopf heisst Bestellen", _knopf_wort(s) == "Bestellen" and _satz_da(s, "Versand"), _knopf_wort(s)); ok("Zeile sagt es auch", "nur bestellen" in s._finde("t:zyl_70").unter, s._finde("t:zyl_70").unter); await _seite(s, "Laden bestellen", true); await _knopf_an(s); ok("Unterwegs", best.unterwegs().size() == 1 and int(g.state.money) == 3000 - _pr("zyl_70") - 5); await _druecke(s, "t:zyl_70"); ok("Dann kein Knopf mehr", _knopf_wort(s) == "", _knopf_wort(s))
+	await _hin(s, "zylinder", "zyl_70"); ok("Zylinder nicht auf Lager: wird bestellt, Kolben und Kopf dazu gibt es gleich (0.2.3)", _knopf_wort(s) == "Alles kaufen" and _satz_da(s, "ist heute nicht im Laden") and _satz_da(s, "Versand"), _knopf_wort(s)); ok("Zeile sagt es auch", "nur bestellen" in s._finde("t:zyl_70").unter, s._finde("t:zyl_70").unter); await _seite(s, "Laden bestellen", true); await _knopf_an(s); ok("Unterwegs", best.unterwegs().size() == 1 and int(g.state.money) == 3000 - _pr("zyl_70") - 5 - _pr("kol_stock_45") - _pr("kpf_stock_45"), str(g.state.money)); await _druecke(s, "t:zyl_70"); ok("Dann kein Knopf mehr", _knopf_wort(s) == "", _knopf_wort(s))
 	_bis_da(best.unterwegs()[0].nr); await b.warte(.3); await _voll(s); await _druecke(s, "t:zyl_70"); ok("Auspacken geht auch hier", _knopf_wort(s) == "Auspacken", _knopf_wort(s)); s._reiter.setze(0, false); _oben(s, 0); await _voll(s); var k: Control = s._finde("k:%d" % best.da()[0].nr); ok("Werkstatt: Paket steht ganz oben", k != null and k.titel == "Paket auspacken"); await _druecke(s, "k:%d" % best.da()[0].nr); await _knopf_an(s); await _handgriff_zu_ende(s); ok("Danach gleich beim Teil: Einbauen", s.teil == "zyl_70" and _knopf_wort(s) == "Einbauen", "%s %s" % [s.teil, _knopf_wort(s)])
 	# --- Ersatzteile: heute da oder bestellen
 	_kaputt("kupplung_belag"); s._ersatz_laden("kupplung"); var d0: int = Zul._kalender().tag; var da := 0; var weg := 0; for i in 400:
@@ -225,3 +225,27 @@ func _rechne(TV: GDScript, stil: String, stufe: String, gepflegt: bool, std: int
 	if laut: var al: Array = arten.keys(); al.sort_custom(func(q: String, y: String) -> bool: return arten[q] > arten[y]); print("         ", ", ".join(al.slice(0, 14).map(func(q: String) -> String: return "%s %d" % [q.strip_edges(), arten[q]])))
 	if stil == "irre": ok("Quaeler, %s: behaelt trotzdem genug, um weiterzumachen" % stufe, anteil <= 60.0, "%.1f %%" % anteil)
 	if stil == "normal": ok("Durchschnittsspieler, %s, %s: Ersatz und Pflege zusammen hoechstens 15 %% der Einnahmen" % [stufe, "gepflegt" if gepflegt else "nie gepflegt"], anteil <= 15.0, "%.1f %%" % anteil)
+
+## Warenkorb im Laden (0.2.3): alles sammeln, auf einmal holen, ein Versand
+func _korbknopf(s: Control, wort: String) -> BaseButton:
+	for k: Node in s._t_zeilen.get_children(): if k is BaseButton and str(k.get("titel") if k.get("titel") != null else k.get("text")) == wort: return k
+	return null
+func _p_korb() -> void:
+	g.state.money = 3000; g.state.erase("korb"); var s: Control = b.ui.oeffne("garage", {seite = "Laden"}); await b.warte(.6)
+	ok("Leerer Korb: keine Zeile", s._finde("g:korb") == null)
+	s._zum_teil("zyl_60"); await b.warte(.3); var k := _korbknopf(s, "In den Warenkorb"); ok("Am Teil steht der Knopf", k != null, str(s._t_zeilen.get_children().map(func(x: Node) -> String: return str(x.get("titel")) + str(x.get("text")))))
+	if k == null: return
+	k.pressed.emit(); await b.warte(.3); var l: Array = s._korb(); ok("Zylinder liegt im Korb, mit allem, was er braucht", l.size() >= 1 and l[0] == "zyl_60" and U.braucht(s._cfg(), "zyl_60", func(i: String) -> bool: return s._habe(i) or i in l).is_empty(), str(l))
+	ok("... und der Knopf nimmt ihn wieder raus", _korbknopf(s, "Aus dem Warenkorb") != null); _korbknopf(s, "Aus dem Warenkorb").pressed.emit(); await b.warte(.2); ok("Raus, und Kolben und Kopf gehen mit", s._korb().is_empty(), str(s._korb()))
+	for id: String in ["aus_sport", "ver_19", "zyl_60", "luf_sport"]: if not id in s._korb(): s._zum_teil(id); await b.warte(.1); s._in_korb(id); await b.warte(.1)
+	l = s._korb(); ok("Vier Teile gesammelt, keins doppelt", ["aus_sport", "ver_19", "zyl_60", "luf_sport"].all(func(i: String) -> bool: return l.count(i) == 1), str(l))
+	var h: Dictionary = s._holen(l); var einzeln := 0; for i: String in l: einzeln += s._preis_von(i)
+	ok("Preis: Teile und hoechstens ein Versand", h.summe == einzeln + h.versand and h.versand <= 6, "%d = %d + %d" % [h.summe, einzeln, h.versand])
+	s.gruppe = ""; s.offen = ""; s._seite("Laden"); await b.warte(.2); var z: Control = s._finde("g:korb"); ok("Im Laden steht der Warenkorb mit Summe", z != null and z.rechts != "", str(z.rechts) if z else "")
+	z.pressed.emit(); await b.warte(.3); ok("Seite Warenkorb: eine Zeile je Teil", l.all(func(i: String) -> bool: return s._finde("k:" + i) != null) and s._finde("korb") != null and s._finde("leeren") != null)
+	s._korb_info(); await b.warte(.2); ok("Grosser Knopf holt alles", s._haupt.is_valid() and s._t_preis.text != "", s._tun_.titel + " " + s._t_preis.text); var geld := int(g.state.money); s._tu_es(); await b.warte(.4)
+	ok("Bezahlt wird genau die Summe", geld - int(g.state.money) == h.summe, "%d" % (geld - int(g.state.money))); ok("Alles gehoert dir oder ist unterwegs", l.all(func(i: String) -> bool: return s._habe(i) or not best.fuer("teil", "s51", i).is_empty())); ok("Der Korb ist leer", s._korb().is_empty() and s.gruppe == "")
+	var weg: Array = best.offene("s51"); if not weg.is_empty(): _bis_da(weg[0].nr); ok("Alles kommt zusammen an", best.unterwegs().is_empty(), str(weg.size()))
+	# zu wenig Geld: nichts wird gekauft
+	g.state.money = 5; s._besitz_.clear(); s._in_korb("rei_slick" if "rei_slick" in U.passende("reifen", "s51") else U.passende("reifen", "s51")[-1]); await b.warte(.1); var n: int = s._korb().size(); s._gruppe_an("korb"); s._korb_info(); await b.warte(.2); ok("Zu wenig Geld: Knopf ist aus, Grund steht da", n > 0 and not s._haupt.is_valid(), str(n))
+	s.zurueck(); await b.warte(.1); ok("Zurueck fuehrt in den Laden", s.gruppe == "" and s.seite == "Laden"); g.state.korb = {s51 = ["quatsch", 7, null], sr50 = 3}; ok("Unsinn im Spielstand stoert nicht", s._korb().is_empty())
