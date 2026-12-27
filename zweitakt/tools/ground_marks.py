@@ -176,6 +176,7 @@ def build(c):
     np_=0
     for p,k,ca in zip(c.P,c.K,c.C):
         if k not in(PARKA,PARKP) or p.area<14 or k==PARKP and p.area<40:continue
+        if any(Polygon(q).contains(p.representative_point()) for q in gn.BELEGT['keine_striche']['flaechen']+[q['p'] for q in gn.BELEGT['flaechen']['liste']]):continue   # belegte Flaechen: nur belegte Striche
         r=p.minimum_rotated_rectangle
         if p.area/r.area<.62:continue
         co=shapely.get_coordinates(r)[:4];e,f=co[1]-co[0],co[2]-co[1]

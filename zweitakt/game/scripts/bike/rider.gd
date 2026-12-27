@@ -546,26 +546,32 @@ func _schieb_haende() -> void:
 		_schulter(s, .05, .20 + .10 * _sch_kraft); _fing_ist[s].ziel = "lenker"; _hand(s, ziel, vor.normalized(), qx, pol)
 
 # ---------------------------------------------------------------- Aufsteigen
+## Die Bewegung selbst rechnet auf_ab.gd (ein Fuss steht immer, die Haende halten den Lenker). auf_ab.seite: -1 links, +1 rechts
+const AufAb := preload("res://scripts/bike/auf_ab.gd")
+var auf_ab: RefCounted = null
 func aufsteigen(sek := 1.5) -> void:
+	if auf_ab == null: auf_ab = AufAb.new(self)
+	if _stehend and not auf_ab._da: auf_ab.merke()          # so, wie er gerade dasteht
 	if _versetzt: transform = Transform3D.IDENTITY; _versetzt = false
-	_auf = 0.0; _ab = false; _auf_d = maxf(sek, .1); _stehend = false
+	auf_ab.los(); _auf = 0.0; _ab = false; _auf_d = maxf(sek, .1); _stehend = false
 
 func absteigen(sek := 1.4) -> void:
 	if _puppe or _stehend: return
-	_ab = true; _auf = minf(_auf, .999); _auf_d = maxf(sek, .1)
+	if auf_ab == null: auf_ab = AufAb.new(self)
+	auf_ab.vergiss(); auf_ab.los(); _ab = true; _auf = minf(_auf, .999); _auf_d = maxf(sek, .1)
 
-## Steht jetzt links neben dem Moped (Platz SEITE, leicht zum Moped gedreht) und wartet
+## Steht jetzt neben dem Moped (Platz SEITE, leicht zum Moped gedreht) und wartet
 func _abgestiegen() -> void:
-	_ab = false; _auf = 1.0; _versetzt = true; transform = transform * Transform3D(Basis(Vector3.UP, -.55), SEITE); warte(blickziel); _pose_stehen(0.0); abgestiegen.emit()          # erst die Haltung am neuen Platz, dann melden: zufuss_gang uebernimmt sie ohne Sprung
+	var u: Transform3D = auf_ab.rahmen(); var x: Transform3D = global_transform.affine_inverse() * u * auf_ab.platz() if is_inside_tree() else auf_ab.platz(); auf_ab.vergiss()
+	_ab = false; _auf = 1.0; _versetzt = true; transform = transform * x; warte(blickziel); _pose_stehen(0.0); abgestiegen.emit()          # erst die Haltung am neuen Platz, dann melden: zufuss_gang uebernimmt sie ohne Sprung
 
 func _aufsteig_mischung(dt: float) -> void:
 	if _ab:
 		_auf = maxf(0.0, _auf - dt / _auf_d)
 		if _auf <= 0.0: _abgestiegen(); _pose_stehen(dt); return
 	else: _auf = minf(1.0, _auf + dt / _auf_d)
-	var zl: Array[Quaternion] = L.duplicate(); var zw := wurzel; _pose_stehen(0.0); var k := smoothstep(.12, .95, _auf); var dreh := Quaternion(Vector3.UP, lerpf(-.55, 0.0, smoothstep(0.0, .5, _auf))); var wu := R[0]; L[0] = dreh * wu; var hv := SEITE + dreh * (_hip0 + wurzel); var wa := hv - L[0] * _hip_off - rh[0]
-	for i in L.size(): L[i] = L[i].slerp(zl[i], k)
-	wurzel = wa.lerp(zw, k) + Vector3(0, .20 * sin(PI * clampf((_auf - .15) / .75, 0.0, 1.0)), 0); var sw := sin(PI * clampf((_auf - .12) / .70, 0.0, 1.0)); L[bi.thigh_r] = Quaternion(Vector3.BACK, sw * 1.25) * Quaternion(Vector3.RIGHT, -sw * .35) * L[bi.thigh_r]; L[bi.calf_r] = L[bi.calf_r] * Quaternion(Vector3.RIGHT, -sw * .5); _sitz = k; _fk()
+	if _auf >= 1.0: auf_ab.vergiss(); return
+	auf_ab.bild(_auf)
 
 # ================================================================ Stehen und Warten
 func warte(ziel: Node3D = null) -> void:

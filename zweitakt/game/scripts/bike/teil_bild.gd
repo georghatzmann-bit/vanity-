@@ -96,8 +96,9 @@ static func _haelfte(m: MeshInstance3D, v: Node3D, h: int) -> ArrayMesh:
 	for i in me.get_surface_count():
 		var a := me.surface_get_arrays(i); var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: Variant = a[Mesh.ARRAY_INDEX]; var neu := PackedInt32Array(); if ix == null: continue
 		var id: PackedInt32Array = ix; var k := 0
-		while k < id.size(): if (x * p[id[k]]).x * h > 0.0: neu.append(id[k]); neu.append(id[k + 1]); neu.append(id[k + 2])
-		k += 3
+		while k < id.size() - 2:          # nie einzeilig schreiben: das k += 3 stand einmal ausserhalb der Schleife, das Spiel blieb beim Spiegel der Ninja stehen
+			if (x * p[id[k]]).x * h > 0.0: neu.append(id[k]); neu.append(id[k + 1]); neu.append(id[k + 2])
+			k += 3
 		a[Mesh.ARRAY_INDEX] = neu if neu.size() > 2 else PackedInt32Array([0, 0, 0]); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (me as ArrayMesh).surface_get_format(i) & ~Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if me is ArrayMesh else 0); am.surface_set_material(i, me.surface_get_material(i))
 	return am
 static func punkte(n: Node3D) -> PackedVector3Array:

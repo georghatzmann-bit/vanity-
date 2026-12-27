@@ -10,7 +10,7 @@ const GRUEN := 2
 const GELB := 3
 const PRESET := {niedrig = [.55, 6, 0, 26.0], mittel = [.8, 10, 0, 32.0], hoch = [1.0, 16, 2, 38.0], ultra = [1.45, 22, 4, 44.0]}  ## Sichtweite, Lichter, davon mit Schatten, Radius loser Teile
 const LAMPEN_EBENE := 1 << 19
-const STEIN := ["mauer_putz", "mauer_stein", "mauer_beton", "mauer_sockel", "gabione", "betonwand", "steinblock", "blumenkuebel", "stromkasten", "poller_alt", "wegkreuz", "grenzstein"]
+const STEIN := ["mauer_putz", "mauer_stein", "mauer_quader", "mauer_beton", "mauer_sockel", "gabione", "betonwand", "steinblock", "blumenkuebel", "stromkasten", "poller_alt", "wegkreuz", "grenzstein"]
 
 class Art:
 	var name := ""

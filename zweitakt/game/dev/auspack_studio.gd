@@ -56,7 +56,14 @@ func _film(id: String, art: String, slot: String, n: int) -> void:
 		t += dt; if ende[0]: break
 		var f: float = s.fehler(); je[s.schritt()] = maxf(je.get(s.schritt(), 0.0), f * 1000.0); 
 		for sd: String in ["l", "r"]: if s.g.greif.has(sd) and float(s.g.greif[sd].k) > .8: var kn: float = s.g.knick(sd); var ke := "%s/%s" % [s.schritt(), sd]; kni[ke] = maxf(kni.get(ke, 0.0), kn); if kn > 78.0 and _opt("knick", "") != "": print("   %.2f %s %.0f  Hand %s Finger %s" % [t, ke, kn, (s.g.lage() as Transform3D).affine_inverse() * (s.g.hand_welt(sd) as Transform3D).origin, (s.g.lage() as Transform3D).basis.inverse() * (s.g.hand_welt(sd) as Transform3D).basis.x])
-		if _opt("knick", "") != "" and absf(fmod(t, .2) - .1) < .017: var lg: Transform3D = (s.g.lage() as Transform3D).affine_inverse(); print("   %.2f %-13s wohin %.2f lehn %.2f dreh %.2f neig %.2f tief %.2f fehlt %.2f  l %s r %s  gr %s eins %s" % [t, s.schritt(), s.g.wohin, s.g.lehn, s.g.dreh, s.g.neig, s.g._tf, s.g._fehlt, str(lg * (s.g.hand_welt("l") as Transform3D).origin), str(lg * (s.g.hand_welt("r") as Transform3D).origin), str(s.neu.hi - s.neu.lo), s.neu.eins])
+		if _opt("knick", "") != "" and absf(fmod(t, .2) - .1) < .017:
+			var lg: Transform3D = (s.g.lage() as Transform3D).affine_inverse()
+			var wz := ""
+			for sd: String in s.g.greif:
+				var gq: Dictionary = s.g.greif[sd]
+				if not gq.has("x"): continue
+				var sch: Vector3 = s.g.r.P[s.g.r.bi["upperarm_" + sd]]; var lga: Vector2 = s.g.r.laenge["upperarm_" + sd]; wz += " %s: Schulter %s fehlt %.2f fern %.2f" % [sd, sch.snapped(Vector3.ONE * .01), s.g._gelenk(lg * (gq.x as Transform3D)).distance_to(sch) - lga.x - lga.y, s.g._gelenk(lg * (gq.get("fern", gq.x) as Transform3D)).distance_to(sch) - lga.x - lga.y]
+			print("      je Hand", wz); print("   %.2f %-13s wohin %.2f lehn %.2f dreh %.2f neig %.2f tief %.2f fehlt %.2f  l %s r %s  gr %s eins %s" % [t, s.schritt(), s.g.wohin, s.g.lehn, s.g.dreh, s.g.neig, s.g._tf, s.g._fehlt, str(lg * (s.g.hand_welt("l") as Transform3D).origin), str(lg * (s.g.hand_welt("r") as Transform3D).origin), str(s.neu.hi - s.neu.lo) if s.neu else "-", s.neu.eins if s.neu else false])
 		if f > schlimm: schlimm = f; wo = "%.2f s %s" % [t, s.schritt()]
 		if i < n and t >= (float(zeiten[i]) if i < zeiten.size() else ab + (bis - ab) * (i + .5) / n):
 			var c: Camera3D = s.kam

@@ -276,14 +276,26 @@ def _(m):mauer(m,2.,.24,1.0,'putz','#d2ccbd','beton','#97948c',code=1.)
 @model('mauer_stein',(35,110,400),[('b',0,0,.45,2.,.32,.9)],'fest',schatten=80)
 def _(m):
     # Bruchsteinmauer aus braunem Heimsheimer Sandstein mit Decksteinen (Strassenfotos 2020, 2025): nie hellgelb
-    mauer(m,2.,.30,.86,'naturstein','#86745f')
+    mauer(m,2.,.30,.86,'naturstein','#7b7063')
     x=-1.
     r=random.Random(9)
     while x<.99:
         w=min(r.uniform(.28,.46),1.-x);w=w if 1.-x-w>.15 else 1.-x;h=r.uniform(.075,.11)
-        if m.l<2:m.box((x+w/2,0,.86+h/2),(w-.012,.36,h),'stein','#8d8170',bev=.014)
+        if m.l<2:m.box((x+w/2,0,.86+h/2),(w-.012,.36,h),'stein','#857d71',bev=.014)
         x+=w
-    if m.l==2:m.box((0,0,.90),(2.,.36,.09),'stein','#8d8170')
+    if m.l==2:m.box((0,0,.90),(2.,.36,.09),'stein','#857d71')
+@model('mauer_quader',(35,110,400),[('b',0,0,.48,2.,.32,.97)],'fest',schatten=80)
+def _(m):
+    # Mauer aus behauenen Sandsteinquadern in Lagen mit glatten Deckplatten: Schlossplatz (Strassenfotos 6773, 6774, 6776 von 2020). Graubraun, unten dunkler
+    r=random.Random(21);Q=['#7d7365','#857b6c','#736a5e','#8a8071','#6c645a','#7a6d5e'];H=[(-.80,.02),(.02,.29),(.29,.52),(.52,.72),(.72,.885)]
+    if m.l==2:m.box((0,0,.04),(2.,.30,1.69),'stein','#786f62',skip='bt');m.box((0,0,.93),(2.,.38,.09),'stein','#7f776b',skip='b');return
+    m.box((0,0,.04),(2.,.272,1.69),'stein','#4b463e',skip='bt')
+    for k,(z0,z1) in enumerate(H):
+        x=-1.
+        while x<.99:
+            w=r.uniform(.30,.66)*(1.8 if m.l else 1.);w=w if 1.-x-w>.24 else 1.-x;f=(.80,.88,1.,1.,1.02)[k];c=r.choice(Q);c='#'+''.join('%02x'%min(255,int(int(c[i:i+2],16)*f*r.uniform(.95,1.05))) for i in(1,3,5))
+            m.box((x+w/2,0,(z0+z1)/2),(w-.013,.30+r.uniform(-.006,.006),z1-z0-.013),'stein',c,skip='b' if k else 'bt');x+=w
+    for x in(-.5,.5):m.box((x,0,.93),(.99,.38,.09),'stein',('#7f776b','#867e72')[x>0],bev=.012 if m.l==0 else 0.)
 @model('mauer_beton',(35,110,400),[('b',0,0,.5,2.,.22,1.)],'fest',schatten=80)
 def _(m):
     m.box((0,0,.1),(1.985,.20,1.8),'beton','#a9a69e',skip='b',bev=.012)

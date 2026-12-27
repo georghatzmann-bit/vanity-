@@ -15,3 +15,4 @@ foto|1600x900|alle|45|--preset=hoch --glatt=smaa --voll
 # 26.12. 23:10 UTC: alle Orte neu nach Boden-, Haus- und Pflanzenrunde
 # 26.12. 23:50 UTC: Pflanzen zweite Runde (Boden neu gerechnet, Gras auf der Bodenhoehe)
 # 27.12. 01:15 UTC: Strassen, Bordsteine, Mittelinsel, Mauern und Buesche nach den Fotos umgebaut (Boden und Platz neu gerechnet)
+# 27.12. 04:25 UTC: Schatten neutral, Schlossplatz, Marktplatz, Edeka, dm, McDonald's-Beet, Feldweg nach den Fotos nachgebessert (Boden, Natur, Kleinkram neu gerechnet)

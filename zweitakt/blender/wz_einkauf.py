@@ -113,7 +113,8 @@ def dm():
     return schreibe(b,'dm')
 def treppe(b,r):
     """Betontreppe vom Gehweg zum Parkplatz, abgetreppte Winkelsteine, Edelstahl-Handlauf, Rosenbeet"""
-    F_=np.array([-127.75,465.05]);t=unit((-.438,-.899));w=np.array([-.899,.438]);wx=lambda x,y:F_+t[:2]*x+w*y;z0=float(b.boden(b.W(*F_)[:2]))+.25;bz=lambda x,y:float(b.boden(b.W(*wx(x,y))[:2]))-z0+max(.10,.29-.09*y)   # der gebaute Gehweg liegt an der Mauer 20 bis 29 cm ueber dem Gelaende (gemessen in t_11_19), sonst verschwinden Mauer und Beet im Boden
+    F_=np.array([-127.75,465.05]);t=unit((-.438,-.899));w=np.array([-.899,.438]);wx=lambda x,y:F_+t[:2]*x+w*y;bh=lambda x,y:float(hoehe(*wx(x,y)))-b.o[1]+min(.48,max(0.,.48-.16*y));z0=bh(0,0)-.02;bz=lambda x,y:bh(x,y)-z0
+    # bh = gebauter Boden: Gehweg an der Mauer 48 cm ueber dem DGM, 3 m dahinter gleich (gemessen in t_11_19). Frueher rief bz() b.boden() im gedrehten Rahmen auf: das Rosenbeet hing 2 m hoch in der Luft
     with b.at(lage(b,F_,t,z0)):
         zt=max(.5,bz(0,2.1));n=max(4,int(round(zt/.155)));h=zt/n;tr=.31;B=.78
         for i in range(n):b.box(-B,B,.06+i*tr,.06+n*tr+.5 if i==n-1 else .06+(i+1)*tr+.02,-.5,(i+1)*h,'beton',srgb('#aaa79f'),bev=.012);b.box(-B,B,.055+i*tr,.10+i*tr,(i+1)*h-.004,(i+1)*h+.003,'lack_matt',srgb('#6d6b66'))
@@ -121,7 +122,7 @@ def treppe(b,r):
         Lx=.06+n*tr
         for s in(-1,1):
             for y0,y1,q in((.0,Lx*.5,.52),(Lx*.5,Lx+.35,1.)):b.box(s*(B+.07)-.07,s*(B+.07)+.07,y0,y1,-.5,zt*q+.12,'beton',BET,bev=.012)
-            for k,hh in enumerate((.74,.64,.56,.50) if s<0 else (.62,.50,.40)):x0=s*(B+.14)+s*k*1.0;b.box(min(x0,x0+s*.985),max(x0,x0+s*.985),.0,.13,-.5,min(zt+.05,hh),'beton',[v*r.uniform(.95,1.04) for v in BET],bev=.014);kol(b,min(x0,x0+s),max(x0,x0+s),0,.13,-.3,min(zt+.05,hh))
+            for k,hh in enumerate((.60,.60,.44,.44) if s<0 else (.52,.52,.42)):x0=s*(B+.14)+s*k*1.0;b.box(min(x0,x0+s*.985),max(x0,x0+s*.985),.0,.13,-.5,min(zt+.05,hh),'beton',[v*r.uniform(.95,1.04) for v in BET],bev=.014);kol(b,min(x0,x0+s),max(x0,x0+s),0,.13,-.3,min(zt+.05,hh))
             b.zug(rund([V(s*(B-.06),.02,0),V(s*(B-.06),.02,.92),V(s*(B-.06),Lx,zt+.92),V(s*(B-.06),Lx+.45,zt+.92),V(s*(B-.06),Lx+.45,zt)],.10,4),.021,'metall',EDEL,8)
         # zweites Rohr am oberen Teil der Handlaeufe (Foto 6858)
         for s in(-1,1):b.rohr((s*(B-.06),Lx*.45,zt*.45+.50),(s*(B-.06),Lx+.45,zt+.50),.014,'metall',EDEL,7)
@@ -135,14 +136,14 @@ def treppe(b,r):
         # Rosenbeet: dichte Straeucher vom Gehweg bis ans Gelaender, hinter den Winkelsteinen und suedlich davon bis zum Wartehaus (Fotos 6855, 6858)
         BE=[Polygon([(-8.3,.06),(-4.95,.06),(-4.95,.20),(-1.0,.20),(-1.0,Lx+.28),(-4.95,yg(-4.95)-.08),(-8.3,yg(-8.3)-.08)]),Polygon([(1.0,.20),(3.95,.20),(4.5,.4),(5.0,2.2),(1.0,2.2)])]
         for k,Q in enumerate(BE):
-            belag(b,Q,'erde',bz,srgb('#6d5a48'),dz=.02,kante=.1);x0,y0,x1,y1=Q.bounds
+            ye=lambda x:Lx+.35 if k else yg(x);be=lambda x,y:bz(x,y)+.07+.16*math.sin(math.pi*min(1.,max(0.,y/ye(x))));belag(b,Q,'erde',be,srgb('#6d5a48'),raster=.9,kante=.1);x0,y0,x1,y1=Q.bounds
             for j,y in enumerate(np.arange(y0+.22,y1,.47)):
                 for x in np.arange(x0+.2+(j%2)*.27,x1,.54):
                     p=(x+r.uniform(-.1,.1),y+r.uniform(-.09,.09))
                     if not Q.buffer(-.1).contains(Point(p)):continue
-                    q=r.uniform(.33,.47);strauch(b,*p,bz(*p)-.06,q,r)
+                    q=r.uniform(.37,.50);strauch(b,*p,be(*p)-.06,q,r,c=(.70,.52,.92))      # stumpfes Olivgruen wie auf Foto 6858, nicht rasengruen
                     if r.random()<(.62 if k==0 else .25):
-                        for _ in range(r.choice((2,3,5))):n=unit((r.gauss(0,1),r.gauss(-.6,.7),r.gauss(.7,.5)));bluete(b,V(*p,bz(*p)-.06+q*.62)+n*q*r.uniform(1.05,1.35),n,r.uniform(.07,.105),srgb(r.choice(('#e7b3ae','#dc949a','#f0d2c8','#e2a3a0'))))
+                        for _ in range(r.choice((2,3,5))):n=unit((r.gauss(0,1),r.gauss(-.6,.7),r.gauss(.7,.5)));bluete(b,V(*p,be(*p)-.06+q*.62)+n*q*r.uniform(1.05,1.35),n,r.uniform(.07,.105),srgb(r.choice(('#e7b3ae','#dc949a','#f0d2c8','#e2a3a0'))))
         b.frei(sbox(-8.6,-.05,5.1,Lx+.9));b.frei(sbox(-1.1,-.4,1.1,Lx+1.2))
         with b.at(None,'kol_concrete'):b.poly([(-B,.0,0),(B,.0,0),(B,Lx,zt),(-B,Lx,zt)],'k')                                           # als Rampe befahrbar
 def ortsplan(b):
@@ -159,7 +160,7 @@ def einfahrt(b):
     """Breite Tafel am Hang vor dem Edeka: drei Felder, darunter Einfahrt (Foto 6862)"""
     x,z=-137.9,449.6;p=b.W(x,z);g_=float(b.boden(p[:2]))-.25;w=5.0   # Lage und Drehung aus Foto 6862 zurueckgerechnet: rechter Pfosten naeher an der Strasse, Tafel quer zum Radweg
     with b.at(lage(b,(x,z),(.996,-.087),g_)):
-        zl=[float(b.boden(b.W(x+.996*u,z-.087*u)[:2]))-g_ for u in(-2.2,2.2)]
+        zl=[float(hoehe(x+.996*u,z-.087*u))-b.o[1]-g_ for u in(-2.2,2.2)]   # nicht b.boden(): das rechnet im gedrehten Rahmen
         for u,zz in zip((-2.2,2.2),zl):b.box(u-.06,u+.06,-.06,.06,zz-.4,3.55,'lack_matt',HG,bev=.008);kol(b,u-.1,u+.1,-.1,.1,zz-.3,2.)
         b.box(-w/2,w/2,-.09,.05,1.62,3.55,'lack_matt',srgb('#c9cccd'),bev=.015);b.poly([(-w/2+.05,-.092,1.67),(w/2-.05,-.092,1.67),(w/2-.05,-.092,2.18),(-w/2+.05,-.092,2.18)],'lack_matt',srgb('#b9bdc1'));b.poly([(-w/2+.05,-.092,2.2),(w/2-.05,-.092,2.2),(w/2-.05,-.092,3.5),(-w/2+.05,-.092,3.5)],'lack_matt',srgb('#dfe1e2'))
         for u,t,gr,sc,k in((-1.55,'Edeka',GELB,EDB,.235),(0.,'Lidl',BLAU,GELB,.36),(1.55,'dm',srgb('#dfe1e2'),DMB,.52)):b.box(u-.48,u+.48,-.105,-.09,2.37,3.33,'leucht_weich',gr);b.text(t,k,'lack_matt',sc,.008,'Inter-Bold',x=u,y=-.106,z=2.85-k*.36)

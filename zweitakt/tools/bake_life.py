@@ -381,9 +381,10 @@ def kollidiert(K):
             for o in gitter[c[0]+i,c[1]+j]:
                 if o.distance(K)<.28:return True
     return False
+DAT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/daten/';BEW=unary_union([shapely.Polygon(q).buffer(0) for q in json.load(open(DAT+'boden.json'))['beet']['flaechen']+[g['flaeche'] for g in json.load(open(DAT+'baeume_fest.json'))['gebuesch']]]);shapely.prepare(BEW)
 def rein(x,z,h,t,strasse=0):
     l,b=MASS[t][0]+.1,MASS[t][1]+.06;K=kiste(x,z,h,l,b)
-    if kollidiert(K):return False
+    if kollidiert(K) or strasse!=2 and BEW.intersects(K):return False                     # nie im Beet oder in belegten Straeuchern
     PK.append((x,z,math.atan2(-h[0],-h[1]),TYP.index(t) if t in TYP else len(TYP)+['zugmaschine','auflieger','anhaenger','traktor'].index(t),strasse));gitter[zelle((x,z))].append(K);return True
 def wahl(q):return TYP[int(q.choice(7,p=[.20,.24,.20,.17,.10,.075,.015]))]
 # --- Buchten der Parkplaetze (gleiches Raster wie die gemalten Linien in ground_marks.py)

@@ -65,7 +65,9 @@ def rund(pf,r,n=6):
     return o+[P[-1]]
 def bord(b,pf,hz,w=.12,h=.12,mat='bordstein',c=None,teil=1.0,zu=False,kol=None):
     """Bordstein (Oberkante h ueber hz) mit Fuge je Stein; Vorderkante (Fase) rechts vom Pfad"""
-    L=LineString(list(pf)+([pf[0]] if zu else []));n=max(1,round(L.length/teil));D=np.linspace(0,L.length,n+1);r=random.Random(int(L.length*100))
+    L=LineString(list(pf)+([pf[0]] if zu else []));C=np.array(L.coords);C=C[np.r_[True,np.linalg.norm(np.diff(C,axis=0),axis=1)>1e-4]];u=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C,axis=0),axis=1))];v=np.diff(C,axis=0)
+    # Fuge an jeder Ecke ab 14 Grad: sonst kuerzt ein gerader Stein die Ecke ab und das Beet schaut aussen heraus
+    K=[0.]+[u[i] for i in range(1,len(C)-1) if abs(math.atan2(v[i-1][0]*v[i][1]-v[i-1][1]*v[i][0],v[i-1]@v[i]))>.24]+[u[-1]];D=np.concatenate([[0.]]+[np.linspace(a,e,max(1,round((e-a)/teil))+1)[1:] for a,e in zip(K,K[1:])]);n=len(D)-1;r=random.Random(int(L.length*100))
     for i in range(n):
         a=np.array(L.interpolate(D[i]).coords[0]);e=np.array(L.interpolate(D[i+1]).coords[0]);l=np.linalg.norm(e-a)
         if l<.02:continue

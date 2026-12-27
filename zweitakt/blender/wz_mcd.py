@@ -161,7 +161,7 @@ def gelaende(b,hz):
         HG=lambda x,y:hz(x,y)-.02
         steinbeet(b,BEET_W,hz,r,9.,.05,1.1)
         belag(b,WEG_T,'platten',hz,srgb('#c3beb4'),dz=.05,kante=.2)
-        steinbeet(b,BEET_S,hz,r,15.,.13,.6,dz=.05,frei=((-14.4,-3.5,.3),),brocken=(.32,.78),halm=(.2,.38))   # dicht an dicht graue Brocken, einzelne bis 80 cm (Foto 05/2023)
+        steinbeet(b,BEET_S,hz,r,30.,.12,.5,dz=.05,frei=((-14.4,-3.5,.3),),brocken=(.30,.70),halm=(.2,.38),farben=[srgb(q) for q in('#94928e','#83817d','#a5a39e','#74726e','#8d8a83','#9b9893')],kies='#7a766f')   # dicht an dicht graue Brocken, einzelne bis 80 cm (Foto 05/2023)
         q=[tuple(p) for p in np.array(BEET_S.exterior.coords)[:-1]];bord(b,q if BEET_S.exterior.is_ccw else q[::-1],lambda x,y:hz(x,y),.10,.075,'bordstein',srgb('#9d9a93'),1.0,zu=True)
         jungbaum(b,-14.4,-3.5,hz(-14.4,-3.5)+.05,4.1,.8,131,(1.05,1.05,.52),n=105)
         for x,y,q in((-13.6,-2.7,.30),(-15.0,-4.9,.24),(-13.7,-5.6,.27)):strauch(b,x,y,hz(x,y)+.05,q,r)

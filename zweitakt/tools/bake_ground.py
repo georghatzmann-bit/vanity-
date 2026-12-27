@@ -120,8 +120,14 @@ def haus_glatt(dg,bm):
         if len(b['p'])>2:cv2.fillPoly(f,[ring(b['p'],1.)],float(b['y'])-.03,cv2.LINE_8,4)
     fu=f[iz,ix];fu=np.maximum(fu,cv2.dilate(f,np.ones((5,5),np.uint8)));fu=np.where(fu<-900,1e3,fu)                # unbekannter Fuss: nichts aendern
     w=(1-ss(2.2,3.6,d))*ok;n=np.minimum(dg,np.maximum(dg+(np.minimum(a,dg)-dg)*w,np.minimum(fu,dg)));g=(d>0)&(d<3.6);log('Buckel an Hauswaenden: %d m2 mehr als 0,3 m tiefer, Mittel %.2f m'%((((dg-n)>.3)&g).sum(),(dg-n)[g].mean()));return n
+def eben(dg):
+    """daten/boden.json 'eben': Flaechen, die seit dem Laserflug umgebaut sind. Ausgleichsebene durch die Hoehen darin, am Rand 3 m weich angeschlossen"""
+    dg=dg.copy()
+    for q in json.load(open(os.path.join(os.path.dirname(G),"daten","boden.json")))['eben']['flaechen']:
+        m=np.zeros((H,W),np.uint8);cv2.fillPoly(m,[ring(q,1.)],1,cv2.LINE_8,4);d=cv2.distanceTransform(m,cv2.DIST_L2,5);z,x=np.nonzero(m);v=dg[z,x];A=np.c_[x-x.mean(),z-z.mean(),np.ones(len(x))];f=A@np.linalg.lstsq(A,v,rcond=None)[0];t=ss(0,3,d[z,x]);dg[z,x]=v+(f-v)*t;log('Eben',len(x),'m2, hoechstens geaendert %.2f m'%np.abs((f-v)*t).max())
+    return dg
 def st_fields():
-    n=net();bm=np.load(S+'/out/bm.npy');dg0=haus_glatt(np.load(S+'/out/dgm.npy')-380.,bm);dg,cm=underpass(dg0,n)
+    n=net();bm=np.load(S+'/out/bm.npy');dg0=eben(haus_glatt(np.load(S+'/out/dgm.npy')-380.,bm));dg,cm=underpass(dg0,n)
     H0=cv2.GaussianBlur(dg,(0,0),.6)
     cov_={};Z=np.zeros((H,W),np.float32);gm=[np.zeros((H,W),np.float32) for _ in range(4)]
     for k,g,_ in n['reg']:

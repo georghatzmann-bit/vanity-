@@ -28,7 +28,7 @@ static func _slot_ort(z: Node3D, l: Array) -> Array:          ## [Weltpunkt, Sei
 	var o: Vector3 = z._fokus(l[0]); var q: float = float((z.visual.fokus(l[0]) as Dictionary).get("seite", 0.0)) if z.visual.has_method("fokus") else 0.0; var se := signf(o.x) if absf(o.x) > .035 else (q if q != 0.0 else -1.0); return _davor(z, z.M * Vector3(se * maxf(absf(o.x), .10), o.y, o.z), se)
 ## Liegt die Stelle hinter einer Verkleidung, wird aussen davor gearbeitet: nichts greift durchs Blech
 static func _davor(z: Node3D, p: Vector3, s: float) -> Array: z.a = z.M.basis * Vector3(s, 0, 0); var w: float = z._aussen(p); return [p + z.a * clampf(w, 0.0, .18), s]
-static func _rad(z: Node3D, hinten: bool) -> Array: var f: Dictionary = T.finde(z.visual, "reifen", -1.0, hinten); return [z.M * (f.mitte as Vector3), (f.box as AABB).size.y * .5, f.knoten[0]] if not f.is_empty() else [z.M * Vector3(0, .28, .6 if hinten else -.6), .28, null]
+static func _rad(z: Node3D, hinten: bool) -> Array: var f: Dictionary = T.finde(z.visual, "reifen", -1.0, hinten); return [z.M * (f.mitte as Vector3), (f.box as AABB).size.y * .5, f.knoten[0], Vector3((f.box as AABB).size.x, 0, 0)] if not f.is_empty() else [z.M * Vector3(0, .28, .6 if hinten else -.6), .28, null, Vector3(.08, 0, 0)]
 static func _nebel(z: Node3D, farbe: Color, gr: float, menge: int, tempo: float, streu: float, leben: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * gr; var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.vertex_color_use_as_albedo = true; m.disable_receive_shadows = true; var g := GradientTexture2D.new(); g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(.5, .5); g.fill_to = Vector2(.5, .02); g.width = 32; g.height = 32; var v := Gradient.new(); v.set_color(0, Color.WHITE); v.set_color(1, Color(1, 1, 1, 0)); g.gradient = v; m.albedo_texture = g; q.material = m
 	p.mesh = q; p.amount = menge; p.lifetime = leben; p.emitting = false; p.direction = Vector3(-1, 0, 0); p.spread = streu; p.initial_velocity_min = tempo * .7; p.initial_velocity_max = tempo; p.gravity = Vector3(0, -.3, 0); p.color = farbe; p.damping_min = tempo; p.damping_max = tempo * 1.6; p.local_coords = false; var k := Curve.new(); k.add_point(Vector2(0, .3)); k.add_point(Vector2(1, 1.6)); p.scale_amount_curve = k; var gf := Gradient.new(); gf.set_color(0, Color.WHITE); gf.set_color(1, Color(1, 1, 1, 0)); p.color_ramp = gf; z.add_child(p); return p
@@ -60,28 +60,33 @@ static func plane(z: Node3D, punkt: String) -> void:
 ## Kette spruehen: linke Hand dreht das Hinterrad weiter, rechte haelt die Dose ruhig auf die Kette
 static func _kette(z: Node3D, riemen: bool) -> void:
 	var w := _rad(z, true); var o: Array = _slot_ort(z, ["variomatik"] if riemen else ["kette", "kettenrad"]); var s: float = o[1]; var mitte: Vector3 = w[0]; var r: float = w[1]; var hebt := 0.0
-	var b: Vector3 = (o[0] as Vector3) if riemen else mitte + z.M.basis * Vector3(s * .055, .052, -.14); _ort(z, b, s, .58, .02); var M0: Transform3D = z.M
+	var b: Vector3 = (o[0] as Vector3) if riemen else mitte + z.M.basis * Vector3(s * .055, .052, -.14); _ort(z, b, s, .58 if riemen or s > 0.0 else .53, .02 if riemen else (-.20 if s < 0.0 else .02)); var M0: Transform3D = z.M
+	# Schwalbe: das Rad steckt unter dem Blech, da kommt keine Hand hin. Dann stuetzt er sich aussen ab und faehrt mit der Dose die Kette entlang
+	var blech: float = -1.0 if riemen else z._aussen(mitte + U * (r + .06)); var zu_ := blech > .09
 	# auf dem Hauptstaender: das Hinterrad ist einen Fingerbreit in der Luft, sonst koennte es sich nicht drehen
 	var vis: Node3D = z.visual; var alt: Transform3D = vis.transform; z.rueck.append(func() -> void: if is_instance_valid(vis): vis.transform = alt)
 	var vorn: Vector3 = _rad(z, false)[0]; vorn.y = z._boden0; var kipp := Transform3D(Basis(M0.basis.x, -.017), Vector3.ZERO); var hoch := func(e: float) -> void: var k := Basis(M0.basis.x, -.017 * e); vis.global_transform = Transform3D(k, vorn - k * vorn) * (vis.get_parent() as Node3D).global_transform * alt
 	var rad: Node3D = w[2]; var rad0 := rad.transform if rad else Transform3D.IDENTITY; if rad: z.rueck.append(func() -> void: if is_instance_valid(rad): rad.transform = rad0)
 	var dreh := [0.0, 0.0]; hebt = kipp.basis.get_euler().x
 	var d := _dose(z, "spray"); var nb := _nebel(z, Color(.93, .93, .90, .30), .035, 26, .55, 9.0, .34); var R: Vector3 = z.Pj.basis.x; var achse: Vector3 = M0.basis.x; var hin := signf((M0.basis.z).dot(R)); var hoch_v := U * (absf(hebt) * (mitte - vorn).length())
+	var kante := clampf((w[3] as Vector3).x * .5 - .03, .012, .04)          # breiter Reifen: vorn an der Kante anfassen statt darueber hinweg
 	var reif := func(w_: float) -> Transform3D:          # Hand auf der Lauffläche, w_ = Winkel ab oben nach hinten
-		var n := Basis(achse, -w_) * U if hin < 0.0 else Basis(achse, w_) * U; var ta: Vector3 = n.cross(achse).normalized(); var p: Vector3 = mitte + hoch_v + n * (r + .006) + z.a * .012; return Gang.griff("l", p, -z.a * .90 + n * -.25 + ta * .1, -n)
+		var n := Basis(achse, -w_) * U if hin < 0.0 else Basis(achse, w_) * U; var ta: Vector3 = n.cross(achse).normalized(); var p: Vector3 = mitte + hoch_v + n * (r + .006 - kante * kante * 6.0) + z.a * kante; return Gang.griff("l", p, -z.a * .90 + n * -.25 + ta * .1, -n)
 	z._geh("hingehen", z.Pj, func() -> void: z.blick_z = (func() -> Vector3: return z.B); _bild(z); _halte(z, d), func(u: float) -> void: hoch.call(u))
-	z._s("hinknien", .75, func() -> void: hoch.call(1.0); z.g.knie = 1.0; z.g.tief = .75)
+	z._s("hinknien", .75, func() -> void: hoch.call(1.0); z.g.knie = 1.0; z.g.tief = .75 if riemen or s > 0.0 else .40)
 	var duese := func(_u: float) -> Transform3D: return _dose_x(z, z.B + hoch_v + z.a * .125 + U * .045, .30)
 	# Riemen: die Linke wischt mit dem Lappen ueber den Deckel
 	var wisch := func(u: float) -> Transform3D: return Gang.griff("l", z.B + hoch_v - R * (.115 + .022 * cos(u * TAU)) + U * (.022 * sin(u * TAU) - .02) + z.a * .012, -z.a * .30 + U * .80 + R * .35, -z.a)
+	var stuetz := func(_u: float) -> Transform3D: return Gang.griff("l", mitte + hoch_v + U * (r + .05) - R * .10 + z.a * (blech + .010), U * .75 + R * .25 - z.a * .12, -z.a)
 	if riemen: var la: RefCounted = z.ding(T.werkzeug("lappen"), Transform3D.IDENTITY); var h0 := wisch.call(0.0) as Transform3D; la.rel.l = Transform3D(Basis(R, z.a, R.cross(z.a)), h0.origin - z.a * .004).affine_inverse() * h0; z.nimm(la, "l")
-	z._s("greifen", .50, func() -> void: _bild(z, true); _fuehre(z, d, "r", duese, .45); z.hand("l", (func(_u: float) -> Transform3D: return wisch.call(0.0)) if riemen else (func(_u: float) -> Transform3D: return reif.call(-.25)), .45, "offen" if riemen else "umarmung", .04))
+	z._s("greifen", .50, func() -> void: _bild(z, true); _fuehre(z, d, "r", duese, .45); z.hand("l", (func(_u: float) -> Transform3D: return wisch.call(0.0)) if riemen else stuetz if zu_ else (func(_u: float) -> Transform3D: return reif.call(-.25)), .45, "offen" if riemen or zu_ else "umarmung", .04))
 	for k in 3:
 		z._s("spruehen", 1.05, func() -> void:
-			dreh[0] = dreh[1]; _fuehre(z, d, "r", duese, .05, "umarmung", 0.0); nb.emitting = true; if k != 1: z.klang("spray")
+			dreh[0] = dreh[1]; _fuehre(z, d, "r", duese if not zu_ else (func(u: float) -> Transform3D: return (duese.call(u) as Transform3D).translated(-R * .05 * sin(PI * u))), .05, "umarmung", 0.0); nb.emitting = true; if k != 1: z.klang("spray")
 			if riemen: z.hand("l", wisch, .05, "offen", 0.0); return
-			z.hand("l", func(u: float) -> Transform3D: var zu := smoothstep(0.0, .70, u); var ab := smoothstep(.70, 1.0, u); var x: Transform3D = reif.call(-.25 + .72 * (zu - ab)); x.origin += U * .035 * sin(PI * ab); return x, .05, "umarmung", 0.0),
-		func(u: float) -> void: nb.global_position = d.x * Vector3(-.10, -.004, 0); nb.global_basis = d.x.basis; dreh[1] = 0.0 if riemen else dreh[0] + .72 * smoothstep(0.0, .70, u) + .16 * smoothstep(.70, 1.0, u); if rad: rad.transform = rad0 * Transform3D(Basis(Vector3.RIGHT, dreh[1] * (1.0 if hin >= 0.0 else -1.0) * (1.0 if hin >= 0.0 else -1.0)), Vector3.ZERO))
+			if zu_: return
+			z.hand("l", func(u: float) -> Transform3D: var zu := smoothstep(0.0, .70, u); var ab := smoothstep(.70, 1.0, u); var x: Transform3D = reif.call(-.25 + .55 * (zu - ab)); x.origin += U * .035 * sin(PI * ab); return x, .05, "umarmung", 0.0),
+		func(u: float) -> void: nb.global_position = d.x * Vector3(-.10, -.004, 0); nb.global_basis = d.x.basis; dreh[1] = 0.0 if riemen or zu_ else dreh[0] + .55 * smoothstep(0.0, .70, u) + .16 * smoothstep(.70, 1.0, u); if rad: rad.transform = rad0 * Transform3D(Basis(Vector3.RIGHT, dreh[1] * (1.0 if hin >= 0.0 else -1.0) * (1.0 if hin >= 0.0 else -1.0)), Vector3.ZERO))
 	z._s("fertig", .95, func() -> void: _bild(z); nb.emitting = false; z.frei("l", .4); _halte(z, d); (z.haende.r as Object).set("w", .5); z.g.knie = 0.0; z.g.tief = 0.0, func(u: float) -> void: hoch.call(1.0 - u))
 
 ## Reifendruck: Standpumpe steht schon am Rad, vier ruhige Hübe mit dem Oberkoerper, dann ein Blick auf die Anzeige

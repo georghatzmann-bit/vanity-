@@ -74,7 +74,7 @@ const KNICK := 1.05
 func _greifen(s: String, q: Dictionary) -> void:
 	if not q.has("x") or float(q.get("k", 0.0)) < .002: super(s, q); return
 	var z: Transform3D = lage().affine_inverse() * (q.x as Transform3D); var b := z.basis.orthonormalized(); var sch: Vector3 = r.P[r.bi["upperarm_" + s]]; var lg: Vector2 = r.laenge["upperarm_" + s]; var sg := -1.0 if s == "l" else 1.0; var pol := Vector3.ZERO
-	for runde in 4:
+	for runde in 10:
 		var W := z.origin - b.x * .082 - b.x.cross(b.y) * sg * .030; var d := W - sch; var D := clampf(d.length(), absf(lg.x - lg.y) + .02, (lg.x + lg.y) * .9992); d = d.normalized()
 		if runde == 0: pol = (q.get("pol", Vector3(0, -.6, .6)) as Vector3).normalized() * .45 + (-b.x + d * b.x.dot(d)) * .9 + Vector3(sg * .12, 0, 0); pol.y = minf(pol.y, .30)
 		var ca := clampf((lg.x * lg.x + D * D - lg.y * lg.y) / (2.0 * lg.x * D), -1.0, 1.0); var o := pol - d * pol.dot(d); if o.length() < .001: break

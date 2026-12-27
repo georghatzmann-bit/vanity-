@@ -606,7 +606,7 @@ def planken():
     log('Schutzplanken-Module',n)
 # Belegliste (daten/ausstattung.json) -> Bauteil, Modullaenge, Farbe. 'hecke' und 'strauchreihe' setzt tools/bake_nature.py
 BAUT=dict(zaun_masche=('zaun_masche',2.5),zaun_draht=('zaun_masche',2.5),zaun_draht_niedrig=('zaun_masche',2.5),zaun_metall=('zaun_metall',2.4),gelaender_metall=('zaun_metall',2.4),zaun_jaeger=('zaun_jaeger',2.5,'#8a7258'),zaun_latten=('zaun_latten',2.,'#8f897c'),zaun_latten_dunkel=('zaun_latten',2.,'#4d4238'),mauer_alt=('mauer_putz',2.,'#8e7d68'),zaun_bretter=('zaun_sicht',1.8,'#94785a'),
-    mauer_naturstein=('mauer_stein',2.),mauer_bruchstein=('mauer_stein',2.),mauer_formstein=('mauer_beton',2.),mauer_beton=('mauer_beton',2.),mauer_putz=('mauer_putz',2.,'#d8d2c2'),mauer_sockel=('mauer_beton',2.))
+    mauer_quader=('mauer_quader',2.),mauer_naturstein=('mauer_stein',2.),mauer_bruchstein=('mauer_stein',2.),mauer_formstein=('mauer_beton',2.),mauer_beton=('mauer_beton',2.),mauer_putz=('mauer_putz',2.,'#d8d2c2'),mauer_sockel=('mauer_beton',2.))
 def zaeune():
     """nur Abschnitte mit Beleg, genau auf ihrer Lage und in ihrer Hoehe; nichts wird gewuerfelt"""
     n=collections.Counter()

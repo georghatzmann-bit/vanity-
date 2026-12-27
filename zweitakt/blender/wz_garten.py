@@ -23,9 +23,9 @@ def stein(b,x,y,z,s,r,n=11,flach=.62,farben=None):
     for i in range(3):np.add.at(N,F[:,i],E)
     F=F[(E[:,2]>-.35*np.linalg.norm(E,axis=1))&(P[F][:,:,2].max(1)>-.01)];k=r.uniform(.78,1.14);b.tris(P+V(x,y,z),N,np.c_[P[:,0]+P[:,2]*.7+x,P[:,1]+P[:,2]*.7+y],col([v*k for v in(farben and r.choice(farben) or srgb(r.choice(STEINFARBEN)))]),F,'sandstein')
 STEINFARBEN=('#a19c93','#8f8b84','#b0aaa0','#7d7972','#9b8f80','#8a857c','#a8a49b')            # graue Kalkbrocken mit braunen Stellen (Foto McDonald's 05/2023)
-def steinbeet(b,poly,hz,r,dichte=1.6,gross=.05,graeser=.35,dz=.03,frei=(),brocken=(.42,.85),halm=(.35,.75),farben=None):
+def steinbeet(b,poly,hz,r,dichte=1.6,gross=.05,graeser=.35,dz=.03,frei=(),brocken=(.42,.85),halm=(.35,.75),farben=None,kies='#a19c94'):
     """Beet aus hellem Schotter mit Bruchsteinen und Graesern. dichte = Steine je m2, gross = Anteil grosser Brocken, graeser je m2; frei = [(x,y,Radius)] ohne Steine"""
-    belag(b,poly,'kies',hz,srgb('#a19c94'),dz,uvs=.5,kante=.25)      # grob: die Kachel auf doppelte Groesse, damit es Schotter ist und kein Sand
+    belag(b,poly,'kies',hz,srgb(kies),dz,uvs=.5,kante=.25)      # grob: die Kachel auf doppelte Groesse, damit es Schotter ist und kein Sand
     for g_ in geoms(poly.buffer(-.22)):
         x0,y0,x1,y1=g_.bounds
         for i in range(int(g_.area*dichte*(x1-x0)*(y1-y0)/max(g_.area,.1))):

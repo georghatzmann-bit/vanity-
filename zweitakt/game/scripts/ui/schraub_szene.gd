@@ -13,8 +13,8 @@ const Gang := preload("res://scripts/bike/werk_gang.gd"); const T := preload("re
 const Stil := preload("res://scripts/ui/stil.gd")
 ## Slot -> [Werkzeug ("" = nur Haende), Seite (0 = wo das Teil sitzt, 1 rechts), wo: s Seite, v vorn, h hinten]
 const WERK := {kerze = ["kerzen", 0, "s"], kolben = ["ratsche", 0, "s"], kurbelwelle = ["ratsche", 0, "s"], gehaeuse = ["ratsche", 0, "s"], zylinder = ["ratsche", 0, "s"], kopf = ["ratsche", 0, "s"], zuendung = ["schrauber", 0, "s"], vergaser = ["schrauber", 0, "s"], luftfilter = ["schrauber", 0, "s"], membran = ["schrauber", 0, "s"], kruemmer = ["schluessel", 0, "s"], kette = ["zange", 0, "s"], reifen = ["schluessel", 0, "s"], felgen = ["schluessel", 0, "s"], griffe = ["", 0, "s"], design = ["", 0, "s"], spiegel = ["schluessel", 0, "s"], lenker = ["imbus", 0, "s"], scheinwerfer = ["schrauber", 0, "v"], ruecklicht = ["schrauber", 0, "h"], kennzeichen = ["schrauber", 0, "h"], blinker = ["schrauber", 0, "s"], controller = ["schrauber", 0, "s"], regler = ["schrauber", 0, "s"], akku = ["", 0, "s"], motordeckel = ["schrauber", 0, "s"], drossel = ["schrauber", 0, "s"], tacho = ["schrauber", 0, "h"], gepaeck = ["ratsche", 0, "h"], spoiler = ["ratsche", 0, "h"]}
-const GROSS := ["reifen", "felgen", "verkleidung", "sitzbank", "gepaeck", "gabel", "akku", "kotfluegel", "schwinge", "lenker"]; const LANG := ["auspuff", "endtopf", "kruemmer", "spoiler", "deko"]
-const MITTEL := ["zylinder", "kopf", "gehaeuse", "kurbelwelle", "vergaser", "luftfilter", "daempfer", "kupplung", "variomatik", "getriebe", "primaer", "scheinwerfer", "kuehlung", "kuehler", "controller", "regler", "motor", "motordeckel", "kettenrad", "tacho", "buegel", "ladegeraet", "oel", "staender", "seitendeckel"]
+const GROSS := ["reifen", "felgen", "verkleidung", "sitzbank", "gabel", "kotfluegel", "schwinge", "lenker"]; const LANG := ["auspuff", "endtopf"]
+const MITTEL := ["zylinder", "kopf", "gehaeuse", "kurbelwelle", "vergaser", "luftfilter", "daempfer", "kruemmer", "spoiler", "gepaeck", "akku", "design", "unterlicht", "scheinwerfer", "kuehlung", "kuehler", "controller", "regler", "motor", "motordeckel", "tacho", "buegel", "oel", "staender", "seitendeckel"]
 const TEMPO_SCHNELL := 1.55                  ## dasselbe Teil zum zweiten Mal: geuebte Haende
 const BANK := .87;                           ## Hoehe der Werkbank ueber der Buehne
 const BUEHNE := 1.5; const UNTEN := -.071    ## die Drehscheibe ist 7 cm hoch
@@ -228,9 +228,10 @@ func _greifpunkte(d: Ding) -> void:
 			h = Gang.griff(s, Vector3(x, y - .004, z + .012), Vector3(-sg * .25, .10, -1), Vector3(0, 1, 0))
 		else:          # beide Handflaechen von aussen
 			var my := (lo.y + hi.y) * .5; var band := .10; var rand := -INF; var c := Vector3.ZERO; var n := 0          # beide Haende auf halber Hoehe, auch bei schraegen Teilen wie der Gabel
-			while rand == -INF:
+			while rand == -INF and band < 3.0:
 				for v in l: if absf(v.y - my) < band and v.x * sg > rand: rand = v.x * sg
 				band += .05
+			if rand == -INF: rand = bx
 			rand *= sg; for v in l: if absf(v.x - rand) < .014 and absf(v.y - my) < band: c += v; n += 1
 			c = c / maxi(n, 1); var na := INF; var cc := c; for v in l: if absf(v.x - rand) < .014 and absf(v.y - my) < band and v.distance_squared_to(cc) < na: na = v.distance_squared_to(cc); c = v          # wirklich ein Punkt auf dem Teil, nicht die Mitte dazwischen
 			h = Gang.griff(s, Vector3(rand + sg * .004, c.y, c.z + .01), Vector3(-sg * .12, -.28, -1), Vector3(-sg, 0, 0))
@@ -245,7 +246,7 @@ func _liegt(d: Ding, F: Transform3D, p: Vector3, dreh := 0.0, kippen := true) ->
 func _vor_sich(d: Ding, y: float, z: float, x := 0.0) -> Transform3D: var kn: float = g.kk; kn = kn * kn * (3.0 - 2.0 * kn); y = lerpf(1.42, lerpf(1.02, .90, g._tf), kn) - y; var m := (d.lo + d.hi) * .5; return (g.lage() as Transform3D) * Transform3D(Q, Vector3(x - m.x, y - m.y, z - m.z))
 
 # ================================================================ Vorbereiten: wo am Moped, was fuer ein Teil
-var alt: Ding; var neu: Ding; var werkz: Ding; var werk_art := ""; var fund := {}; var sitz := Transform3D.IDENTITY; var wagen: Node3D; var wagen_h := .30; var steht := false; var W := Basis.IDENTITY; var rad_ := 0.0; var quer := true; var tisch: Node3D; var gross := false; var wagen_z := 0.0; var roll := 0.0
+var alt: Ding; var neu: Ding; var werkz: Ding; var werk_art := ""; var fund := {}; var sitz := Transform3D.IDENTITY; var wagen: Node3D; var wagen_h := .30; var steht := false; var W := Basis.IDENTITY; var rad_ := 0.0; var quer := true; var tisch: Node3D; var gross := false; var wagen_z := 0.0; var roll := 0.0; var bank_h := BANK
 ## Wo ein Teil sitzt, das kein eigenes Netz hat (Moped-Raum: x rechts, -z vorn). Bei den offenen Motoren aus dem Zylinder abgeleitet, sonst von Hand
 const ORT := {
 s51 = {kette = [.09, .37, .40]}, schwalbe = {kette = [.09, .37, .40]}, fantic = {kette = [.09, .37, .40]},
@@ -282,7 +283,9 @@ func _vorbereiten() -> void:
 	if fund.is_empty() and wo == "s" and s_ < 0.0: sitz.basis = sitz.basis * Basis(Vector3.UP, PI)          # eigene Netze zeigen mit +X nach aussen
 	alt = ding(k, sitz); neu = ding(k2, sitz); alt.k.visible = fund.size() > 0; neu.k.visible = false
 	if fund.is_empty() and wo == "s" and s_ < 0.0: Q = Q * Basis(Vector3.UP, PI)
-	_greifpunkte(neu); alt.rel = neu.rel; alt.lo = neu.lo; alt.hi = neu.hi; alt.eins = neu.eins
+	_greifpunkte(neu); var gr_ := neu.hi - neu.lo
+	if str(auf.art) == "auspacken" and gr_[gr_.max_axis_index()] > 1.15: dinge.erase(neu); neu.k.free(); neu = ding(T.ersatz(slot, id), sitz); neu.k.visible = false; _greifpunkte(neu)          # die ganze Renn-Verkleidung der Jetforce (1,56 m) passt in keinen Karton: oben liegt die Seitenschale
+	alt.rel = neu.rel; alt.lo = neu.lo; alt.hi = neu.hi; alt.eins = neu.eins
 	var sxx := 0.0; var sxy := 0.0; var syy := 0.0; var mm := (neu.lo + neu.hi) * .5; for v in T.punkte(neu.k): var w := Q * v - mm; sxx += w.x * w.x; sxy += w.x * w.y; syy += w.y * w.y
 	if maxf(neu.hi.x - neu.lo.x, neu.hi.y - neu.lo.y) > .34 and minf(neu.hi.y - neu.lo.y, .6) > .15 and slot in ["auspuff", "endtopf", "kruemmer", "daempfer", "gabel", "schwinge", "lenker"]: roll = -.5 * atan2(2.0 * sxy, sxx - syy)
 	# Schraube: der Punkt des Teils, der am weitesten zu ihm zeigt, nahe der Mitte
@@ -292,8 +295,10 @@ func _vorbereiten() -> void:
 	_platz(al); if not fund.is_empty(): for n: Node3D in fund.knoten: if n.visible: _versteckt.append(n)
 	if str(auf.art) != "auspacken": _wagen_bauen()
 	# Karton: auf der Werkbank an der Seite, an der gleich geschraubt wird. Er steht zwischen Moped und Bank
-	var bl := M.affine_inverse() * B; var bz := clampf(bl.z, -.40, .40) if wo == "s" else (-.45 if wo == "v" else .45); var hin := M.basis * Vector3(s_, 0, 0); var ms: Vector3 = K.MASSE[_gr()]; quer = _gr() != "lang"; Pb = Transform3D(Basis(Vector3.UP, atan2(-hin.x, -hin.z)), M * Vector3(s_ * 1.24, 0, bz)); paket_x = Pb * Transform3D(Basis(Vector3.UP, PI / 2 if quer else 0.0), Vector3(0, BANK, -.30 - (ms.x if quer else ms.z) * .5))
-func _gr() -> String: var q := str(auf.get("groesse", "")); return q if K.MASSE.has(q) else groesse(str(auf.get("slot", "")), id)
+	var bl := M.affine_inverse() * B; var bz := clampf(bl.z, -.40, .40) if wo == "s" else (-.45 if wo == "v" else .45); var hin := M.basis * Vector3(s_, 0, 0); var ms: Vector3 = K.MASSE[_gr()]; quer = _gr() in ["klein", "mittel"]; Pb = Transform3D(Basis(Vector3.UP, atan2(-hin.x, -hin.z)), M * Vector3(s_ * 1.24, 0, bz)); paket_x = Pb * Transform3D(Basis(Vector3.UP, PI / 2 if quer else 0.0), Vector3(0, BANK, -.30 - (ms.x if quer else ms.z) * .5))
+## Der Karton richtet sich nach dem Teil. Die Groesse aus der Bestellung zaehlt nur ohne Slot (Pflegemittel): dort geht es um den Versand, ein Kruemmer faehrt sonst im Meter-Karton
+static func karton(a_: Dictionary) -> String: var q := str(a_.get("groesse", "")); var sl := str(a_.get("slot", "")); return groesse(sl) if sl != "" and str(a_.get("mittel", "")) == "" or not K.MASSE.has(q) else q
+func _gr() -> String: return karton(auf)
 func _platz(_al: Vector3) -> void:
 	gross = neu.hi.x - neu.lo.x > .20 or neu.hi.y - neu.lo.y > .27; var h := B.y - _boden0; steht = h > .80; rad_ = 1.0 if h < .42 else .15; var ab := .56 if not steht else .50; ab -= .05 * rad_; Pj.origin = Vector3(B.x, _boden0, B.z) + a * ab - Pj.basis.x * (.07 if not steht else .02); if (neu.hi.z - neu.lo.z) > .3 and not steht: Pj.origin += a * .08
 	if _tief_lang(neu) or steht and neu.hi.z - neu.lo.z > .3: Pj.origin -= a * (.10 if str(auf.get("slot", "")) != "armaturen" else .16)          # Lenker: nah heran, eine Hand geht bis zur Mitte
@@ -339,7 +344,9 @@ func _werk_griff() -> Transform3D:          ## Hand am Werkzeug, im Raum des Wer
 	else: h = Gang.griff("r", p, F * .86 - Vector3.UP * .42 - R * .10, -Vector3.UP * .86 - F * .3)
 	werkz.rel.r = x.affine_inverse() * h; return werkz.rel.r
 func _werk_liegt() -> Transform3D:
-	var h := Gang.griff("r", Pj * Vector3(.45, wagen_h + .016, -.27 + wagen_z), Pj.basis * Vector3(.27, -.05, -.22 + wagen_z * .85), Vector3.DOWN); return h * _werk_griff().affine_inverse()
+	var h := Gang.griff("r", Pj * Vector3(.50, wagen_h + .016, -.27 + wagen_z), Pj.basis * Vector3(.27, -.05, -.22 + wagen_z * .85), Vector3.DOWN); var x := h * _werk_griff().affine_inverse(); if wagen == null or not is_instance_valid(wagen): return x
+	var b := (wagen.global_transform.affine_inverse() * x) * T.netz("w_" + werk_art, "").get_aabb()          # ganz auf der Ablage: nichts steckt im Rand oder im Boden
+	x.origin += wagen.global_basis * Vector3(clampf(0.0, -.158 - b.position.x, maxf(.158 - b.end.x, -.158 - b.position.x)), clampf(wagen_h - .003 - b.position.y, -.02, .03), clampf(0.0, -.286 - b.position.z, maxf(.286 - b.end.z, -.286 - b.position.z))); return x
 
 # ================================================================ Einstellungen (Kamera)
 ## von/nach: Weltpunkte, zu: Blickpunkt. Faehrt ruhig von von nach nach
@@ -439,7 +446,7 @@ func _kugeln(kopf := true, weit := false, nah := false) -> Array:
 	if gross and tisch: for k in 2: l.append([Pj * (Vector3(-sin(.88), 0, -cos(.88)) * (.55 + .2 * k) + Vector3(0, wagen_h + (neu.hi.y - neu.lo.y) * .5, 0)), maxf(neu.hi.y - neu.lo.y, .16) * .5])
 	for w: Array in [[wagen, .17, .30], [tisch, .17, .34]]:
 		if w[0] != null and is_instance_valid(w[0]): for x: float in [-.6, .6]: for z: float in [-.8, 0.0, .8]: l.append([(w[0] as Node3D).global_transform * Vector3(x * float(w[1]), wagen_h, z * float(w[2])), .115])
-	if weit and paket != null: for x: float in [-.8, -.4, 0.0, .4, .8]: l.append([Pb * Vector3(x, BANK - .05, -.55), .34])
+	if weit and paket != null: for x: float in [-.8, -.4, 0.0, .4, .8]: l.append([Pb * Vector3(x, bank_h - .05, -.55), .34])
 	if weit and paket != null: l.append([paket.innen(), .34])
 	return l
 ## Koerper, wie er in diesem Augenblick wirklich steht: Kugeln entlang der Knochen. Damit verdeckt sein Knie oder Arm in der Nahaufnahme nichts
@@ -452,7 +459,7 @@ func _knochen() -> Array:
 	l.append([(p.call("head") as Vector3) + Vector3.UP * .06, .13]); _anz_knochen = l.size(); return l
 ## Nah an die Arbeit. Erst rufen, wenn die Haende fast da sind: geschaut wird an dem Koerper vorbei, der jetzt dasteht (und an dem vom Loesen, falls er danach wieder schraubt)
 var _kn_vor: Array = []          ## die Knochen kurz vorher: wohin er sich gerade beugt
-var _nah_merk: Array = []; var _nah_d := Vector3.ZERO; var _nah_z: Array = []
+var _nah_merk: Array = []; var _nah_d := Vector3.ZERO; var _nah_g := 0.0; var _nah_z: Array = []
 func _nah(geschaetzt := false) -> void:
 	var U := Vector3.UP; var gr := B + a * .10 + Pj.basis.x * .12 - U * .02; var ku := _knochen() if not geschaetzt else _kugeln(false, false, true); if geschaetzt: pass
 	elif werk_art != "" and _nah_merk.is_empty(): _nah_merk = ku.duplicate()
@@ -466,7 +473,9 @@ func _nah(geschaetzt := false) -> void:
 		zl = [[B + a * .03, .8], [(g.hand_welt("r") as Transform3D).origin + a * .02, 1.3]]; if haende.l.k1 > .5 and not haende.l.ziel.get_method() == &"_aufs_knie": zl.append([(g.hand_welt("l") as Transform3D).origin + a * .02, .6])
 		if _nah_z.is_empty(): _nah_z = zl
 		else: zl = _nah_z          # beim zweiten Mal geht es um dieselbe Stelle
-	var d := _beste(B, zl, ku, 1.10, [.18, .42, .72, .98], [2.0, 1.75, 1.55, 1.35, 1.10, .80, .50, .25] if not steht else [2.9, 2.6, 2.3, 2.0, 1.75, 1.5, 1.2, .8], 1.15 if not steht else 2.2, _nah_d); _nah_d = d; var m := B + a * .09 + Pj.basis.x * .03
+	var d := _beste(B, zl, ku, 1.10, [.18, .42, .72, .98], [2.0, 1.75, 1.55, 1.35, 1.10, .80, .50, .25] if not steht else [2.9, 2.6, 2.3, 2.0, 1.75, 1.5, 1.2, .8], 1.15 if not steht else 2.2, _nah_d)
+	if _nah_d != Vector3.ZERO and _guete > 4.0 and _nah_g < _guete: d = _nah_d; _guete = _nah_g          # er beugt sich gerade mit beiden Haenden darueber und nimmt jede Sicht: dann der Platz vom Loesen, beim Festziehen ist er dort wieder frei
+	_nah_d = d; _nah_g = _guete; var m := B + a * .09 + Pj.basis.x * .03
 	if steht: m += U * .15          # im Stehen passt das Gesicht mit hinein
 	var ab := 1.0 if not steht else 1.38; einstellung(m + d * (ab + .12), m + d * ab, m, m - a * .02, 37.0, 6.0)
 ## Ablegen und das Neue nehmen: die Ablage, seine Haende und sein Gesicht
@@ -487,12 +496,23 @@ func _ganz(weit := false) -> void:
 func klang(n: String, o := Vector3.INF, laut := 1.0) -> void: Pflege.klang(self, n, o, laut)
 
 # ================================================================ AUSPACKEN
+## So liegt das Teil im Karton. ms = Masse des Kartons
+func _legen(ms: Vector3) -> Transform3D:
+	var R := Pb.basis.x; var U := Vector3.UP; var mitte := paket_x * Vector3(0, ms.y * .42, 0); var liegt := Transform3D(Pb.basis * Q, mitte); var mi := (neu.lo + neu.hi) * .5; liegt.origin -= Pb.basis * mi; if quer and neu.hi.x - neu.lo.x > ms.z * .985: liegt = Transform3D(Basis(U, PI / 2) * liegt.basis, Vector3.ZERO); liegt.origin = mitte - Basis(U, PI / 2) * (Pb.basis * mi)
+	if neu.hi.y - neu.lo.y > ms.y * .85 and neu.hi.z - neu.lo.z < neu.hi.y - neu.lo.y: var b := Basis(R, -PI / 2) * Pb.basis; liegt = Transform3D(b * Q, mitte - U * (ms.y * .12) - b * mi)
+	var unten: float = ((paket_x.affine_inverse() * liegt * Transform3D(Q.inverse(), Vector3.ZERO)) * AABB(neu.lo, neu.hi - neu.lo)).position.y; liegt.origin.y += maxf(0.0, .008 - unten)          # nicht durch den Boden
+	return liegt
 func _plan_auspacken() -> void:
-	paket = K.new(); add_child(paket); paket.top_level = true; paket.global_transform = paket_x; paket.baue(_gr()); var ms := paket.masse; var F := -Pb.basis.z; var R := Pb.basis.x; var U := Vector3.UP; var c := paket_x.origin; var bb := ms.z if quer else ms.x; var bt := ms.x if quer else ms.z; var seit := R * (1.0 if (M.basis.z).dot(R) * (M.affine_inverse() * Pb.origin).z <= 0.0 else -1.0)
-	bank_netz(self, Transform3D(Pb.basis, Pb * Vector3(0, 0, -.25)), BANK - UNTEN)
+	var ms: Vector3 = K.MASSE[_gr()]; var liegt := _legen(ms); bank_h = BANK
+	var braucht: Vector3 = ((paket_x.affine_inverse() * liegt * Transform3D(Q.inverse(), Vector3.ZERO)) * AABB(neu.lo, neu.hi - neu.lo)).size
+	if braucht.x > ms.x or braucht.y > ms.y + .015 or braucht.z > ms.z:          # passt in keinen Karton von der Stange (breiter Lenker, Vollverkleidung): einer nach Mass, laengs vor ihm wie beim Auspuff, das Teil flach hinein. Hohe Kartons stehen auf einer niedrigeren Bank
+		var d := neu.hi - neu.lo; var e := [0, 1, 2]; e.sort_custom(func(x: int, y: int) -> bool: return d[x] > d[y]); var sp := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]; sp[e[0]] = Vector3.RIGHT; sp[e[2]] = Vector3.UP; sp[e[1]] = Vector3.BACK
+		var b := Basis(sp[0], sp[1], sp[2]); if b.determinant() < 0.0: sp[e[1]] = Vector3.FORWARD; b = Basis(sp[0], sp[1], sp[2])
+		ms = Vector3(clampf(d[e[0]] + .035, .30, 1.10), clampf(d[e[2]] * 1.06 + .03, .12, .50), clampf(d[e[1]] + .035, .20, .70)); bank_h = BANK - maxf(0.0, ms.y - .24); quer = false
+		paket_x = Pb * Transform3D(Basis.IDENTITY, Vector3(0, bank_h, -.30 - ms.z * .5)); liegt = Transform3D(Pb.basis * b * Q, paket_x * Vector3(0, ms.y * .5, 0) - Pb.basis * b * ((neu.lo + neu.hi) * .5))
+	paket = K.new(); add_child(paket); paket.top_level = true; paket.global_transform = paket_x; paket.baue("lang" if not quer else _gr(), ms); var F := -Pb.basis.z; var R := Pb.basis.x; var U := Vector3.UP; var c := paket_x.origin; var bb := ms.z if quer else ms.x; var bt := ms.x if quer else ms.z; var seit := R * (1.0 if (M.basis.z).dot(R) * (M.affine_inverse() * Pb.origin).z <= 0.0 else -1.0)
+	bank_netz(self, Transform3D(Pb.basis, Pb * Vector3(0, bank_h - BANK, -.25)), bank_h - UNTEN)
 	g.setze(Pb.origin, Pb.basis.get_euler().y); var messer := ding(Node3D.new(), Transform3D.IDENTITY); messer.k.visible = false; _messer_netz(messer.k)
-	var liegt := Transform3D(Pb.basis * Q, paket.innen()); var mi := (neu.lo + neu.hi) * .5; liegt.origin -= Pb.basis * mi; if quer and neu.hi.x - neu.lo.x > ms.z * .985: liegt = Transform3D(Basis(U, PI / 2) * liegt.basis, Vector3.ZERO); liegt.origin = paket.innen() - Basis(U, PI / 2) * (Pb.basis * mi)
-	if neu.hi.y - neu.lo.y > ms.y * .85 and neu.hi.z - neu.lo.z < neu.hi.y - neu.lo.y: var b := Basis(R, -PI / 2) * Pb.basis; liegt = Transform3D(b * Q, paket.innen() - U * (ms.y * .12) - b * mi)
 	neu.x = liegt; neu.k.visible = true
 	var L: int = 0; var N: int = 1; var ln: int = 2 if quer else 2; var rn: int = 3          # L/N grosse Klappen (links/rechts, beim langen Karton hinten/vorn), ln/rn die kleinen (vorn/hinten, beim langen links/rechts)
 	_s("ran", .55, func() -> void: klang("paket"); blick_z = (func() -> Vector3: return c + U * ms.y); einstellung(c + F * 1.48 + seit * .88 + U * .76, c + F * 1.36 + seit * .76 + U * .70, c + U * (ms.y * .5 + .24) - F * .16, c + U * (ms.y * .5 + .20) - F * .12, 37.0, 4.0); hand("l", func(_u: float) -> Transform3D: return Gang.griff("l", c + R * -minf(bb * .30, .20) + U * (ms.y + .006) - F * minf(bt * .22, .10), F - U * .10 + R * .15, -U), .5, "offen"))
@@ -516,7 +536,7 @@ func _plan_auspacken() -> void:
 	_s("grosse_klappen", .90, func() -> void: blick_z = (func() -> Vector3: return paket.innen()); auf_.call(N, L, -gx, .9, 1.15, K.OFFEN); nach(.62, func() -> void: frei("", .35)), func(u: float) -> void: paket.klappe(0, K.OFFEN * smoothstep(0.0, .85, u)); paket.klappe(1, K.OFFEN * smoothstep(.06, .92, u)))
 	var hr: int = ln if quer else rn; var hl: int = rn if quer else ln
 	_s("greift_innen", .38, func() -> void: _blick_karton(c, F, seit, ms.y, bt); hand("r", func(_u: float) -> Transform3D: return kh.call("r", hr, .16), .36, "offen", .06); hand("l", func(_u: float) -> Transform3D: return kh.call("l", hl, .16), .36, "offen", .06))
-	_s("kleine_klappen", .62, func() -> void: auf_.call(hr, hl, .16, .62, .75 if _gr() != "gross" else .45, K.INNEN); nach(.34, func() -> void: frei("", .3)), func(u: float) -> void: paket.klappe(2, K.INNEN * smoothstep(0.0, .85, u)); paket.klappe(3, K.INNEN * smoothstep(.06, .95, u)))
+	_s("kleine_klappen", .62, func() -> void: auf_.call(hr, hl, .16, .62, .75 if _gr() != "gross" and ms.z < .40 else .45, K.INNEN); nach(.34, func() -> void: frei("", .3)), func(u: float) -> void: paket.klappe(2, K.INNEN * smoothstep(0.0, .85, u)); paket.klappe(3, K.INNEN * smoothstep(.06, .95, u)))
 	# Papier zur Seite: eine Hand nimmt den Bausch und laesst ihn neben der Bank fallen
 	var weg := -R * minf(bb * .5 + .14, .40) - F * (bt * .5 + .06)
 	_s("papier", .85, func() -> void:
@@ -552,7 +572,7 @@ func _hand_an(d: Ding, w: float, f := "umarmung") -> void:
 func _blick_karton(c: Vector3, F: Vector3, seit: Vector3, hoch: float, bt: float) -> void:
 	var U := Vector3.UP
 	if quer: einstellung(c + F * (.70 + bt * .5) + seit * .46 + U * (hoch + .74), c + F * (.64 + bt * .5) + seit * .40 + U * (hoch + .66), c + U * (hoch + .02) - F * .10, c + U * (hoch + .16) - F * .16, 40.0, 5.0)
-	else: einstellung(c - F * .05 + seit * .98 + U * .80, c + F * .06 + seit * .90 + U * .72, c + U * (hoch * .75) - F * .06, c + U * (hoch + .12) - F * .10, 40.0, 5.0)
+	else: var k := clampf((hoch + bt) / .75, 1.0, 1.5); var hk := k * (1.0 + .45 * clampf((bt - .35) / .30, 0.0, 1.0)); einstellung(c - F * .05 + seit * .98 * k + U * (hoch + .59 * hk), c + F * .06 + seit * .90 * k + U * (hoch + .51 * hk), c + U * (hoch * .75) - F * .06, c + U * (hoch + .12) - F * .10, 40.0, 5.0)
 func _segelt(p: Vector3, nach_s: float) -> void: nach(nach_s, func() -> void: var d := Ding.new(); d.k = K.blatt(int(p.x * 100.0) + _zettel.size() * 7 + 3, Vector2(.17, .13)); add_child(d.k); d.k.top_level = true; d.x = Transform3D(Basis(Vector3(1, .3, .2).normalized(), .5), p); d.k.global_transform = d.x; d.v = Vector3(Pb.basis.x.x * .25, .55, Pb.basis.x.z * .25) - Pb.basis.z * .5; d.faellt = 0.0; dinge.append(d); _zettel.append(d))
 
 # ================================================================ ANBAUEN
@@ -640,4 +660,4 @@ static func pakete(raum_: Node3D, liste: Array) -> void:
 	for n in raum_.get_tree().get_nodes_in_group("garage_pakete") if raum_.is_inside_tree() else []: if n.get_parent() == raum_: n.queue_free()
 	var h: Node3D = raum_.get("_halter"); if h == null: return
 	var pl := [[Vector3(-1.20, 0, .86), .55], [Vector3(1.22, 0, .80), -.4], [Vector3(-1.05, 0, -.96), 2.3], [Vector3(1.16, 0, -.88), -2.5]]
-	for k in mini(liste.size(), 4): var p := K.new(); p.add_to_group("garage_pakete"); raum_.add_child(p); var gq := str((liste[k] as Dictionary).get("groesse", "")); p.baue(gq if K.MASSE.has(gq) else groesse(str((liste[k] as Dictionary).get("slot", "")))); p.global_transform = h.global_transform * Transform3D(Basis(Vector3.UP, pl[k][1]), pl[k][0])
+	for k in mini(liste.size(), 4): var p := K.new(); p.add_to_group("garage_pakete"); raum_.add_child(p); p.baue(karton(liste[k])); p.global_transform = h.global_transform * Transform3D(Basis(Vector3.UP, pl[k][1]), pl[k][0])

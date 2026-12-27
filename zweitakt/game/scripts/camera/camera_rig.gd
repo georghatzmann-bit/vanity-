@@ -62,7 +62,7 @@ var _hang := 0.0; var _hang_s := Vector2.ZERO; var _schlupf := 0.0; var _gier_a 
 var _roll := Vector2.ZERO; var _weitw := Vector2.ZERO; var _whe := Vector2.ZERO; var _sto := Vector2.ZERO; var _luftz := Vector2.ZERO; var _wandz := Vector2(1, 0); var _wand_t := 0.0; var _schw_s := WHEELIE_SEITE; var _schw_f := Vector2(1, 0); var _schw_t := 0.0; var _whe_t := 0.0; var _eng := Vector2.ZERO; var _eng_t := 0.0; var _seit := 1.0; var _nah := .06; var _hochz := Vector2.ZERO; var _heb := 0.0; var _wand := 1.0
 var _fov := 60.0; var _flach_y := 0.0; var _pos_alt := Vector3.ZERO; var _v := Vector3.ZERO; var _vz := Vector3.ZERO; var _acc := Vector3.ZERO; var _blick := Vector2.ZERO
 var _frei := Vector2.ZERO; var _frei_v := Vector2.ZERO; var _frei_t := -1.0; var _stups := 0.0
-var _taste_t := -1.0; var _rueck := 0.0; var _rueck_an := false; var _ueb := 0.0; var _ueb_x := Transform3D(); var _ueb_fov := 60.0; var _kick := 0.0; var _kickv := 0.0; var _stunt_t := 0.0; var _stunt_zu := false; var _stunt := ""; var _pit := 0.0; var _pitv := 0.0; var _vorn := true; var _hoch_t := 0.0; var _k_erst := false; var _bu: Array[Array] = []; var _lb: Array[Array] = []; var _bu_p := Vector3.INF; var _auge := Vector3.INF; var _skel: Skeleton3D; var _skel_k := -1; var _rau := 0.0; var _trau := 0.0
+var _taste_t := -1.0; var _rueck := 0.0; var _rueck_an := false; var _ueb := 0.0; var _ueb_x := Transform3D(); var _ueb_fov := 60.0; var _ueb_kurz := false; var _kick := 0.0; var _kickv := 0.0; var _stunt_t := 0.0; var _stunt_zu := false; var _stunt := ""; var _pit := 0.0; var _pitv := 0.0; var _vorn := true; var _hoch_t := 0.0; var _k_erst := false; var _bu: Array[Array] = []; var _lb: Array[Array] = []; var _bu_p := Vector3.INF; var _auge := Vector3.INF; var _skel: Skeleton3D; var _skel_k := -1; var _rau := 0.0; var _trau := 0.0
 var _trauma := 0.0; var _rausch := FastNoiseLite.new(); var _kopf := Vector3.ZERO; var _kopfv := Vector3.ZERO; var _hb := Basis()
 var _zl := 1.0; var _zl_ziel := 1.0; var _zl_t := 0.0; var _zl_an := false; var _zl_gut := false
 var _k := {}; var _kugel := SphereShape3D.new(); var _q := PhysicsShapeQueryParameters3D.new(); var _rq := PhysicsRayQueryParameters3D.new(); var _aq := PhysicsShapeQueryParameters3D.new(); var _akugel := SphereShape3D.new()
@@ -100,7 +100,7 @@ func _setze_modus(m: String) -> void:
 	var alt := mode; mode = m if m in MODI else "verfolger"
 	if mode != alt and bike and cam and not _neu:      # weich hinueber; nur in den Helm und an den Lenker (und heraus) wird geschnitten
 		if alt in ["helm", "lenker"] or mode in ["helm", "lenker"]: _ueb = 0.0
-		else: _ueb = 1.0; _ueb_x = _flach(bike.get_global_transform_interpolated() if bike.is_inside_tree() else bike.global_transform).affine_inverse() * cam.global_transform; _ueb_fov = cam.fov
+		else: _ueb_kurz = false; _ueb = 1.0; _ueb_x = _flach(bike.get_global_transform_interpolated() if bike.is_inside_tree() else bike.global_transform).affine_inverse() * cam.global_transform; _ueb_fov = cam.fov
 	_neu = true; _k = {}; _k_erst = mode == "kino"; _kopf_weg(mode == "helm")
 func _kopf_weg(an: bool) -> void:
 	if bike and bike.get("rider") and bike.rider.has_method("first_person"): bike.rider.first_person(an)
@@ -173,9 +173,9 @@ func _process(dt_: float) -> void:
 		"kino": _kino(x, st, dt_, dt)
 		_: _verfolger(x, st, dt_, dt)
 	if _ueb > 0.0:                               # alter Blick, am Moped mitgefuehrt, blendet im Bogen um das Moped in den neuen
-		_ueb = maxf(0.0, _ueb - dt / WEICH); var a := _flach(x) * _ueb_x; var w := smoothstep(0.0, 1.0, 1.0 - _ueb); var o := p + Vector3.UP * .8; var da := a.origin - o; var db := cam.global_position - o
-		var ya := atan2(da.x, da.z); var gi := ya + wrapf(atan2(db.x, db.z) - ya, -PI, PI) * w; var ho := lerpf(da.y, db.y, w); var fl := lerpf(Vector2(da.x, da.z).length(), Vector2(db.x, db.z).length(), w); var pos := o + Vector3(sin(gi) * fl, ho, cos(gi) * fl)
-		var raum := bike.get_world_3d(); if raum and raum.direct_space_state: _rq.from = o; _rq.to = pos; var tr := raum.direct_space_state.intersect_ray(_rq); if not tr.is_empty(): pos = o.lerp(tr.position, .92)
+		_ueb = maxf(0.0, _ueb - dt / (.35 if _ueb_kurz else WEICH)); var a := _flach(x) * _ueb_x; var w := smoothstep(0.0, 1.0, 1.0 - _ueb); var o := p + Vector3.UP * .8; var da := a.origin - o; var db := cam.global_position - o
+		var ya := atan2(da.x, da.z); var gi := ya + wrapf(atan2(db.x, db.z) - ya, -PI, PI) * w; var ho := lerpf(da.y, db.y, w); var fl := lerpf(Vector2(da.x, da.z).length(), Vector2(db.x, db.z).length(), w); var pos := o + Vector3(sin(gi) * fl, ho, cos(gi) * fl) if not _ueb_kurz else a.origin.lerp(cam.global_position, w)          # aus den eigenen Augen zu Fuss in den Helm: gerade hinueber
+		var raum := bike.get_world_3d(); if not _ueb_kurz and raum and raum.direct_space_state: _rq.from = o; _rq.to = pos; var tr := raum.direct_space_state.intersect_ray(_rq); if not tr.is_empty(): pos = o.lerp(tr.position, .92)
 		cam.global_transform = Transform3D(Basis(Quaternion(a.basis.orthonormalized()).slerp(Quaternion(cam.global_basis.orthonormalized()), w)), pos); cam.fov = lerpf(_ueb_fov, cam.fov, w)
 	_ruetteln(st, sp, dt); _neu = false
 	var po := _post(); if po:

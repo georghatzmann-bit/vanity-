@@ -574,7 +574,7 @@ func _process(dt: float) -> void:
 	var p := get_global_transform_interpolated().origin; _y = p.y if absf(p.y - _y) > .8 or _luft > .12 or _sprung or _satz_t >= 0.0 else lerpf(_y, p.y, 1.0 - exp(-dt * 17.0)); gang.ort = Vector3(p.x, _y, p.z); gang.gier = lerp_angle(gang.gier, gier, 1.0 - exp(-dt * 30.0)); gang.v = _echt; gang.luft = _luft if _luft > .12 or (_sprung or _satz_t >= 0.0) and _luft > 0.0 else 0.0; gang.bild(dt)
 ## Augenhoehe fuer die Kamera (Welt): der Kopf, wie er gerade ist
 func kopf() -> Vector3:
-	if is_instance_valid(r) and r.get("skel") != null and gang.r != null and not r.get("_puppe"): return r.global_transform * (r.P[r.bi.head] as Vector3)
+	if is_instance_valid(r) and r.get("skel") != null and (gang.r != null or zustand in [Z.STEIGT_AB, Z.STEIGT_AUF]) and not r.get("_puppe"): return r.global_transform * (r.P[r.bi.head] as Vector3)
 	return global_position + Vector3.UP * (1.55 if zustand != Z.GESTUERZT else .3)
 
 # ================================================================ Boden, Platz, Ton

@@ -43,8 +43,9 @@ static func _netz(st: SurfaceTool, m: String) -> MeshInstance3D: st.generate_tan
 static func _neu() -> SurfaceTool: var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); return st
 static func _flaeche(g: Vector2, m: String) -> MeshInstance3D: var q := PlaneMesh.new(); q.size = g; q.material = _m(m); var i := MeshInstance3D.new(); i.mesh = q; return i          # liegt in XZ, schaut nach oben
 
-func baue(a: String) -> void:
-	art = a if MASSE.has(a) else "mittel"; masse = MASSE[art]; _saat += 1; var h := masse * .5; var st := _neu(); var be := .0045; var hy := masse.y
+## m = genaue Groesse, wenn das Teil in keinen der vier Kartons passt (breiter Lenker, Verkleidung)
+func baue(a: String, m := Vector3.ZERO) -> void:
+	art = a if MASSE.has(a) else "mittel"; masse = MASSE[art] if m == Vector3.ZERO else m; _saat += 1; var h := masse * .5; var st := _neu(); var be := .0045; var hy := masse.y
 	_platte(st, Vector3(-h.x, 0, h.z), Vector3(masse.x, 0, 0), Vector3(0, hy, 0), Vector3.BACK, be, _saat); _platte(st, Vector3(h.x, 0, -h.z), Vector3(-masse.x, 0, 0), Vector3(0, hy, 0), Vector3.FORWARD, be, _saat + 1)
 	_platte(st, Vector3(h.x, 0, h.z), Vector3(0, 0, -masse.z), Vector3(0, hy, 0), Vector3.RIGHT, be, _saat + 2); _platte(st, Vector3(-h.x, 0, -h.z), Vector3(0, 0, masse.z), Vector3(0, hy, 0), Vector3.LEFT, be, _saat + 3); _platte(st, Vector3(-h.x, .001, -h.z), Vector3(masse.x, 0, 0), Vector3(0, 0, masse.z), Vector3.DOWN, 0.0, _saat); add_child(_netz(st, "pappe"))
 	# Klappen: Gelenk an der Oberkante, Platte im Gelenkraum nach innen
