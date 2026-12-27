@@ -536,7 +536,7 @@ func t_spaet() -> void:
 	for vt in [15, 230]:
 		neu(700, 300); s = j.spaet; s.entdecken(); s.gib("toni", vt); o = j.angebot("spaet_probe", 77, "P"); var st: Dictionary = g.stock_config(o.leih); var b: Dictionary = st.duplicate(true); b.parts = o.leih_teile; var p0: float = j.kunden.wert(st, "ps"); var p1: float = j.kunden.wert(b, "ps")
 		ok("Tonis Umbau, Vertrauen %d" % vt, p1 > p0 * 1.1 and o.stopps.filter(func(q: Dictionary): return q.typ == "durch").size() == 2, "%s: %s statt %s PS, Ziel %d km/h, %s km" % [W.moped_name(o.leih), W.komma(p1), W.komma(p0), o.vziel, W.komma(o.km)])
-		j.start_auftrag(o); await process_frame; var r := erledige(o, 26.0); ok("Probefahrt mit Vollgas", r.ok and r.sterne >= 4 and int(j.letztes.zeilen[1][1]) > int(o.lohn * .2), "%d €, %d Sterne, Trinkgeld %s, „%s“" % [r.lohn, r.sterne, str(j.letztes.zeilen[1][1]), j.letztes.spruch]); ok("danach wieder dein Moped", p.cfg.get("bike", "") == "s51" and p.cfg.parts == g.state.bikes.s51.parts)
+		j.start_auftrag(o); await process_frame; var r := erledige(o, maxf(26.0, float(o.vziel) / 3.6 + .5)); ok("Probefahrt mit Vollgas", r.ok and r.sterne >= 4 and int(j.letztes.zeilen[1][1]) > int(o.lohn * .2), "%d €, %d Sterne, Trinkgeld %s, „%s“" % [r.lohn, r.sterne, str(j.letztes.zeilen[1][1]), j.letztes.spruch]); ok("danach wieder dein Moped", p.cfg.get("bike", "") == "s51" and p.cfg.parts == g.state.bikes.s51.parts)
 	# heimliche Fuhre: ohne Streife voll bezahlt, mit Streife weniger, mit Verfolgung geht das Tor nicht auf
 	var lohn := []
 	for fall in 3:
