@@ -32,7 +32,7 @@ func _run() -> void:
 	var was: Array = Array(str(args.only).split(",")) if args.has("only") else ["allein", "stuhl", "bestellen", "geld", "weg", "wirtweg"]
 	if "allein" in was: was.erase("allein"); print("\n== allein"); await t_allein()
 	if not was.is_empty():
-		ok("Fassung der Leitung ist 9", Paket.PROTO == 9, str(Paket.PROTO)); ok("Runde ist auf", await n.host(PORT)); for k in range(1, clampi(int(args.get("leute", "3")), 2, 4)): kind(k)
+		ok("Fassung der Leitung ist 10", Paket.PROTO == 10, str(Paket.PROTO)); ok("Runde ist auf", await n.host(PORT)); for k in range(1, clampi(int(args.get("leute", "3")), 2, 4)): kind(k)
 		ok("alle dabei", await bis(func() -> bool: return n.players.size() == kinder.size() + 1 and alle().all(func(k: int) -> bool: return stand(k).get("online") == true), 90.0), str(n.players.size())); await warte(1.5)
 		for t: String in was: var z := Time.get_ticks_msec(); print("\n== ", t); await call("t_" + t); print("   (%.1f s)" % ((Time.get_ticks_msec() - z) * .001))
 		for k in kinder.values(): sag(k, "ende")

@@ -17,6 +17,9 @@ vec3 warm(float s) { return mix(vec3(1.0, .62, .27), mix(vec3(1.0, .78, .48), ve
 // Fensterzustand - Nah- und Fernstufe muessen dasselbe Ergebnis liefern, sonst springen Lichter und Vorhaenge beim Wechsel
 float q8(float s) { return floor(s * 255. + .5) / 255.; }
 float licht_an(float s, bool laden) { return step(h11(s * 13.7 + .37), (laden ? .8 : .46) * clamp(night * 1.25 - .1, 0., 1.)) * smoothstep(.02, .35, night); }
+// Knall in der Naehe: nach und nach geht in ein paar Haeusern das Licht an und spaeter wieder aus. x, z, Umkreis, Sekunden seit dem Knall (scripts/fx/knall.gd)
+uniform vec4 weckt = vec4(0.0);
+float licht_weckt(float s, vec2 p) { if (weckt.z < 1. || night < .3) return 0.; float d = distance(p, weckt.xy); if (d > weckt.z) return 0.; float h = h11(s * 7.7 + 1.3); return step(h11(s * 3.9 + .7), .42 * (1. - .6 * d / weckt.z)) * step(.9 + d * .012 + h * 5., weckt.w) * step(weckt.w, 70. + h * 60.); }
 float licht_kraft(float s) { return .7 + .8 * h11(s * 9.9); }
 // Vorhangart: < .34 Schals seitlich, < .66 Gardine ganz, < .76 Scheibengardine, < .84 Plissee, sonst frei
 float vorhang_art(float s) { return h11(s * 17.9 + 2.); }

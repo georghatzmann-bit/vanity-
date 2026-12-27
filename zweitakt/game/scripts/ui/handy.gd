@@ -371,6 +371,7 @@ func _a_nachrichten() -> void:
 	elif l.any(func(q: Dictionary) -> bool: return q.neu): var k := B.Knopf.new("Alle als gelesen markieren", "leise", "haken"); k.pressed.connect(func() -> void: Api.alle_gelesen(); _wahl = ""); _l.add_child(k)
 func _brief(q: Dictionary) -> void:
 	_titel(q.wer); var g := B.Flaeche.new(18, Color(1, 1, 1, .06), 14); var t := Stil.label(q.text, "text", null, true); t.custom_minimum_size.x = 530; g.add_child(t); _dv.add_child(g); if q.neu: q.neu = false; Api.gelesen(q.id)
+	if q.app == "freund": return          # nur zum Lesen
 	_knopf({jobs = "Zum Auftrag", kunden = "Zum Kunden", markt = "Zum Markt", teile = "Zum Paket", sponsor = "Zum Sponsor", schuppen = "Dorthin führen"}.get(q.app, "Öffnen"), "haupt", _springe.bind(q), "nachricht")
 func _springe(q: Dictionary) -> void:
 	if q.app == "schuppen": _hin(Heim.ort(), "Weißer Schuppen", Heim.hupen()); return

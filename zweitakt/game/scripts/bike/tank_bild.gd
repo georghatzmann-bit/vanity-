@@ -111,12 +111,13 @@ func _klappe(w: float) -> Transform3D: var x := _lage_n(stutzen(), _n()); return
 func _um(x: Transform3D, p: Vector3, achse: Vector3, w: float) -> Transform3D: var b := Basis(achse.normalized(), w); return Transform3D(b * x.basis, p + b * (x.origin - p))
 func _an_klappe(li: Transform3D) -> Transform3D: var n := li.basis.y; var g := 1.0 if _hand_d() == "r" else -1.0; var la := -_quer(); la = (la - n * la.dot(n)).normalized(); var qu := g * la.cross(n); return Transform3D(Basis(la, qu, la.cross(qu)), li * Vector3(0, .004, float(_st.r) * .8) - la * .02)
 ## Sitzbank: Gelenk vorn, die Hand fasst sie an der Seite
+var bank_w := 1.20          ## so weit geht sie auf (Bogenmass); Maxis Panne (life/maxi_hilfe.gd) macht sie weiter auf, sonst stoesst der Kopf an
 func _bank_stellen(e: float) -> void:
 	if absf(e - _bk) < .0001 or _bank.is_empty(): return
 	_bk = e; var b: Array = _st.bank; var ge := Vector3(0, b[0], b[1])
-	for q: Array in _bank: if is_instance_valid(q[0]): var n: Node3D = q[0]; var elt := moped.global_transform.affine_inverse() * (n.get_parent() as Node3D).global_transform; n.transform = elt.affine_inverse() * _um(elt * (q[1] as Transform3D), ge, Vector3.RIGHT, -1.20 * e) if e > 0.0 else q[1]
+	for q: Array in _bank: if is_instance_valid(q[0]): var n: Node3D = q[0]; var elt := moped.global_transform.affine_inverse() * (n.get_parent() as Node3D).global_transform; n.transform = elt.affine_inverse() * _um(elt * (q[1] as Transform3D), ge, Vector3.RIGHT, -bank_w * e) if e > 0.0 else q[1]
 func _am_sitz(e: float) -> Transform3D:
-	var b: Array = _st.bank; var ge := Vector3(0, b[0], b[1]); var l := _um(Transform3D(Basis.IDENTITY, Vector3(seite * float(b[3] if b.size() > 3 else .125), float(b[0]) + .02, b[2])), ge, Vector3.RIGHT, -1.20 * e); var x := moped.global_transform * l
+	var b: Array = _st.bank; var ge := Vector3(0, b[0], b[1]); var l := _um(Transform3D(Basis.IDENTITY, Vector3(seite * float(b[3] if b.size() > 3 else .125), float(b[0]) + .02, b[2])), ge, Vector3.RIGHT, -bank_w * e); var x := moped.global_transform * l
 	var g := 1.0 if _hand_d() == "r" else -1.0; var la := (-_quer() + x.basis.y * .35).normalized(); var n := x.basis.y; n = (n - la * n.dot(la)).normalized(); var qu := -g * la.cross(n); return Transform3D(Basis(la, qu, la.cross(qu)), x.origin)          # Handflaeche nach oben, Finger unter der Kante
 
 # ---------------------------------------------------------------- nach dem Bild: Dinge an die Hand

@@ -51,6 +51,7 @@ func frei() -> void:
 func reisst_aus(b: Node3D) -> bool:
 	if not pol.fuss: return false
 	if pol.phase == pol.Ph.KONTROLLE: return (figur() == null or (figur().halt as Array).is_empty()) and pol._ort(b).distance_to(_ort0) > 5.5
+	if pol.anruf.zu_fuss: var w0: float = pol._ort(b).distance_to(_ort0); return w0 > 13.0 or w0 > 6.0 and pol.ausser_sicht > 2.5          # wurde zu Fuss angehalten, das Moped steht irgendwo
 	var f := figur(); var m: Vector3 = f.moped_ort() if f and f.has_method("moped_ort") else b.global_position
 	var d: float = pol._ort(b).distance_to(Vector2(m.x, m.z)); return d > 12.0 or d > 5.0 and pol.ausser_sicht > 2.5
 ## Aus der Kontrolle gelaufen: Der Beamte muss erst wieder einsteigen, das ist der Vorsprung

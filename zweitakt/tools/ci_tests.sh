@@ -1,6 +1,7 @@
 #!/bin/bash
 # Schnelle Pruefstaende ohne Bild vor dem Export (zusammen etwa 5 Minuten). Jeder mit eigenem, leerem Spielstand-Ordner.
-# Aufruf: tools/ci_tests.sh [name...]     Protokolle: $ZT_LOG (Standard /tmp/zt_tests)     Rueckgabe 1, wenn einer rot ist
+# Aufruf: tools/ci_tests.sh [name...]     alle, vier auf einmal: tools/ci_tests.sh --gleichzeitig=4 [name...]
+# Protokolle: $ZT_LOG (Standard /tmp/zt_tests)     Rueckgabe 1, wenn einer rot ist
 set -u -o pipefail
 cd "$(dirname "$0")/../game" || exit 1
 LOG=${ZT_LOG:-/tmp/zt_tests}; mkdir -p "$LOG"; rot=()
@@ -35,7 +36,19 @@ test_siegel|120||
 test_zuhause|200|--fixed-fps 60|
 test_auspacken|300|--fixed-fps 60|--mopeds=s51,ninja --slots=auspuff,kerze,reifen,verkleidung,gabel,spiegel
 test_anzeige|120||
-test_tacho|240||'
+test_tacho|240||
+test_freunde_ort|200||
+test_schwarzmarkt|200||'
+# Alle nebeneinander: jeder Pruefstand laeuft als eigener Aufruf dieses Skripts, immer N auf einmal. So kommt ein neuer Eintrag in der Liste von selbst mit dran
+if [[ "${1:-}" == --gleichzeitig=* ]]; then
+  N=${1#*=}; shift; IFS=$'\n' read -r -d '' -a namen < <(cut -d'|' -f1 <<<"$LISTE"; printf '\0'); D=$(mktemp -d); i=0; [ $# -gt 0 ] && namen=("$@")
+  for n in "${namen[@]}"; do
+    while [ "$(jobs -rp | wc -l)" -ge "$N" ]; do wait -n || true; done
+    { bash "$PWD/../tools/ci_tests.sh" "$n" >"$D/$n" 2>&1; echo $? >"$D/$n.rc"; grep -v -e '^Alle Pruefstaende' -e '^Rot:' "$D/$n"; } &
+  done; wait
+  for n in "${namen[@]}"; do [ "$(cat "$D/$n.rc" 2>/dev/null)" = 0 ] && i=$((i+1)) || rot+=("$n"); done; rm -rf "$D"
+  echo "$i von ${#namen[@]} Pruefstaenden gruen"; [ ${#rot[@]} = 0 ] && exit 0; echo "Rot: ${rot[*]}"; exit 1
+fi
 while IFS='|' read -r n sek gs ts mal <&3; do
   [ $# -gt 0 ] && [[ " $* " != *" $n "* ]] && continue
   t0=$SECONDS

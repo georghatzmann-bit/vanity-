@@ -316,11 +316,7 @@ jobs:
         run: tools/check.sh
 
       - name: Prüfstände (vier gleichzeitig)
-        run: |
-          rot=0; jobs=()
-          for g in 'test_klang test_recht test_shop' 'test_katalog test_figuren' 'test_jobs' 'test_missionen test_verschleiss'; do bash tools/ci_tests.sh $g & jobs+=($!); done
-          for j in "${jobs[@]}"; do wait "$j" || rot=1; done
-          exit $rot
+        run: bash tools/ci_tests.sh --gleichzeitig=4 test_jobs test_ab_online test_zufuss test_katalog test_missionen test_verschleiss test_figuren test_shop test_klang test_recht test_freunde_ort test_schwarzmarkt
 
       - name: Export für Windows
         run: |

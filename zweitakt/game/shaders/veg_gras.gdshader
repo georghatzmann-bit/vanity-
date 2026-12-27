@@ -51,7 +51,7 @@ void vertex() {
 		else { D *= 0.05; H = 0.10; sp = ton; fu = ton * 0.5; }
 		if (typ > 4.5) { float bf = 1.0 + (breit - 1.0) * 0.5; bue = vec3(min(floor(bue.x * bf + 0.5), 16.0), bue.y / bf, bue.z / bf); }      // breitere Karten weiter hinten: mehr Halme statt dickerer, sonst sieht man die Ringe
 		float an = clamp((D - rang) * 9.0 + 0.35, 0.0, 1.0) * step(rang, D) * sicht; if (!frucht) H *= mix(art == 1 ? 0.70 : 0.42, 1.0, smoothstep(0.0, 0.55, rm + (h2 - 0.5) * 0.25));
-		H *= mix(0.25, 1.0, an); if (an < 0.004) H = 0.0;
+		an *= halm_frei(root); H *= mix(0.25, 1.0, an); if (an < 0.004) H = 0.0;
 		// Wuchsrichtung + Wind + Fahrspur -> ein gemeinsamer Biegevektor
 		vec2 wv = wind.xz; float g = veg_gust(root); float fz = sin(TIME * (3.2 + 2.0 * h1) + h2 * 40.0 + dot(root, vec2(0.9, 0.7))) * (0.10 + 0.22 * g); vec2 b = dir * lean + steif * (wv * (0.18 + 0.75 * g) + vec2(-wv.y, wv.x) * fz) * min(H * 2.6 + 0.25, 1.2);
 		vec3 dk = druck(root); b = mix(b, dk.xy * 1.75, dk.z); H *= 1.0 - 0.25 * dk.z;

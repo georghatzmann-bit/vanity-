@@ -44,11 +44,11 @@ vec4 innen(vec3 d, float s, bool laden, vec2 sz, out float vorhang) {
 	}
 	return vec4(mix(c, vc * fa, vorhang), 1.);
 }
-void glas(inout vec3 alb, inout vec3 em, inout float ro, inout float sp, inout vec3 nm, vec2 sz, float s, bool laden) {
+void glas(inout vec3 alb, inout vec3 em, inout float ro, inout float sp, inout vec3 nm, vec2 sz, float s, bool laden, vec2 wo) {
 	float vo; vec3 d = normalize(vd); vec3 c = innen(d, s, laden, sz, vo).rgb; float pane = h21(floor(vec2(lp.x / max(sz.x, .1) * 2. + 5., s * 97.)));
 	alb = c * mix(laden ? .34 : .20, .30, vo);   // Vorhaenge liegen hinter Glas im Halbschatten: tags sind Fenster dunkler als die Wand
 	 ro = .035; sp = .95; vec2 w = vec2(sin(lp.y * 3.1 + s * 40.) + .5 * sin(lp.x * 5.3 + lp.y * 2.), sin(lp.x * 3.7 + s * 23.) + .5 * sin(lp.y * 6.1)) * .0035 + (vec2(pane, fract(pane * 7.7)) - .5) * .018; nm = vec3(w * .5 + .5, 1.);
-	float on = licht_an(s, laden); vec3 wa = warm(h11(s * 5.1)); em = c * wa * on * (laden ? 3.0 : mix(2.4, 1.35, vo)) * licht_kraft(s) + (1. - on) * night * c * vec3(.006, .008, .012);
+	float on = max(licht_an(s, laden), laden ? 0. : licht_weckt(s, wo)); vec3 wa = warm(h11(s * 5.1)); em = c * wa * on * (laden ? 3.0 : mix(2.4, 1.35, vo)) * licht_kraft(s) + (1. - on) * night * c * vec3(.006, .008, .012);
 	em += (laden ? .05 : .022) * c * (1. - night);
 }
 vec3 putz(vec2 uv, vec3 ton, inout float ro, inout float ao, inout vec3 nm, int l) { vec3 q = vec3(uv.x / KACHEL[l].x, -uv.y / KACHEL[l].y, float(l)); vec3 o = texture(t_orm, q).rgb; ao *= o.r; ro = o.g; nm = vec3(texture(t_nor, q).rg, 1.); return ton * texture(t_alb, q).rgb * 2.; }
@@ -57,11 +57,11 @@ void fragment() {
 	vec3 alb = ton, em = vec3(0.), nm = vec3(.5, .5, 1.); float ro = .6, me = 0., ao = vao, sp = .45; vec2 uv = abs(ln.x) > .7 ? vec2(lp.z * -ln.x, lp.y) : (abs(ln.y) > .7 ? vec2(lp.x, lp.z) : lp.xy); float gr = vn(uv * 6. + s * 50.);
 	if (mat_ == PUTZ) { alb = putz(uv + s, ton, ro, ao, nm, 0); alb *= mix(.80, 1., smoothstep(.0, .3, lp.y)); }
 	else if (mat_ == RAHMEN) { alb = rah * (.96 + .06 * gr); ro = .30; sp = .5; if (co.a > .5 && co.a < 1.5 || co.a > 2.5 && co.a < 3.5) { alb *= .75 + .5 * vn(vec2(uv.x * 9., uv.y * 9.) * (abs(uv.x) > abs(uv.y) ? vec2(.3, 9.) : vec2(9., .3))); ro = .45; } alb *= mix(.82, 1., smoothstep(.0, .12, lp.y)); }
-	else if (mat_ == GLAS) glas(alb, em, ro, sp, nm, sz, s, sz.x > 2.5 && sz.y > 1.9 || sz.y > 2.4 && sz.x > 2.2);
+	else if (mat_ == GLAS) glas(alb, em, ro, sp, nm, sz, s, sz.x > 2.5 && sz.y > 1.9 || sz.y > 2.4 && sz.x > 2.2, (INV_VIEW_MATRIX * vec4(VERTEX, 1.)).xz);
 	else if (mat_ == GLASFERN) {
 		vec2 d = vec2(sz.x * .5 - abs(lp.x), min(lp.y - .012, sz.y - lp.y)); float w = fwidth(lp.x) + .001, fw = .105; float f = 1. - smoothstep(fw - w, fw + w, min(d.x, d.y)); if ((bits & 1) == 1) f = max(f, 1. - smoothstep(.07 - w, .07 + w, abs(lp.x)));
 		if ((bits & 2) != 0) f = max(f, (1. - smoothstep(.013, .013 + w * 1.5, min(abs(lp.y - sz.y / 3.), abs(lp.y - sz.y * 2. / 3.)))) * min(1., .026 / w));
-		glas(alb, em, ro, sp, nm, sz, s, false); alb = mix(alb, rah, f); em *= 1. - f; ro = mix(ro, .35, f); sp = mix(sp, .5, f); nm = mix(nm, vec3(.5, .5, 1.), f); ao = mix(1., .9, f);
+		glas(alb, em, ro, sp, nm, sz, s, false, (INV_VIEW_MATRIX * vec4(VERTEX, 1.)).xz); alb = mix(alb, rah, f); em *= 1. - f; ro = mix(ro, .35, f); sp = mix(sp, .5, f); nm = mix(nm, vec3(.5, .5, 1.), f); ao = mix(1., .9, f);
 	}
 	else if (mat_ == BANK) { alb = mix(vec3(.62, .63, .64), rah, step(.5, co.a) * .8) * (.82 + .2 * gr); me = .35; ro = .42; if (h11(s * 7.7) > .72) { alb = vec3(.36, .34, .31) * (.8 + .4 * vn(uv * 60.)); me = 0.; ro = .6; } }
 	else if (mat_ == ROLLO) { float y = fract(lp.y / .055), k = clamp(1.6 - fwidth(lp.y) / .055 * 4.6, 0., 1.); alb = akz * (.94 + .08 * gr); ro = .5; if (abs(ln.z) > .5 && lp.z < -.05) { nm = vec3(.5, .5 + .42 * (y * 2. - 1.) * step(.12, y) * k, 1.); ao *= mix(1., mix(.35, 1., smoothstep(.0, .16, y)), k); alb *= mix(.94, mix(.45, 1., smoothstep(.02, .12, y)), k); } }

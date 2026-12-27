@@ -33,6 +33,7 @@ static func auftraege() -> Array[Dictionary]:
 	var o: Array[Dictionary] = []; if Game.state.is_empty(): return o
 	if Game.zu_fuss(): var m: Vector3 = Game.fuss.moped_ort(); if m != Vector3.INF: o.append({id = "mein_moped", name = "Dein Moped", art = "moped", symbol = "moped", pos = Vector2(m.x, m.z), farbe = FARBE.eigen, wichtig = true, reise = false, zone = ""})
 	var baum := Engine.get_main_loop() as SceneTree; var mi := baum.get_first_node_in_group("missions"); if mi and mi.has_method("karte"): for q: Dictionary in mi.karte(): o.append(q)
+	var ku := baum.get_first_node_in_group("kumpels"); if ku: for w: String in ku.leute: if ku.leute[w].has_method("karte"): o.append_array(ku.leute[w].karte())          # Freunde (life/freunde.gd): mit umkreis = ungefaehrer Kreis
 	var j := baum.get_first_node_in_group("jobs"); if j == null or not j.has_method("board"): return o
 	for q: Dictionary in j.board(): if q.get("ort") is Vector2: o.append({id = "job:" + str(q.id), name = str(q.titel), art = "job", symbol = str(q.get("symbol", "paket")), pos = q.ort, farbe = q.get("farbe", FARBE.eigen), wichtig = true, reise = false, zone = "", job = q})
 	return o

@@ -225,7 +225,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			if not tanken.druck(): _f_nehmen(); aufsteigen()
 			get_viewport().set_input_as_handled()
 		elif zustand == Z.SITZT or zustand == Z.LAUFEN and halt.is_empty() and _laden_f():
-			var mc := _mcd(); if halt.is_empty() and not (mc != null and mc.druck()) and zustand == Z.SITZT: sitz.aufstehen()
+			var mc := _mcd() if zustand == Z.SITZT else _f_geber(); if halt.is_empty() and not (mc != null and mc.druck()) and zustand == Z.SITZT: sitz.aufstehen()
 			get_viewport().set_input_as_handled()
 		elif zustand == Z.FAHREN and not _f_vergeben(): if _ab_taste(true): _f_nehmen(); get_viewport().set_input_as_handled()
 	elif zustand == Z.SITZT and (e.is_action_pressed("reset") or InputMap.has_action(&"springen") and e.is_action_pressed("springen")): sitz.aufstehen(); get_viewport().set_input_as_handled()
@@ -608,7 +608,12 @@ func _sitz_ende() -> void:
 	var o: Vector3 = sitz.p.get("gang", global_position); _sitz_weg(); zustand = Z.LAUFEN; _auf_die_fuesse(o); gang.setze(o, gier)
 func _mcd() -> Node: return get_tree().get_first_node_in_group("mcd") if is_inside_tree() else null
 ## F gehoert gerade dem Laden: Saeule, Stuhl, Tablett, Rueckgabe
-func _laden_f() -> bool: var m := _mcd(); return m != null and bool(m.f_meins())
+func _laden_f() -> bool: return _f_geber() != null
+## Wem F gerade gehoert: dem Schnellrestaurant oder einem Freund (life/freunde.gd). Beide haben f_meins(), hinweis(), druck()
+func _f_geber() -> Node:
+	var m := _mcd(); if m != null and bool(m.f_meins()): return m
+	var fr := _freunde(); return fr if fr != null and bool(fr.f_meins()) else null
+func _freunde() -> Node: return get_tree().get_first_node_in_group("kumpels") if is_inside_tree() else null
 
 # ================================================================ Zurueck zum Moped, Moped holen
 ## Etwas geht nur mit dem Moped: sitzt der Spieler drauf oder steht es gleich hier (dann sitzt er sofort auf), true. Sonst ein kurzer Hinweis und false
@@ -680,7 +685,7 @@ func stelle(x: Transform3D) -> void:
 # ================================================================ Umschau: Hinweis und Schild
 func _umschau() -> void:
 	nahe = false; _schild = {}; if not aktiv or zustand != Z.LAUFEN: return
-	var d := b.global_position - global_position; nahe = _steif <= 0.0 and halt.is_empty() and Vector2(d.x, d.z).length() < NAH and absf(d.y) < 1.7
+	var d := b.global_position - global_position; nahe = _steif <= 0.0 and halt.is_empty() and Vector2(d.x, d.z).length() < NAH and absf(d.y) < 1.7; if nahe: var fr := _freunde(); if fr and fr.f_meins(Vector2(d.x, d.z).length()): nahe = false          # der Freund steht naeher als das eigene Moped
 	if Vector2(d.x, d.z).length() < 3.4 and absf(d.y) < 2.0: _schild = _schild_von(b, b.cfg, _mein_original(str(b.cfg.get("bike", ""))))
 	else:
 		var net := get_tree().get_first_node_in_group("net"); var andere: Dictionary = net.players if net and net.get("players") is Dictionary else {}
@@ -703,12 +708,13 @@ func hinweis() -> Dictionary:
 		if sperre != "": return {taste = "interagieren", text = sperre}
 		if tanken.an() or nahe: var ta: Dictionary = tanken.hinweis(); if tanken.an() or not ta.is_empty(): return ta
 		if nahe: return {taste = "interagieren", text = "Auslösen für %d €" % Verwahrt.gebuehr() if Verwahrt.da() else "Aufheben und aufsteigen" if moped_liegt else "Aufsteigen"}
-		if _laden_f(): return _mcd().hinweis()
+		if _laden_f(): return _f_geber().hinweis()
 		return {taste = "reset", text = "Zur Straße" if mit_freunden() else "Zurück zum Moped"} if _fest_t > 2.0 and _gesucht == 0 else {}
 	if zustand == Z.SITZT: var mc := _mcd(); var h: Dictionary = mc.hinweis() if mc else {}; return h if not h.is_empty() else {taste = "interagieren", text = "Aufstehen"} if sitz.sitzt() else {}
 	if kontrolle != "" and zustand == Z.FAHREN: return {taste = "interagieren", text = kontrolle} if geht_ab() == "" else {}
 	if zustand == Z.GESTUERZT and _vom_moped and _lieg_t > .6 and not mit_freunden(): return {taste = "reset", text = "Zurück auf die Straße"}
 	if zustand == Z.FAHREN and _still > .15 and tanken.gilt() and not _f_vergeben() and geht_ab() == "": return {taste = "interagieren", text = "Absteigen und tanken" if tanken.angebot().art == "saeule" else "Absteigen, Kanister einfüllen"}
+	if zustand == Z.FAHREN and _still > .5: var fr := _freunde(); if fr and fr.hinweis_moped() != "" and not _f_vergeben() and geht_ab() == "": return {taste = "interagieren", text = fr.hinweis_moped()}
 	if zustand == Z.FAHREN and _still > 1.4 and int(Game.settings.get("zufuss_gelernt", 0)) < 4 and not _f_vergeben() and geht_ab() == "": return {taste = "interagieren", text = "Absteigen"}
 	return {}
 ## Zusatz ueber dem Hinweis eines Ladens, Auftrags oder einer Panne: so kommt man trotzdem runter. Steht immer da, sobald das Moped steht

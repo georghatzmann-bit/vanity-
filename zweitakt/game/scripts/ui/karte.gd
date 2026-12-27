@@ -223,6 +223,7 @@ func _male() -> void:
 		var g := 20 if q[3] < .5 else 18; var b := Z.breite(q[0], f, g); if b > q[4] * _zoom * 1.25: continue
 		var h := Vector2(absf(cos(q[2])) * b + 16, absf(sin(q[2])) * b + 16); var re := Rect2(p - h * .5, h); if belegt.any(func(x: Rect2) -> bool: return x.intersects(re)): continue
 		belegt.append(re); _auf.draw_set_transform(p, q[2]); _text(q[0], Vector2(0, 6), f, g, Color(Stil.TEXT, .8)); _auf.draw_set_transform(Vector2.ZERO)
+	for x: Array in pun: if float(x[0].get("umkreis", 0.0)) > 0.0: var kr: float = float(x[0].umkreis) * _zoom; _auf.draw_circle(x[1], kr, Color(Stil.SCHILD, .20), true, -1, true); _auf.draw_circle(x[1], kr, Color(Stil.SCHILD, .9), false, 2.5, true)
 	_weg_malen(); var i := pun.size() - 1
 	while i >= 0:
 		var x: Array = pun[i]; i -= 1; if x[0].id != _dran.get("id", "") and x[0].id != _wahl.get("id", ""): _nadel(x[0], x[1], x[2])
