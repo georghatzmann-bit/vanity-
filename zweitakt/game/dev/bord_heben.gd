@@ -22,7 +22,7 @@ func _netz(k: Vector2i) -> Dictionary:
 	if ResourceLoader.exists(p):
 		var m: ArrayMesh = ResourceLoader.load(p, "", ResourceLoader.CACHE_MODE_IGNORE); D.m = m; D.p = p; var T := {}
 		for s in m.get_surface_count():
-			if not int(m.surface_get_name(s)) in [0, 2]: continue
+			if not int(m.surface_get_name(s)) in [0, 1, 2]: continue          # 1 = Asphalt: auch asphaltierte Geh- und Radwege decken sonst die Steine zu (dm, Kreisel Lidl)
 			var A := m.surface_get_arrays(s); var V: PackedVector3Array = A[Mesh.ARRAY_VERTEX]; var I: PackedInt32Array = A[Mesh.ARRAY_INDEX]
 			for i in range(0, I.size(), 3):          # Dreiecke in ein 2-m-Raster einsortieren
 				var u := V[I[i]]; var v := V[I[i + 1]]; var w := V[I[i + 2]]; if (v - u).cross(w - u).y > -1e-5: continue          # nur von oben sichtbare

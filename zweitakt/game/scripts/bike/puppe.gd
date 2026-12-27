@@ -273,18 +273,20 @@ func _davor(n: int) -> bool:
 	return true
 func _loesen() -> void:
 	if not is_instance_valid(moped): _am_moped.clear(); return
-	var sp := get_world_3d().direct_space_state; var q := PhysicsShapeQueryParameters3D.new(); q.collision_mask = moped.collision_layer; var i := _am_moped.size(); var weg := false
+	var sp := get_world_3d().direct_space_state; var q := PhysicsShapeQueryParameters3D.new(); q.collision_mask = moped.collision_layer; var i := _am_moped.size(); var weg := false; var langsam := tempo().length() < 8.0
 	while i > 0:
 		i -= 1; var k := _am_moped[i]; var c: CollisionShape3D = k.get_child(0); q.shape = c.shape; q.transform = c.global_transform; q.margin = .02; var drin := false
 		for t: Dictionary in sp.intersect_shape(q, 4): if t.collider == moped: drin = true
-		if not drin: k.remove_collision_exception_with(moped); _am_moped.remove_at(i)
-		elif alter > .45 and not _ruhig and not weg and k in [koerper[0], koerper[1], koerper[2], koerper[7], koerper[9]]: weg = true
+		if not drin:
+			if langsam: k.remove_collision_exception_with(moped); k.collision_mask |= moped.collision_layer; _am_moped.remove_at(i)          # frei und langsam: ab jetzt ist das eigene Moped fuer ihn fest (die Ebene 16 fehlte: er sank hinterher wieder hinein). Schnell bleibt es wie es war, sonst reisst das schleudernde Moped an den Gelenken
+		elif alter > .35 and not _ruhig and not weg and k in [koerper[0], koerper[1], koerper[2], koerper[7], koerper[9]]: weg = true
 	if weg: _auseinander()
 ## Steckt der Rumpf nach einer halben Sekunde immer noch im Moped (lag unter ihm, rutschte gleich schnell mit), schieben sich beide ruhig auseinander, sonst laege er am Ende mitten im Rahmen
 func _auseinander() -> void:
 	var d := koerper[1].global_position.lerp(koerper[0].global_position, .5) - moped.global_transform * Vector3(0, .5, .1); d.y = 0.0; if d.length() < .08: d = moped.global_basis.z; d.y = 0.0
 	d = d.normalized(); var fern: bool = moped.get("remote") == true; var vr := (tempo() - moped.linear_velocity).dot(d); if vr > 1.3: return
-	var s := minf(1.3 - vr, .30); for k in koerper: k.linear_velocity += d * s * (1.0 if fern else .5)
+	var s := minf(1.3 - vr, .30 + .60 * (1.0 - smoothstep(1.5, 5.0, tempo().length())))          # langsam haelt der Asphalt ihn fest, da braucht es mehr
+	for k in koerper: k.linear_velocity += d * s * (1.0 if fern else .5)
 	if not fern and moped.get("_dv") != null: moped._dv -= d * s * .5
 func _waechter(dt: float) -> void:
 	if _am_moped.size() and alter > .12 and Engine.get_physics_frames() % 3 == 0: _loesen()

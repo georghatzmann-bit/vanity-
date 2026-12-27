@@ -344,11 +344,7 @@ def signs():
                 if q is None:print('      Ausleger ohne Platz',x,z);continue
                 g=gid();yaw=yawf(-h[0],-h[1]);rx,rz=math.cos(yaw),-math.sin(yaw);a=Z['350'];put('ampelausleger',*q,yaw,g=g,s=(.9,.9,.9));kasten(*q,0,.6,.6);n['ausleger']+=1
                 for f in(1,-1):put('schild_'+a[6],q[0]-rx*3.8-h[0]*.07*f,q[1]-rz*3.8-h[1]*.07*f,yaw if f>0 else yaw+PI,y=4.88,s=(a[4]*1.2,a[5]*1.2,1),cu=a[:4],g=g,basis=q)
-    # Kreisel: 205+215 an jeder Zufahrt, Richtungstafel auf der Insel
-    for (cx,cz),ra in net['disc']:
-        for u in range(4):
-            a=u*PI/2+.4;x,z=cx+math.cos(a)*(ra-2.6),cz+math.sin(a)*(ra-2.6)
-            if ra>5:schild(x,z,(math.cos(a),math.sin(a)),['kurve_r'],unten=.55,doppel=.9);n['kreisel']+=1
+    # Kreisel: 205+215 an jeder Zufahrt. Rote Richtungstafeln gibt es hier nicht: auf keinem der Strassenfotos (Kreisel Nord, Edeka, Lidl, August 2020) steht eine
     for nd,I in inc.items():
         J=[a for a in I if RD[a[0]].get('j')];K=[a for a in I if not RD[a[0]].get('j') and RD[a[0]]['k'] in('secondary','tertiary','residential','unclassified')]
         if not J or not K:continue
@@ -359,20 +355,6 @@ def signs():
             if q is None:continue
             (px,pz),h=q;e=rand_weg(px,pz,-h,.45)
             if e and frei(*e,.2):schild(*e,tuple(h),['215','205']);n['215']+=1
-    # scharfe Kurven ausserorts
-    for c in CH:
-        if c['k'] not in('secondary','tertiary') or c['s'][-1]<60:continue
-        p,s=c['p'],c['s'];u=np.arange(0,s[-1],4.);q=np.c_[np.interp(u,s,p[:,0]),np.interp(u,s,p[:,1])];d=np.diff(q,axis=0);an=np.unwrap(np.arctan2(d[:,1],d[:,0]));k=np.convolve(np.gradient(an)/4,np.ones(5)/5,'same');i=0
-        while i<len(k):
-            if abs(k[i])<1/75 or c['town'][min(int(np.searchsorted(s,u[i])),len(p)-1)]:i+=1;continue
-            e=i
-            while e+1<len(k) and abs(k[e+1])>1/75:e+=1
-            if (e-i)*4>14 and abs(an[e]-an[i])>.35:
-                sg=1 if k[i]>0 else -1            # + = Rechtskurve (z nach Sueden)
-                for j in range(i,e+1,4):
-                    nn=np.array([d[j][1],-d[j][0]])*sg/4;x,z=q[j]+nn*(np.interp(u[j],s,c['w'])/2+2.)
-                    if frei(x,z,.4):schild(x,z,tuple(-nn-d[j]/4*.5),['kurve_r' if sg>0 else 'kurve_l'],unten=.7,doppel=.9,rueck=['kurve_l' if sg>0 else 'kurve_r']);n['kurve']+=1
-            i=e+1
     log('Schilder',dict(n))
 def ortstafeln():
     # x,z, Richtung in die die Vorderseite zeigt (= Verkehr, der ankommt), Rueckseite
@@ -553,7 +535,8 @@ def ampeln():
     log('Ampeln',len(AMP))
 # ============================================================ 4 Leitpfosten, Planken, Zaeune
 def leitpfosten():
-    n=0
+    """ausserorts alle 50 m; wo eine Schutzplanke laeuft, steht der Pfosten dicht dahinter und schaut oben heraus (Strassenfotos Nordtangente)"""
+    n=0;L=[LineString(P) for a,h,P in m['lines'] if a in('guard_rail','cable_barrier')]+[LineString(P) for a,h,P in AUS['linien'] if a=='schutzplanke'];T=STRtree(L)
     for c in CH:
         if c['k'] not in('secondary','tertiary','unclassified','motorway_link') or c['s'][-1]<40:continue
         p,s=c['p'],c['s']
@@ -562,9 +545,13 @@ def leitpfosten():
             if c['town'][i] or c['br'][min(i,len(c['br'])-1)] or c['tu'][min(i,len(c['tu'])-1)]:continue
             t=tang(c,i)
             for sd in(1,-1):
-                nn=np.array([-t[1],t[0]])*sd;x,z=p[i]+nn*(c['w'][i]/2+.6)
-                if frei(x,z,.15,ROAD|BLD|DRV|PATH|WALK|PROP|PARK):put('leitpfosten',x,z,yawf(*(-t*sd)));n+=1
+                nn=np.array([-t[1],t[0]])*sd;x,z=p[i]+nn*(c['w'][i]/2+.6);k=T.query(Point(x,z),predicate='dwithin',distance=4.);mk=ROAD|BLD|DRV|PATH|WALK|PROP|PARK
+                if len(k):
+                    l=min((L[j] for j in k),key=lambda l:l.distance(Point(x,z)));e=l.interpolate(l.project(Point(x,z)));w=np.array([e.x,e.y])-p[i];w/=np.hypot(*w);x,z=np.array([e.x,e.y])+w*.45;mk=ROAD|BLD|DRV|PROP
+                    if any(math.dist((x,z),q)<18 for q in PF):continue
+                if frei(x,z,.15,mk):put('leitpfosten',x,z,yawf(*(-t*sd)));PF.append((x,z));n+=1
     log('Leitpfosten',n)
+PF=[]                                   # wo schon Leitpfosten stehen
 def modul(t,P,L,face=None,cu=(0,0,0,0),ende=None,luecke=None,y=0.,maxs=1.12,letzter=None,anfang=True,strang=None,hoch=1.):
     """Zaun-/Plankenmodule entlang Linie P (Liste xz); L Modullaenge; face: Punktfunktion -> Richtung nach vorne; Hangneigung per Scherung"""
     P=np.asarray(P,float);l=np.r_[0,np.cumsum(np.hypot(*np.diff(P,axis=0).T))];n=0
@@ -597,7 +584,9 @@ def planken():
     for art,h,P in AUS['linien']:      # laut Foto: Planke am Strassenrand, dahinter alle rund 25 m ein Leitpfosten
         if art!='schutzplanke':continue
         n+=modul('planke',P,4.,zur);l=LineString(P)
-        for u in np.arange(6.,l.length-2,25.):a,b=l.interpolate(u),l.interpolate(u+.5);t=np.array([b.x-a.x,b.y-a.y])/.5;f=zur(np.array([a.x,a.y]));q=np.array([-t[1],t[0]]);q=q if q@f<0 else -q;put('leitpfosten',a.x+q[0]*.45,a.y+q[1]*.45,yawf(*(-t)))
+        for u in np.arange(6.,l.length-2,25.):
+            a,b=l.interpolate(u),l.interpolate(u+.5);t=np.array([b.x-a.x,b.y-a.y])/.5;f=zur(np.array([a.x,a.y]));q=np.array([-t[1],t[0]]);q=q if q@f<0 else -q;q=(a.x+q[0]*.45,a.y+q[1]*.45)
+            if not any(math.dist(q,w)<18 for w in PF):put('leitpfosten',*q,yawf(*(-t)));PF.append(q)
     # Mittelstreifen und Aussenrand der A8, soweit nicht kartiert
     GR=[LineString(P) for a,h,P in m['lines'] if a in('guard_rail','cable_barrier','jersey_barrier')];GRU=unary_union(GR).buffer(3.5) if GR else Polygon();lk=unary_union([LineString(c['p']) for c in CH if c['k']=='motorway_link']).buffer(9)
     for c in CH:
@@ -615,7 +604,7 @@ def planken():
                 if e.length>16:n+=modul('planke',np.array(e.coords),4.,zur,luecke=lambda M,A,B:ist(*A,ROAD) or ist(*B,ROAD))
     log('Schutzplanken-Module',n)
 # Belegliste (daten/ausstattung.json) -> Bauteil, Modullaenge, Farbe. 'hecke' und 'strauchreihe' setzt tools/bake_nature.py
-BAUT=dict(zaun_masche=('zaun_masche',2.5),zaun_draht=('zaun_masche',2.5),zaun_draht_niedrig=('zaun_masche',2.5),zaun_metall=('zaun_metall',2.4),gelaender_metall=('zaun_metall',2.4),zaun_jaeger=('zaun_jaeger',2.5,'#8a7258'),zaun_latten=('zaun_latten',2.,'#8f897c'),zaun_bretter=('zaun_sicht',1.8,'#94785a'),
+BAUT=dict(zaun_masche=('zaun_masche',2.5),zaun_draht=('zaun_masche',2.5),zaun_draht_niedrig=('zaun_masche',2.5),zaun_metall=('zaun_metall',2.4),gelaender_metall=('zaun_metall',2.4),zaun_jaeger=('zaun_jaeger',2.5,'#8a7258'),zaun_latten=('zaun_latten',2.,'#8f897c'),zaun_latten_dunkel=('zaun_latten',2.,'#4d4238'),mauer_alt=('mauer_putz',2.,'#8e7d68'),zaun_bretter=('zaun_sicht',1.8,'#94785a'),
     mauer_naturstein=('mauer_stein',2.),mauer_bruchstein=('mauer_stein',2.),mauer_formstein=('mauer_beton',2.),mauer_beton=('mauer_beton',2.),mauer_putz=('mauer_putz',2.,'#d8d2c2'),mauer_sockel=('mauer_beton',2.))
 def zaeune():
     """nur Abschnitte mit Beleg, genau auf ihrer Lage und in ihrer Hoehe; nichts wird gewuerfelt"""
@@ -692,6 +681,7 @@ def moebel():
             if frei(*e,.6,ROAD|BLD|PROP):put('altkleider',*e,yw,cu=(*lin('#e4e6e2'),0));kasten(*e,yw,1.3,1.2)
         elif t.get('information') in('board','map','guidepost') or t.get('tourism')=='information':
             if t.get('information')=='guidepost':q=such(x,z,.3);q and put('wegweiserpfahl',*q,rnd.uniform(0,6.28));n['wegweiser']+=1;continue
+            if t.get('information')=='map' and t.get('operator')=='Gemeinde Heimsheim' and abs(x+131)<14 and abs(z-457)<14:continue      # grosse Ortsplan-Tafel an der Edeka-Einfahrt: steht in dm.glb (blender/wz_einkauf.py)
             q=such(x,z,.6)
             if q:put('infotafel',*q,yawf(*zurstr(*q)));kasten(*q,0,1.2,1.2);n['infotafel']+=1
         elif t.get('historic')=='boundary_stone':put('grenzstein',x,z,rnd.uniform(0,3));n['grenzstein']+=1

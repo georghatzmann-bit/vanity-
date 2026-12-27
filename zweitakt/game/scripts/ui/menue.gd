@@ -47,7 +47,7 @@ func _ende() -> void: ui.frage("Spiel beenden?", "", [["Beenden", "haupt", func(
 class Dunkel extends Control:
 	func _init() -> void: mouse_filter = MOUSE_FILTER_IGNORE; set_anchors_preset(PRESET_FULL_RECT); resized.connect(queue_redraw)
 	func _draw() -> void:
-		var h := size.y; Z.schein(self, Rect2(-h * .72, -h * .02, h * 1.52, h * 1.42), .74); Z.schein(self, Rect2(size.x - h * .62, h * .56, h * .98, h * .72), .62)
+		var h := size.y; Z.schein(self, Rect2(-h * .72, -h * .02, h * 1.52, h * 1.42), .64); Z.schein(self, Rect2(size.x - h * .62, h * .56, h * .98, h * .72), .62)
 
 ## Unten rechts: welches Moped da steht. Darunter ganz klein die Version
 class Info extends Control:

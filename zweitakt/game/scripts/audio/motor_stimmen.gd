@@ -7,17 +7,18 @@ extends Node3D
 ## Alle Abspieler starten im selben Augenblick und haben immer dieselbe Tonhoehe, darum bleiben sie auf den Wert genau zusammen (Spuren im AudioStreamSynchronized
 ## mit verschiedenen Raten laufen dagegen langsam auseinander). Godot holt die Werte in Bloecken zu 128: get_playback_position ist nur bei gemeinsamem Start genau vergleichbar.
 const T := preload("res://scripts/audio/motor_table.gd")
+const Waechter := preload("res://scripts/audio/waechter.gd")
 const OFF := -80.0
 const RATE := T.S * T.REF
 class Stimme:
 	var p: AudioStreamPlayer3D; var s: AudioStreamWAV; var pb: AudioStreamPlayback; var b := -1; var w := 0.0; var ziel := 0.0; var pos := 0; var alt := 0; var tempo := 20.0; var gut := false; var jetzt := true; var daneben := 0      # gut: Kurbelstellung nachgemessen
 var satz := ""; var _b: Array = []; var _park := 0; var _v: Array[Stimme] = []; var _a: Stimme
-var _rpm := 0.0; var _trend := 0.0; var _kl := 3; var laeuft := false; var _bereit := false; var _warte := 0
+var _rpm := 0.0; var _trend := 0.0; var _kl := 3; var laeuft := false; var _bereit := false; var _warte := 0; var _stand := true      ## _stand: der Satz hat ein eigenes Standgas (der E-Motor nicht)
 var fehler := 0; var wechsel := 0; var spruenge := 0     ## nur fuer Pruefungen
 
 static func gibt(n: String) -> bool: return T.SATZ.has(n)
 func setup(n: String, w: AudioStreamWAV, stimmen: int, bus: StringName, us: float, schnell: bool) -> void:
-	halt(); satz = n; _b = T.SATZ[n].b; _park = T.SATZ[n].park
+	halt(); satz = n; _b = T.SATZ[n].b; _stand = _b.any(func(z: Array) -> bool: return z[0] == 3); _park = T.SATZ[n].park
 	while _v.size() > stimmen: _v.pop_back().p.queue_free()
 	for i in stimmen:
 		if i >= _v.size():
@@ -39,7 +40,8 @@ func _band(kl: int, rpm: float, jetzt: int) -> int:
 ## Last in Stufen mit Abstand zwischen Hin und Zurueck, damit es bei Halbgas nicht flattert
 func _klasse(rpm: float, last: float) -> int:
 	var k := _kl
-	if _kl == 3: k = 3 if rpm < 1950.0 and last < .45 else 2
+	if not _stand: k = 2 if _kl == 3 else _kl
+	elif _kl == 3: k = 3 if rpm < 1950.0 and last < .45 else 2
 	elif rpm < 1720.0 and last < .30: return 3
 	if k == 0: k = 0 if last > .42 else (1 if last > .14 else 2)
 	elif k == 1: k = 0 if last > .56 else (2 if last < .10 else 1)
@@ -66,7 +68,7 @@ func takt(rpm: float, ps: float, last: float, dt: float, db: PackedFloat32Array)
 	if _b.is_empty(): return
 	_trend = lerpf(_trend, (rpm - _rpm) / maxf(dt, .001) if laeuft else 0.0, 1.0 - exp(-dt * 14.0)); _rpm = rpm
 	if not _bereit: for x in _v: x.p.pitch_scale = ps
-	if not laeuft: laeuft = true; _warte = 0; _trend = 0.0; _kl = 3 if rpm < 1950.0 and last < .45 else (0 if last > .5 else 2)
+	if not laeuft: laeuft = true; _warte = 0; _trend = 0.0; _kl = 3 if _stand and rpm < 1950.0 and last < .45 else (0 if last > .5 else 2)
 	if not _anfangen(): return
 	AudioServer.lock()                                                                       # kurz (unter 0,1 ms): Tonhoehe und Stellen aller Abspieler im selben Augenblick
 	for x in _v: x.p.pitch_scale = ps
@@ -84,15 +86,18 @@ func takt(rpm: float, ps: float, last: float, dt: float, db: PackedFloat32Array)
 		var n: Stimme = null
 		for x in _v: if x != _a and x.b == soll and (x.gut and x.jetzt or _a == null) and x.w < .3: n = x
 		if n:
-			var hart: bool = _a != null and _b[_a.b][0] != _b[soll][0]; var tp := 1.0 / (.034 if hart else .055)
+			var hart: bool = _a != null and _b[_a.b][0] != _b[soll][0]; var tp := 1.0 / (.034 if hart else clampf(.06 * rpm / maxf(absf(_trend), 1.0), .055, .15))      # gleiche Last: laenger ueberblenden, beide laufen Kurbelstellung auf Kurbelstellung
 			if _a: _a.ziel = 0.0; _a.tempo = tp
+			if n.p.max_distance == Waechter.STUMM and (_a == null or _a.p.max_distance != Waechter.STUMM): n.p.max_distance = 0.0      # der Tonwaechter hatte ihn stillgelegt, weil er stumm war: sofort wieder hoerbar
 			n.ziel = 1.0; n.tempo = tp if _a else 60.0; _a = n; wechsel += 1
 		else: _los(soll, soll, soll, soll, rand_)
 	if auch2 >= 0: _los(auch2, soll, auch, auch2, rand_)
 	if auch >= 0: _los(auch, soll, auch, auch2, rand_)
 	AudioServer.unlock()
 	for x in _v:
-		x.w = move_toward(x.w, x.ziel, dt * x.tempo); x.p.volume_db = db[_b[x.b][0]] + linear_to_db(pow(x.w, .7)) if x.w > .002 and x.b >= 0 else OFF
+		x.w = move_toward(x.w, x.ziel, dt * x.tempo)
+		if x.w <= .002 or x.b < 0: x.p.volume_db = OFF; continue
+		var v := db[_b[x.b][0]] + linear_to_db(pow(x.w, .7)); x.p.volume_db = v; x.p.max_db = clampf(v + 3.0, -24.0, 6.0)      # die Obergrenze wandert mit: nah am Ohr (Lenkersicht) waeren sonst Vollgas und Schub gleich laut und das Ueberblenden wirkungslos
 ## steht der stumme Abspieler auf derselben Kurbelstellung wie der hoerbare? Einzelne Bilder duerfen einen Block auseinander liegen, dauernd daneben: neu setzen
 func _messen(x: Stimme) -> void:
 	x.jetzt = true

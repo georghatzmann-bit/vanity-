@@ -12,15 +12,15 @@ const GLB := "res://assets/models/mopeds/%s.glb"
 const REIHE := [
 	["s51", "S51", "Leicht, wendig und mit den meisten Teilen.", "Lässt sich am besten umbauen"],
 	["s50", "S50", "Vorgänger der S51. Drei Gänge, der Motor dreht gern hoch.", "Weiche, gutmütige Gabel"],
-	["s51e", "Enduro", "Die S51 fürs Gelände: Auspuff hoch, Lenker breit, Federn hart.", "Am besten auf Wiese und Waldweg"],
+	["s51e", "Enduro", "Die S51 fürs Gelände. Auspuff hoch, Lenker breit.", "Am besten auf Wiese und Waldweg"],
 	["schwalbe", "Schwalbe", "Weich gefedert und bequem.", "Am weichsten gefedert"],
 	["star", "Star", "Der Älteste. Klein, leicht und mit Gebläse.", "Der Leichteste von allen"],
-	["habicht", "Habicht", "Bequem und trotzdem flott in Kurven. Nur selten gebaut.", "Ein echtes Sammlerstück"],
-	["jet", "Jetforce", "Roller mit 70 cm³ und 15 PS, ganz ohne Schalten. Auf der Straße ist das nicht erlaubt.", "Automatik mit richtig Druck"],
+	["habicht", "Habicht", "Bequem und trotzdem flott. Es gibt nur wenige davon.", "Ein echtes Sammlerstück"],
+	["jet", "Jetforce", "Roller ohne Schalten, 70 cm³ und 15 PS. Auf der Straße nicht erlaubt.", "Automatik mit richtig Druck"],
 	["sr50", "SR50", "Roller mit richtiger Schaltung. Kleine Räder, sehr wendig.", "Lenkt am schnellsten"],
-	["beta", "Beta", "Kleine Supermoto mit sechs Gängen. In der Werkstatt machst du sie schneller.", "Bremst am besten"],
-	["ninja", "Ninja", "Echte 125er mit sechs Gängen, ohne Topf und ohne Blinker. Großes Kennzeichen ist dran.", "Die Lauteste von allen"],
-	["eride", "E Ride", "Fährt mit Strom, ganz ohne Schalten. In der Werkstatt machst du sie schneller.", "Volle Kraft ab dem ersten Meter"],
+	["beta", "Beta", "Kleine Supermoto mit sechs Gängen. In der Werkstatt wird sie schneller.", "Bremst am besten"],
+	["ninja", "Ninja", "Echte 125er mit sechs Gängen. Ohne Topf und sehr laut.", "Die Lauteste von allen"],
+	["eride", "E Ride", "Fährt mit Strom, ganz ohne Schalten. In der Werkstatt wird sie schneller.", "Volle Kraft ab dem ersten Meter"],
 ]
 var raum: Node3D; var id := ""; var _gerechnet := {}
 var _l: Array = []; var _weiter := ""; var _danach := Callable(); var _alt := false; var _neue := false; var _nichts := false; var _i := 0; var _stick := 0; var _da := {}; var _steht := ""; var _t := 0.0; var _fertig := false; var _dreh := 0
@@ -35,7 +35,8 @@ func bauen() -> void:
 	_l = mopeds(); _alt = Game.has_save(); grundriss(); breite_max = 9999.0; inhalt.add_theme_constant_override("separation", 0)
 	_titel = Stil.label("Welches Moped fährst du in echt?", "titel"); inhalt.add_child(_titel); _unter = Stil.label("", "satz", null, true); _unter.custom_minimum_size.x = 900; _unter.size_flags_horizontal = SIZE_SHRINK_BEGIN; _unter.visible = false; inhalt.add_child(_unter); inhalt.add_child(B.fuell())
 	var v := B.spalte(4); v.custom_minimum_size.x = 600; v.size_flags_horizontal = SIZE_SHRINK_BEGIN; inhalt.add_child(v); _tafel = v
-	_ganz = Stil.label("", "satz_leise"); v.add_child(_ganz); _name = Stil.label("", "wort"); v.add_child(_name); _satz = Stil.label("", "satz", null, true); _satz.custom_minimum_size = Vector2(560, 74); v.add_child(_satz); v.add_child(B.luft(6))
+	_ganz = Stil.label("", "satz_leise"); v.add_child(_ganz); _name = Stil.label("", "wort"); v.add_child(_name); _satz = Stil.label("", "satz", null, true); _satz.custom_minimum_size = Vector2(500, 74); _satz.size_flags_horizontal = SIZE_SHRINK_BEGIN; v.add_child(_satz)          # schmal: rechts daneben beginnt das Licht der Buehne
+	v.add_child(B.luft(6))
 	for t: String in ["Leistung", "Spitze", "Gewicht"]: var w := B.Vergleich.new(t, 26); w.custom_minimum_size.x = 440; w.size_flags_horizontal = SIZE_SHRINK_BEGIN; v.add_child(w); _w.append(w)
 	v.add_child(B.luft(14)); _ja = _knopf("Das ist meins", 58); _ja.pressed.connect(_nimm); v.add_child(_ja); _keins = _knopf("Keins davon", 40); _keins.visible = false; _keins.pressed.connect(_nimm.bind(true)); v.add_child(_keins)
 	inhalt.add_child(B.luft(20)); _reiter = Reihe.new(_l); _reiter.gewechselt.connect(_zeige); inhalt.add_child(_reiter); inhalt.add_child(B.luft(16))

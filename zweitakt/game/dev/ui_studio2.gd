@@ -1,6 +1,6 @@
 extends "res://dev/ui_studio.gd"
 ## Bilder von Werkstatt, Haendler, Handy, Rathaus und Lobby. Aufruf wie ui_studio.gd:
-## tools/run.sh 1920x1080 --script res://dev/ui_studio2.gd -- --out=/pfad/ --nur=garage0,garage1,... (garage0-9, dealer0-3, handy0-7, rathaus0-1, lobby0-9, netz0-2)
+## tools/run.sh 1920x1080 --script res://dev/ui_studio2.gd -- --out=/pfad/ --nur=garage0,garage1,... (garage0-9, dealer0-3, handy0-7, bestell0-9, rathaus0-1, lobby0-9, netz0-2)
 ## Dazu: --skala=1.3 (grosse Schrift), --schnell (halbe 3D-Aufloesung, ohne SSR: Aufbau pruefen), --hoch (Endbild), --flach (ohne 3D, fuer Lobby, Handy, Rathaus: in Sekunden fertig)
 var _s: Control
 ## Wartet Bilder statt Sekunden: mit Software-Grafik dauert ein 3D-Bild mehrere Sekunden
@@ -45,6 +45,24 @@ func b_garage(n: String, m := "s51") -> void:
 	while s._rtask >= 0 and Time.get_ticks_msec() - t < 120000: await process_frame
 	await knips(n, 1.6); await _zu(); g.state.current = "s51"
 
+## Kaputt, bestellen, auspacken, anbauen, pflegen: bestell0 Pflege mit kaputter Kupplung, 1 unterwegs, 2 Paket da, 3 anbauen, 4 Kette ueberfaellig, 5 Laden: Teil nur auf Bestellung, 6 Laden: Pflege und Ersatzteile, 7 Handy Startseite, 8 Handy Teile, 9 Handy: Paket da
+func b_bestell(n: String) -> void:
+	var g: Node = b.g; var i := int(n.right(1)); g.state.current = "s51"; g.state.money = 340; g.state.hour = 17.4; g.state.bikes.s51 = g.stock_config("s51"); g.state.owned.s51 = {}; g.state.erase("bestellung"); var Ver: GDScript = load("res://scripts/bike/verschleiss.gd"); var c: Dictionary = g.state.bikes.s51
+	var v: Node = Ver.new(); v.stumm = true; v.process_mode = Node.PROCESS_MODE_DISABLED; root.add_child(v); v._binde(c); v.queue_free(); var best: Node = (load("res://scripts/career/bestellung.gd") as GDScript).hol()
+	for d: String in ["kupplung_belag", "platt_h"]: c.pannen.liste.append({id = d, stufe = 2, rest = 0.0, start = 10.0, flick = 0}); c.zustand[Ver.def(d).slot] = .1
+	c.zustand.merge({daempfer = .5, lenker = .5, rahmen = .4}, true); for k: String in c.pannen.pflege: c.pannen.pflege[k] = {kette = 1.4, filter = .95}.get(k, .3)
+	var w := {art = "ersatz", moped = "s51", slot = "kupplung", guete = "normal"}; if i in [1, 2, 9]: best.bestelle(w); best.weiter(70.0)
+	if i in [2, 9]: for q in 700: best.weiter(1.0)
+	if i == 3: c.pannen.ersatz = {kupplung = 1}
+	if i >= 7:
+		var h := await _auf("handy", {app = "" if i == 7 else "teile"}); await b.bilder(4); if i == 8: h._finde("t:s51:kupplung").grab_focus(); await b.bilder(4)
+	else:
+		var Raum: GDScript = load("res://scripts/ui/raum3d.gd"); Raum._merke(Raum._datei("s51")); if i == 5: g.state.lager = {tag = load("res://scripts/law/zulassung.gd").tag(), weg = {zyl_70 = 99}}; g.state.money = 700
+		var s := await _auf("garage", {moped = "s51", seite = "Laden" if i in [5, 6] else "Pflege"}); await _voll(s); if i == 6: s._ersatz_laden("kupplung"); await _voll(s)
+		if i == 5: s._zum_teil("zyl_70")
+		elif i < 5: s._finde("p:kette" if i == 4 else "z:kupplung").grab_focus()
+		await _voll(s); var t := Time.get_ticks_msec(); while not s.ruhig() and Time.get_ticks_msec() - t < 60000: await process_frame
+	await knips(n, 1.6); await _zu()
 func b_dealer(n: String) -> void:
 	b.g.state.money = 3300; var i := int(n.right(1)); if i in [2, 3] and not b.g.state.bikes.has("schwalbe"): b.eco.moped_kaufen("schwalbe", {}, 0)
 	var s := await _auf("dealer"); if i > 0: s._reiter.setze(i); await b.bilder(3)
@@ -82,8 +100,9 @@ func b_netz(n: String) -> void:
 ## In der echten Umgebung: Spaetschicht-Keller und Verkaufshalle (laedt Himmel und Wahrzeichen dazu). Einzeln aufrufen: --nur=welt0 (Werkstatt Ueberblick) welt1 (Zylinder) welt2 (Haendler)
 func b_welt(n: String) -> void:
 	var i := int(n.right(1)); var w: Node3D = load("res://scripts/world/world.gd").new(); root.add_child(w); await w.build(["sky"] if i < 2 else ["sky", "landmarks"]); b.g.world = w; b.ev.time_changed.emit(15.0); var pf := "res://scripts/shop/%s.gd" % ("spaetschicht" if i < 2 else "showroom"); var s: Node3D = load(pf).new(); w.add_child(s); await s.build(w); w.sys["spaetschicht" if i < 2 else "showroom"] = s
-	b.g.state.money = 3300; if i >= 2: s.open(); await b.warte(1.0); for k in 200: if not s.fertig(): await b.warte(.1)
+	b.g.state.money = 3300; if i >= 2: s.open(); await b.warte(1.0); for k in 1200: if not s.fertig(): await b.warte(.1)          # 13 Mopeds im Hintergrund backen: auf einem vollen Rechner bis zwei Minuten
 	var x := await _auf("garage" if i < 2 else "dealer"); await b.bilder(6); if i == 1: x._gruppe_an("motor"); await _voll(x); x._karte_finden("zyl_70").knopf.grab_focus(); await b.bilder(4)
 	if i == 3: x._zeige("s51"); await b.bilder(3)
+	if i >= 2: for k in 300: if not is_instance_valid(s._vorschau): await b.warte(.1)          # erst knipsen, wenn das Moped auf dem Podest steht
 	_grund(false); if x.raum.kam: x.raum.kam.global_transform = x.raum._kz
 	await knips(n); await _zu()

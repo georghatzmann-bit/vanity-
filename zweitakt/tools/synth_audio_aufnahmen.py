@@ -1,4 +1,5 @@
-"""GERAEUSCHE UND UMGEBUNG AUS ECHTEN AUFNAHMEN (ab 0.2.2, vorher gerechnet). Baut assets/audio/fx und umgebung aus freien Aufnahmen (CC0, CC BY; Liste: docs/QUELLEN.md).
+"""ACHTUNG ab 0.2.2: bremse_quietscht, kette, reifen_quietschen, rutschen_schotter, rollen_*, kratzen_metall, scrape, raste_schleift, fahrtwind kommen jetzt aus tools/synth_audio_fahren.py. Hier nicht neu bauen, sonst ist der alte Klang wieder da.
+GERAEUSCHE UND UMGEBUNG AUS ECHTEN AUFNAHMEN (ab 0.2.2, vorher gerechnet). Baut assets/audio/fx und umgebung aus freien Aufnahmen (CC0, CC BY; Liste: docs/QUELLEN.md).
 Aufruf: TONROH=<Ordner mit <Nummer>.wav und pakl/> TONZIEL=<Ordner> python3 synth_audio_aufnahmen.py [name ...]   ohne Namen: alles
   ein(name, [Fassung, ...])   Einzelklang; Fassung = Liste von Schichten (Quelle, von, bis, dB, Verzug s, Tonhoehe, Filter)
   rausch(name, sek, Stellen)  Schleife aus Geraeusch: lange Koerner aus der Aufnahme, zufaellig gereiht, ringfoermig ueberblendet: keine Naht, keine erkennbare Wiederholung

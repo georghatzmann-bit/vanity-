@@ -135,7 +135,8 @@ func _datenblatt(id: String, c: Dictionary, g: Dictionary) -> void:
 	if not g.is_empty(): _rv.add_child(T2.zeile("Kilometer", Stil.tausender(int(g.km)) + " km", null, "zahl")); _rv.add_child(T2.zeile("Zustand", "%d %%" % roundi(g.zustand * 100), Stil.status(g.zustand), "zahl")); _rv.add_child(T2.zeile("Farbe", g.farbname, null, "zahl"))
 	var ich := str(Game.state.current); var x := Dyno.stats(Game.state.bikes[ich] if ich != id else Game.stock_config(id)); var y := Dyno.stats(c); _rv.add_child(B.luft(4)); _satz(_rv, "Verglichen mit %s" % ("der Serie" if ich == id else "deiner " + _kurz(ich)))
 	var mv := B.spalte(8); mv.visible = _mehr; for i in WERTE.size(): var k: Array = WERTE[i]; var f := 100.0 if k[2] == "%" else 1.0; var w := B.Vergleich.new(k[1], 26); w.balken.umgekehrt = k[4] < 0; (_rv if i < 3 else mv).add_child(w); w.setze(x[k[0]] / k[5], y[k[0]] / k[5], _wt(k, x[k[0]] * f), _wt(k, y[k[0]] * f), _neu)
-	var ab := B.aktion("Weniger Daten" if _mehr else "Mehr Daten", "", Callable()); ab.still = true; ab.bund = true; ab.pressed.connect(func() -> void: _mehr = not _mehr; mv.visible = _mehr; ab.titel = "Weniger Daten" if _mehr else "Mehr Daten"; ab.queue_redraw()); _rm.add_child(ab); _rm.add_child(mv)
+	var ab := B.aktion("Weniger Daten" if _mehr else "Mehr Daten", "", Callable()); ab.still = true; ab.bund = true; ab.custom_minimum_size = Vector2(300, 56);          # sonst 520 breit: schiebt alles ueber die schraege Kante
+	ab.pressed.connect(func() -> void: _mehr = not _mehr; mv.visible = _mehr; ab.titel = "Weniger Daten" if _mehr else "Mehr Daten"; ab.queue_redraw()); _rm.add_child(ab); _rm.add_child(mv)
 	for z: Array in [["Gebaut", str(b.daten.bauzeit)], ["Motor", str(b.daten.motor).get_slice(",", 0) + "," + str(b.daten.motor).get_slice(",", 1)], ["Gänge", "%d" % int(b.daten.gaenge) if int(b.daten.gaenge) > 0 else ("Automatik" if Game.stufenlos(id) else "keine")], ["Reifen", str(b.daten.reifen)]]: mv.add_child(T2.zeile(z[0], z[1]))
 	for t: String in b.plus: mv.add_child(T2.punkt("haken", t, Stil.gut()))
 	for t: String in b.minus: mv.add_child(T2.punkt("minus", t, Stil.TEXT2))
@@ -152,7 +153,7 @@ func _kasse(id: String, g: Dictionary) -> void:
 	_ru.add_child(B.luft(6)); _tu("Kaufen", _kaufen.bind(id, g), Stil.geld(rest), 42, fehlt > 0); if g.is_empty(): _tu("Probe fahren", _fahren.bind(id), "2 Minuten", 32, grund != "")
 	if jobs and jobs.get("markt"):
 		var opt := [["", "Nichts"]]; for m: String in Game.state.bikes: if not Game.ist_original(m): opt.append([m, "%s, %s" % [_kurz(m), Stil.geld(int(jobs.markt.preis_moped(m) * .92))]])
-		if opt.size() > 1: var t := B.auswahl("In Zahlung", "", tausch, opt, func(m: String) -> void: tausch = m; _kasse_spaeter.call_deferred(id, g)); t.still = true; t.bund = true; t.custom_minimum_size = Vector2(300, 56); _ru.add_child(t)
+		if opt.size() > 1: var t := B.auswahl("Dafür geben", "", tausch, opt, func(m: String) -> void: tausch = m; _kasse_spaeter.call_deferred(id, g)); t.still = true; t.bund = true; t.custom_minimum_size = Vector2(300, 56); _ru.add_child(t)
 func _kasse_spaeter(id: String, g: Dictionary) -> void: _kasse(id, g); for c in _ru.get_children(): if c is B.Zeile: _ziel = c
 func _probe() -> Node: var n := get_tree().get_first_node_in_group("probefahrt"); return n if n and n.has_method("geht") else (raum.laden.probe if raum and raum.laden and raum.laden.get("probe") else null)
 func _fahren(id: String) -> void:
@@ -194,10 +195,10 @@ func _wert(id: String) -> int: return int(jobs.markt.preis_moped(id)) if jobs an
 func _verkauf(id: String) -> void:
 	if moped == id and _ru.get_child_count() > 0: return
 	B.leeren(_rv); B.leeren(_ru); moped = id; _stelle_hin(id, Game.state.bikes[id]); _rv.add_child(Stil.label(_name(id), "titel2", null, true)); var st := Dyno.stats(Game.state.bikes[id]); for z: Array in [["Leistung", Stil.komma(st.ps) + " PS"], ["Spitze", "%d km/h" % roundi(st.vmax)], ["Eigene Teile", str((Game.state.owned.get(id, {}) as Dictionary).size())]]: _rv.add_child(T2.zeile(z[0], z[1], null, "zahl"))
-	_rv.add_child(B.luft(8)); _satz(_rv, "Der Händler zahlt"); _rv.add_child(Stil.label(Stil.geld(_wert(id)), "preis")); _satz(_rv, "Weg ist weg: Teile, Looks und Papiere gehen mit.")
+	_rv.add_child(B.luft(8)); _satz(_rv, "Der Händler zahlt"); _rv.add_child(Stil.label(Stil.geld(_wert(id)), "preis")); _satz(_rv, "Teile, Lack und Papiere sind dann auch weg.")
 	var letzte: bool = Game.state.bikes.size() < 2; var drauf := id == str(Game.state.current); var orig: bool = Game.ist_original(id)
 	if orig: _satz(_ru, "Original von %s. Davon gibt es nur eins, das kauft kein Händler." % Game.original_von(id))
-	elif letzte or drauf: _satz(_ru, "Das ist dein letztes Moped. Zu Fuß ist auch keine Lösung." if letzte else "Damit bist du gerade unterwegs. Nimm in der Werkstatt erst ein anderes.", Stil.schlecht())
+	elif letzte or drauf: _satz(_ru, "Das ist dein letztes Moped. Das kannst du nicht verkaufen." if letzte else "Damit bist du gerade unterwegs. Nimm in der Werkstatt erst ein anderes.", Stil.schlecht())
 	_ru.add_child(B.luft(6)); _tu("Verkaufen", func() -> void: ui.frage("%s verkaufen?" % _name(id), "Du bekommst %s. Das lässt sich nicht rückgängig machen." % Stil.geld(_wert(id)), [["Verkaufen", "gefahr", func() -> void: _melde("Verkauft." if jobs.markt.sell_bike(id) else "Das ging nicht.", "kasse"); _seite("Verkaufen")], ["Behalten", "normal", Callable()]]), Stil.geld(_wert(id)), 42, letzte or drauf or orig); _tu("Lieber umbauen", _umbauen.bind(id))
 func _s_anmelden() -> void:
 	var erst := moped if Game.state.bikes.has(moped) else str(Game.state.current)

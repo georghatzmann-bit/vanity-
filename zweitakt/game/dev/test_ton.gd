@@ -15,12 +15,11 @@ func pegel(bus: String, s := .5) -> float:
 	var i := AudioServer.get_bus_index(bus); var m := -99.0; var t := Time.get_ticks_msec() + int(s * 1000.0); await process_frame; await process_frame
 	while Time.get_ticks_msec() < t: await process_frame; m = maxf(m, maxf(AudioServer.get_bus_peak_volume_left_db(i, 0), AudioServer.get_bus_peak_volume_right_db(i, 0)))
 	return m
-## Der Menueklick ist seit 0.2.2 echt und nur 0,1 s kurz. Ruckelt der Rechner, liegt er ganz zwischen zwei gelesenen Bildern: darum bis zu vier Klicks
-func klick_pegel(z: Control, p: float) -> float:
-	for i in 4:
-		if p > -45.0: break
-		await b.warte(.2); z.aendere(1 if i % 2 == 0 else -1); p = maxf(p, await pegel("UI", .4))
-	return p
+## Kurze Klaenge: Der Menueklick ist seit 0.2.2 echt, sein Anschlag dauert 10 ms. Der Buspegel je Bild trifft bei langsamen Bildern nur den Ausklang, darum hier jeden Abtastwert mitlesen
+func kurz_pegel(bus: String, tu: Callable) -> float:
+	var i := AudioServer.get_bus_index(bus); var c := AudioEffectCapture.new(); c.buffer_length = 2.0; AudioServer.add_bus_effect(i, c); await b.warte(.25); c.clear_buffer(); tu.call(); await b.warte(.45); var m := .00001
+	for v: Vector2 in c.get_buffer(c.get_frames_available()): m = maxf(m, maxf(absf(v.x), absf(v.y)))
+	AudioServer.remove_bus_effect(i, AudioServer.get_bus_effect_count(i) - 1); return linear_to_db(m) + AudioServer.get_bus_volume_db(i)
 func punkt(z: Control, f: float) -> Vector2: var r: Rect2 = z._schiene(); return root.get_final_transform() * (z.global_position + Vector2(r.position.x + r.size.x * f, z.size.y * .5) * z.get_global_transform().get_scale())
 func maus(p: Vector2, knopf := 0, an := false, halten := false) -> void:
 	if knopf > 0: var e := InputEventMouseButton.new(); e.button_index = knopf as MouseButton; e.pressed = an; e.position = p; e.global_position = p; e.button_mask = MOUSE_BUTTON_MASK_LEFT if an and knopf == 1 else 0; Input.parse_input_event(e)
@@ -46,7 +45,8 @@ func _run() -> void:
 	print("== Busse"); for k: String in BUSSE: ok(BUSSE[k], AudioServer.get_bus_index(BUSSE[k]) >= 0, "-> " + str(AudioServer.get_bus_send(AudioServer.get_bus_index(BUSSE[k]))))
 	print("== Jede Quelle landet auf ihrem Bus")
 	for k: String in KLANG:
-		mus.set_mode("aus"); await b.warte(.5); sfx.play(KLANG[k]); var p := await pegel(BUSSE[k], .35); ok("%s  %s" % [KLANG[k], BUSSE[k]], p > -60.0, "%.1f dB" % p); await b.warte(.5)
+		mus.set_mode("aus"); await b.warte(.5); var p := await kurz_pegel(BUSSE[k], sfx.play.bind(KLANG[k]))
+		ok("%s  %s" % [KLANG[k], BUSSE[k]], p > -60.0, "%.1f dB" % p); await b.warte(.5)
 	print("== Kurve je Bus: 100, 50, 25, 5, 0 %  und stumm")
 	for k: String in BUSSE:
 		var alt: float = g.settings[k]; dauerton(BUSSE[k]); var l := []; for w: float in [1.0, .5, .25, .05, 0.0]: await stelle(k, w); l.append(await pegel(BUSSE[k], .16))
@@ -64,7 +64,7 @@ func _run() -> void:
 		var f: Vector2 = root.get_final_transform() * (z.global_position + (z._tonfeld() as Rect2).get_center() * z.get_global_transform().get_scale()); await maus(f); await maus(f, 1, true); await maus(f, 1, false); var st2: bool = sfx.stumm(k); await maus(f, 1, true); await maus(f, 1, false)
 		ok(z.titel, absf(kl - .9) < .03 and absf(zi - .2) < .03 and absf(ra - .3) < .03 and absf(ta - .25) < .03 and st and still and st2 and not sfx.stumm(k), "Klick %.2f  Ziehen %.2f  Rad %.2f  Pfeil %.2f  Enter stumm %s  Symbol stumm %s" % [kl, zi, ra, ta, st, st2]); g.settings[k] = g.default_settings()[k]; z.ton_neu(); sfx.apply_volumes()
 	print("== Hoerprobe, waehrend das Spiel steht"); load("res://scripts/audio/engine_audio.gd").vorladen(g.config()); await b.warte(3.0); g.settings.stumm = {"vol_music": true}; sfx.apply_volumes()
-	for k: String in ["vol_engine", "vol_master", "vol_umgebung", "vol_fx", "vol_stimmen", "vol_ui"]: await b.warte(1.5); var z := zeile(s, k); z.aendere(-1); var p := await pegel(BUSSE[k], .6); p = (await klick_pegel(z, p)) if k == "vol_ui" else p; ok("Probe " + z.titel, p > -45.0, "%.1f dB" % p)
+	for k: String in ["vol_engine", "vol_master", "vol_umgebung", "vol_fx", "vol_stimmen", "vol_ui"]: await b.warte(1.5); var z := zeile(s, k); z.aendere(-1); var p := await pegel(BUSSE[k], .6); p = (await kurz_pegel("UI", z.aendere.bind(1))) if k == "vol_ui" else p; ok("Probe " + z.titel, p > -45.0, "%.1f dB" % p)
 	g.settings.stumm = {}; sfx.apply_volumes(); await b.warte(1.2)
 	print("== Musik im Reiter Ton klar, Weiterfahren aendert nichts mehr"); var m1 := await pegel("Musik", 5.0); var c1: float = mus._cut; b.ui.schliesse_alle(); mus.set_intensity(1.0); await b.warte(.5); mus.set_intensity(1.0); var m2 := await pegel("Musik", 5.0); ok("gleich laut, kein dumpfer Filter", absf(m1 - m2) < 5.0 and c1 > 15000.0, "Einstellungen %.1f dB, Fahrt bei Vollgas %.1f dB" % [m1, m2])
 	print("== Taste Musik aus"); await taste(KEY_K); await b.warte(.15); var aus := await pegel("Musik", .4); ok("K beim Fahren", sfx.stumm("vol_music") and aus < -90.0, "%.1f dB" % aus); b.ui.pause(); await b.bilder(6); ok("Pause laesst die Musik stumm", sfx.stumm("vol_music")); await taste(KEY_K); await b.bilder(4); ok("K in der Pause wieder an", not sfx.stumm("vol_music"))      # die neue Pause (0.2.2) hat keinen Musikregler mehr, nur den Tastenhinweis: geprueft wird der Zustand selbst

@@ -211,7 +211,8 @@ class Weit extends Mensch:
 				var xs := hist[hist.size() - 1 - mini(k, hist.size() - 1)] if hist.size() > 0 else x; hist.append(x)
 				if xs < 4.0 or ph_t > 3.0: phase = 3; ph_t = 0.0
 				return {gas = 0.0, bremse = 1.0}
-		return tasten(t, x, hz) if ph_t < 2.0 else {gas = 0.0, bremse = 0.0}
+		# Absetzen: ohne Taste sinkt sie nur VOR dem Kipppunkt nach vorn. Steht sie noch dahinter, zieht sie jeder mit S herunter (vorher liess der Pruefer dort beides los und wartete, bis sie auf dem Heck ausgerollt war: das galt als 'nicht wieder unten')
+		return tasten(t, x, hz) if ph_t < 2.0 else {gas = 0.0, bremse = 1.0 if x > -4.0 else 0.0}
 func ein_ueber(tau: float, samen: int, zeig := false) -> Dictionary:
 	launch((12.0 + samen % 3 * 4.0) / 3.6); b.drive = {gas = 0.25}; await sim(0.35, func(_t): return false)
 	var m := Weit.new(tau, samen); m.soll = float(args.get("ziel", "100")) + float(samen % 3 - 1) * 4.0; var r := {ueber90 = 0.0, max = 0.0, sturz = "", wheelie = false, unten = false, t = 0.0, v = 0.0}; var h := 0.12 if b.antippen else 0.6; var i := [0]

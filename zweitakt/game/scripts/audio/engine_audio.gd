@@ -35,6 +35,7 @@ const NENN := {"50": 50.0, "80": 77.0, "125": 122.0}                 ## Hubraum,
 const GEBLAESE := {star = 1.0, habicht = 1.0, sr50 = .8}             ## Mopeds mit Kuehlgeblaese (im Katalog ueberschreibbar: bikes.<id>.geblaese)
 const OFF := -80.0
 const ANLASSER_DB := -6.0
+const ANSPRINGEN_DB := -6.0
 static var _bank := {}
 static var _jobs := {}                     ## Satz -> Aufgabe im Hintergrund
 const FREMDE := 5                          ## so viele fremde Motoren klingen hoechstens zugleich (die naechsten)
@@ -51,6 +52,7 @@ var klemm_stumm := 0.0
 var roller := false                       ## Riemen und E-Starter statt Kickstarter (Jetforce)
 var _start := -1                           ## laufender Anlasser-Klang
 var _start_db := 0.0
+var _warm := -999.0; var _kalt := 0.0; var _tritt := 0.0      ## wann er zuletzt lief (kalt: ein Tritt mehr, Standgas unruhiger), Dauer des vergeblichen Tritts
 var rpm := 0.0                             ## hoerbare Drehzahl
 var roll: Node3D
 var _ex: AudioStreamPlayer3D; var _mo: AudioStreamPlayer3D; var _one: AudioStreamPlayer3D
@@ -80,7 +82,7 @@ static func _namen(cfg: Dictionary) -> Array:
 	if elektrisch(cfg) or viertakt(cfg): return []
 	var c := _wahl(cfg); var bd := _band_satz(str(cfg.get("bike", "s51")), c); if bd != "": return ["band_" + bd, "band_" + bd]
 	var e: Array = (EIGEN.get(str(cfg.get("bike", "s51")), {}) as Dictionary).get(c.kind, [])
-	if not e.is_empty(): return ["auspuff_" + str(e[0]), "motor_" + str(c.cc)]
+	if not e.is_empty(): return ["auspuff_" + str(e[0]), "motor_50" if c.cc == "50" else "motor_80"]
 	var g: String = "50k" if c.kurz else str(c.cc)
 	return ["auspuff_%s_%s" % [g if c.kind == "stock" else c.cc, c.kind], "motor_" + g]
 static func _band_satz(bike: String, c: Dictionary) -> String:
@@ -286,8 +288,10 @@ func _engine(st: RefCounted, dt: float) -> void:
 		if absf(st.speed) > 2.5: _seq = -1.0; _gain = 0.0; rpm = st.rpm                       # im Rollen angesprungen: kein Kickstarter
 		else: _seq = 0.0; _seq_n = 0; _gain = 0.0; rpm = 250.0
 	elif not want and _on:
+		if _band != "": _leiser(9.0); _warm = _t                                              # die letzten Umdrehungen stecken in der Aufnahme, der laufende Motor geht darunter weg
 		_on = false; _seq = -1.0; _start = -1; shot("abstellen", -7.0 if not roller else -11.0, 1.0 if not roller else 1.12)
 	if _seq >= 0.0 and roller: _seq += dt; _anlassen(st, dt); return
+	if _seq >= 0.0 and _band != "": _seq += dt; _antreten(st, dt); return
 	if _seq >= 0.0:
 		_seq += dt
 		if _seq_n == 0: shot("kick", -7.0); _seq_n = 1
@@ -301,9 +305,36 @@ func _engine(st: RefCounted, dt: float) -> void:
 			if q >= 1.0: _seq = -1.0
 		return
 	if _on: _gain = minf(1.0, _gain + dt * 6.0); rpm = lerpf(rpm, maxf(st.rpm, 500.0), 1.0 - exp(-dt * 42.0))
+	elif _band != "": rpm = maxf(300.0, rpm - dt * 1100.0); _gain = maxf(0.0, _gain - dt * 5.5)
 	else:
 		rpm = maxf(0.0, rpm - dt * (900.0 + rpm * 1.9))                                      # auslaufen
 		_gain = clampf((rpm - 160.0) / 700.0, 0.0, 1.0) if rpm > 160.0 else 0.0
+
+## Kickstarter (Baender): kalt geht der erste Tritt oft ins Leere, dann kommt der Motor am Stueck aus einer echten Aufnahme (Tritt, erste Zuendungen ab .1 s, laeuft ab 1,05 s hoch).
+## Waehrend er hochlaeuft, blendet der laufende Motor ein. Wer vorher Gas gibt, dem springt er gleich an.
+func _antreten(st: RefCounted, dt: float) -> void:
+	var beta := _band.begins_with("beta"); var ab := .95 if beta else 1.30; var gas: bool = st.throttle > .4
+	if _seq_n == 0:
+		_seq_n = 1; _start = -1; _start_db = 0.0; _tritt = 0.0
+		if _t - _warm > 240.0 and not beta and not gas: shot("kick", -7.0); _tritt = .62
+		_kalt = 1.0 if _t - _warm > 240.0 else .25; _warm = _t
+	if _seq_n == 1 and _seq >= _tritt: _start = shot("anspringen_beta" if beta else "anspringen", ANSPRINGEN_DB); _seq_n = 2; _seq = _tritt
+	if _seq_n < 2: return
+	var s := _seq - _tritt
+	if _seq_n == 2:
+		if s < (.32 if gas else ab): return
+		_seq_n = 3; rpm = 1300.0 if gas else (1800.0 if beta else 4300.0)
+	_gain = minf(1.0, _gain + dt * (9.0 if gas else 2.6))
+	if gas and _start >= 0: _start_db += dt * 130.0; _leiser(_start_db)
+	if _gain < 1.0 and not gas: _load = maxf(_load, .30)
+	rpm = lerpf(rpm, maxf(st.rpm, 900.0), 1.0 - exp(-dt * (30.0 if gas else 2.6)))
+	if s > ab + 1.0 or gas and _start < 0: _seq = -1.0; _start = -1
+## laufende Anlass-Aufnahme um db leiser, ab 40 dB ganz weg
+func _leiser(db: float) -> void:
+	var pb := _one.get_stream_playback() as AudioStreamPlaybackPolyphonic if _one.playing else null
+	if pb == null or _start < 0: return
+	pb.set_stream_volume(_start, ANSPRINGEN_DB - db)
+	if db > 40.0: pb.stop_stream(_start); _start = -1
 
 ## E-Starter: echte Aufnahme (anziehen, durchziehen, erste Zuendungen ab .82 s, laeuft hoch bis 1,6 s). Darunter blendet der laufende Motor ein.
 ## Wer vorher Gas gibt, dem springt er sofort an: der Anlasser wird weich weggenommen.
@@ -323,7 +354,8 @@ func _anlassen(st: RefCounted, dt: float) -> void:
 # --- Mischung -------------------------------------------------------------------------------------------------------------
 func _mix_band(st: RefCounted, dt: float, cam: Camera3D, d: float) -> void:
 	_lastgang(st, dt); var still := _st._kl == 3 and rpm < 2000.0                          # Standgas ist am Stueck: es bringt sein Zittern selbst mit
-	_ps = maxf(.05, rpm / (60.0 * T.REF) * _dop * (1.0 + _noise.get_noise_1d(_t * 9.0) * (.006 if still else lerpf(.016, .004, clampf(rpm / 6000.0, 0.0, 1.0)))))
+	_ps = maxf(.05, rpm / (60.0 * T.REF) * _dop * (1.0 + _noise.get_noise_1d(_t * 9.0) * (.006 + .03 * _kalt if still else lerpf(.016, .004, clampf(rpm / 6000.0, 0.0, 1.0)))))
+	_kalt = move_toward(_kalt, 0.0, dt / 40.0)
 	var k := 0
 	while k < N - 2 and rpm >= T.RPM[k + 1]: k += 1
 	var f := clampf(log(maxf(rpm, 1.0) / T.RPM[k]) / log(T.RPM[k + 1] / T.RPM[k]), 0.0, 1.0); _k = k; _f = f

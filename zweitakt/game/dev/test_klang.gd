@@ -48,8 +48,11 @@ func _initialize() -> void:
 				for s: String in ea._namen({bike = b, parts = {auspuff = aus.id, zylinder = zyl.id}}):
 					saetze[s] = true
 	for s: String in saetze:
-		if not ResourceLoader.exists("res://assets/audio/motor/%s.wav" % s): _f("Motorsatz fehlt: " + s)
+		# 0.2.2, zweiter Durchgang: Baender (band_*.res) statt der Schleifen auspuff_*.wav. Geprueft wird Datei, Nahttabelle und dass kein Loch zwischen zwei Drehzahlstufen liegt
+		if not ResourceLoader.exists("res://assets/audio/motor/%s.%s" % [s, "res" if s.begins_with("band_") else "wav"]): _f("Motorsatz fehlt: " + s)
+		if s.begins_with("band_"): _baender(s.trim_prefix("band_"))
 		if s.begins_with("auspuff_") and not ea.T.LEVEL.has(s.trim_prefix("auspuff_")): _f("Pegel fehlt in engine_table.gd: " + s)
+	_baender("eride")
 	for s: String in ["leck", "klingeln", "lager"]: if not ResourceLoader.exists("res://assets/audio/motor/zusatz_%s.wav" % s): _f("Zusatzschleife fehlt: " + s)
 	# 5. Jede Schleife, die mit play() angestossen werden kann, hat eine Dauer oder die Vorgabe .8 s
 	var schleifen := 0
@@ -128,3 +131,12 @@ func _skripte(o: String) -> Array[String]:
 	for f in d.get_files(): if f.ends_with(".gd") and not (o + "/" + f).trim_prefix("res://") in EIGEN: l.append(o + "/" + f)
 	for u in d.get_directories(): l.append_array(_skripte(o + "/" + u))
 	return l
+
+func _baender(n: String) -> void:
+	var tab: Dictionary = load("res://scripts/audio/motor_table.gd").SATZ; if not tab.has(n): _f("Motorsatz ohne Nahttabelle: " + n); return
+	var w: AudioStreamWAV = load("res://assets/audio/motor/band_%s.res" % n); var lang := int(w.get_length() * w.mix_rate) if w else 0
+	if lang < int(tab[n].park): _f("Motorsatz %s ist kuerzer als seine Tabelle (%d < %d): neu bauen" % [n, lang, tab[n].park])
+	for kl in 3:
+		var r: Array = tab[n].b.filter(func(z: Array) -> bool: return z[0] == kl).map(func(z: Array) -> float: return float(z[1])); r.sort()
+		if r.size() < 6: _f("Motorsatz %s: nur %d Stufen in Last %d" % [n, r.size(), kl])
+		for i in range(1, r.size()): if r[i] / r[i - 1] > 1.45: _f("Motorsatz %s, Last %d: Loch zwischen %d und %d U/min" % [n, kl, r[i - 1], r[i]])

@@ -1,6 +1,10 @@
 """FAHRGERAEUSCHE AUS ECHTEN AUFNAHMEN (ab 0.2.2): Bremse, Reifen, Kette, Fahrtwind, nasse Strasse, Rutschen, Helm, Verkleidung.
 Schneidet, legt Stuecke uebereinander, filtert und gleicht die Lautheit an; nichts wird gerechnet. Quellen: docs/QUELLEN.md
 Aufruf:  TONROH=<Ordner mit Aufnahmen> TONZIEL=<Ordner> python3 synth_audio_fahren.py [name ...]
+Ordner TONROH: <Nummer>.wav = freesound/FSD50K; nb/ne/nf.wav = Mitfahrt Nairobi (archive.org) Sekunde 640-690, 1040-1080, 505-540;
+s_bauch/gleit/klein/foley = SSE METAL, s_skida/b/d/e = SSE VEHICLES (Skid), s_schlag = SSE CHAINS (Namen in dieser Reihenfolge in docs/QUELLEN.md);
+alt_* = rollen_asphalt/pflaster/schotter/gras, kratzen_metall, scrape, raste_schleift aus synth_audio_aufnahmen.py bzw. synth_audio_zusatz.py (Stand 0.2.1).
+Einspielen: Dateien neu schreiben und umbenennen, dann tools/import.sh. Gespielt wird alles in scripts/audio/roll_audio.gd.
 korn(): eine kurze gleichmaessige Stelle wird zur langen Schleife. Zufaellige Stuecke, weich ueberblendet, nie zweimal hintereinander
 dieselbe Stelle: dadurch wiederholt sich nichts hoerbar. Die Schleife schliesst ohne Naht, weil im Kreis geschrieben wird."""
 from synth_audio_dsp import *
@@ -65,9 +69,10 @@ def fahrtwind():
 def rollen():
     # Asphalt: Reifen dicht am Mikrofon (15 mph) und der Teil ueber 400 Hz aus der Motorrad-Mitfahrt (Reifen, Kette, Luft unter dem Moped)
     r = [ton("60042"), ton("60044")]; r = [eben(farbe(a[int(.4 * SR):-int(.4 * SR)], H(45))) for a in r]; m = eben(farbe(ton("ne", 2, 38), lambda f: hp(f, 420, 3)), .3, .5)
-    y = norm(korn(r, 11., (.6, 1.1), .3, .4, 3)) + .55 * norm(lang(m[:int(11.8 * SR)], .8)[:11 * SR]); raus("rollen_asphalt", rund(y, B(850, 2, .6), T(5200)), -20., schleife=True)
-    a = ton("alt_rollen_asphalt"); m = farbe(ton("nf", 2, 34), lambda f: hp(f, 500, 3))
-    y = .8 * norm(korn([farbe(a, H(160))], 13., (.8, 1.5), .2, .4, 4)) + .8 * norm(lang(m[:int(13.8 * SR)], .8)[:13 * SR]); raus("rollen_tempo", rund(y, B(1000, 3, .5), B(3200, 4, .6)), -20., schleife=True)
+    y = norm(korn(r, 11., (.6, 1.1), .3, .4, 3)) + .55 * norm(lang(m[:int(11.8 * SR)], .8)[:11 * SR]); raus("rollen_asphalt", rund(y, T(4600)), -20., schleife=True)
+    # schneller: dieselben Reifen heller, dazu aus der Mitfahrt alles ueber 150 Hz. Unten bleibt es voll, sonst klingt es nach Rauschen statt nach Strasse
+    a = ton("alt_rollen_asphalt"); m = farbe(ton("nf", 2, 34), lambda f: hp(f, 150, 2))
+    y = .55 * norm(korn([farbe(a, H(160))], 13., (.5, 1.1), .2, .4, 4)) + .5 * norm(korn(r, 13., (.6, 1.1), .3, .4, 30)) + .8 * norm(lang(m[:int(13.8 * SR)], .8)[:13 * SR]); raus("rollen_tempo", rund(y, H(50), B(900, 2, .7), B(3000, 2, .6), T(7500)), -20., schleife=True)
     # Pflaster, Schotter, Wiese: dieselben Aufnahmen wie vorher, aus 6 bis 7 Sekunden werden 12 bis 13 ohne hoerbare Wiederholung
     for n, sek, l, seed in (("pflaster", 13., (.3, .75), 31), ("schotter", 12., (.35, .8), 32), ("gras", 12., (.3, .7), 33)): raus("rollen_" + n, korn([farbe(ton("alt_rollen_" + n), H(45))], sek, l, .5, .4, seed), lufs(ton("alt_rollen_" + n), SR, False), schleife=True)
 def nass():
@@ -128,7 +133,7 @@ def kleines():
         t = x[int(a * SR):int(b * SR)]; i = int(np.argmax(np.abs(t) > .3 * np.abs(t).max())); t = t[max(0, i - int(.002 * SR)):]; st.append(huelle(t / np.abs(t).max(), .0015, .12))
     for i in range(6): raus("moped_klappert_%d" % (i + 1), auf(.46, (hoeher(st[i % 5], (1., 1.04, .97, 1.02, .96, 1.07)[i]), 0., 1.), (hoeher(st[(i * 2 + 2) % 5], 1.05), .055 + .018 * i, .32)), -19.)
     y = ton("198612", .625, 1.36); raus("hupe_50er", korn([farbe(y, H(200))], 2.4, (.4, .5), 0., .3, 24), -14.5, schleife=True)
-    for i, (n, a, b) in enumerate((("158891", .352, .47), ("158891", 2.095, 2.24), ("168844", 7.075, 7.23), ("168844", 8.075, 8.22), ("168844", 3.47, 3.63))): raus("kupplung_hebel_%d" % (i + 1), auf(.17, (huelle(farbe(ton(n, a, b), H(250), T(8000)), .003, .06), 0., 1.)), -23., .85)
+    for i, (n, a, b, q) in enumerate((("158891", .352, .47, 1.), ("158891", 2.095, 2.24, 1.), ("158891", .352, .47, .93), ("158891", 2.095, 2.24, 1.08), ("488696", 22.62, 22.76, 1.))): raus("kupplung_hebel_%d" % (i + 1), auf(.17, (huelle(hoeher(farbe(ton(n, a, b), H(250), T(8000)), q), .003, .06), 0., 1.)), -23., .85)
 TEILE = dict(fahrtwind=fahrtwind, rollen=rollen, nass=nass, bremse=bremse, reifen=reifen, kette=kette, sturz=sturz, kleines=kleines)
 if __name__ == "__main__":
     os.makedirs(ZIEL, exist_ok=True)

@@ -67,7 +67,7 @@ const SATZ := {
 	krz_stock = "Ab Werk.", krz_iridium = "Ein kleines bisschen mehr Kraft.", krz_kalt = "Hilft, wenn der Motor zu heiß wird.", krz_race = "Bleibt kühl und zündet kräftig.",
 	pri_stock = "Ab Werk.", pri_kurz = "Schneller weg, weniger Spitze.", pri_lang = "Mehr Spitze für starke Motoren.", pri_gerade = "Laut. Mehr Spitze.",
 	ket_stock = "Ab Werk. Reicht bis 70 Kubik.", ket_verst = "Hält mehr aus.", ket_oring = "Hält sehr viel aus und braucht kein Fett.", ket_race = "Läuft leicht. Etwas mehr Kraft am Rad.",
-	mem_gfk = "Mehr Kraft beim Losfahren.", mem_carbon = "Mehr Kraft in der Mitte.", mem_doppel = "Atmet wie ein Rennpferd. Viel mehr Kraft.",
+	mem_gfk = "Mehr Kraft beim Losfahren.", mem_carbon = "Mehr Kraft in der Mitte.", mem_doppel = "Viel mehr Kraft im ganzen Bereich.",
 }
 ## Aendern den Motor: danach stimmt er sich selbst neu ab
 const LEISTUNG := ["zylinder", "kolben", "kurbelwelle", "kopf", "gehaeuse", "zuendung", "kerze", "vergaser", "membran", "luftfilter", "kruemmer", "auspuff", "kupplung", "primaer", "getriebe", "ritzel", "kette", "extra"]
@@ -75,7 +75,7 @@ const LEISTUNG := ["zylinder", "kolben", "kurbelwelle", "kopf", "gehaeuse", "zue
 const OHNE_WERTE := ["lenker", "sitzbank", "verkleidung", "scheinwerfer", "unterlicht", "hupe", "kotfluegel", "spiegel", "blinker", "ruecklicht", "kennzeichen", "gepaeck", "spoiler", "buegel", "deko", "tacho", "griffe", "fussrasten", "design", "motordeckel", "faltenbalg", "armaturen", "staender", "tankdeckel"]
 const FAHREN := ["reifen", "felgen", "gabel", "daempfer", "bremsen"]
 const KLEIN := ["blinker", "spiegel", "kennzeichen", "gepaeck"]
-static var _pass := {}; static var _rat := {}; static var _rat_schloss := Mutex.new()
+static var _pass := {}; static var _rat := {}; static var _rat_schloss := Mutex.new(); static var _pass_schloss := Mutex.new()
 static var _nach_platz := {}; static var _katalog_n := 0
 static func _ordne() -> void:
 	_nach_platz = {}; _katalog_n = (Game.catalog.get("parts", []) as Array).size()
@@ -94,8 +94,9 @@ static func slot_name(slot: String) -> String:
 	for s: Dictionary in Game.catalog.get("slots", []): if s.id == slot: return str(s.name)
 	return slot.capitalize()
 
-## Alles, was an dieses Moped passt: Serie zuerst, dann nach Preis
-static func passende(slot: String, bike: String) -> Array:
+## Alles, was an dieses Moped passt: Serie zuerst, dann nach Preis. Gesperrt, weil Neben- und Hauptfaden zugleich fragen (_pass und _nach_platz)
+static func passende(slot: String, bike: String) -> Array: _pass_schloss.lock(); var o := _passende(slot, bike); _pass_schloss.unlock(); return o
+static func _passende(slot: String, bike: String) -> Array:
 	var k := slot + "|" + bike; if _pass.has(k): return _pass[k]
 	if _nach_platz.is_empty() or _katalog_n != (Game.catalog.get("parts", []) as Array).size(): _ordne()
 	var s := serienteil(slot, bike); var l := []

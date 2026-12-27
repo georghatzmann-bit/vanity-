@@ -97,6 +97,8 @@ for x in E:
         if k:pts.append([k,c[0],c[1]]+([t['name']] if t.get('name') else [])+([t.get('crossing','')] if k=='crossing' else []))
 cars=[[round(a-W/2,1),round(b-H/2,1),c] for a,b,c in json.load(open('out/cars.json'))]
 d=dict(size=[W,H],origin=[X0,Y0],nodes=nodes,roads=roads,areas=areas,pois=pois,addr=addr,lines=lines,pts=pts,cars=cars)
+import strassen_korrektur as sk_                                       # von Hand berichtigte Strassen (daten/boden.json "strassen")
+sk_.anwenden(d,json.load(open(sk_.os.path.join(sk_.W,'daten','boden.json')))['strassen'])
 s=json.dumps(d,ensure_ascii=False,separators=(',',':'));open(OUT+'map.json','w').write(s)
 import gzip;open(OUT+'buildings.bin.gz','wb').write(gzip.compress(open('out/buildings.bin','rb').read(),9))
 print(len(s),len(roads),len(nodes),len(areas),len(pois),len(addr),len(lines),len(pts),len(cars))

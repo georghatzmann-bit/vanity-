@@ -2,7 +2,7 @@ extends RefCounted
 ## Alle Spruchtexte rund um Kontrolle, Maengelkarte, Funk, Rathaus und Pruefstelle. Nur Text, keine Logik.
 ##   hole(topf, werte := {}) -> String     zufaelliger Text, nie zweimal derselbe hintereinander. {platzhalter} werden ersetzt.
 ##   anzahl() -> int
-## Ton: trocken, freundlich, nie beleidigend. Alle Figuren sind erfunden und haben keine Namen.
+## Ton: kurz und einfach, freundlich, nie beleidigend. Rathaus, Pruefstelle und Fristen sagen nur, was ist: keine Sprueche (0.2.2). Alle Figuren sind erfunden und haben keine Namen.
 const T := {
 	# --- Streife ---------------------------------------------------------------------------------------------------------------
 	anhalten = [
@@ -125,47 +125,21 @@ const T := {
 		"Zentrale, Moped ist weg. Es riecht nur noch nach Zweitakt.", "Sichtkontakt verloren. Der Feldweg hat gewonnen.", "Wir brechen ab. Irgendwann muss auch ein Moped tanken.",
 		"Weg. Schreib auf: blauer Rauch, Richtung unbekannt.", "Verloren. Wir waren nah dran, sagen wir im Bericht."],
 	# --- Rathaus und Pruefstelle ------------------------------------------------------------------------------------------------
-	rathaus_hallo = [
-		"Rathaus Heimsheim, guten Tag. Worum geht es?", "Willkommen beim Amt. Anmelden, abmelden oder nur mal gucken?",
-		"Guten Tag. Was brauchst du?", "Hallo. Moped anmelden? Dafür brauchen wir dich, das Moped und etwas Geld.",
-		"Der Nächste, bitte."],
-	rathaus_klein = [
-		"So, kleines Kennzeichen: {text}. Bitte gerade anschrauben.", "{text}, frisch geprägt. Damit bist du offiziell unterwegs.",
-		"Stempel drauf, Schild dazu: {text}. Gilt für Serie, nicht für Umbauten.", "Fertig. {text}. Zwei Schrauben, mehr Amt braucht es nicht."],
-	rathaus_gross = [
-		"Großes Kennzeichen: {text}. Dein Moped ist jetzt erwachsen.", "{text}. Passt kaum hinten dran, aber Vorschrift ist Vorschrift.",
-		"Angemeldet als Motorrad: {text}. Umbauten bitte noch eintragen lassen.", "So, {text}. Jetzt darf es auch mehr als 50 Kubik haben. Mit Eintrag, versteht sich."],
-	rathaus_verlaengert = ["Verlängert. Neue Farbe, altes Moped.", "Wieder gültig. Bis zum nächsten Stempel!", "Erledigt. Das ging schneller als die Schlange beim Bäcker."],
-	rathaus_abmelden = [
-		"Abgemeldet. Ab jetzt ist es ein sehr teurer Stuhl.", "Schild zurück, Haken dran. Auf der Straße fährt es jetzt auf eigenes Risiko.",
-		"Abgemeldet. Wir haben nichts gehört. Dich dagegen schon.", "Erledigt. Falls du es dir anders überlegst: Wir haben bis zwölf offen."],
-	geld_fehlt = [
-		"Das kostet {preis} €. Du hast {geld} €.", "Es fehlen dir noch {fehlt} €.",
-		"Dafür reicht dein Geld nicht ganz. {preis} € wären es.", "{preis} €, bitte. Oh. Dann bis später."],
-	tuev_ok = [
-		"Eingetragen. Der Prüfer hat nur einmal geseufzt.", "Alles eingetragen. Papiere nicht verlieren.",
-		"Bestanden. Probefahrt gemacht, danach nochmal Probefahrt. Nur zur Sicherheit.", "Eingetragen. Jetzt steht schwarz auf weiß, was jeder schon hört.",
-		"Fertig. Die Papiere sind jetzt dicker als der Sattel.", "Geprüft und eingetragen. Der Prüfer will wissen, ob du es verkaufst."],
-	tuev_nein = [
-		"So nicht. Dieses Teil kann man nicht eintragen: {teil}. Bitte vorher abbauen.", "{teil}? Dafür gibt es kein Formular. Und es gibt für fast alles ein Formular.",
-		"Der Prüfer hat das Teil „{teil}“ gesehen und erst mal Pause gemacht. Bitte abbauen.", "„{teil}“ und Eintragung, das wird nichts. Schön gebaut, aber nein."],
-	tuev_zu_stark = [
-		"Für das kleine Kennzeichen ist dein Moped zu stark. Melde es groß an.", "{ps} PS am kleinen Schild? Netter Versuch. Bitte groß anmelden.",
-		"Kleines Schild, großer Motor. Das passt nicht zusammen. Nimm das große."],
-	haendler_anmelden = [
-		"Anmelden machen wir gleich mit. Du bezahlst, ich unterschreibe, das Moped wartet.", "Schild dazu? Oder fährst du lieber leise raus?",
-		"Papiere kann ich mitmachen. Ohne geht auch, aber dann hast du das nicht von mir."],
-	handy_anmelden = [
-		"Anmelden per Handy: kostet mehr, geht aber sofort.", "Online-Amt. Foto vom Moped hochladen. Nein, nicht vom Wheelie.", "Eilig? Geht per Handy. Der Express-Stempel kostet extra."],
+	rathaus_klein = ["Dein Kennzeichen: {text}.", "Angemeldet. Dein Kennzeichen ist {text}."],
+	rathaus_gross = ["Dein großes Kennzeichen: {text}. Umbauten musst du noch eintragen lassen.", "Angemeldet als Motorrad: {text}. Umbauten musst du noch eintragen lassen."],
+	rathaus_verlaengert = ["Verlängert.", "Dein Kennzeichen gilt wieder."],
+	rathaus_abmelden = ["Abgemeldet. Auf der Straße fährst du jetzt ohne Kennzeichen.", "Abgemeldet. Hält dich die Polizei an, wird es teuer."],
+	geld_fehlt = ["Das kostet {preis} €. Du hast {geld} €.", "Dir fehlen noch {fehlt} €."],
+	tuev_ok = ["Alles eingetragen.", "Eingetragen. Deine Umbauten stehen jetzt in den Papieren."],
+	tuev_nein = ["{teil} kann man nicht eintragen. Bau es vorher ab.", "Für „{teil}“ gibt es keine Zulassung. Bau es vorher ab."],
+	tuev_zu_stark = ["Für das kleine Kennzeichen ist dein Moped zu stark. Nimm das große.", "Mit {ps} PS brauchst du das große Kennzeichen."],
 	# --- Fristen, Raten, Entscheidung --------------------------------------------------------------------------------------------
-	ablauf_bald = ["Dein Kennzeichen für {moped} gilt noch {tage} Tage.", "{moped}: Noch {tage} Tage gültig.", "Kleine Erinnerung: {moped} läuft in {tage} Tagen ab."],
-	ablauf_jetzt = ["Dein Kennzeichen für {moped} ist abgelaufen. Verlängern geht am Rathaus oder per Handy.", "{moped} ist nicht mehr gültig angemeldet. Fährt natürlich trotzdem.", "Abgelaufen: {moped}. Entscheide selbst, ob dich das stört."],
-	raten = [
-		"Du zahlst jetzt {bezahlt} €. Den Rest von {offen} € stotterst du ab: Von jeder Einnahme geht ein Viertel weg.", "Geld reicht nicht? Kein Drama. {bezahlt} € sofort, {offen} € in Raten von deinen Einnahmen.",
-		"{offen} € bleiben offen. Ein Viertel von jedem Lohn geht ans Amt, bis alles bezahlt ist."],
-	raten_fertig = ["Letzte Rate bezahlt. Das Amt und du, ihr seid quitt.", "Alles abbezahlt. Dein Geld gehört wieder dir.", "Schulden: null."],
-	legal = ["Angemeldet und alles eingetragen. Du kannst der Streife winken.", "Legal unterwegs. Die Streife langweilt sich mit dir.", "Alles in Ordnung. Du bekommst die besten Löhne."],
-	illegal = ["Nicht legal. Spart Geld, kostet Nerven.", "Ohne Papiere unterwegs. Dafür höhere Wetten.", "Fährt genauso gut. Darf halt keiner sehen.", "Deine Entscheidung. Die Feldwege kennst du ja."],
+	ablauf_bald = ["Dein Kennzeichen für {moped} gilt noch {tage} Tage."],
+	ablauf_jetzt = ["Dein Kennzeichen für {moped} ist abgelaufen. Verlängern kannst du es im Rathaus oder per Handy."],
+	raten = ["Du zahlst jetzt {bezahlt} €. Für die restlichen {offen} € geht von jeder Einnahme ein Viertel ab."],
+	raten_fertig = ["Alle Bußgelder sind bezahlt."],
+	legal = ["Angemeldet und alles eingetragen.", "Dein Moped ist legal.", "Alles in Ordnung. Du bekommst den vollen Lohn."],
+	illegal = ["Nicht legal. Bei einer Kontrolle kostet das Geld.", "Ohne Papiere. Dafür sind die Wetten höher.", "Dein Moped ist gerade nicht legal."],
 }
 
 static var _letzter := {}

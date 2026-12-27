@@ -1,5 +1,5 @@
 """Lagen des gemeinsamen Flaechen-Materials: Name -> Textur-Kachel, Meter je Kachel, Rauheit, Metall ... Ein Material fuer fast alles = sehr wenige Zeichenaufrufe."""
-KACHELN=['weiss','putz','putz_alt','bruchstein','sandstein','biber','ziegel','holz','holz_alt','holz_lamelle','eiche','beton','betonwand','platten','asphalt','pflaster','kopfstein','terrazzo','fliesen','trapez','tor','kies','gras','erde','stoff','leder','solar','kupfer','bleiglas','edelstahl','laubwand']
+KACHELN=['weiss','putz','putz_alt','bruchstein','sandstein','biber','ziegel','holz','holz_alt','holz_lamelle','eiche','beton','betonwand','platten','asphalt','pflaster','kopfstein','terrazzo','fliesen','trapez','tor','kies','gras','erde','stoff','leder','solar','kupfer','bleiglas','edelstahl','laubwand','bruch_dunkel']
 # Name: (Kachel, (mx,my), Rau-Faktor, Metall, Normalstaerke, Verstaerkung, Grossrauschen, Schmutz, Leuchten Tag, Leuchten Nacht, Grundfarbe hex)
 LAGEN={
  'lack':('weiss',(1,1),.34,0,0,1,.04,.25,0,0,'#ffffff'),'lack_matt':('weiss',(1,1),.68,0,0,1,.06,.3,0,0,'#ffffff'),'metall':('edelstahl',(1,1),1.,1,.5,1,.04,.15,0,0,'#c4c7ca'),'metall_matt':('weiss',(1,1),.5,.85,0,1,.06,.2,0,0,'#8a8d90'),
@@ -13,5 +13,6 @@ LAGEN={
  'solar':('solar',(1,1.7),1.,0,0,1,.05,0,0,0,'#ffffff'),'kupfer':('kupfer',(1.5,1.5),1.,1,.6,1,.2,0,0,0,'#ffffff'),'bleiglas':('bleiglas',(.52,.52),1.,0,1.6,1,.1,0,0,.35,'#ffffff'),'markierung':('weiss',(1,1),.7,0,0,1,.18,0,0,0,'#c9c9c4'),
  'leucht':('weiss',(1,1),.4,0,0,1,0,0,1.2,3.2,'#ffffff'),'leucht_nacht':('weiss',(1,1),.4,0,0,1,0,0,.28,7.,'#ffffff'),'leucht_warm':('weiss',(1,1),.4,0,0,1,0,0,3.,3.4,'#ffc98a'),'leucht_weich':('weiss',(1,1),.5,0,0,1,0,0,.55,.8,'#ffffff'),'plastik_licht':('weiss',(1,1),.3,0,0,1,0,0,.30,1.55,'#ffb400'),
  'trapez_licht':('trapez',(2,2),1.,.0,1.,2,.05,.0,0,.30,'#e9edef'),
+ 'bruch_dunkel':('bruch_dunkel',(3.,3.),1.,0,1.15,1,.22,.45,0,0,'#ffffff'),      # neue Lagen immer hinten anhaengen: die Nummer steckt in den fertigen Modellen
 }
 LN=list(LAGEN)

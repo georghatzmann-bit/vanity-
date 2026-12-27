@@ -46,7 +46,8 @@ extends RigidBody3D
 ##   SPRINGEN (_springen, Taste "springen"): druecken = in die Federn, loslassen = abdruecken, von allein nach SP_HALT s. SP_H = Hoehe (m) beider Raeder mit voll gedrueckten Federn: leicht (bis 85 kg) / schwer (ab 148 kg)
 ##   SP_TIPP       kurz angetippt kommt davon nur dieser Anteil, mindestens SP_KLEIN m (reicht fuer den Bordstein) · SP_LADEN = so lange (s), bis die Federn voll gedrueckt sind · SP_AB = so lange (s) drueckt der Fahrer ab
 ##   SP_PAUSE      so lange (s) nach der Landung geht kein neuer Sprung · SP_WEICH = so viel (m/s2) fangen die Beine beim Landen ab, SP_FANG = so viel schon auf den letzten Zentimetern davor · SP_RAMPE = steigt sie schon schneller (m/s), kommt nur die Hoehe des Sprungs dazu
-##   WHIP_AB       erst ab so viel Flugzeit (s) stellt Lenken das Heck in der Luft quer. Kleine Spruenge und Huepfer bleiben gerade
+##   WHIP_AB       zwischen diesen Flugzeiten (s) waechst, wie weit Lenken das Heck in der Luft quer stellt. Kleine Spruenge und Huepfer bleiben gerade (WHIP_KLEIN), ueber hohe Rampen geht der ganze Whip (WHIP_GROSS)
+##   WHIP_TEMPO    so ruhig schwingt es herum (je Sekunde, 1,0 = 54 Grad) · WHIP_HEIM = ab so viel Sekunden vor dem Boden holt der Fahrer sie gerade, auch mit gehaltener Taste: jeder Whip ist landbar
 ##   FLIP_MOMENT   Kraft fuer Flips in der Luft (Nm), FLIP_RATE = Ziel-Drehrate (rad/s)
 ##   BODEN         Haftung trocken/nass, Rollwiderstand, Rauheit je Untergrund
 ##   FELGE_AB      ab so viel Eindruecken (m) schlaegt der Reifen bis auf die Felge durch: wird hart und federt kaum zurueck (FELGE_WEG = so viel vom Rueckstoss ist weg). Nur harte Landungen
@@ -136,7 +137,8 @@ const UE_ART := [1.0, 0.8, 1.5]
 const UE_SINKT := 0.55                           ## rad/s, so sinkt sie ohne Gas aufs Heck zurueck
 const UE_HOLT := 1.3                             ## rad/s je rad hinter dem Kipppunkt: so holt S sie zurueck, weit hinten zuegig, vorn ruhig
 const WH_LUFT := 0.16
-const WHIP_AB := Vector2(0.60, 0.85)             ## s Flugzeit: darunter legt Lenken sie nur ein wenig schraeg, darueber geht der ganze Whip
+const WHIP_AB := Vector2(0.75, 1.60)             ## s Flugzeit: darunter legt Lenken sie nur ein wenig schraeg, darueber geht der ganze Whip
+const WHIP_KLEIN := 0.09; const WHIP_GROSS := 0.66; const WHIP_TEMPO := 0.62; const WHIP_HEIM := 0.28
 const WH_SCHUB := 520.0                          ## so viel Zug (N) kommt im Wheelie hoechstens auf die Strasse: man balanciert, statt nur schneller zu werden
 const TRAEGT := 0.42                             ## so viel Kraft (kraft) braucht ein Gang, damit das Vorderrad oben bleiben kann. Danach waehlt die Automatik vor
 const POPP_T := 0.5
@@ -298,7 +300,7 @@ var _tele := false; var _tele_x := Transform3D()
 var _air_ref := 0.0; var _land_n := Vector3.UP; var _land_t := 9.0; var _land_k := 0.0
 var _crank := 0.0; var _tick := 0; var _hist := []; var _rng := RandomNumberGenerator.new()
 var _cos := PackedFloat32Array(); var _sin := PackedFloat32Array()
-var _shapes := []; var _rumble := 0.0; var _whip := 0.0; var _air_ago := 9.0
+var _shapes := []; var _rumble := 0.0; var _whip := 0.0; var _whip_v := 0.0; var _whip_x := Vector3.ZERO; var _air_ago := 9.0
 var _heiss := 0.6; var _heiss_t := 0.0; var _gewarnt := 0; var _pannen := true; var _nitro_alt := false; var _hop := 0.0; var _hop_dreh := 0.0
 var _flam_t := 0.0; var _flam_n := 0.0; var _gas_alt := 0.0; var _schalt_alt := false; var _frng := RandomNumberGenerator.new()
 var _wart := ""; var _lern_t := 0.0; var _lern_pause := 0.0; var _kann := ""; var _kick_t := 0.0; var _modus_t := 9.0; var _modus_d := 0; var _modus_g := 1; var _still_t := 0.0
@@ -995,7 +997,7 @@ func _assists(dt: float) -> void:
 	if air and (_air_t > 0.12 or _up_t < 0.2 or huepfer) and not (scrape and _wh == 1):                                      # kleine Huepfer (Kante, Schlagloch, Pflaster) faehrt er durch, als waere nichts
 		_rz = _w.dot(Vector3.DOWN); _rz_alt = _rz; _fuehrt = 0.0
 		_air(dt, X, fl, phi, phid, q); return
-	_whip = 0.0; _air_ref = atan2(-fl.x, -fl.z)
+	_whip = 0.0; _whip_v = 0.0; _whip_x = Vector3.ZERO; _air_ref = atan2(-fl.x, -fl.z)
 	_lenken(dt, X, fl, vf, phi, front, rear)
 
 ## BURNOUT: W und S zusammen im Stand, egal welche Taste zuerst kam. Der Fahrer haelt vorn fest, geht mit dem Gewicht nach vorn (BO_HAFT = so viel traegt das Hinterrad noch) und gibt Gas: Ob das Rad durchdreht, entscheidet die Kraft.
@@ -1081,16 +1083,19 @@ func modus_schalten(an: bool) -> void:
 ## Reicht es nur zum Hopser, kommt nach WM_PAUSE der naechste, solange W gehalten wird. Ist sie dafuer gerade ein bisschen zu schnell geworden, laesst er kurz rollen (_wm_gas = 0). Rueckgabe: Kupplungshebel 0..1
 func _selbst_kuppeln(dt: float, fl: Vector3) -> float:
 	_wm_gas = 1.0; if _wh > 0 and _wh_kup: _wm_serie = true
+	var stark: bool = motor.vario and kraft * motor.boost * Motor.zurueck(p, M, com0.z) >= Motor.GAS_REICHT      # Roller, der sie mit Gas allein hebt: aus dem Stand erst, wenn er im Drehzahlband ist (rund 30 km/h). Bis dahin einfach Vollgas, jeder Zupfer kostet nur Schwung
 	if motor.vario and wh_modus:                                                    # Roller: einmal antippen = einmal hochziehen
-		_wm_t += dt; _wm_hoch = maxf(_wm_hoch, st.pitch if _wh > 0 else 0.0); if _wh == 0 and (_wm_serie and _wm_hoch > 0.18 or _wm_t > 3.5): modus_schalten(false)      # ein Zupfer beim Losfahren zaehlt noch nicht: mit viel Kraft kommt sie erst hoch, wenn er im Drehzahlband ist
+		if _gas > 0.5: _wm_t += dt
+		_wm_hoch = maxf(_wm_hoch, st.pitch if _wh > 0 else 0.0); if _wh == 0 and (_wm_hoch > (0.18 if stark else 0.05) or _wm_t > (5.0 if stark else 2.5)): modus_schalten(false)
 	if _wh > 0 or not wh_modus: _wm_zieh = -1.0; _wm_pause = WM_PAUSE if _wh > 0 and _gas > 0.5 else 0.0; return 0.0
+	if stark: return 0.0
 	if _gas < 0.5: _wm_pause = 0.0; _wm_serie = false
 	if _wm_zieh >= 0.0:
 		_wm_zieh += dt
 		if _gas < 0.5 or _brake > 0.2 or not wr.contact or absf(st.lean) > 0.45: _wm_zieh = -1.0; _wm_pause = 0.3; return 0.0      # doch nicht
 		if _wm_zieh > 0.12 and motor.w > _wm_oben() or _wm_zieh > WM_ZIEH: _wm_zieh = -1.0; _wm_pause = 1.2; return 0.0      # loslassen: schnalzt
 		return 1.0
-	_wm_pause -= dt; var rollt := _wm_serie and _gas > 0.5 and st.speed > 1.5 and _bringt(wr.w, fl) < WM_GUT and _bringt(wr.w * 0.55, fl) >= WM_GUT; if rollt: _wm_gas = 0.0; wr.tb = maxf(wr.tb, float(p.bremse_h) * 0.32)      # Gas weg und hinten leicht gebremst, dann lohnt es sich wieder
+	_wm_pause -= dt; var rollt := _wm_serie and not motor.vario and _gas > 0.5 and st.speed > 1.5 and _bringt(wr.w, fl) < WM_GUT and _bringt(wr.w * 0.55, fl) >= WM_GUT; if rollt: _wm_gas = 0.0; wr.tb = maxf(wr.tb, float(p.bremse_h) * 0.32)      # Gas weg und hinten leicht gebremst, dann lohnt es sich wieder. Nie beim Roller: der hat nur den einen Zug je Antippen
 	if _wm_pause > 0.0 or rollt or _gas < 0.6 or _brake > 0.05 or _clutch > 0.1 or motor.gear < 1 or motor.aus or motor.tot or motor.ab or motor.shifting > 0.0 or not wf.contact or not wr.contact or st.airborne or absf(st.lean) > 0.30 or st.speed < -0.5 or _hand > 0.1 or _f_hebel <= 0.0: return 0.0
 	var r := _x - wr.cp; var ht := maxf(r.y, 0.05); var d := r.dot(fl); var Ic := I.x + M * (d * d + ht * ht); var fuss := M * G * d / Ic; var am: float = motor.zug_hebt(wr.w) / Motor.hochdrehen(p, motor.gears[motor.gear], M) * ht / Ic
 	if kraft * Motor.zurueck(p, M, com0.z) >= Motor.GAS_REICHT and am + Motor.FAHRER * Motor.KOERPER * G / Ic > fuss * 1.25: return 0.0                       # so stark, dass Gas allein sie zuegig hebt (_wheelie): dann braucht es keine Kupplung
@@ -1177,7 +1182,8 @@ func _wheelie(dt: float, q: float, fl: Vector3, gas: float, rear: bool) -> float
 	if scrape:                                                                      # W haelt das Tempo gegen das kratzende Heck, ohne W bremst nur das Heck, nicht auch noch der Motor
 		var zv := maxf(motor.zug_voll(wr.w), 60.0); var mb := Motor.friction(p, motor.rpm()) * 1.25 * motor.gears[motor.gear] / wr.R if not strom and not motor.vario else 0.0      # der Roller rollt frei, da gibt es nichts auszugleichen
 		return clampf(((M * G * SC_REIB * 1.1 + M * 1.2 + berg) * _wgas + mb) / (zv + mb), 0.0, 1.0)
-	return clampf((minf(zug * Ic / ht, WH_SCHUB if not echt else 900.0) + berg) / maxf(motor.zug_voll(wr.w), 60.0), 0.10 * _wgas, 1.0) if _wgas > 0.0 else 0.0
+	var hopser := 1.0 - smoothstep(0.24, 0.42, th)                                   # vorn nur eine Handbreit frei: da schiebt der Motor voll weiter, ein kleiner Hopser soll nicht das halbe Tempo kosten
+	return clampf((minf(zug * Ic / ht, lerpf(WH_SCHUB, 900.0, hopser) if not echt else 900.0) + berg) / maxf(motor.zug_voll(wr.w), 60.0), 0.10 * _wgas, 1.0) if _wgas > 0.0 else 0.0
 
 ## SCRAPE UND WEITER: ueber den Kipppunkt hinaus setzt das Heck auf (heck.th) und kratzt ueber den Asphalt. Von da an kippt sie nicht mehr von allein: Mit W steigt sie langsam weiter ueber das Heck, auch ueber 90 Grad, das Hinterrad hebt dabei ab (heck.heb).
 ## Ohne W sinkt sie aufs Heck zurueck, S antippen holt ein Stueck, S halten holt sie ganz nach vorn in den Wheelie. Nach hinten faellt nur, wer W haelt, bis UE_WEG erreicht ist (Leicht: nie), oder quer in den Boden geht. Gibt die Drehbeschleunigung zurueck
@@ -1552,7 +1558,7 @@ func _air(dt: float, X: Vector3, fl: Vector3, phi: float, _phid: float, q: float
 	_land_k -= dt; _land_t -= dt
 	if _land_k <= 0.0: _predict(); _land_k = 0.05
 	if _wh > 0: _steer = move_toward(_steer, 0.0, dt * 3.0); return                 # Hinterrad huepft im Wheelie kurz: _wheelie fuehrt weiter, kein Salto
-	var hoch := smoothstep(WHIP_AB.x, WHIP_AB.y, _air_t + _land_t) if not huepfer or _air_t + _land_t >= 0.95 else 0.0      # so lange dauert der ganze Flug: nur ueber echte Rampen geht sie quer
+	var hoch := smoothstep(WHIP_AB.x, WHIP_AB.y, _air_t + minf(_land_t, 1.02)) if not huepfer or _air_t + _land_t >= 0.95 else 0.0      # so lange dauert der ganze Flug: nur ueber echte Rampen geht sie quer
 	var sanft := huepfer and _air_t + _land_t < 0.95                              # selbst gesprungen: beide Raeder kommen gerade wieder auf, kein Salto, kein Querstellen
 	if sanft: A = maxf(A, 0.85); P = 0.0
 	P *= 1.0 - 0.8 * minf(sprung * 1.6, 1.0)                                      # Huepfer: erst hoch, dann drehen
@@ -1568,7 +1574,9 @@ func _air(dt: float, X: Vector3, fl: Vector3, phi: float, _phid: float, q: float
 		if absf(e) < 1.75: Tq += I.x * clampf(A * (34.0 * e - 9.0 * q), -30.0 * A - 3.0, 30.0 * A + 3.0)
 	_T += X * Tq
 	# Rollen/Gieren: X-Achse auf Ziel drehen. Lenken = Whip (Heck schwingt raus), mit Handbremse = volle Drehung
-	_whip = move_toward(_whip, lenk.hand * lerpf(0.12, 1.0, hoch), dt * 3.4) if not sanft else 0.0             # hand, nicht _in_steer: in der Luft muss der Whip gleich kommen, die ruhige Lenkung gilt am Boden
+	# Der Fahrer drueckt sie weich herum und holt sie vor der Landung wieder gerade: so viel Weg bleibt bis zum Boden (heim). hand, nicht _in_steer: die ruhige Lenkung gilt am Boden
+	var heim := WHIP_KLEIN * 0.6 + WHIP_TEMPO * maxf(_land_t - WHIP_HEIM, 0.0); var wz: float = clampf(lenk.hand * lerpf(WHIP_KLEIN, WHIP_GROSS, hoch), -heim, heim)
+	_whip_v = move_toward(_whip_v, clampf((wz - _whip) * 7.0, -WHIP_TEMPO * 1.15, WHIP_TEMPO * 1.15), dt * 4.5); _whip = _whip + _whip_v * dt if not sanft else 0.0
 	if not sanft and hoch > 0.5 and _hand > 0.4 and absf(lenk.hand) > 0.2:
 		var r := -_w.y; _T -= Vector3.UP * clampf(I.y * 7.0 * (lenk.hand * 7.2 - r), -240.0, 240.0); _air_ref = atan2(-fl.x, -fl.z)
 		_T += fl * clampf(I.z * (30.0 * (-phi) - 8.0 * _w.dot(fl)), -220.0, 220.0)
@@ -1578,7 +1586,8 @@ func _air(dt: float, X: Vector3, fl: Vector3, phi: float, _phid: float, q: float
 		var yaw := _air_ref - _whip * -0.95 * -1.0                                                       # Whip nach rechts: Nase nach rechts
 		var xt := Vector3.RIGHT.rotated(Vector3.UP, yaw); var ft := Vector3.UP.cross(xt); xt = xt.rotated(ft, _whip * 0.95 if not sanft else _sp_phi * 0.7)
 		var e := X.cross(xt); if X.dot(xt) < 0.0: e = e.normalized()
-		var wp := _w - X * _w.dot(X); var k := 34.0 if absf(_whip) > 0.05 else 16.0 + 16.0 * A
+		var wz2 := _whip_x.cross(xt) / dt if _whip_x != Vector3.ZERO and not sanft else Vector3.ZERO; _whip_x = xt          # so schnell wandert das Ziel: ohne das hinkt sie 0,3 s hinterher und setzt noch schraeg auf
+		var wp := _w - X * _w.dot(X) - wz2.limit_length(1.6); var k := 34.0 if absf(_whip) > 0.05 else 16.0 + 16.0 * A
 		var al := e * k - wp * (2.0 * sqrt(k) * 0.8)
 		if al.length() > 26.0: al = al.normalized() * 26.0
 		_T += _B * (Vector3(0.0, I.y, I.z) * (al * _B))

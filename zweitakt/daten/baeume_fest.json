@@ -1,5 +1,5 @@
 {
- "_": "Grosse Ortsbaeume, die auf Fotos klar zu sehen sind, in der Baumliste aber fehlen oder an der falschen Stelle standen. x, z = Stamm (Spielkoordinaten), h = Hoehe in m, r = Halbmesser der Krone in m (Oberflaechenmodell). tools/bake_nature.py setzt sie genau hier hin und laesst gemessene Baeume im Umkreis von 4 m weg. 'weg' = [x, z, Umkreis]: Baum steht heute nicht mehr. 'kiefer' = [x, z, Umkreis]: im Wald stehen dort laut Foto Kiefern.",
+ "_": "Grosse Ortsbaeume, die auf Fotos klar zu sehen sind, in der Baumliste aber fehlen oder an der falschen Stelle standen. x, z = Stamm (Spielkoordinaten), h = Hoehe in m, r = Halbmesser der Krone in m (Oberflaechenmodell). tools/bake_nature.py setzt sie genau hier hin und laesst gemessene Baeume im Umkreis von 4 m weg. 'weg' = [x, z, Umkreis]: Baum steht heute nicht mehr. 'kiefer' = [x, z, Umkreis]: im Wald stehen dort laut Foto Kiefern. 'busch_weg' = [x, z, Umkreis]: dort steht laut Foto oder Luftbild kein Busch. 'gebuesch' = Flaechen mit dichten Straeuchern (Ecken x z, Abstand in m, Hoehe von bis in m, Arten; nur wo Foto oder Luftbild sie zeigen; insel = Beet zwischen Fahrbahnen oder Stellplaetzen).",
  "baeume": [
   {
    "x": -86.0,
@@ -32,25 +32,216 @@
    "r": 4.6,
    "art": "fichte_2",
    "beleg": "Foto Kreisel an der Nordtangente, Bewuchshoehe 2020 (schmale, spitze Krone)"
+  },
+  {
+   "x": -49.6,
+   "z": 997.6,
+   "h": 9.6,
+   "r": 4.3,
+   "art": "ahorn_m",
+   "beleg": "Foto Marktplatz 2025 (Baumgruppe rechts), Luftbild 05/2026: eine geschlossene Krone x -52..-42, z 994..1006"
+  },
+  {
+   "x": -45.6,
+   "z": 1002.8,
+   "h": 9.2,
+   "r": 4.2,
+   "art": "linde_m",
+   "beleg": "wie oben"
+  },
+  {
+   "x": -50.2,
+   "z": 1003.6,
+   "h": 8.8,
+   "r": 3.8,
+   "art": "linde_m",
+   "beleg": "wie oben"
+  },
+  {
+   "x": -122.3,
+   "z": 930.8,
+   "h": 6.4,
+   "r": 3.6,
+   "art": "kirsche_2",
+   "beleg": "Foto Schlosshof-Einfahrt links (Baum hinter der Bruchsteinmauer), Luftbild 05/2026"
+  },
+  {
+   "x": -93.4,
+   "z": 889.4,
+   "h": 9.8,
+   "r": 4.3,
+   "art": "linde_g",
+   "beleg": "Foto an der Kirche (Baum hinter der Schotterflaeche), Luftbild 05/2026"
   }
  ],
  "weg": [
-  [
-   -93.7,
-   889.8,
-   2.5
-  ],
-  [
-   -57.6,
-   822.0,
-   3.0
-  ]
+  [-93.7, 889.8, 2.5], [-57.6, 822.0, 3.0], [-47.5, 1000.5, 6.5]
  ],
  "kiefer": [
-  [
-   832,
-   -1145,
-   90
-  ]
+  [832, -1145, 90]
+ ],
+ "busch_weg": [
+  [-262.5, 502.0, 3.6], [-114.0, 936.0, 5.5]
+ ],
+ "gebuesch": [
+  {
+   "flaeche": [
+    [-117.2, 941.6], [-113.5, 941.9], [-114.6, 947.4], [-117.9, 946.6]
+   ],
+   "abstand": 1.3,
+   "h": [1.6, 2.6],
+   "art": [
+    "busch_hasel",
+    "busch_wild"
+   ],
+   "beleg": "Schlosshof-Einfahrt, Ecke zwischen den zwei Parkplaetzen, Luftbild 05/2026"
+  },
+  {
+   "flaeche": [
+    [-125.6, 926.6], [-118.4, 930.6], [-119.2, 935.2], [-125.2, 934.6]
+   ],
+   "abstand": 1.35,
+   "h": [1.2, 2.0],
+   "art": [
+    "busch_wild",
+    "busch_hasel"
+   ],
+   "beleg": "Schlosshof-Einfahrt links: Buesche auf der Bruchsteinmauer, Foto 2020, Luftbild 05/2026"
+  },
+  {
+   "flaeche": [
+    [-104.6, 913.6], [-96.8, 898.4], [-95.6, 901.0], [-96.4, 909.4], [-93.4, 914.6], [-97.0, 916.2]
+   ],
+   "abstand": 2.1,
+   "h": [2.2, 3.6],
+   "art": [
+    "busch_hasel",
+    "busch_wild"
+   ],
+   "beleg": "Garten hinter der alten Mauer, haengt ueber die Mauer, Foto 2020, Luftbild 05/2026"
+  },
+  {
+   "flaeche": [
+    [-89.8, 885.6], [-88.0, 881.8], [-86.6, 882.6], [-88.4, 886.8]
+   ],
+   "abstand": 1.2,
+   "h": [1.3, 2.0],
+   "art": [
+    "busch_wild",
+    "busch_hasel"
+   ],
+   "beleg": "Straeucher hinter dem Lattenzaun, Foto 6750 (2020), Luftbild 05/2026"
+  },
+  {
+   "flaeche": [
+    [-124.0, 475.6], [-122.0, 475.4], [-118.9, 481.2], [-120.4, 484.0], [-122.6, 484.8], [-126.0, 481.4], [-126.6, 478.0]
+   ],
+   "abstand": 1.3,
+   "h": [0.7, 1.1],
+   "art": [
+    "busch_rund"
+   ],
+   "beleg": "dichte Bodendecker an der Haltestelle, Foto 2020, Luftbild 05/2026",
+   "insel": true
+  },
+  {
+   "flaeche": [
+    [-127.6, 476.8], [-125.2, 476.2], [-124.6, 478.4], [-127.0, 479.4]
+   ],
+   "abstand": 0.9,
+   "h": [2.0, 2.8],
+   "art": [
+    "busch_hasel"
+   ],
+   "beleg": "hoher Strauch hinter dem Wartehaus, Foto 2020",
+   "insel": true
+  },
+  {
+   "flaeche": [
+    [-133.4, 460.0], [-138.8, 461.6], [-150.8, 466.4], [-151.6, 470.6], [-150.4, 470.8], [-149.4, 467.6], [-138.8, 463.8], [-134.8, 466.2]
+   ],
+   "abstand": 1.45,
+   "h": [0.8, 1.3],
+   "art": [
+    "busch_rund"
+   ],
+   "beleg": "Hecke am Parkplatz an der Edeka-Einfahrt, Luftbild 05/2026, Foto 2020",
+   "insel": true
+  },
+  {
+   "flaeche": [
+    [-150.6, 313.0], [-151.4, 317.1], [-153.8, 320.6], [-157.3, 323.0], [-161.4, 323.8], [-165.5, 323.0], [-169.0, 320.6], [-171.4, 317.1], [-172.2, 313.0], [-171.4, 308.9], [-169.0, 305.4], [-165.5, 303.0], [-161.4, 302.2], [-157.3, 303.0], [-153.8, 305.4], [-151.4, 308.9]
+   ],
+   "abstand": 3.1,
+   "h": [0.8, 1.3],
+   "art": [
+    "busch_rund"
+   ],
+   "beleg": "Kreiselinsel: Stauden und Buesche in Reihen, Fotos 6891 bis 6903 (2020), Luftbild 05/2026",
+   "insel": true
+  },
+  {
+   "flaeche": [
+    [-160.0, 332.8], [-158.4, 332.8], [-157.6, 345.0], [-158.8, 345.0]
+   ],
+   "abstand": 1.2,
+   "h": [0.6, 1.1],
+   "art": [
+    "busch_rund"
+   ],
+   "beleg": "Mittelinsel suedlich vom Kreisel, Foto 6888",
+   "insel": true
+  },
+  {
+   "flaeche": [
+    [-168.8, 281.8], [-164.8, 262.7], [-161.8, 246.0], [-155.9, 230.1], [-149.0, 213.3], [-141.0, 195.5], [-132.9, 178.2], [-126.7, 159.6], [-123.7, 160.1], [-130.0, 179.3], [-138.3, 196.9], [-146.1, 214.6], [-153.0, 231.2], [-158.9, 246.8], [-161.7, 263.3], [-165.8, 282.5]
+   ],
+   "abstand": 1.55,
+   "h": [2.4, 4.2],
+   "art": [
+    "busch_hasel",
+    "busch_hasel",
+    "busch_wild"
+   ],
+   "beleg": "Gehoelz am Radweg neben der Nordtangente, Fotos 6917 bis 6944 (2020), Luftbild 05/2026"
+  },
+  {
+   "flaeche": [
+    [-134.4, 459.8], [-129.9, 460.6], [-129.0, 462.2], [-132.8, 464.6], [-134.8, 464.0]
+   ],
+   "abstand": 1.35,
+   "h": [1.0, 1.7],
+   "art": [
+    "busch_wild",
+    "busch_rund"
+   ],
+   "insel": true,
+   "beleg": "Straeucher am Mast neben der Treppe, Luftbild 05/2026, Foto 6858"
+  }
+ ],
+ "acker": [
+  {
+   "flaeche": [
+    [-150.0, 172.5], [-168.5, 160.0], [-173.5, 161.0], [-181.5, 255.0], [-174.1, 255.0], [-166.1, 236.8], [-149.1, 188.8], [-144.1, 178.8]
+   ],
+   "winkel": 98,
+   "art": 8,
+   "beleg": "Feld links vom Feldweg abgeerntet, Foto 6926 (2020)"
+  }
+ ],
+ "rasen_kurz": [
+  {
+   "linie": [
+    [-171, 256], [-169, 252], [-163, 238], [-157.5, 222], [-152, 206], [-146, 190], [-139.5, 177], [-133.5, 163], [-129.5, 150]
+   ],
+   "breite": 3.6,
+   "beleg": "Bankett am Feldweg kurz und gruen, Foto 6926"
+  },
+  {
+   "flaeche": [
+    [-97, -60], [-90, -66], [-80, -66], [-78, -38], [-90, -36], [-98.5, -46]
+   ],
+   "beleg": "Wendeschleife Hornung innen, Hinweis karte_boden nach Luftbild"
+  }
  ]
 }

@@ -12,7 +12,7 @@ const Schau := preload("res://scripts/camera/mopedschau.gd")
 const BV := preload("res://scripts/bike/bike_visual.gd")
 const Stil := preload("res://scripts/ui/stil.gd")
 const PH := "res://assets/textures/ph/%s/%s.jpg"
-var schau: Node3D; var visual: Node3D; var _weg: Node3D = null; var spaet: Node = null; var laden: Node = null; var kam: Camera3D; var versatz := Vector2.ZERO: set = _vs; var weite := 1.0
+var schau: Node3D; var visual: Node3D; var _weg: Node3D = null; var spaet: Node = null; var laden: Node = null; var kam: Camera3D; var film: Camera3D = null; var versatz := Vector2.ZERO: set = _vs; var weite := 1.0
 var _alt_kamera: Camera3D = null; var _alt_spiel: Variant = null; var _halter: Node3D; var _id := ""; var _modus := -1; var _teller := 0.0; var _blende := 0.0; var _flug: Tween; var _baut := false; var _offen := false
 var _kz := Transform3D(); var _kda := false
 static var _himmel: Sky = null; static var _mat := {}
@@ -113,6 +113,10 @@ func _process(dt: float) -> void:
 		var bis := Time.get_ticks_msec() + 7; while Time.get_ticks_msec() < bis and is_instance_valid(spaet) and not spaet.geladen(): spaet._raum_laden(); if spaet._raum == null: break
 		if not is_instance_valid(spaet) or spaet.geladen(): _kommt = false; if is_instance_valid(spaet): spaet.open(); _halter.global_transform = spaet.platz()
 	elif not _soll.is_empty(): _geholt()
+	if _offen and is_instance_valid(film) and film.is_inside_tree():          # Schrauben wie im Film (schraub_szene.gd) fuehrt die Kamera selbst
+		if spaet: _halter.global_transform = spaet.platz()
+		if not film.current: film.make_current()
+		Game.camera = film; return
 	if _offen and laden and kam:
 		if not kam.current: kam.make_current()
 		Game.camera = kam; var k := 1.0 - exp(-minf(dt / maxf(Engine.time_scale, .05), .1) * 3.2); kam.global_transform = Transform3D(Basis(kam.global_basis.get_rotation_quaternion().slerp(_kz.basis.get_rotation_quaternion(), k)), kam.global_position.lerp(_kz.origin, k)); var d := 2.0 * tan(deg_to_rad(kam.fov) * .5) * 4.0; kam.h_offset = lerpf(kam.h_offset, -versatz.x * d * .8, k); return
@@ -193,7 +197,7 @@ func _studio() -> void:
 	# Hauptlicht mit weichem Schatten, Kantenlicht kalt, Aufhellung, je Wand ein Streiflicht
 	for l: Array in [[Vector3(2.4, 4.2, -2.6), Vector3(0, .4, 0), Color(1, .955, .89), 11.0, 46.0, true, .34], [Vector3(-3.0, 3.6, 2.8), Vector3(0, .5, 0), Color(.72, .84, 1), 7.0, 44.0, true, .22], [Vector3(-3.4, 1.7, -2.6), Vector3(0, .45, 0), Color(.86, .92, 1), 3.2, 56.0, false, .5], [Vector3(2.9, 1.5, 3.2), Vector3(0, .5, 0), Color(1, .94, .86), 3.2, 56.0, false, .5]]:
 		var s := SpotLight3D.new(); s.light_color = l[2]; s.light_energy = l[3]; s.spot_angle = l[4]; s.spot_range = 11.0; s.spot_attenuation = 1.3; s.spot_angle_attenuation = .8; s.shadow_enabled = l[5]; s.light_size = l[6]; s.shadow_bias = .02; s.shadow_normal_bias = .8; add_child(s); s.look_at_from_position(global_position + l[0], global_position + l[1])
-	for w: Vector3 in [Vector3(-6.4, .3, -3), Vector3(-6.4, .3, 3), Vector3(6.4, .3, -3), Vector3(6.4, .3, 3), Vector3(-3, .3, -6.4), Vector3(3, .3, -6.4), Vector3(-3, .3, 6.4), Vector3(3, .3, 6.4)]: var o := OmniLight3D.new(); o.light_color = Color(.93, .95, 1); o.light_energy = .8; o.omni_range = 5.0; o.position = w; add_child(o)
+	for w: Vector3 in [Vector3(-6.4, .3, -3), Vector3(-6.4, .3, 3), Vector3(6.4, .3, -3), Vector3(6.4, .3, 3), Vector3(-3, .3, -6.4), Vector3(3, .3, -6.4), Vector3(-3, .3, 6.4), Vector3(3, .3, 6.4)]: var o := OmniLight3D.new(); o.light_color = Color(.93, .95, 1); o.light_energy = .30; o.omni_range = 5.0; o.position = w; add_child(o)
 	if str(Game.settings.get("preset", "hoch")) != "niedrig": var so := ReflectionProbe.new(); so.size = Vector3(14.8, 5.2, 14.8); so.position.y = 2.3; so.origin_offset = Vector3(0, -1.2, 0); so.box_projection = true; so.interior = true; so.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; so.update_mode = ReflectionProbe.UPDATE_ONCE; so.intensity = .55; so.max_distance = 30.0; add_child(so)
 ## Lichtzelt als Spiegelbild: Chrom braucht helle Flaechen, sonst bleibt es schwarz
 static func _spiegel() -> Sky:

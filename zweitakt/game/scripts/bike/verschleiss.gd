@@ -54,7 +54,7 @@ const GEDULD := 1.0
 const PFLEGE_S := 10800.0                                      ## alle 3 h Fahrzeit
 const SPUERBAR := 1.67                                         ## Pflege nach 5 h noch nicht gemacht: ab jetzt merkt man es
 ## Solange die Garage keine Pflegeseite hat, macht die Spaetschicht das nebenbei: nichts wird ueberfaellig. Die Seite setzt das beim Start auf true
-static var pflege_seite := false
+static var pflege_seite := true                 ## seit die Seite "Pflege" in der Garage fertig ist, gilt vergessene Pflege immer (Pruefstaende stellen es zum Vergleich ab)
 const HALTBAR := [1.0, 1.0, 0.9, 0.78, 0.68, 0.6, 0.52]       ## je Teile-Stufe: Rennteile bringen mehr und halten kuerzer. Einzelne Teile stehen in der JSON oder in parts.json (Feld haltbar)
 const SCHON_S := 600.0                                         ## die ersten 10 min Fahrzeit mit einem neuen Moped geht nichts kaputt
 const SANFT := 0.4                                             ## Warnung: wer sanft faehrt, hat 2,5-mal so lange Zeit
@@ -737,7 +737,11 @@ func reparieren_alles(art := "werkstatt", nur_defekt := true, m := "") -> bool:
 	return gut
 
 func ersatzteile(slot: String, m := "") -> int: return int(_fach_von(m).get("pannen", {}).get("ersatz", {}).get(slot, 0))
-func preis_ersatzteil(slot: String, m := "", guete := "normal") -> int: return maxi(2, roundi(_preis(slot, m) * float(_d.guete.get(guete, _d.guete.normal)[1])))
+## Preis fuer das neue Teil. Ist nur ein Stueck davon kaputt (Schlauch, Unterbrecher, Bremsbelaege), kostet es auch nur das. Fuers Regal auf Vorrat gilt immer das ganze Teil
+func preis_ersatzteil(slot: String, m := "", guete := "normal") -> int:
+	var anteil := 0.0; var fest := 0.0
+	if ersatzteile(slot, m) == 0: for e: Dictionary in _im_slot(slot, m): var r: Dictionary = def(e.id).reparatur; if float(r.teil) > 0.0: anteil = maxf(anteil, float(r.teil)); fest += float(r.fest)
+	return maxi(2, roundi((_preis(slot, m) * (anteil if anteil > 0.0 else 1.0) + fest) * float(_d.guete.get(guete, _d.guete.normal)[1])))
 func teil_kaufen(slot: String, m := "", guete := "normal") -> bool:
 	var c := _fach_von(m); if not c.has("pannen") or not _d.teile.has(slot) or not _d.guete.has(guete): return false
 	if not _zahle(preis_ersatzteil(slot, m, guete), "Ersatzteil: " + slot_name(slot), guete == "gebraucht", true): return false

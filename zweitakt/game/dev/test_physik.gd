@@ -38,7 +38,7 @@ func _run() -> void:
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(fails)
 
 ## Reihenfolge ohne --only (test_wheelie.gd erbt alles und hat eine eigene Liste)
-func liste() -> Array: return ["katalog", "eingaben", "stand", "beschleunigung", "bremsen", "gerade", "kurve", "wheelie_serie", "wheelie_getunt", "wheelie_gaenge", "ueberschlag", "gastippen", "stoppie", "burnout", "burnout_tasten", "kunst", "lenken_stand", "huepf_stelle", "drift", "bordstein", "kante", "buckel", "sprung", "huepfer", "backflip", "whip", "gelaende", "nass", "wand", "sturz", "verkehr", "hang", "schwalbe", "zufall"]
+func liste() -> Array: return ["katalog", "eingaben", "stand", "beschleunigung", "bremsen", "gerade", "kurve", "wheelie_serie", "wheelie_getunt", "wheelie_gaenge", "ueberschlag", "gastippen", "stoppie", "burnout", "burnout_tasten", "kunst", "lenken_stand", "huepf_stelle", "drift", "bordstein", "kante", "buckel", "sprung", "huepfer", "backflip", "whip", "whip_taste", "gelaende", "nass", "wand", "sturz", "verkehr", "hang", "schwalbe", "zufall"]
 
 func ok(name: String, cond: bool, info := "") -> void:
 	checks += 1; if not cond: fails += 1
@@ -395,12 +395,29 @@ func t_backflip() -> void:
 		await sim(1.0, func(_t): return b.st.crashed)
 		ok("Backflip" if w > 0 else "Frontflip", not b.st.crashed and absf(o.rot) > 5.0, "gedreht %.0f°, Luft %.2f s, Grund %s, Landung %s, %s" % [deg(o.rot), o.air, b.crash.reason, b.crash.last_landing, events.map(func(e): return [e[3], e[2]])])
 
+## Lenktaste in der Luft gehalten oder nur dort gedrueckt: sie dreht ruhig, faengt sich vor dem Boden und faehrt weiter (Fund vom 27.12.: jedes Mal Sturz mit 53 Grad)
+func t_whip_taste() -> void:
+	for id: String in ["s51", "schwalbe", "eride", "beta", "jet", "ninja"]:
+		var aus := []; var gut := true; var schnell := 0.0
+		for v: int in [25, 35, 50]:
+			for weiter: bool in [false, true]:
+				mount("serie", id); await place(200, -32); launch(v / 3.6); var o := {war = false, ende = 0.0, dreh = 0.0, lan = 0.0}
+				await sim(5.0, func(t: float):
+					var luft: bool = not b.st.contact_f and not b.st.contact_r
+					if luft and t > 0.05: o.war = true
+					if luft and o.ende == 0.0: o.dreh = maxf(o.dreh, absf(b._w.y))
+					if o.war and not luft and o.ende == 0.0: o.ende = t; o.lan = b.st.lean
+					b.drive = {gas = 0.5 if not o.war else 0.0, lenk = 1.0 if o.war and (o.ende == 0.0 or weiter and t < o.ende + 0.5) else 0.0}; return b.st.crashed or o.ende > 0.0 and t > o.ende + 2.0)
+				gut = gut and not b.st.crashed and absf(o.lan) < deg_to_rad(20); schnell = maxf(schnell, o.dreh); aus.append("%d:%.0f" % [v, deg(o.lan)])
+		ok("%s Rampe mit Lenktaste: ruhig und landbar" % id, gut and deg(schnell) < 60, "Lage beim Aufsetzen %s Grad, dreht hoechstens %.0f Grad/s" % [" ".join(aus), deg(schnell)])
+
 func t_whip() -> void:
 	mount("neunz"); await place(250, -12); events.clear(); launch(58 / 3.6); var o := {l = 0.0, y = 0.0}
 	await sim(5.0, func(_t):
 		b.drive = {gas = 0.5 if b.st.contact_r else 0.0, lenk = 1.0 if b.st.airborne and b.st.air_time < 0.5 else 0.0}; if b.st.airborne: o.l = maxf(o.l, b.st.lean); o.y = maxf(o.y, absf(b.global_rotation.y))
 		return b.st.crashed or b.global_position.z < -110)
-	ok("Whip", not b.st.crashed and deg(o.l) > 25, "Neigung %.0f°, quer %.0f°, %s %s %s" % [deg(o.l), deg(o.y), b.crash.reason, b.crash.last_landing, events.map(func(e): return e[3])])
+	# Bis 0.2.2 verlangt: ueber 25 Grad schraeg. Der Auftraggeber will in der Luft keine schnelle Drehung: der Whip ist jetzt ruhiger, dafuer immer landbar (unten)
+	ok("Whip", not b.st.crashed and deg(o.l) > 15, "Neigung %.0f°, quer %.0f°, %s %s %s" % [deg(o.l), deg(o.y), b.crash.reason, b.crash.last_landing, events.map(func(e): return e[3])])
 
 func t_gelaende() -> void:
 	for k in [["serie", []], ["neunz", ["rei_cross", "gab_usd", "dae_offroad"]]]:

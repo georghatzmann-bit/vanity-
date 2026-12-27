@@ -23,6 +23,7 @@ const Freunde := preload("res://scripts/net/freunde.gd")
 const Teile := preload("res://scripts/ui/lobby_teile.gd")
 const Code := preload("res://scripts/net/code.gd")
 const Fuss := preload("res://scripts/net/mitfuss.gd")
+const Schraub := preload("res://scripts/net/mitschrauben.gd")
 const Paket := preload("res://scripts/net/paket.gd")
 const Mitfahrer := preload("res://scripts/net/mitfahrer.gd")
 const Modus := preload("res://scripts/net/modus.gd")
@@ -462,7 +463,7 @@ func _senden(dt: float) -> void:
 		_zum_gastgeber(p); _hin_t += dt
 		if _hin_t < 2.0: return                                                                     # erst neben den Gastgeber stellen, dann zeigen
 	_warm -= dt; if _warm > 0.0: return
-	Fuss.sende(self, dt)
+	Fuss.sende(self, dt); Schraub.takt(self, dt)
 	_cfg_t -= dt; _teile_t -= dt
 	if _teile_t <= 0.0: _teile_t = 1.0; var h := hash(_cfg().get("parts")); if h != _teile_h: _teile_h = h; _cfg_neu = true          # abgefallene Teile melden sich nicht von selbst
 	if _teile_t == 1.0: var pf: Variant = _cfg().get("pflege"); if pf is Dictionary: var x := Vector2(Paket.zahl(pf, "alter", 0.0, 1.0, 0.0), Paket.zahl(pf, "schmutz", 0.0, 1.0, 0.0)); if x.distance_to(_pflege) > .06: _pflege = x; _cfg_neu = true          # sichtbar dreckiger oder geputzt

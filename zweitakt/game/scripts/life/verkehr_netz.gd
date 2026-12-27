@@ -151,8 +151,8 @@ func _buslinie(n: Netz) -> void:
 	for x in bus: if da.has(x) and (folge.is_empty() or folge[-1] != x): folge.append(x)
 	while folge.size() > 1 and folge[-1] == folge[0]: folge.pop_back()
 	if folge.size() < 3: return
-	var a := AStar2D.new()
-	for t in n.spuren: if float(n.teile[t].w) >= 4.95 and not n._autobahn(t) and str(n.teile[t].k) != "service": a.add_point(t, n.flach(t, n._n[t] / 2))
+	var a := AStar2D.new()          # 4,95 m gilt bei Gegenverkehr. Die beiden Richtungsfahrbahnen neben der Mittelinsel (Kreisel Nord, 4,2 m, je eine Richtung) reichen dem Bus auch
+	for t in n.spuren: if (float(n.teile[t].w) >= 4.95 or (str(n.teile[t].k) == "secondary" and float(n.teile[t].w) >= 4.0)) and not n._autobahn(t) and str(n.teile[t].k) != "service": a.add_point(t, n.flach(t, n._n[t] / 2))
 	for c in range(n.spuren, n.teile.size()): if absf(n.winkel[c]) <= 112.0 and a.has_point(n.von[c]) and a.has_point(n.nach[c]) and n.von[c] != n.nach[c] and bus_passt(n, c): a.connect_points(n.von[c], n.nach[c], false)
 	var o := PackedInt32Array(); var weg := func(x: int, y: int) -> PackedInt64Array: return a.get_id_path(x, y) if a.has_point(x) and a.has_point(y) else PackedInt64Array()
 	var i := 0; var start := folge[0]; var akt := start

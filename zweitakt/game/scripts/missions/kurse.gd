@@ -18,17 +18,17 @@ const GEMESSEN := {
 }
 
 const KURSE := {
-	altstadt = {name = "Altstadtring", text = "Marktplatz, Schloss, Stadtkirche. Eng, holprig, wunderschön.", rund = true, runden = 2, farbe = "#ffb020", via = [[15, 975], [35, 939], [0, 804], [-36, 852], [-77, 869], [-121, 946], [-121, 969]]},
-	panorama = {name = "Panoramastraße", text = "Oben am Hang entlang. Bitte nicht die Aussicht genießen.", rund = true, runden = 1, farbe = "#6fd6ff", via = [[540, 531], [690, 520], [820, 533], [870, 630], [700, 655], [466, 675], [450, 632], [475, 575]]},
-	nord = {name = "Nordtangente", text = "Vom Supermarkt einmal außenrum. Hier darf der Gasgriff auch mal rechts anschlagen.", rund = true, runden = 1, farbe = "#ff7a4d", via = [[-330, 310], [-450, 285], [-690, 250], [-656, 333], [-637, 484], [-458, 610], [-234, 589], [-270, 420]]},
+	altstadt = {name = "Altstadtring", text = "Marktplatz, Schloss, Stadtkirche. Eng und holprig.", rund = true, runden = 2, farbe = "#ffb020", via = [[15, 975], [35, 939], [0, 804], [-36, 852], [-77, 869], [-121, 946], [-121, 969]]},
+	panorama = {name = "Panoramastraße", text = "Oben am Hang entlang, mit vielen Kurven.", rund = true, runden = 1, farbe = "#6fd6ff", via = [[540, 531], [690, 520], [820, 533], [870, 630], [700, 655], [466, 675], [450, 632], [475, 575]]},
+	nord = {name = "Nordtangente", text = "Vom Supermarkt einmal außenrum. Hier kannst du lange Vollgas geben.", rund = true, runden = 1, farbe = "#ff7a4d", via = [[-330, 310], [-450, 285], [-690, 250], [-656, 333], [-637, 484], [-458, 610], [-234, 589], [-270, 420]]},
 	roemer = {name = "Römerring", text = "Durchs Gewerbegebiet. Breite Straßen, harte Bordsteine.", rund = true, runden = 2, farbe = "#c58bff", via = [[480, -1160], [600, -1200], [770, -1300], [640, -1360], [500, -1400], [480, -1260]]},
-	a8 = {name = "Unter der A8", text = "Unter der Autobahn durch und zurück. Oben Stau, unten du.", rund = false, runden = 1, farbe = "#8fa4ff", via = [[440, -1150], [375, -1200], [420, -1500], [504, -1790], [540, -2000]]},
-	burger = {name = "Marktplatz – McDonald's", text = "Die wichtigste Strecke der Stadt. Kalorienbedarf: hoch.", rund = false, runden = 1, farbe = "#ffcf3a", via = [[17, 1010], [0, 804], [-93, 509], [-104, 135], [172, -645], [356, -1141], [440, -1140]]},
-	wanne = {name = "Wannen-Runde", text = "Wohngebiet, Sportplatz, Wohngebiet. Bitte leise. Haha.", rund = true, runden = 1, farbe = "#8bd6a4", via = [[330, 402], [470, 250], [625, 170], [730, 205], [830, 290], [730, 350], [690, 470], [600, 530], [480, 490]]},
-	feld = {name = "Feldweg-Rallye", text = "Schotter, Erde, Schlaglöcher. Deine Bandscheiben lassen grüßen.", rund = true, runden = 1, farbe = "#d9a066", via = [[545, 1540], [700, 1535], [865, 1510], [868, 1610], [705, 1672], [765, 1850], [695, 1870], [610, 1690]]},
-	wald = {name = "Mittelberg-Rallye", text = "Waldwege am Mittelberg. Wildschweine haben Vorfahrt.", rund = true, runden = 1, farbe = "#5fbf7a", via = [[-165, -745], [-330, -930], [-430, -1200], [-370, -1600], [-225, -1745], [-150, -1600], [-20, -1440], [20, -1280]]},
-	pforz = {name = "Pforzheimer Straße", text = "Lange Gerade in den Wald. Hier trennt sich die Serie vom Rest.", rund = false, runden = 1, farbe = "#ff5a7a", via = [[-765, 385], [-803, 354], [-1080, -60], [-1276, -385], [-1440, -440]]},
-	finale = {name = "Heimsheim komplett", text = "Einmal alles. Rathaus, Markt, Schule, Nordtangente. Wer hier gewinnt, hat gewonnen.", rund = true, runden = 1, farbe = "#ffd34d", via = [[15, 975], [59, 1127], [241, 1004], [509, 877], [597, 845], [444, 704], [224, 569], [63, 464], [-93, 509], [-124, 448], [-266, 325], [-566, 245], [-656, 333], [-637, 484], [-376, 752], [-310, 889], [-121, 969]]},
+	a8 = {name = "Unter der A8", text = "Unter der Autobahn durch und wieder zurück.", rund = false, runden = 1, farbe = "#8fa4ff", via = [[440, -1150], [375, -1200], [420, -1500], [504, -1790], [540, -2000]]},
+	burger = {name = "Marktplatz – McDonald's", text = "Vom Marktplatz bis zum McDonald's an der A8.", rund = false, runden = 1, farbe = "#ffcf3a", via = [[17, 1010], [0, 804], [-93, 509], [-104, 135], [172, -645], [356, -1141], [440, -1140]]},
+	wanne = {name = "Wannen-Runde", text = "Durchs Wohngebiet zum Sportplatz und zurück.", rund = true, runden = 1, farbe = "#8bd6a4", via = [[330, 402], [470, 250], [625, 170], [730, 205], [830, 290], [730, 350], [690, 470], [600, 530], [480, 490]]},
+	feld = {name = "Feldweg-Rallye", text = "Schotter, Erde und viele Schlaglöcher.", rund = true, runden = 1, farbe = "#d9a066", via = [[545, 1540], [700, 1535], [865, 1510], [868, 1610], [705, 1672], [765, 1850], [695, 1870], [610, 1690]]},
+	wald = {name = "Mittelberg-Rallye", text = "Waldwege am Mittelberg. Rutschig, wenn es regnet.", rund = true, runden = 1, farbe = "#5fbf7a", via = [[-165, -745], [-330, -930], [-430, -1200], [-370, -1600], [-225, -1745], [-150, -1600], [-20, -1440], [20, -1280]]},
+	pforz = {name = "Pforzheimer Straße", text = "Lange Gerade in den Wald. Gut für schnelle Mopeds.", rund = false, runden = 1, farbe = "#ff5a7a", via = [[-765, 385], [-803, 354], [-1080, -60], [-1276, -385], [-1440, -440]]},
+	finale = {name = "Heimsheim komplett", text = "Einmal durch den ganzen Ort: Rathaus, Markt, Schule, Nordtangente.", rund = true, runden = 1, farbe = "#ffd34d", via = [[15, 975], [59, 1127], [241, 1004], [509, 877], [597, 845], [444, 704], [224, 569], [63, 464], [-93, 509], [-124, 448], [-266, 325], [-566, 245], [-656, 333], [-637, 484], [-376, 752], [-310, 889], [-121, 969]]},
 }
 static var _s := {}
 static var _m := {}

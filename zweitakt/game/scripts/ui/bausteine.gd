@@ -309,37 +309,43 @@ class RadioZeile extends Zeile:
 		var m := get_tree().get_first_node_in_group("music"); if m == null: return
 		wert = m.radio_an(); hilfe = "Läuft: " + m.station_name() + (", „%s“ von %s" % [m.title(), m.von()] if m.title() != "" and not Game.in_menu else "") if wert else "Aus. Du hörst nur deinen Motor und den Ort."; queue_redraw()
 
-## Eine von mehreren grossen Karten waehlen (Fahrhilfe). Titel, ein Satz, Haken bei der gewaehlten. gesperrt: Werte, die gerade nicht gehen
+## Eins von wenigen waehlen (Vorlage der Runde, Spielart): nur die Woerter nebeneinander, das gewaehlte liegt auf dem hellen Balken. Darunter EIN Satz zu dem Wort, auf dem man gerade steht. Keine Kaertchen. sperre(grund): geht gerade nicht
 class Karte extends Druck:
-	var wert: Variant; var titel := ""; var satz := ""; var symbol := ""; var an := false: set = _an_; var zu := ""; var _l: Label
-	func _init(w: Variant, t: String, s: String, sym := "") -> void:
-		super(); wert = w; titel = t; satz = s; symbol = sym; accessibility_name = t + ". " + s; size_flags_horizontal = Control.SIZE_EXPAND_FILL; custom_minimum_size = Vector2(240, 188)
-		_l = Stil.label(s, "text", Stil.TEXT2, true); _l.mouse_filter = Control.MOUSE_FILTER_IGNORE; _l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _l.offset_left = 24; _l.offset_right = -20; _l.offset_top = 72; _l.offset_bottom = -12; add_child(_l)
-	func _an_(b: bool) -> void: an = b; _farbe()
-	func sperre(grund: String) -> void: zu = grund; _l.text = grund if grund != "" else satz; _farbe()
-	func _farbe() -> void: _l.add_theme_color_override("font_color", (Color(Stil.RUSS, .8) if an else Stil.TEXT2) if zu == "" else Stil.WARNUNG); queue_redraw()
+	const G := 38
+	var wert: Variant; var titel := ""; var satz := ""; var an := false: set = _an_; var zu := ""
+	func _init(w: Variant, t: String, s: String) -> void: super(); wert = w; titel = t; satz = s; accessibility_name = t + ". " + s; custom_minimum_size = Vector2(Z.breite(t, Stil.titel(), G) + 48.0, 66)
+	func _an_(b: bool) -> void: an = b; queue_redraw()
+	func sperre(grund: String) -> void: zu = grund; queue_redraw()
 	func _draw() -> void:
-		var e := weich(); var r := Rect2(Vector2(0, 2.0 * gedr), size - Vector2(0, 2.0 * gedr)); var f := Stil.TEXT3 if zu != "" else (Stil.RUSS if an else Stil.TEXT)
-		draw_rect(r, Stil.PAPIER if an else Stil.FLAECHE2.lerp(Stil.FLAECHE3, e)); if e > .01: draw_rect(Rect2(0, size.y + 6, size.x * e, 6), Stil.PAPIER)
-		Z.schreibe(self, titel, Vector2(24, 52), Stil.titel(), Z.passend(titel, Stil.titel(), 32, size.x - 40, 22), f, 0, size.x - 40)
-class Karten extends HBoxContainer:
+		var e := weich(); var s := 58.0 * Stil.SCHRAEGE; var r := Rect2(0, 0, size.x - s, 58)
+		if an: Z.schraege(self, r, Stil.PAPIER)
+		elif e > .01: Z.schraege(self, r, Color(Stil.FLAECHE3, e))
+		if an and e > .01: Z.schraege(self, Rect2(-7.0 * Stil.SCHRAEGE, 62, (size.x - s) * e, 4), Stil.PAPIER)
+		Z.schreibe(self, titel, Vector2(size.x * .5, 29 + G * .345), Stil.titel() if an else Stil.liste(), G, Stil.TEXT3 if zu != "" else (Stil.RUSS if an else Stil.TEXT), 1)
+class Karten extends VBoxContainer:
 	signal gewaehlt(wert: Variant)
-	var wert: Variant
+	var wert: Variant; var _r := HFlowContainer.new(); var _l: Label
 	func _init(l: Array, w: Variant) -> void:
-		add_theme_constant_override("separation", 14); size_flags_horizontal = Control.SIZE_EXPAND_FILL; mouse_filter = Control.MOUSE_FILTER_IGNORE
-		for q: Array in l: var k := Karte.new(q[0], q[1], q[2], q[3] if q.size() > 3 else ""); add_child(k); k.pressed.connect(_druck.bind(k))
-		setze(w)
+		add_theme_constant_override("separation", 10); size_flags_horizontal = Control.SIZE_EXPAND_FILL; mouse_filter = Control.MOUSE_FILTER_IGNORE; _r.mouse_filter = Control.MOUSE_FILTER_IGNORE; _r.add_theme_constant_override("h_separation", 8); _r.add_theme_constant_override("v_separation", 6); var m := MarginContainer.new(); m.add_theme_constant_override("margin_left", -18); m.mouse_filter = Control.MOUSE_FILTER_IGNORE; m.add_child(_r); add_child(m)
+		for q: Array in l: var k := Karte.new(q[0], q[1], q[2]); _r.add_child(k); k.pressed.connect(_druck.bind(k)); k.focus_entered.connect(_satz); k.focus_exited.connect(_satz)
+		_l = Stil.label("", "satz", null, true); add_child(_l); setze(w)
+	func karten() -> Array: return _r.get_children()
 	func _ready() -> void:
-		for i in get_child_count():
-			var k: Control = get_child(i); if i > 0: k.focus_neighbor_left = k.get_path_to(get_child(i - 1))
-			if i < get_child_count() - 1: k.focus_neighbor_right = k.get_path_to(get_child(i + 1))
-	func setze(w: Variant) -> void: wert = w; for k: Karte in get_children(): k.an = k.wert == w
+		var q := karten(); for i in q.size():
+			var k: Control = q[i]; if i > 0: k.focus_neighbor_left = k.get_path_to(q[i - 1])
+			if i < q.size() - 1: k.focus_neighbor_right = k.get_path_to(q[i + 1])
+	func _satz() -> void:
+		var z: Karte = gewaehlte(); for k: Karte in karten(): if k.has_focus(): z = k
+		if z: _l.text = z.zu if z.zu != "" else z.satz
+	func setze(w: Variant) -> void:
+		wert = w; for k: Karte in karten(): k.an = k.wert == w
+		_satz()
 	func _druck(k: Karte) -> void:
 		if k.zu != "": Stil.ton("ui_fehler"); return
 		setze(k.wert); gewaehlt.emit(k.wert)
 	func gewaehlte() -> Control:
-		for k: Karte in get_children(): if k.an: return k
-		return get_child(0)
+		for k: Karte in karten(): if k.an: return k
+		return karten()[0] if karten().size() else null
 
 # ------------------------------------------------------------------ Kleinteile
 ## Kleines Lautsprecher-Symbol, durchgestrichen = stumm

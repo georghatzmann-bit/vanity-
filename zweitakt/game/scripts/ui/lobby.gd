@@ -43,8 +43,8 @@ func bauen() -> void:
 	_grund = ColorRect.new(); _grund.color = Stil.FLAECHE; _grund.set_anchors_preset(PRESET_FULL_RECT); _grund.mouse_filter = MOUSE_FILTER_IGNORE; _grund.visible = false; add_child(_grund); spaltenbild("Online", BREIT)
 	_name = _eingabe("Dein Spitzname", 16, "Dein Name"); _name.custom_minimum_size.x = 250; _name.focus_entered.connect(func() -> void: if not Z.gamepad: _name.edit.call_deferred()); _name.text_submitted.connect(func(_t2: String) -> void: _ziel = fokus_start())
 	_oben = B.spalte(0); sp_zeilen.add_child(_oben); _reiter = Rubriken.new(REITER, spalte, 40); _reiter.visible = false; sp_zeilen.add_child(_reiter); _reiter.gewechselt.connect(func(_i: int) -> void: _baue()); _reiter.hinein.connect(func() -> void: var z := erster(_platz); if z: z.grab_focus())
-	_fuell = _sp_links.get_child(sp_zeilen.get_index() + 1); var r := B.reihe(16); var nl := Stil.label("Du heißt", "satz_leise"); nl.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(nl); r.add_child(_name); r.add_child(B.fuell()); _name_f = r
-	_mehr = _klein("Mehr", func() -> void: seite = "" if seite == "mehr" else "mehr"; _baue()); _raus_k = _klein("Runde verlassen", _gehen); _mehr.bis_rand = false; r.add_child(_mehr); sp_unten.add_child(_name_f); sp_unten.add_child(_raus_k)          # Name und "Mehr" in einer Zeile: so bleibt oben mehr Platz fuer Freunde und Runden
+	_fuell = _sp_links.get_child(sp_zeilen.get_index() + 1); var r := B.reihe(16); var nl := Stil.label("Du heißt", "satz_leise"); nl.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(nl); r.add_child(_name); _name_f = r
+	_mehr = _klein("Mehr", func() -> void: seite = "" if seite == "mehr" else "mehr"; _baue()); _raus_k = _klein("Runde verlassen", _gehen); sp_unten.add_child(_name_f); sp_unten.add_child(_mehr); sp_unten.add_child(_raus_k)
 	_platz = B.spalte(18); _platz.size_flags_vertical = SIZE_EXPAND_FILL; inhalt.add_child(_platz)
 	var sp := B.reihe(12); sp.visible = false; inhalt.add_child(sp); _leiste = sp; _punkt = Kreis.new(); sp.add_child(_punkt); _status = Stil.label("", "satz", null, true); _status.custom_minimum_size.x = 420; sp.add_child(_status)
 const BREIT := 760.0; const SCHMAL := 640.0          ## Spalte vor und in der Runde
@@ -54,7 +54,7 @@ func _eingabe(platz: String, laenge: int, name_: String) -> LineEdit: var e := L
 ## Alles wieder an seinen Platz: vor der Runde fuellt die Spalte alles, in der Runde ist sie schmaler und rechts liegt eine ruhige Flaeche
 func _form() -> void:
 	var b := SCHMAL if _war_an else BREIT; if spalte.breit != b: spalte.breit = b; spalte.queue_redraw(); _sp_links.custom_minimum_size.x = b - RAND - 8; _passe()
-	_grund.visible = _war_an; _platz.visible = _war_an; _reiter.visible = _war_an; _raus_k.visible = _war_an; _name_f.visible = not _war_an and seite in ["", "mehr"]; _mehr.visible = _name_f.visible; _mehr.titel = "Zurück" if seite == "mehr" else "Mehr"; _mehr.custom_minimum_size.x = 150.0; _fuell.visible = _war_an
+	_grund.visible = _war_an; _platz.visible = _war_an; _reiter.visible = _war_an; _raus_k.visible = _war_an; _name_f.visible = not _war_an and seite in ["", "mehr"]; _mehr.visible = _name_f.visible; _mehr.titel = "Zurück" if seite == "mehr" else "Mehr"; _fuell.visible = _war_an
 	for c: Control in [sp_zeilen, _oben]: c.size_flags_vertical = SIZE_FILL if _war_an else SIZE_EXPAND_FILL
 	var wo: Node = inhalt if _war_an else sp_unten; if _leiste.get_parent() != wo: _leiste.reparent(wo, false); if not _war_an: sp_unten.move_child(_leiste, 0)
 	_fuss_bild = not _war_an
@@ -145,7 +145,7 @@ func _sperr_beitritt(zu_: bool) -> void: _beitritt.disabled = zu_; _beitritt.foc
 ## Pfeile und Gamepad: Ein Eingabefeld findet seine Nachbarn nicht von selbst
 func _nachbarn() -> void:
 	var weg := func(a: Control, seite_: Side, z: Control) -> void: a.set_focus_neighbor(seite_, a.get_path_to(z))
-	weg.call(_host_k, SIDE_BOTTOM, _code); weg.call(_code, SIDE_TOP, _host_k); weg.call(_code, SIDE_BOTTOM, _beitritt); weg.call(_beitritt, SIDE_TOP, _code); weg.call(_name, SIDE_BOTTOM, _mehr); weg.call(_name, SIDE_RIGHT, _mehr); weg.call(_mehr, SIDE_TOP, _name); weg.call(_mehr, SIDE_LEFT, _name)
+	weg.call(_host_k, SIDE_BOTTOM, _code); weg.call(_code, SIDE_TOP, _host_k); weg.call(_code, SIDE_BOTTOM, _beitritt); weg.call(_beitritt, SIDE_TOP, _code); weg.call(_name, SIDE_BOTTOM, _mehr); weg.call(_mehr, SIDE_TOP, _name)
 func _code_satz() -> String: return "A drücken, dann mit ↑ und ↓ das Zeichen wählen und mit → weiter." if Z.gamepad else "Sechs Zeichen. Groß oder klein ist egal."
 func _code_neu(c: String) -> void:
 	var gut := L.gueltig(c); _sperr_beitritt(not gut or net == null); _hinweis.add_theme_color_override("font_color", Stil.TEXT if gut else (Stil.schlecht() if c.length() == 6 else Stil.TEXT2)); _hinweis.text = "Passt." if gut else ("Da stimmt ein Zeichen nicht. Schau noch mal genau hin." if c.length() == 6 else _code_satz())
@@ -194,7 +194,7 @@ func _b_mehr() -> void:
 	for q: Dictionary in l: var p := B.Listenzeile.new(q.name, "Löschen", 30); p.x_links = RAND; p.set_meta("wer", q.id); p.pressed.connect(_loesche_freund.bind(q)); v.add_child(p)
 	if _start == null: _start = _mehr
 	var weg := func(a: Control, seite_: Side, z: Control) -> void: a.set_focus_neighbor(seite_, a.get_path_to(z))
-	weg.call(_start, SIDE_BOTTOM, e); weg.call(e, SIDE_TOP, _start); weg.call(e, SIDE_BOTTOM, k); weg.call(k, SIDE_TOP, e); weg.call(_name, SIDE_BOTTOM, _mehr); weg.call(_name, SIDE_RIGHT, _mehr); weg.call(_mehr, SIDE_TOP, _name); weg.call(_mehr, SIDE_LEFT, _name)
+	weg.call(_start, SIDE_BOTTOM, e); weg.call(e, SIDE_TOP, _start); weg.call(e, SIDE_BOTTOM, k); weg.call(k, SIDE_TOP, e); weg.call(_name, SIDE_BOTTOM, _mehr); weg.call(_mehr, SIDE_TOP, _name)
 func _loesche_freund(q: Dictionary) -> void: ui.frage("%s löschen?" % q.name, "Ihr seht euch dann beide nicht mehr in der Liste. Zusammen fahren könnt ihr weiter, mit Code.", [["Löschen", "gefahr", func() -> void: fr.loesche(q.id); _baue()], ["Behalten", "normal", Callable()]])
 
 # ------------------------------------------------------------------ Aufmachen und Beitreten
@@ -314,6 +314,7 @@ func _b_runde() -> void:
 	elif inet != "ja":
 		v.add_child(Stil.label((net.warum_nicht() if net.has_method("warum_nicht") else "Gerade kein Internet. Sobald es wieder da ist, gilt dein Code.") + " Im selben WLAN geht es jetzt schon.", "satz", null, true)); var l: Array = net.rat() if net.has_method("rat") else []
 		if l.size(): var kasten := B.spalte(10); kasten.visible = _rat_auf; v.add_child(_still("Was kann ich tun?", func() -> void: _rat_auf = not _rat_auf; kasten.visible = _rat_auf)); v.add_child(kasten); for t: Variant in l: kasten.add_child(Stil.label(str(t), "satz_leise", null, true))
+	elif net.players.size() > 5: pass          # die Liste ist voll genug, der Code steht links
 	elif fr and fr.gibt() and not fr.unsichtbar and not bool(_runde().privat): v.add_child(Stil.label("Schick den Code los. Wer dein Freund ist, kommt auch ohne Code mit einem Klick dazu.", "satz_leise", null, true))
 	else: v.add_child(Stil.label("Schick den Code los. Dazukommen geht jederzeit, auch wenn ihr schon fahrt.", "satz_leise", null, true))
 	if cs.size() > 1:
@@ -362,7 +363,7 @@ func _b_spiele() -> void:
 	if not net.gastgeber:
 		c.add_child(_satz_label("%s startet Rennen und Spiele. Du bist dann automatisch dabei." % _gastgeber(), "satz", null, 700)); c.add_child(B.luft(10)); for m: Dictionary in gibt: c.add_child(Stil.label(m.name, "liste")); c.add_child(_satz_label(_modus_text(m), "satz_leise", null, 700)); c.add_child(B.luft(8))
 		return
-	var ka := B.Karten.new(gibt.map(func(m: Dictionary) -> Array: return [m.id, m.name, _modus_text(m)]), _modus); c.add_child(ka); for k: Control in ka.get_children(): k.custom_minimum_size = Vector2(200, 236)
+	var ka := B.Karten.new(gibt.map(func(m: Dictionary) -> Array: return [m.id, m.name, _modus_text(m)]), _modus); c.add_child(ka);
 	ka.gewaehlt.connect(func(v: Variant) -> void: _modus = str(v); _kurs_zeile(c)); c.add_child(B.luft(6)); var wt := Stil.label("", "satz_leise", null, true); wt.name = "Text"; c.add_child(wt); _kurs_zeile(c)
 	var un := B.reihe(14); _platz.add_child(un); _knopf(un, "Starten", "haupt", _starte, 64.0); if net.spielt(): _knopf(un, "Laufendes Spiel beenden", "gefahr", func() -> void: net.beende_modus(); _baue(), 64.0)
 func _modus_text(m: Dictionary) -> String: return str(m.text) if str(m.text) != "" else str(MODUS_TEXT.get(m.id, ""))

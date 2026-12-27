@@ -53,7 +53,7 @@ import pickle
 def load_map():return json.load(open(G+'/data/map.json')),json.load(open(G+'/data/buildings_meta.json'))
 def st_net():
     sys.path.insert(0,R+'/tools');import ground_net as gn
-    m,b=load_map();c={};import ground_hof as gh;dg=haus_glatt(np.load(S+'/out/dgm.npy')-380.,np.load(S+'/out/bm.npy'));n=gn.build(m,b,S,c,lambda n_:gh.hoefe(n_,b,B,S,log,dg));n['BU']=c['BU'];pickle.dump(n,open(B+'/net.pkl','wb'));log('net',[(int(k),round(g.area)) for k,g,_ in n['reg']])
+    m,b=load_map();c=dict(B=B);import ground_hof as gh;dg=haus_glatt(np.load(S+'/out/dgm.npy')-380.,np.load(S+'/out/bm.npy'));n=gn.build(m,b,S,c,lambda n_:gh.hoefe(n_,b,B,S,log,dg));n['BU']=c['BU'];pickle.dump(n,open(B+'/net.pkl','wb'));log('net',[(int(k),round(g.area)) for k,g,_ in n['reg']])
 def st_netview():
     """Kontrollbild: netview x z r datei"""
 # ---------------------------------------------------------------- Rasterfelder (1 m): Hoehen, Farbton, Steuerkarte, Normalen
@@ -207,12 +207,15 @@ def streifen(c,seal,bm,T):
         if k=='A':cv2.fillPoly(ac,[ring(p,1)],1,cv2.LINE_8,4)
     nah=cv2.distanceTransform((~hart).astype(np.uint8),cv2.DIST_L2,5);w=np.clip((9-nah)/3,0,1)*np.where(ac>0,np.clip((2.2-nah)/.8,0,1),1);so=c[...,1].copy();c[...,0]+=so*w;c[...,1]=so*(1-w);log('Erde am Strassenrand zu Rasen: %d m2'%(so*w)[~hart].sum())
     return c
+def rand_sauber(c,seal):
+    """Unter Fahrbahn, Gehweg und Hof steht in der Karte dieselbe Bodenart wie gleich daneben. Vorher stand dort 'befestigt', und beim weichen Ablesen lief ein blaugrauer Saum bis 1 m weit in den Rasen"""
+    hart=seal>.12;d,(iz,ix)=nd.distance_transform_edt(hart,return_indices=True);m=hart&(d<5);c=c.copy();c[m]=c[iz[m],ix[m]];log('Saum am Belag bereinigt m2',int(m.sum()));return c
 def st_ctrl():
     """nur die Steuerkarte nachbessern (streifen); danach dev/bake_ground.gd --stage=maps"""
     n=net();seal=np.zeros((H,W),np.float32)
     for k,g,_ in n['reg']:
         if k in(1,2,3,6,7,8,9,12,15):seal=np.maximum(seal,cov(g,3))
-    q=cv2.imread(B+'/tex/ctrl.png',-1).astype(np.float32)/255;c=streifen(garten(q[...,[2,1,0,3]],n),seal,np.load(S+'/out/bm.npy'),np.load(B+'/f/T.npy'))
+    q=cv2.imread(B+'/tex/ctrl.png',-1).astype(np.float32)/255;c=rand_sauber(streifen(garten(q[...,[2,1,0,3]],n),seal,np.load(S+'/out/bm.npy'),np.load(B+'/f/T.npy')),seal)
     cv2.imwrite(B+'/tex/ctrl.png',np.clip(c[...,[2,1,0,3]]*255,0,255).astype(np.uint8))
 def st_maps(n=None,cov_=None,bm=None,T=None):
     """Farbton (entschattet), Steuerkarte, Makronormalen"""
@@ -253,7 +256,7 @@ def st_maps(n=None,cov_=None,bm=None,T=None):
         for q,_ in pickle.load(open(B+'/water.pkl','rb'))['streams']:cv2.polylines(bb,[ring(q,1)],False,255,2,cv2.LINE_AA,4)
         bb=(bb/255.*(seal<.3))[...,None].astype(np.float32);c=c*(1-bb)+bb*np.array([0,1,0,0],np.float32)
     c=np.stack([cv2.GaussianBlur(c[...,i],(0,0),.75) for i in range(4)],2)
-    c=streifen(garten(c,n),seal,bm,T);
+    c=rand_sauber(streifen(garten(c,n),seal,bm,T),seal)
     cv2.imwrite(B+'/tex/ctrl.png',np.clip(c[...,[2,1,0,3]]*255,0,255).astype(np.uint8));cv2.imwrite(B+'/tex/ctrl_prev.png',np.clip(c[...,[2,1,0]]*255,0,255).astype(np.uint8)[::2,::2]);log('Steuerkarte')
     # ---- Farbton je Bodenart (2-m-Raster) aus sauberen Pixeln (ohne Schatten/Autos/Daecher/Kronen) fluten und nach Steuerkarte mischen
     grey=np.abs(f[...,1]-f[...,2])<.06;free=~(tree|bd|sh)&(seal<.05);okr=(seal>.9)&~tree&~sh&~bd&grey

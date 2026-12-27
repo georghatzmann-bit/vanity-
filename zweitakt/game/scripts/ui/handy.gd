@@ -1,6 +1,6 @@
 extends "res://scripts/ui/schirm.gd"
 ## HANDY: links das Geraet mit Startseite und Apps, rechts die Einzelheiten zum gewaehlten Eintrag.
-##   ui.open_phone(app)   app = "" | jobs | missionen | markt | karte | nachrichten | konto | mopeds | crew   (auch "kunden", "sponsor" als Abkuerzung in die Jobs-App)
+##   ui.open_phone(app)   app = "" | jobs | missionen | markt | teile | karte | nachrichten | konto | mopeds | crew   (auch "kunden", "sponsor" als Abkuerzung in die Jobs-App)
 ## Alle Zahlen und Knoepfe kommen aus jobs/handy_api.gd; hier steht nur Anzeige.
 const T2 := preload("res://scripts/ui/teil2.gd")
 const Api := preload("res://scripts/jobs/handy_api.gd")
@@ -9,8 +9,9 @@ const Orte := preload("res://scripts/ui/orte.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 const Papiere := preload("res://scripts/ui/papiere.gd")
 const Heim := preload("res://scripts/shop/heimreise.gd")
+const Best := preload("res://scripts/career/bestellung.gd")
 const SCHUPPEN := Vector2(518, -1219)          ## vor dem Tor der Spaetschicht
-const APPS := [["jobs", "Jobs", "koffer", "#c9861f"], ["missionen", "Missionen", "stern", "#b5447a"], ["markt", "Markt", "einkauf", "#2f8f6b"], ["karte", "Karte", "karte", "#3a7fc4"], ["nachrichten", "Nachrichten", "nachricht", "#4aa04f"], ["konto", "Konto", "konto", "#6a5bc2"], ["mopeds", "Mopeds", "moped", "#b8453a"], ["crew", "Crew", "leute", "#7a828f"]]
+const APPS := [["jobs", "Jobs", "koffer", "#c9861f"], ["missionen", "Missionen", "stern", "#b5447a"], ["markt", "Markt", "einkauf", "#2f8f6b"], ["teile", "Teile", "kiste", "#94663a"], ["karte", "Karte", "karte", "#3a7fc4"], ["nachrichten", "Nachrichten", "nachricht", "#4aa04f"], ["konto", "Konto", "konto", "#6a5bc2"], ["mopeds", "Mopeds", "moped", "#b8453a"], ["crew", "Crew", "leute", "#7a828f"]]
 const TABS := {jobs = ["Brett", "Kunden", "Wetten", "Sponsor", "Betrieb"], markt = ["Teile", "Mopeds", "Gesuche", "Verkaufen"]}
 const KM_ART := {fahrt = "Fahrten", laden = "Einkäufe", markt = "Markt", trinkgeld = "Trinkgeld", sonstiges = "Sonstiges", kunden = "Kunden", sponsor = "Sponsor", wette = "Wetten", betrieb = "Betrieb", werkstatt = "Werkstatt", strafe = "Strafen", ziel = "Meilensteine"}
 var app := ""; var _tab := {}; var _g: Geraet; var _kopf: HBoxContainer; var _reiterplatz: MarginContainer; var _reiter: B.Reiter; var _rolle: ScrollContainer; var _l: VBoxContainer; var _d: B.Glas; var _dr: ScrollContainer; var _dv: VBoxContainer; var _du: VBoxContainer; var _ziel: Control; var _text: Label; var _mt := 0.0; var _wahl := ""; var _z: Node; var _neu := false; var _gebot := 0; var _erst := true; var _fertig := ""
@@ -77,10 +78,13 @@ static func _fest(n: Node, b: float) -> void:
 	elif n is HBoxContainer: for c in n.get_children(): if c is Label and c.autowrap_mode != TextServer.AUTOWRAP_OFF: c.custom_minimum_size.x = b - 34.0
 func auf(d: Dictionary) -> void:
 	_z = Api.zentrale(); if _z and _z.has_signal("changed"): _z.changed.connect(_geaendert)
+	Best.hol().geaendert.connect(_geaendert)
 	var a := str(d.get("app", "")); if a in ["kunden", "sponsor"]: _tab.jobs = 1 if a == "kunden" else 3; a = "jobs"
 	if not APPS.any(func(x: Array) -> bool: return x[0] == a): a = ""
 	_zeige(a); Stil.herein(_g, Vector2(0, 60), .0); Stil.herein(_d, Vector2(-30, 0), .08)
-func zu() -> void: if is_instance_valid(_z) and _z.has_signal("changed") and _z.changed.is_connected(_geaendert): _z.changed.disconnect(_geaendert)
+func zu() -> void:
+	if is_instance_valid(_z) and _z.has_signal("changed") and _z.changed.is_connected(_geaendert): _z.changed.disconnect(_geaendert)
+	if Best.hol().geaendert.is_connected(_geaendert): Best.hol().geaendert.disconnect(_geaendert)
 func wieder() -> void: _zeige(app)
 func zurueck() -> bool:
 	_fertig = ""; if app == "": return false
@@ -91,6 +95,7 @@ func fokus_start() -> Control: return erster(_l)
 func _geaendert() -> void: _neu = true
 func _process(dt: float) -> void:
 	dt = minf(dt / maxf(Engine.time_scale, .05), .05); if _mt > 0.0: _mt -= dt; if _mt <= 0.0: _text.visible = false
+	if app == "teile" and not _neu: _teile_takt(dt)
 	if _neu: _neu = false; _merke_zeige()
 	if _ziel != null:
 		if is_instance_valid(_ziel) and _ziel.is_visible_in_tree(): _ziel.grab_focus()
@@ -161,8 +166,8 @@ func _zeige(a: String, neu := true) -> void:
 	_erst = false
 func _start() -> void:
 	var t := Stil.label(Stil.uhr(float(Game.state.get("hour", 12.0))), "riesig"); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _l.add_child(t); var j: Dictionary = Api.jobs().ruf; var u := Stil.label("%s, Tag %d" % [str(j.get("tageszeit", "Schöner Tag")).capitalize(), int(j.get("tag", 1))], "leise"); u.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _l.add_child(u); _l.add_child(B.luft(10))
-	var zahl := Api.zahlen(); var g := GridContainer.new(); g.columns = 4; g.size_flags_horizontal = SIZE_SHRINK_CENTER; g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 14); _l.add_child(g)
-	for a: Array in APPS: var k := App.new(a[2], a[1], Color(a[3]), int(zahl.get(a[0], 0))); k.set_meta("app", a[0]); k.pressed.connect(_zeige.bind(a[0])); g.add_child(k)
+	var zahl := Api.zahlen(); var g := GridContainer.new(); g.columns = 5; g.size_flags_horizontal = SIZE_SHRINK_CENTER; g.add_theme_constant_override("h_separation", 2); g.add_theme_constant_override("v_separation", 14); _l.add_child(g)
+	for a: Array in APPS: var k := App.new(a[2], a[1], Color(a[3]), int(zahl.get(a[0], 0))); k.custom_minimum_size.x = 118; k.set_meta("app", a[0]); k.pressed.connect(_zeige.bind(a[0])); g.add_child(k)
 	_l.add_child(B.luft(14)); if not Api.da(): _heute(); return
 	var c := Api.laeuft(); var br: Array = Api.jobs().brett.filter(func(o: Dictionary) -> bool: return o.dabei); br.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.lohn) > int(y.lohn)); var w: Dictionary = c if not c.is_empty() else (br[0] if not br.is_empty() else {})
 	if not w.is_empty(): _wort("Läuft gerade" if not c.is_empty() else "Bestes Angebot"); var p := Zeile.new(str(w.get("symbol", "ziel")), str(w.get("titel", "")), str(w.get("hinweis", "")) if not c.is_empty() else "%s · %s km" % [w.art_name, Stil.komma(w.km)], Stil.geld(int(w.lohn)) if int(w.get("lohn", 0)) > 0 else "", 72); p.farbe = w.get("farbe", Stil.AKZENT); p.rechts_farbe = Stil.AKZENT; p.pressed.connect(func() -> void: _tab.jobs = 0; _zeige("missionen" if c.get("von", "") == "mission" else "jobs"); _ziel = _finde("aktuell" if not c.is_empty() else "j:" + str(w.id))); _l.add_child(p)
@@ -289,6 +294,59 @@ func _verkauf(t: Dictionary) -> void:
 	_knopf("Verkaufen", "haupt", func() -> void: _tu("teil_verkaufen", t.part_id, t.bike, "Verkauft für %s." % Stil.geld(t.preis)), "geld", Stil.geld(t.preis))
 
 # ------------------------------------------------------------------ Karte, Nachrichten, Konto, Mopeds, Crew
+# ------------------------------------------------------------------ Teile: was an deinen Mopeds kaputt ist, bestellen. Rund 5 Minuten spaeter ist das Paket da (career/bestellung.gd)
+var _teile_t := 0.0; var _teile_wort := ""
+func _a_teile() -> void:
+	var b: Node = Best.hol(); var v: Node = b.ver(); var geld := int(Game.state.get("money", 0)); _teile_wort = _teile_zeit()
+	var pk: Array = b.da() + b.unterwegs(); if not pk.is_empty(): _wort("Pakete")
+	for e: Dictionary in pk: var p := _posten("k:%d" % e.nr, "kiste", e.name, b.rest_wort(e) + (" · " + Best.kurz(e.moped) if e.moped != "" else ""), "", null, _paket.bind(e.nr)); if e.da: p.marke = "Auspacken"; p.marke_farbe = Stil.gut()
+	var ms: Array = Game.state.bikes.keys(); ms.sort_custom(func(x: String, y: String) -> bool: return x == str(Game.state.current) and y != x); var mittel := {}; var n := 0
+	if Game.regel("verschleiss") == "aus": ms = []
+	for m: String in ms:
+		for x: Dictionary in v.pflege(m): if str(x.mittel) != "": mittel[x.mittel] = true
+		var l: Array = v.teile(m).filter(func(t: Dictionary) -> bool: return Best.noetig(t) and (not t.schoenheit or v.braucht_teil(t.slot, m)) and b.fuer("ersatz", m, t.slot).is_empty()); if l.is_empty(): continue
+		_wort(Best.kurz(m)); for t: Dictionary in l:
+			var a := _teil_angebot(m, t); var p := _posten("t:%s:%s" % [m, t.slot], t.slot, t.name, Best.wort(t), Stil.geld(a.summe) if not a.is_empty() else "", null, _ersatzteil.bind(m, t.slot)); n += 1; p.unter_farbe = Stil.schlecht() if Best.wort(t) == "Kaputt" else Stil.WARNUNG
+	var d: Dictionary = b._daten().mittel; if not mittel.is_empty(): _wort("Zum Pflegen")
+	for k: String in d: if mittel.has(k): var da: int = v.mittel(k); var p := _posten("p:" + k, "werkzeug", d[k][0], "Reicht noch %d Mal" % da if da > 0 else "Ist leer", Stil.geld(int(b.angebot({art = "mittel", id = k}).summe)), null, _mittel.bind(k)); p.unter_farbe = Stil.TEXT2 if da > 0 else Stil.WARNUNG
+	if n == 0 and pk.is_empty(): var l := Stil.label("Nichts ist kaputt." if not mittel.is_empty() else "In dieser Runde geht nichts kaputt." if Game.regel("verschleiss") == "aus" else "Nichts ist kaputt. Fahr eine Runde.", "text", Stil.TEXT2, true); _l.add_child(l); _l.move_child(l, 0)
+## {} = da gibt es nichts zu bestellen (nur einstellen, Werkstatt noetig oder liegt schon im Regal). Ohne Geld ein gebrauchtes auf Kredit
+func _teil_angebot(m: String, t: Dictionary) -> Dictionary:
+	var b: Node = Best.hol(); if not t.geht_selbst or not b.ver().braucht_teil(t.slot, m) or (b.fehlende(t.slot, m) as Array).is_empty(): return {}
+	var w := {art = "ersatz", moped = m, slot = t.slot, guete = "normal"}; var a: Dictionary = b.angebot(w); if a.grund.begins_with("Dir fehlen"): w.guete = "gebraucht"; a = b.angebot(w)
+	a.wunsch = w; return a
+func _ersatzteil(m: String, slot: String) -> void:
+	var b: Node = Best.hol(); var l: Array = b.ver().teile(m).filter(func(q: Dictionary) -> bool: return q.slot == slot); if l.is_empty(): return
+	var t: Dictionary = l[0]; var w := Best.wort(t); var d: Dictionary = t.defekt; _titel(str(d.name) if not d.is_empty() else str(t.name), str(d.text) if not d.is_empty() else Best.muede(t))
+	_dv.add_child(T2.zeile("Zustand", w, Stil.schlecht() if w == "Kaputt" else Stil.WARNUNG)); var a := _teil_angebot(m, t)
+	if a.is_empty(): _dv.add_child(Stil.label("Dafür muss der Motor auseinander. Das macht die Werkstatt für dich." if not t.geht_selbst else "Das neue Teil liegt schon in deiner Garage. Bau es dort an." if b.ver().braucht_teil(slot, m) else "Dafür brauchst du kein neues Teil. Das machst du in deiner Garage.", "text", null, true)); _zur_garage(); return
+	var name_: String = b.bestell_wort(slot, m); _preisliste(name_ if a.wunsch.guete == "normal" else str(a.name) + ", gebraucht", a)
+	if a.wunsch.guete != "normal": _dv.add_child(T2.punkt("info", "Für ein neues reicht dein Geld nicht. Ein gebrauchtes geht auch, was dir fehlt, wird angeschrieben.", Stil.WARNUNG))
+	_bestellknopf((name_ if a.wunsch.guete == "normal" else "Gebraucht") + " bestellen", a.wunsch, a)
+func _mittel(k: String) -> void:
+	var b: Node = Best.hol(); var x: Array = b._daten().mittel[k]; var n: int = b.ver().mittel(k); _titel(x[0], "Eine Packung reicht für %d Mal." % int(x[2])); _dv.add_child(T2.zeile("Du hast noch", "%d Mal" % n if n > 0 else "nichts", null if n > 0 else Stil.WARNUNG))
+	var w := {art = "mittel", id = k}; var a: Dictionary = b.angebot(w); if not b.fuer("mittel", "", k).is_empty(): _dv.add_child(Stil.label(a.grund, "text", null, true)); return
+	_preisliste("Eine Packung", a); _bestellknopf(str(x[0]) + " bestellen", w, a)
+func _preisliste(n: String, a: Dictionary) -> void: _dv.add_child(B.trenner()); _dv.add_child(T2.zeile(n, Stil.geld(a.teil))); _dv.add_child(T2.zeile("Versand", Stil.geld(a.versand))); _dv.add_child(T2.zeile("Zusammen", Stil.geld(a.summe), Stil.AKZENT)); _dv.add_child(Stil.label("Kommt in rund 5 Minuten. Du kannst so lange fahren.", "text", null, true))
+func _bestellknopf(t: String, w: Dictionary, a: Dictionary) -> void:
+	if not a.ok: _dv.add_child(Stil.label(a.grund, "text", Stil.WARNUNG, true))
+	_knopf(t, "haupt", func() -> void: var b: Node = Best.hol(); var nr: int = b.bestelle(w); _melde("Bestellt. Dein Handy meldet sich, wenn das Paket da ist." if nr > 0 else b.letzter_grund, nr > 0); if nr > 0: _wahl = "k:%d" % nr; _neu = true, "kiste", Stil.geld(a.summe)).disabled = not a.ok
+func _paket(nr: int) -> void:
+	var b: Node = Best.hol(); var e: Dictionary = b.finde(nr); if e.is_empty(): return
+	_titel(e.name, "Für %s." % Best.kurz(e.moped) if e.moped != "" else "Zum Pflegen."); _dv.add_child(T2.zeile("Lieferung", b.rest_wort(e), Stil.gut() if e.da else Stil.AKZENT)); _dv.add_child(T2.zeile("Bezahlt", Stil.geld(e.preis + e.versand)))
+	if e.da: _dv.add_child(Stil.label("Dein Paket liegt in deiner Garage. Pack es dort aus.", "text", null, true)); _zur_garage(); return
+	_dv.add_child(Stil.label("Dein Handy meldet sich, wenn es da ist. Bis dahin kannst du abbestellen und bekommst alles zurück.", "text", null, true))
+	_knopf("Abbestellen", "normal", func() -> void: var gut: bool = b.abbestellen(nr); Stil.ton("ui_zurueck" if gut else "ui_fehler"); _melde("Abbestellt. Du hast dein Geld wieder." if gut else b.letzter_grund, gut); _wahl = ""; _neu = true, "zu")
+func _zur_garage() -> void:
+	if not Orte.entdeckt("werkstatt"): _knopf("Dorthin führen", "haupt", _hin.bind(SCHUPPEN, "Weißer Schuppen"), "ziel"); return
+	var g := Heim.grund(); if g != "": _dv.add_child(Stil.label(g, "text", Stil.WARNUNG, true))
+	_knopf("Zur Garage", "haupt", func() -> void: Heim.los(ui), "weg", Heim.preis_text()).disabled = g != ""
+## Alle Restzeiten als Wort. Aendert sich eines, baut sich die Liste neu auf
+func _teile_zeit() -> String:
+	var o := ""; for e: Dictionary in Best.hol().offene(): o += str(e.nr) + Best.hol().rest_wort(e)
+	return o
+func _teile_takt(dt: float) -> void: _teile_t -= dt; if _teile_t <= 0.0: _teile_t = 1.0; if _teile_wort != _teile_zeit(): _neu = true
+
 func _a_karte() -> void:
 	var l := Api.karte(); var k := B.Knopf.new("Große Karte öffnen", "normal", "karte"); k.size_flags_horizontal = SIZE_EXPAND_FILL; k.pressed.connect(func() -> void: ui.open_map()); _l.add_child(k)
 	_posten("heim", "werkzeug", "Zur Garage", "Schnellreise zu deiner Werkstatt", Heim.preis_text(), Orte.FARBE.eigen, _heim)
@@ -306,9 +364,11 @@ func _a_nachrichten() -> void:
 	elif l.any(func(q: Dictionary) -> bool: return q.neu): var k := B.Knopf.new("Alle als gelesen markieren", "leise", "haken"); k.pressed.connect(func() -> void: Api.alle_gelesen(); _wahl = ""); _l.add_child(k)
 func _brief(q: Dictionary) -> void:
 	_titel(q.wer); var g := B.Flaeche.new(18, Color(1, 1, 1, .06), 14); var t := Stil.label(q.text, "text", null, true); t.custom_minimum_size.x = 530; g.add_child(t); _dv.add_child(g); if q.neu: q.neu = false; Api.gelesen(q.id)
-	_knopf({jobs = "Zum Auftrag", kunden = "Zum Kunden", markt = "Zum Markt", sponsor = "Zum Sponsor", schuppen = "Dorthin führen"}.get(q.app, "Öffnen"), "haupt", _springe.bind(q), "nachricht")
+	_knopf({jobs = "Zum Auftrag", kunden = "Zum Kunden", markt = "Zum Markt", teile = "Zum Paket", sponsor = "Zum Sponsor", schuppen = "Dorthin führen"}.get(q.app, "Öffnen"), "haupt", _springe.bind(q), "nachricht")
 func _springe(q: Dictionary) -> void:
 	if q.app == "schuppen": _hin(SCHUPPEN, "Weißer Schuppen"); return
+	if q.app == "teile": _zeige("teile"); var pa := _finde("k:" + str(q.ziel)); if pa: _ziel = pa
+	if q.app == "teile": return
 	var k := ""; match str(q.app):
 		"jobs": _tab.jobs = 0; k = "j:" + str(q.ziel)
 		"kunden": _tab.jobs = 1; k = "q:" + str(q.ziel)

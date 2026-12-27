@@ -45,6 +45,8 @@ def build(c):
     m=M(c);RD=c.bg.load_map()[0];roads=RD['roads'];ch=c.ch;rng=np.random.default_rng(12);jd=c.n['ndx']
     seal=unary_union([p for p,k in zip(c.P,c.K) if k in(1,2,3,7,8)]);shapely.prepare(seal);car=unary_union([p for p,k,ca in zip(c.P,c.K,c.C) if ca]);shapely.prepare(car);walk=unary_union([p for p,k in zip(c.P,c.K) if k==WALK]);shapely.prepare(walk)
     pave=unary_union([p for p,k in zip(c.P,c.K) if k==PAVE]);shapely.prepare(pave);hw_=unary_union([p for p,k in zip(c.P,c.K) if k==HWY]+[c.n['cor']['DECK']]);shapely.prepare(hw_)
+    # wo von Hand gezeichnet ist, keine errechneten Linien; auf belegten Ortsstrassen keine Mittellinie
+    UB=unary_union([Polygon(u['bereich']).buffer(0) for u in gn.BELEGT['umbau']['liste']]);shapely.prepare(UB);KM=gn.BELEGT['keine_mittellinie']['liste']
     for ci,C in enumerate(ch):
         p,s,w=C['p'],C['s'],C['w'];n=gn.normals(p);N_=len(p)
         if N_<3:continue
@@ -63,10 +65,14 @@ def build(c):
             while e+1<len(sg) and sg[e+1][0]==sg[i][0]:e+=1
             q=p[i:e+2];nn=n[i:e+2];hw=w[i:e+2]/2;k=r['k'];rev=sg[i][1];g=gap[i:e+2];T=cKDTree(q);tn=C['town'][i:e+2].mean()>.5;one=r.get('o',0);l=r.get('l')
             line=lambda o:q+nn*np.broadcast_to(o,len(q))[:,None]
-            free=lambda x:~g[T.query(x)[1]]&~shapely.contains_xy(pave,x[:,0],x[:,1])
+            def free(x):
+                o=~g[T.query(x)[1]]&~shapely.contains_xy(pave,x[:,0],x[:,1])&~shapely.contains_xy(UB,x[:,0],x[:,1])
+                for na,x0,z0,x1,z1 in KM:
+                    if na==r.get('n'):o&=~((x[:,0]>x0)&(x[:,0]<x1)&(x[:,1]>z0)&(x[:,1]<z1))
+                return o
             def edge_ok(sd):
                 def f(x):
-                    j=T.query(x)[1];y=x+nn[j]*sd*.75;return ~shapely.contains_xy(seal,y[:,0],y[:,1])&~shapely.contains_xy(pave,x[:,0],x[:,1])
+                    j=T.query(x)[1];y=x+nn[j]*sd*.75;return ~shapely.contains_xy(seal,y[:,0],y[:,1])&~shapely.contains_xy(pave,x[:,0],x[:,1])&~shapely.contains_xy(UB,x[:,0],x[:,1])
                 return f
             if k=='motorway':
                 m.band(line(hw-.45),.3,'H',.15);m.band(line(-hw+.45),.3,'H',.15);L_=l or 3;W_=float(w[i:e+2].mean());le=1.0;lw=3.6
@@ -186,8 +192,21 @@ def build(c):
         for a_,b_,c_,d_ in q['striche']:m.band([[a_,b_],[c_,d_]],.12,'B',.4)
     # ---- einzeln belegte Markierungen (Strassenfotos)
     for x,z,dx,dz in gn.BELEGT['marken']['zahl30']:m.stamp([x,z],[dx,dz],4.6,1.9,4,'A',.35)
-    for q_,w_,st_,lu_ in gn.BELEGT['marken']['linie']:m.band(q_,w_,'B',.35,(st_,lu_) if st_ else None)
+    BM=gn.BELEGT['marken'];fs,fl=BM.get('furt_mass',[.5,.35])
+    for q_,w_,st_,lu_,*a_ in BM['linie']:m.band(q_,w_,a_[0] if a_ else 'B',.35,(st_,lu_) if st_ else None)
+    for art,x,z,a_,b_ in BM.get('pfeil',[]):                                          # Richtungspfeile nach RMS: Schaft, Spitze geradeaus (g), links (l), rechts (r)
+        e=np.array([a_-x,b_-z],float);l_=np.hypot(*e);e/=l_;f=np.array([-e[1],e[0]]);o=np.array([x,z],float);P_=lambda u,v:o+e*u+f*v      # f zeigt in Fahrtrichtung nach rechts
+        def tri(A,B,C):D=(np.array(B)+C)/2;m.quad([[A,B,D,C]],[[[0,0]]*4],0,1.,'A',.3)
+        m.band([P_(0,0),P_(l_-1.1 if 'g' in art else l_*.62,0)],.16,'A',.3)
+        if 'g' in art:tri(P_(l_,0),P_(l_-1.3,-.28),P_(l_-1.3,.28))
+        for k_,sg in(('l',-1),('r',1)):
+            if k_ in art:u=l_*(.45 if 'g' in art else .62);m.band([P_(u,0),P_(u+l_*.16,sg*.42)],.16,'A',.3);tri(P_(u+l_*.33,sg*.85),P_(u+l_*.02,sg*.62),P_(u+l_*.30,sg*.22))
+    for q_ in BM.get('sperr',[]):                                                     # Sperrflaeche: Schraegstreifen 0,4 m, alle 1,1 m, entlang z
+        g_=Polygon(q_).buffer(-.12);x0,z0,x1,z1=g_.bounds
+        for x in np.arange(x0+.5,x1,1.1):
+            for l_ in c.bg.geoms(LineString([(x,z0-1),(x,z1+1)]).intersection(g_)):
+                if l_.geom_type=='LineString' and l_.length>.4:m.band(np.array(l_.coords),.4,'A',.3)
     for a_,b_,w_ in gn.BELEGT['marken']['furt']:
         a_,b_=np.array(a_,float),np.array(b_,float);r_=(b_-a_)/np.hypot(*(b_-a_));r_=np.array([-r_[1],r_[0]])*w_/2
-        for sd in(1,-1):m.band([a_+r_*sd,b_+r_*sd],.25,'B',.3,(.5,.35))
+        for sd in(1,-1):m.band([a_+r_*sd,b_+r_*sd],.25,'B',.3,(fs,fl))
     c.bg.log('Markierungen',m.nq,'Zebrastreifen',nz,'Parkflaechen',np_);return m.o

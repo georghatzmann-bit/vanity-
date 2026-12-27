@@ -43,6 +43,6 @@ func _kaufe(w: Array) -> void:
 	match w[4]:
 		"bonus": e.bonus_an(w[5], w[6] * 60.0, w[0]); Events.toast.emit("Guten Appetit", w[2], "ok")
 		"flicken": var v := _panne(); for d: Dictionary in _defekte(): v.notreparatur(d.id)
-		"nitro": Game.player.nitro_fill = 1.0; Events.toast.emit("Nitro ist voll", "Aber nicht hier auf dem Hof.", "ok")
+		"nitro": Game.player.nitro_fill = 1.0; Events.toast.emit("Nitro ist voll", "Die Flasche ist wieder gefüllt.", "ok")
 	Stil.ton("kasse"); _neu()
 func _auftrag(o: Dictionary) -> void: var j := get_tree().get_first_node_in_group("jobs"); if j and j.accept(str(o.job.id)): ui.schliesse_alle()

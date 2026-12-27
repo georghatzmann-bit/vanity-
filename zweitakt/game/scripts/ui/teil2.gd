@@ -24,9 +24,11 @@ static func zeile(links: String, rechts: String, farbe: Variant = null, art := "
 static func kasten(titel := "", innen := 22) -> Array:
 	var k := B.Glas.new(innen); k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var v := B.spalte(10); k.add_child(v); if titel != "": v.add_child(Stil.label(titel, "kopf2"))
 	return [k, v]
-## Zeile mit Haken/Kreuz/Warnung davor
+## Ein Satz in einer Liste. Nur ein Zustand bekommt ein Zeichen davor (Haken, Kreuz, Warnung, dafuer, dagegen), alles andere ist nur Text: Symbole vor jeder Zeile sagen nichts
+const ZEICHEN := ["haken", "zu", "warnung", "plus", "minus"]
 static func punkt(symbol: String, text: String, farbe: Color, art := "text") -> HBoxContainer:
-	var r := B.reihe(12); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var s := Sym.rect(symbol, 22, farbe); s.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; r.add_child(s); r.add_child(Stil.label(text, art, null, true)); return r
+	var r := B.reihe(12); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; if symbol in ZEICHEN: var s := Sym.rect(symbol, 22, farbe); s.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; r.add_child(s)
+	r.add_child(Stil.label(text, art, null, true)); return r
 static func feld(titel: String, wert: String, platz: String, laenge: int, hilfe := "") -> Array:
 	var v := B.spalte(6); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; if titel != "": v.add_child(Stil.label(titel, "kopf2"))
 	var e := LineEdit.new(); e.text = wert; e.placeholder_text = platz; e.max_length = laenge; e.custom_minimum_size.y = 50; e.accessibility_name = titel; e.select_all_on_focus = true

@@ -38,6 +38,11 @@ const FAELLE := {
 	# Hoerproben (0.2.2): ankicken, Stand, anfahren, schalten, Vollgas, Gas weg. kick = mit Kickstarter statt schon laufend
 	probe_s51 = {kick = true, teile = [], dauer = 18.0, plan = [[0, {gas = 0.0}], [4.0, {gas = 1.0}], [14.5, {gas = 0.0}], [16.0, {gas = 0.0, bremse = .5}]]},
 	probe_getunt = {kick = true, teile = ["zyl_70", "ver_21", "luf_sport", "aus_reso", "zue_vape", "kol_einring", "kup_4", "rit_16"], dauer = 18.0, plan = [[0, {gas = 0.0}], [4.0, {gas = 1.0, hinten = -.6}], [13.0, {gas = 0.0}], [14.0, {gas = 1.0, hinten = -.6}], [15.5, {gas = 0.0, bremse = .4}]]},
+	probe_start = {kick = true, teile = [], dauer = 19.0, plan = [[0, {gas = 0.0}]], motor = [[8.0, false], [11.0, true], [16.0, false]]},                                    # kalt antreten, Stand, aus, warm antreten, aus
+	probe_start_beta = {bike = "beta", kick = true, teile = [], dauer = 12.0, plan = [[0, {gas = 0.0}]], motor = [[9.0, false]]},
+	probe_schwalbe = {bike = "schwalbe", kick = true, teile = [], dauer = 18.0, plan = [[0, {gas = 0.0}], [4.0, {gas = 1.0}], [14.5, {gas = 0.0}], [16.0, {gas = 0.0, bremse = .5}]]},
+	probe_beta_renn = {bike = "beta", kick = true, teile = ["bt_aus_renn"], dauer = 18.0, plan = [[0, {gas = 0.0}], [4.0, {gas = 1.0}], [13.0, {gas = 0.0}], [14.0, {gas = 1.0}], [15.5, {gas = 0.0, bremse = .4}]]},
+	probe_eride = {bike = "eride", teile = [], dauer = 18.0, plan = [[0, {gas = 0.0}], [2.0, {gas = .5}], [6.0, {gas = 1.0}], [12.5, {gas = 0.0}], [14.5, {gas = 0.0, bremse = .4}]]},
 	probe_beta = {bike = "beta", kick = true, teile = [], dauer = 16.0, plan = [[0, {gas = 0.0}], [4.0, {gas = 1.0}], [13.0, {gas = 0.0, bremse = .3}]]},
 	probe_jet = {bike = "jet", kick = true, teile = ["jt_dro_offen", "jt_zyl_70", "jt_ver_21", "jt_aus_renn", "jt_kup_sport", "jt_gew_29", "jt_rie_aramid"], dauer = 16.0, plan = [[0, {gas = 0.0}], [4.0, {gas = 1.0}], [12.5, {gas = 0.0}], [13.5, {gas = 0.0, bremse = .5}]]},
 	probe_jet_serie = {bike = "jet", teile = [], dauer = 14.0, plan = [[0, {gas = 0.0}], [2.0, {gas = 1.0}], [11.0, {gas = 0.0}]]},
@@ -84,6 +89,7 @@ func _run() -> void:
 		await process_frame
 		var now := Time.get_ticks_usec(); var dt := (now - last) / 1e6; last = now; t += dt; frames += 1; if frames > 5 and dt * 1000.0 > bild: bild = dt * 1000.0; bild_t = t
 		for p: Array in F.plan: if t >= float(p[0]): b.drive = p[1]
+		if F.has("motor"): for p: Array in F.motor: if t >= float(p[0]): b.motor.running = p[1]
 		if F.has("umbau") and nr < F.umbau.size() and t >= float(F.umbau[nr][0]):
 			for id: String in F.umbau[nr][1]: c.parts[game.part(id).slot] = id
 			nr += 1; var u := Time.get_ticks_usec(); ea.setup(c.bike, c); ereignis.append("%.1f s: Umbau auf %s, setup %.2f ms" % [t, ea._will[0], (Time.get_ticks_usec() - u) / 1000.0])

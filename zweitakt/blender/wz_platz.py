@@ -105,11 +105,11 @@ def bank(b,x,z,rot):
         for s in(-.72,.72):b.zug(rund([V(s,-.20,0),V(s,-.22,.42),V(s,.20,.43),V(s,.30,.92)],.06,3),.022,'lack',ANT,7);b.rohr((s,.18,.43),(s,.26,0),.022,'lack',ANT,7);b.zug(rund([V(s,-.20,.44),V(s,-.22,.66),V(s,.24,.66)],.05,3),.016,'lack',ANT,6)
     with b.at(T(p[0],p[1],g_,rot)):kol(b,-.95,.95,-.25,.3,0,.8)
 # --- Marktplatz an der Brunnenstrasse nach dem Foto vom Sommer 2025 (Verkehrsplan M26) und Luftbild: Becken bei (-41.3, 997.5), Mauer entlang des Gehwegs
-MA=np.array([-54.5,988.1]);MT=unit((.959,.283,0))[:2];MN=np.array([-MT[1],MT[0]]);MST=srgb('#8b7268');MDK=srgb('#6f5b53')
+MA=np.array([-54.5,988.1]);MT=unit((.959,.283,0))[:2];MN=np.array([-MT[1],MT[0]]);MST=srgb('#7a6d61');MDK=srgb('#5a5048')
 def marktpunkt(u,t):return MA+MT*u+MN*t                                  # u = laengs der Mauer nach Osten, t = zum Platz hin (Welt x,z)
 def brunnen_acht(b,x,z):
-    """Grosser Marktbrunnen: achteckiges Becken aus rotbraunem Sandstein, tuerkiser Boden, gedrungener Pfeiler"""
-    p=b.W(x,z);gm=float(b.boden(p[:2]));R=2.28;H=.80
+    """Grosser Marktbrunnen: achteckiges Becken aus dunklem, verwittertem Sandstein (aussen knapp 5 m, Luftbild 05/2026), tuerkiser Boden, gedrungener Pfeiler"""
+    p=b.W(x,z);gm=float(b.boden(p[:2]));R=2.42;H=.80
     with b.at(T(p[0],p[1],gm,8)):
         k=[((R+.42)*math.cos(2*math.pi*(i+.5)/8),(R+.42)*math.sin(2*math.pi*(i+.5)/8)) for i in range(8)];b.prisma(k,-.5,.035,'pflaster',srgb('#8f8a82'),oben='pflaster')
         becken(b,R,8,H,.30,MST);q=[((R-.31)*math.cos(2*math.pi*(i+.5)/8),(R-.31)*math.sin(2*math.pi*(i+.5)/8)) for i in range(8)];b.poly([(*v,.20) for v in q],'fliesen',srgb('#1c8f8c'))
@@ -119,6 +119,14 @@ def brunnen_acht(b,x,z):
         b.dreh([(.62,.1),(.62,.62),(.54,.70),(.44,.78),(.40,1.0),(.30,2.05),(.29,2.15),(.38,2.24),(.38,2.36),(.24,2.44),(.17,2.62),(0,2.68)],'sandstein',MDK,8,eckig=True,hart=20)
         for i in range(4):a=math.radians(22.5+45+i*90);d=V(math.cos(a),math.sin(a));b.zug(rund([V(d[0]*.33,d[1]*.33,1.22),V(d[0]*.60,d[1]*.60,1.27),V(d[0]*.70,d[1]*.70,1.17)],.06,3),.018,'metall',srgb('#6d5b34'),7);strahl(b,V(d[0]*.70,d[1]*.70,1.16),(*d,0),.22,.50,.011)
     b.licht((p[0],p[1]-1.2,gm+1.1),'#bfeee8',6,.9,name='brunnen')
+def blumenschale(b,x,y,z,r):
+    """Volle Sommerbepflanzung wie auf dem Foto 2025: Polster aus rosa und weissen Blueten, das rundum ueber den Schalenrand haengt"""
+    for _ in range(26):a=r.uniform(0,6.28);q=r.uniform(.12,.34);karte(b,(x+q*math.cos(a),y+q*math.sin(a),z+r.uniform(-.14,.12)),(math.cos(a),math.sin(a),r.uniform(.1,.9)),r.uniform(.16,.24),'laub',r)
+    seite=r.uniform(0,6.28)
+    for _ in range(225):
+        n=unit((r.gauss(0,1),r.gauss(0,1),r.gauss(.25,.8)));p=V(x,y,z-.01)+n*V(.39,.39,.27 if n[2]>0 else .34)*r.uniform(.90,1.04)
+        if n[2]<-.55 or n[2]<-.1 and math.hypot(n[0],n[1])<.8:continue
+        weiss=math.cos(math.atan2(n[1],n[0])-seite)*.45+r.uniform(-.7,.7)>.06;c=srgb(r.choice(('#f4f1ee','#efe9ea','#f7f3f0')) if weiss else r.choice(('#d8417f','#e2689c','#c22a68','#dc5a94','#ea8bb2')));bluete(b,p,n+V(r.gauss(0,.35),r.gauss(0,.35),r.gauss(.1,.25)),r.uniform(.055,.082),c)
 def kugelleuchte(b,x,z,auf=0.,h=2.15,seed=1):
     """Platzleuchte mit zwei Kugeln und Blumenschalen"""
     p=b.W(x,z);g_=float(b.boden(p[:2]))+auf;MA_=srgb('#3a393b');r=random.Random(seed)
@@ -127,7 +135,7 @@ def kugelleuchte(b,x,z,auf=0.,h=2.15,seed=1):
         for s in(-1,1):b.dreh([(.10,h-.24),(.11,h-.20),(.07,h-.18)],'lack',MA_,12,(s*.26,0,0));b.dreh([(.20*math.cos(t),h+.20*math.sin(t)) for t in np.linspace(-1.5,1.57,11)],'leucht_nacht',srgb('#f1ead4'),18,(s*.26,0,0));b.box(min(0,s*.26),max(0,s*.26),-.025,.025,h-.27,h-.22,'lack',MA_)
         with b.at(None,'nah'):
             for s in(-1,1):b.dreh([(.14,h-.92),(.20,h-.90),(.30,h-.62),(.32,h-.60),(.29,h-.60),(.27,h-.66)],'kunststoff',srgb('#4a4245'),16,(s*.27,0,0))
-            for _ in range(80):a=r.uniform(0,6.28);q=r.uniform(.05,.50);karte(b,(q*1.25*math.cos(a),q*.85*math.sin(a),h-.52+r.uniform(-.13,.16)-q*.22),(math.cos(a),math.sin(a),r.uniform(.1,1.)),r.uniform(.16,.27),'bluete' if r.random()<.72 else 'laub',r)
+            for s in(-1,1):blumenschale(b,s*.27,0,h-.60,r)
     b.licht((p[0],p[1],g_+h),'#ffe9c4',10.,5.,name='platz');zylkol(b,p[0],p[1],g_-.2,.12,h)
 def marktmauer(b):
     """Niedrige dunkle Natursteinmauer mit Abdeckplatten zwischen Gehweg und Platz"""
@@ -135,12 +143,12 @@ def marktmauer(b):
     P=lambda u,t,z:(*b.W(*marktpunkt(u,t))[:2],z);R_=np.array([MT[0],-MT[1],0.]);NA=np.array([MN[0],-MN[1],0.])
     for i in range(N-1):
         a,e,za,ze=U[i],U[i+1],ob[i],ob[i+1];ua=min(g_(a,.3),g_(e,.3),g_(a,-.3),g_(e,-.3))-.35
-        b.poly([P(e,-.17,ua),P(a,-.17,ua),P(a,-.17,za),P(e,-.17,ze)],'bruchstein',srgb('#86695e'));b.poly([P(a,.17,ua),P(e,.17,ua),P(e,.17,ze),P(a,.17,za)],'bruchstein',srgb('#86695e'))
-        f=.006;Q=[(-.23,-.23),(.23,.23)];b.poly([P(a+f,-.23,za+.10),P(a+f,.23,za+.10),P(e-f,.23,ze+.10),P(e-f,-.23,ze+.10)][::-1],'sandstein',srgb('#8f857a'))
-        b.poly([P(e-f,-.23,ze),P(a+f,-.23,za),P(a+f,-.23,za+.10),P(e-f,-.23,ze+.10)],'sandstein',srgb('#857a70'));b.poly([P(a+f,.23,za),P(e-f,.23,ze),P(e-f,.23,ze+.10),P(a+f,.23,za+.10)],'sandstein',srgb('#857a70'))
+        b.poly([P(e,-.17,ua),P(a,-.17,ua),P(a,-.17,za),P(e,-.17,ze)],'bruch_dunkel',srgb('#bdb8b1'));b.poly([P(a,.17,ua),P(e,.17,ua),P(e,.17,ze),P(a,.17,za)],'bruch_dunkel',srgb('#d6ccc0'))
+        f=.006;Q=[(-.23,-.23),(.23,.23)];b.poly([P(a+f,-.23,za+.10),P(a+f,.23,za+.10),P(e-f,.23,ze+.10),P(e-f,-.23,ze+.10)][::-1],'sandstein',srgb('#82766a'))
+        b.poly([P(e-f,-.23,ze),P(a+f,-.23,za),P(a+f,-.23,za+.10),P(e-f,-.23,ze+.10)],'sandstein',srgb('#74695e'));b.poly([P(a+f,.23,za),P(e-f,.23,ze),P(e-f,.23,ze+.10),P(a+f,.23,za+.10)],'sandstein',srgb('#74695e'))
         with b.at(None,'kol'):b.poly([P(e,-.23,ua),P(a,-.23,ua),P(a,-.23,za+.1),P(e,-.23,ze+.1)],'k');b.poly([P(a,.23,ua),P(e,.23,ua),P(e,.23,ze+.1),P(a,.23,za+.1)],'k');b.poly([P(a,-.23,za+.1),P(a,.23,za+.1),P(e,.23,ze+.1),P(e,-.23,ze+.1)][::-1],'k')
     for u,z_ in((0.,ob[0]),(Ue,ob[-1])):
-        s=1 if u else -1;ua=min(g_(u,.3),g_(u,-.3))-.35;q=[P(u,-.17,ua),P(u,.17,ua),P(u,.17,z_+.1),P(u,-.17,z_+.1)];b.poly(q[::-1] if s<0 else q,'bruchstein',srgb('#86695e'))
+        s=1 if u else -1;ua=min(g_(u,.3),g_(u,-.3))-.35;q=[P(u,-.17,ua),P(u,.17,ua),P(u,.17,z_+.1),P(u,-.17,z_+.1)];b.poly(q[::-1] if s<0 else q,'bruch_dunkel',srgb('#bdb8b1'))
     # Zwei rote Sandsteinstufen am Ende der Mauer, danach eine flache Einfassung um den Brunnen
     for k in range(2):
         u0,u1=21.1,23.6;zz=g_(22.3,.6)+.15*(2-k);y=.1+k*.36;q=[P(u0,y,zz),P(u1,y,zz),P(u1,y+.38,zz),P(u0,y+.38,zz)];b.poly(q[::-1],'sandstein',srgb('#9a5f4c'));b.poly([P(u0,y+.38,zz-.3),P(u1,y+.38,zz-.3),P(u1,y+.38,zz),P(u0,y+.38,zz)],'sandstein',srgb('#8d5545'))

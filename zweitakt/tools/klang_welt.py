@@ -162,14 +162,17 @@ def polizei():
 # ================================================================ LADEN: Kasse aus Schublade, Muenzen, Schein; Punkte (stunt) aus Muenzklang, ohne gezogene Glocke
 def laden():
     if not dran("laden"): return
-    lade = lambda g=1.: rand(filt(quelle(79063)[:int(.58 * SR)], (90, 0)), .003, .12) * g; mz = lambda a, b: rand(filt(quelle(407143)[int(a * SR):int(b * SR)], (250, 0)), .003, .12); st = lambda q, a, b, f=(250, 0): rand(filt(quelle(q)[int(a * SR):int(b * SR)], f), .002, .12)
+    lade = lambda g=1.: rand(filt(quelle(79063)[:int(.58 * SR)], (210, 0)), .003, .12) * g; mz = lambda a, b: rand(filt(quelle(407143)[int(a * SR):int(b * SR)], (250, 0)), .003, .12); st = lambda q, a, b, f=(250, 0): rand(filt(quelle(q)[int(a * SR):int(b * SR)], f), .002, .12)
     norm = lambda x, g: x / np.abs(x).max() * g
     def mix(d, *t):
         y = np.zeros(int(d * SR))
         for x, o, g in t: i = int(o * SR); x = norm(x, g); y[i:i + len(x)] += x[:len(y) - i]
         return rand(y, .001, .08)
-    raus("kasse_1", mix(1.0, (lade(), 0, .8), (mz(.44, .77), .42, .8)), soll("kasse") - 1, False); raus("kasse_2", mix(1.05, (lade(), 0, .7), (mz(.96, 1.37), .38, .9)), soll("kasse") - 1, False)
-    raus("kasse_3", mix(1.0, (lade(), 0, .75), (st(349274, .06, .40), .40, .7), (mz(1.90, 2.03), .62, .5)), soll("kasse") - 1, False); raus("kasse_4", mix(1.15, (lade(), 0, .7), (mz(1.67, 1.76), .36, .5), (mz(1.9, 2.35), .5, .8)), soll("kasse") - 1, False)
+    raus("kasse_1", mix(1.0, (lade(), 0, .8), (mz(.44, .77), .42, .8)), soll("kasse") - 3, False); raus("kasse_2", mix(1.05, (lade(), 0, .7), (mz(.96, 1.37), .38, .9)), soll("kasse") - 3, False)
+    raus("kasse_3", mix(1.0, (lade(), 0, .75), (st(349274, .06, .40), .40, .7), (mz(1.90, 2.03), .62, .5)), soll("kasse") - 3, False); raus("kasse_4", mix(1.15, (lade(), 0, .7), (mz(1.67, 1.76), .36, .5), (mz(1.9, 2.35), .5, .8)), soll("kasse") - 3, False)
+    for i, k in enumerate((2.03, 7.89, 13.68)): raus("handy_brummt_%d" % (i + 1), rand(filt(quelle(182857)[int((k - .02) * SR):int((k + .80) * SR)], (60, 9000)), .01, .06), -25., False)      # Handy auf dem Tisch, zwei Stoesse
+    kl = lambda a, b: st(425641, a, b, (120, 0))
+    raus("paket_1", mix(1.9, (kl(1.41, 1.90), 0, .7), (kl(6.95, 8.16), .62, .8)), -21., False); raus("paket_2", mix(2.0, (kl(14.47, 15.24), 0, .8), (kl(5.44, 5.80), .92, .8), (kl(9.50, 9.93), 1.42, .7)), -21., False); raus("paket_3", mix(2.1, (kl(15.87, 16.67), 0, .8), (kl(13.33, 13.66), .95, .7), (kl(23.37, 23.78), 1.42, .8)), -21., False)
     for i, (a, b) in enumerate(((.255, .50), (5.20, 5.42), (7.99, 8.23), (9.42, 9.66))): raus("stunt_%d" % (i + 1), st(425590, a, b, (400, 0)), soll("stunt") - 2, False)
 if __name__ == "__main__":
     os.makedirs(ZIEL + "/fx", exist_ok=True); os.makedirs(ZIEL + "/umgebung", exist_ok=True)

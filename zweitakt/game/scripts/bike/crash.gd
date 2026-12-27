@@ -357,7 +357,7 @@ func _air(b: RigidBody3D, st: RefCounted, dt: float) -> void:
 	if back > 0: _stat(b, "flips", back, false); _score(b, "backflip", 300.0 * back * back * good, multi[mini(back, 4)] + "Backflip" + how)
 	if front > 0: _stat(b, "flips", front, false); _score(b, "frontflip", 350.0 * front * front * good, multi[mini(front, 4)] + "Frontflip" + how)
 	if spin > 0: _score(b, "whip", 220.0 * spin * good, "%d-Grad-Drehung%s" % [spin * 360, how])
-	elif _whip > 0.6 and back + front == 0: _score(b, "whip", 90.0 + _whip * 90.0 * good, "Whip" + how)
+	elif _whip > 0.35 and back + front == 0: _score(b, "whip", 90.0 + _whip * 90.0 * good, "Whip" + how)
 	for k in _tricks: if _tricks[k] > 0.3: _score(b, "air", (80.0 + 160.0 * _tricks[k]) * good, {superman = "Superman", nohander = "Freihändig", tabletop = "Tabletop"}.get(k, "Trick") + how)
 	if _air_t > 0.55: _score(b, "air", _air_t * 45.0 + last_landing.dist * 1.5, "%s Sekunden Flug" % str(snappedf(_air_t, 0.1)).replace(".", ","))
 

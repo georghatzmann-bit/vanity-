@@ -7,7 +7,7 @@ D_=np.array([.8827,-.4699]);N_=np.array([-.4699,-.8827]);P0=np.array([-248.,1254
 TOR=(15.1,19.3,3.6);TUER=(12.4,14.2,2.45);TW=2.6
 # Podeste (Reihenfolge = Kamerafahrt, nach Preis): x, y, Drehwinkel des Mopeds (Grad, 0 = Nase nach +X), gross
 PLATZ=[(4.3,2.35,-70,0),(7.35,2.35,-70,0),(10.4,2.35,-70,0),(12.35,5.45,-110,0),(9.2,5.55,-70,0),(2.05,5.45,-60,0),(5.65,5.75,-70,1)]
-MEHR=[(2.0,8.5,-60,0),(16.2,5.4,-120,0),(14.9,2.1,-120,0)]
+MEHR=[(2.0,8.5,-60,0),(16.2,5.4,-120,0),(14.9,2.1,-120,0),(5.1,9.0,-70,0)]
 def zahnrad_form(r,n=14,tief=.13,ri=None):
     P=[(math.cos(a)*q,math.sin(a)*q) for i in range(n*4) for a,q in[((i-.5)*math.pi/(2*n),r if (i//2)%2 else r*(1-tief))]];G=Polygon(P).buffer(0)
     return G.difference(Point(0,0).buffer(ri,32)) if ri else G

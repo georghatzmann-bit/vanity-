@@ -182,7 +182,8 @@ func t_reparieren() -> void:
 	game.state.money = 1000; ok("Werkstatt macht das Getriebe", v.reparieren("getriebe", "werkstatt") and v.defekte().is_empty() and v.zustand("getriebe") == 1.0); ok("Kleiner Bonus nach der Werkstatt", v.faktor.leistung > 1.0, "x %.3f" % v.faktor.leistung)
 	v._f.gut = 0.4; v.takt(0.5, {km = 0.5}); ok("Bonus haelt nur eine Weile", v.faktor.leistung <= 1.0)
 	ok("Heiles Teil kostet nichts", v.kosten("tacho", "werkstatt") == 0 and not v.reparieren("tacho")); v.bestrafe("reifen_glatt"); game.state.money = 200
-	ok("Ersatzteil kaufen", v.teil_kaufen("reifen") and v.ersatzteile("reifen") == 1 and game.state.money == 200 - v.preis_ersatzteil("reifen")); var g: int = game.state.money
+	var vorher: int = v.preis_ersatzteil("reifen"); ok("Ersatzteil kaufen", v.teil_kaufen("reifen") and v.ersatzteile("reifen") == 1 and game.state.money == 200 - vorher);      # Preis vorher merken: Ist nur ein Stueck kaputt, kostet es nur das; ein zweites auf Vorrat kostet das ganze Teil
+	var g: int = game.state.money
 	ok("Mit eigenem Teil ist der Einbau kostenlos", v.kosten("reifen", "selbst") == 0 and v.reparieren("reifen", "selbst") and game.state.money == g and v.ersatzteile("reifen") == 0)
 	v.bestrafe("kette_lang"); v._conf.zustand.kette = 0.5; ok("Kette spannen braucht kein neues Teil, macht sie aber nicht neu", not v.braucht_teil("kette") and v.kosten("kette", "selbst") <= 5 and v.reparieren("kette", "selbst") and v.defekte().is_empty() and v.zustand("kette") < 0.95, "Zustand %.2f" % v.zustand("kette")); v._conf.zustand.kette = 1.0
 	v.bestrafe("bremsbelag", 1); var fr: int = v.kosten("bremsen", "werkstatt"); v._breche(v._f.liste[0]); ok("Wer bei der Warnung kommt, zahlt weniger", fr < v.kosten("bremsen", "werkstatt"), "%d statt %d €" % [fr, v.kosten("bremsen", "werkstatt")])

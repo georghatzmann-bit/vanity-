@@ -21,6 +21,7 @@ extends RefCounted
 ##     annehmen · abbrechen (Auftrag, Mission oder Wette, ohne Strafe) · mission · kunde_annehmen · kunde_ablehnen · kaufen · verhandeln (wert = Gebot, Antwort in text: ja|gegen|nein|weg) · gesuch · teil_verkaufen (id = Teil, wert = Moped) · moped_verkaufen
 ##     wrack_verkaufen · wrack_behalten · sponsor · kuendigen · ausbauen · trinkgeld (wert = Betrag) · abschleppen
 const W := preload("res://scripts/jobs/wirtschaft.gd")
+const Best := preload("res://scripts/career/bestellung.gd")
 const RECHT := "res://scripts/law/zulassung.gd"
 
 static func _baum() -> SceneTree: return Engine.get_main_loop() as SceneTree
@@ -97,6 +98,7 @@ static func nachrichten() -> Array:
 	for w: Dictionary in j.markt.wracks(): if w.scheune: o.append(_brief("w" + str(w.id), w.verkaeufer, "%s %s" % [w.text, "Kostet %s." % W.geld(w.preis)], "markt", w.id))
 	var v: Dictionary = j.sponsoren.vertrag(); if not v.is_empty() and not v.pflicht_ok: o.append(_brief("s%s%d" % [v.id, j.tag], v.name, "Denk an deinen Vertrag: %s" % v.pflicht, "sponsor", v.id))
 	if bool(j.spaet.fach().get("nachricht", false)): o.append(_brief("unbekannt", j.spaet.NACHRICHT.wer, j.spaet.NACHRICHT.text, "schuppen", ""))
+	for e: Dictionary in Best.hol().da(): o.append(_brief("p%d" % e.nr, "Paketdienst", "Dein Paket ist da: %s%s. Es liegt in deiner Garage." % [e.name, " für %s" % Best.kurz(e.moped) if e.moped != "" else ""], "teile", e.nr))
 	for q: Dictionary in o: q.neu = not q.id in g and not (q.id == "unbekannt" and bool(_game().state.get("werkstatt_entdeckt", false)))
 	o.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.neu and not b.neu); return o
 static func _brief(id: String, wer: String, text: String, app: String, ziel: Variant) -> Dictionary: return {id = id, wer = wer, text = text, app = app, ziel = str(ziel), neu = true}
@@ -107,8 +109,8 @@ static func gelesen(id: String) -> void:
 	zentrale().melden()
 static func alle_gelesen() -> void: for q: Dictionary in nachrichten(): gelesen(q.id)
 static func zahlen() -> Dictionary:
-	if not da(): return {jobs = 0, markt = 0, nachrichten = 0, mopeds = 0}
-	var j := zentrale(); return {jobs = j.board().filter(func(o: Dictionary) -> bool: return o.dabei).size() if j.current.is_empty() else 0, markt = j.markt.gesuche().filter(func(q: Dictionary) -> bool: return q.moeglich).size(), nachrichten = nachrichten().filter(func(q: Dictionary) -> bool: return q.neu).size(), mopeds = pannenhilfe().defekte.size()}
+	if not da(): return {jobs = 0, markt = 0, nachrichten = 0, mopeds = 0, teile = 0}
+	var j := zentrale(); return {jobs = j.board().filter(func(o: Dictionary) -> bool: return o.dabei).size() if j.current.is_empty() else 0, markt = j.markt.gesuche().filter(func(q: Dictionary) -> bool: return q.moeglich).size(), nachrichten = nachrichten().filter(func(q: Dictionary) -> bool: return q.neu).size(), mopeds = pannenhilfe().defekte.size(), teile = Best.hol().da().size()}
 
 # ------------------------------------------------------------------ Knoepfe
 static func tu(was: String, id := "", wert: Variant = null) -> Dictionary:

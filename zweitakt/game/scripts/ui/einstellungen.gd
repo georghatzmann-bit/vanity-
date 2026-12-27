@@ -71,11 +71,6 @@ static func hilfe_stufe(w: float) -> Array:
 	var b: Array = HILFEN[0]
 	for q: Array in HILFEN: if absf(q[0] - w) < absf(b[0] - w): b = q
 	return b
-## Die drei Karten Leicht, Normal, Echt. In einer Runde darf der Gastgeber die Hilfe begrenzen
-static func hilfe_karten(tu: Callable) -> Control:
-	var k := B.Karten.new(HILFEN, hilfe_stufe(float(Game.regel("assist")))[0]); k.gewaehlt.connect(tu)
-	for c: Control in k.get_children(): if float(c.wert) > float(Game.regel("assist_max")) + .01: c.sperre(GASTGEBER)
-	return k
 ## Alles, was nach diesem Aufruf in die Liste kommt, ist zugeklappt, bis man "Mehr" drueckt. Je Seite sind hoechstens etwa sieben Zeilen zu sehen, Seltenes gehoert hierher
 func _mehr(was: String) -> void: _knopf = _dazu(B.aktion("Mehr", was, func() -> void: mehr(not _offen.get(_reiter.i, false)))); _ab = _liste.get_child_count()
 func mehr(auf_: bool) -> void:
@@ -115,7 +110,7 @@ func _zeige(i: int) -> void:
 			if not Game.elektrisch(str(Game.state.get("current", ""))): _wahl("wheelie_gas", "Wheelie nur mit Gas", "", [[true, "Starke Mopeds", "Mit sehr viel Kraft kommt es im ersten Gang bei Vollgas von allein vorn hoch."], [false, "Nie", "Ohne %s bleibt das Vorderrad unten." % Belegung.name_von("kupplung", 0)]])
 			_titel("Was im Ort los ist")
 			_regel("polizei", "Polizei", [["aus", "Aus", "Es gibt keine Streife."], ["locker", "Locker", "Die Streife ermahnt dich erst und gibt bald auf."], ["normal", "Normal", "Die Streife schaut genau hin, bleibt dran und holt Verstärkung."], ["hart", "Hart", "Die Streife lässt kaum locker. Es kommen immer mehr Autos."]])
-			_regel("verschleiss", "Teile gehen kaputt", [["locker", "Locker", "Da musst du es schon sehr wild treiben."], ["normal", "Normal", "Kaputt geht nur etwas, wenn du es übertreibst oder dein Moped nie pflegst."], ["realistisch", "Wie in echt", "Motor, Kette und Reifen brauchen Gefühl und Pflege."]])
+			_regel("verschleiss", "Teile gehen kaputt", [["locker", "Locker", "Es geht nur sehr selten etwas kaputt."], ["normal", "Normal", "Kaputt geht nur etwas, wenn du es übertreibst oder dein Moped nie pflegst."], ["realistisch", "Wie in echt", "Motor, Kette und Reifen brauchen Gefühl und Pflege."]])
 			_regel("traffic", "Verkehr", [[0.0, "Keiner", "Du hast die Straßen für dich."], [.35, "Wenig", "Ab und zu ein Auto."], [.7, "Normal", "So viel wie im Ort üblich."], [1.0, "Viel", "Es ist immer etwas los."]])
 			_mehr("Tageszeit, Wetter und Tipps.")
 			_regel("tageszeit", "Tageszeit", [["laeuft", "Läuft weiter", "Es wird Abend, Nacht und wieder Morgen. Ein Tag dauert 48 Minuten."], ["morgen", "Immer Morgen", "Die Sonne steht tief, der Ort wacht auf."], ["mittag", "Immer Mittag", "Hell, beste Sicht."], ["abend", "Immer Abend", "Goldenes Licht."], ["nacht", "Immer Nacht", "Dunkel. Mach dein Licht an."]])

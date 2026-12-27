@@ -7,7 +7,7 @@ const Zeitlinie := preload("res://scripts/core/zeitlinie.gd")
 const P := {
 	input = "res://scripts/core/input_setup.gd", ui = "res://scripts/ui/ui.gd", bike = "res://scripts/bike/bike.gd", visual = "res://scripts/bike/bike_visual.gd",
 	cam = "res://scripts/camera/camera_rig.gd", sfx = "res://scripts/audio/sfx.gd", music = "res://scripts/audio/music.gd", ambience = "res://scripts/audio/ambience.gd",
-	missions = "res://scripts/missions/missions.gd", net = "res://scripts/net/net.gd", economy = "res://scripts/career/economy.gd",
+	missions = "res://scripts/missions/missions.gd", net = "res://scripts/net/net.gd", economy = "res://scripts/career/economy.gd", bestellung = "res://scripts/career/bestellung.gd",
 	schau = "res://scripts/camera/mopedschau.gd", jobs = "res://scripts/jobs/jobs.gd", laden = "res://scripts/bike/laden.gd",
 }
 const START := Vector2(15, 975)            ## Marktplatz
@@ -62,7 +62,7 @@ func _start() -> void:
 	world.progress.connect(func(t: String, _f: float) -> void: Zeitlinie.notiz(t)); if ui and ui.has_method("show_loading"): ui.show_loading(world)
 	get_viewport().disable_3d = true                          # hinter dem Ladeschirm sieht man die Stadt nicht: laedt viel schneller
 	Startklar.ort("laden"); await get_tree().process_frame; await get_tree().process_frame
-	for k: String in ["sfx", "music", "ambience", "economy"]:
+	for k: String in ["sfx", "music", "ambience", "economy", "bestellung"]:
 		await Zeitlinie.lies(self, k); var m := _mk(k); if m and ui: move_child(m, ui.get_index())          # im Baum vor der Oberflaeche: die bekommt Tasten zuerst
 		await Zeitlinie.atmen(self)
 	world.anteil = .72; await world.build()

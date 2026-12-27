@@ -110,6 +110,10 @@ def hecke(b,pf,w,h,hz,art='buchs',dichte=1.,seed=1,g_=.21,kern=(.92,.92,.92)):
         karte(b,p+nr*r.uniform(-.035,.035),nr+V(r.gauss(0,.45),r.gauss(0,.45),r.gauss(0,.45)),g_*r.uniform(.7,1.25),art,r,(.66,.74,.60),unit(nr+V(0,0,.25)))
     for _ in range(int(L.length*w*9*dichte)):                                    # Triebe oben: bricht die gerade Kante
         i=r.uniform(0,len(rg)-1.001);k=r.uniform(m*.36,m*.60);i0,k0=int(i),int(k);p=P[i0*m+k0]*(1-i%1)+P[(i0+1)*m+k0]*(i%1);karte(b,p+V(r.gauss(0,.05),r.gauss(0,.05),r.uniform(.02,.11)),V(r.gauss(0,1),r.gauss(0,1),.35),g_*r.uniform(.6,1.0),art,r,(.74,.84,.62),V(0,0,1))
+def bluete(b,p,n,d,c):
+    """Einzelne offene Bluete (fuenf Blaetter, 5 Dreiecke), Durchmesser d"""
+    n=unit(n);t=unit(np.cross((0,0,1),n)) if abs(n[2])<.95 else V(1,0,0);q=np.cross(n,t);p=np.asarray(p,float);P=[p-n*d*.18]+[p+(t*math.cos(a)+q*math.sin(a))*d*.5 for a in np.arange(5)*1.2566]
+    b.tris(P,np.tile(unit(n*.8+V(0,0,.35)),(6,1)),np.zeros((6,2)),col(c),[(0,1+i,1+(i+1)%5) for i in range(5)],'lack_matt')
 def grasbusch(b,x,y,z,h,r,n=5,art='gras'):
     for i in range(n):
         a=i*math.pi/n+r.uniform(-.2,.2);N=V(math.cos(a),math.sin(a),0);t=V(-N[1],N[0],0);w=h*.95;p=V(x+r.uniform(-.06,.06),y+r.uniform(-.06,.06),z);u,v=BL[art];k=r.uniform(.8,1.1);le=N*r.uniform(-.12,.12)*h
@@ -121,6 +125,12 @@ def busch(b,x,y,z,rad,r,art='buchs',n=None,flach=1.):
         N=unit((r.gauss(0,1),r.gauss(0,1),r.gauss(.35,1)));p=V(x,y,z+rad*.88*flach)+N*V(rad,rad,rad*flach)*r.uniform(.84,.97)
         if p[2]<z+.03:continue
         karte(b,p,N+V(r.gauss(0,.45),r.gauss(0,.45),r.gauss(0,.3)),g_*r.uniform(.75,1.25),art,r,(.8,.86,.76) if art!='bluete' else None,unit(N+V(0,0,.25)))
+def strauch(b,x,y,z,rad,r,art='laub',c=(.72,.82,.66)):
+    """Lockerer Strauch ohne geschnittene Form (Rosen, Wildwuchs): kleiner dunkler Kern, Blattkarten in ungleichen Trieben bis ueber den Umriss hinaus"""
+    b.dreh([(rad*.6*math.cos(t),rad*.75*(1+math.sin(t))) for t in np.linspace(-1.3,1.3,4)],'pflanze',(.55,.6,.5),7,(x,y,z));T_=[(unit((r.gauss(0,1),r.gauss(0,1),r.uniform(.1,1.3))),r.uniform(.85,1.4)) for _ in range(9)]
+    for i in range(int(20+90*rad)):
+        d,l=T_[i%9];N=unit(d+V(r.gauss(0,.3),r.gauss(0,.3),r.gauss(0,.25)));p=V(x,y,z+rad*.62)+N*rad*l*r.uniform(.55,1.);p[2]=max(p[2],z+.05)
+        karte(b,p,N+V(r.gauss(0,.6),r.gauss(0,.6),r.gauss(.2,.4)),r.uniform(.17,.29),art,r,c,unit(N+V(0,0,.4)))
 def kuebel(b,x,y,z,s=.5,h=.55,c=ANT,art='buchs',seed=1,mat='lack_matt'):
     with b.at(T(x,y,z)):
         b.cbox(0,0,0,s,s,h,mat,c,bev=.02,matt='erde');b.box(-s/2+.04,s/2-.04,-s/2+.04,s/2-.04,h-.02,h+.004,'erde',(1,1,1),ohne='z');r=random.Random(seed)

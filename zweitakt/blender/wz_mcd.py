@@ -94,8 +94,11 @@ def gelaende(b,hz):
     LANE=Polygon([*SL,*SR[::-1]]).buffer(0)
     SCHUPPEN=Polygon([(45.5,-6.6),(51.62,-5.4),(51.62,7.6),(46.5,9.6)])                    # Vorfeld bis ans Tor des Schuppens 3614 (x 51,7..54,4 / y -4..6,5): Eingang der Spaetschicht
     HOF=unary_union([sbox(-12.72,-17.4,42.6,-1.85),sbox(-18.,-12.3,-12.,-6.5),LANE,Polygon([(42.,-13.5),(45.5,-13.0),(48.,-8.),(47.,-3.),(42.,-1.85)]),SCHUPPEN])
+    # Ecke Einfahrt/Parkplatz (Foto 05/2023, Luftbild 05/2026): Beet aus groben hellen Brocken mit Bordstein, dahinter der Plattenweg vom Gehweg zur Terrasse
+    BEET_S=Polygon([(-12.84,-1.95),(-12.84,-6.3),(-13.4,-6.75),(-14.85,-6.7),(-16.,-4.8),(-15.3,-1.95)]);WEG_T=Polygon([(-15.3,-1.85),(-15.05,-.3),(-10.3,-.3),(-10.3,-1.75),(-12.8,-1.75),(-12.8,-1.85)])
+    HOF=HOF.difference(BEET_S)
     GEH=unary_union([sbox(TX-.25,-1.75,43.6,14.75),]).difference(HOF.buffer(.12)).difference(Bx.buffer(-.05))
-    BEET_W=Polygon([(-10.35,13.9),(-10.9,13.9),(-13.6,-1.3),(-12.72,-1.75),(-10.35,-1.75)]);BEET_N=Polygon([(-9.,19.1),(38.,19.1),(38.,22.2),(-9.,22.2)])      # Schotterbeete: zur Strasse, hinter der McDrive-Spur
+    BEET_W=Polygon([(-10.35,13.9),(-10.9,13.9),(-13.3,-.2),(-10.35,-.2)]);BEET_N=Polygon([(-9.,19.1),(38.,19.1),(38.,22.2),(-9.,22.2)])      # Schotterbeete: zur Strasse, hinter der McDrive-Spur
     WEGE=[sbox(11.55,-17.4,13.65,-12.2),sbox(26.65,-17.4,28.75,-12.2)]
     # Stellplaetze nach Luftbild 05/2026: am Haus 10 Buchten, dann der helle Platz vor dem Eingang, dann 7; gegenueber eine Reihe mit zwei Gehwegen
     PLATZ=sbox(12.4,-6.95,22.4,-1.8);buchten=[]
@@ -109,7 +112,7 @@ def gelaende(b,hz):
     PF=unary_union([sbox(x,y0,x+2.5,y1) for x,y0,y1,_ in buchten]).buffer(.01);W=unary_union(WEGE+[PLATZ])
     belag(b,HOF.difference(PF).difference(W),'asphalt',hz,srgb('#837e77'),kante=.5);belag(b,PF.difference(W),'pflaster',hz,srgb('#4c4b4b'))      # Fahrgasse heller Asphalt, Stellplaetze dunkles Pflaster (Foto 05/2023)
     belag(b,W,'platten',hz,srgb('#b3aea5'),dz=.02)
-    b.frei(unary_union([HOF,GEH,Bx,sbox(TX-.25,-1.85,48.,14.75),BEET_W,BEET_N]).buffer(1.2,join_style=2))
+    b.frei(unary_union([HOF,GEH,Bx,sbox(TX-.25,-1.85,48.,14.75),BEET_W,BEET_N,BEET_S,WEG_T]).buffer(1.2,join_style=2))
     with b.at(None,'kol_asphalt'):belag(b,HOF,'k',hz,raster=4.,kante=.5)
     hg=lambda x,y:hz(x,y)+.12
     TER=sbox(TX-.25,-.9,-.05,13.6).difference(HOF.buffer(.12));GEH=GEH.union(TER);belag(b,GEH,'platten',hg,srgb('#a8a298'))
@@ -123,7 +126,7 @@ def gelaende(b,hz):
         L=np.array(g_.exterior.coords)
         for a,e in zip(L[:-1],L[1:]):
             m=(a+e)/2
-            if GEH.distance(Point(m))<.3 or m[0]>51.3 or m[0]<-17.9 or (m[0]<-10.9 and m[1]>10):continue
+            if GEH.distance(Point(m))<.3 or BEET_S.distance(Point(m))<.15 or m[0]>51.3 or m[0]<-17.9 or (m[0]<-10.9 and m[1]>10):continue
             if np.linalg.norm(e-a)>.05:bord(b,[e,a],lambda x,y:hz(x,y),.12,.10,'bordstein',srgb('#a8a59e'),1.0)
     b.teil='haupt'
     # Markierungen
@@ -152,7 +155,12 @@ def gelaende(b,hz):
     with b.at(None,'nah'):
         HG=lambda x,y:hz(x,y)-.02
         steinbeet(b,BEET_W,hz,r,9.,.05,1.1)
-        for x,y,h in((-12.1,.6,4.6),(-11.6,8.6,4.2)):jungbaum(b,x,y,hz(x,y),h,.85,int(x*-9),(1.05,1.1,.6),n=95)
+        belag(b,WEG_T,'platten',hz,srgb('#c3beb4'),dz=.05,kante=.2)
+        steinbeet(b,BEET_S,hz,r,24.,.2,.6,dz=.07,frei=((-14.4,-3.5,.3),),brocken=(.28,.52),halm=(.2,.38),farben=[srgb(q) for q in('#b4b1aa','#a5a29b','#c3c0b8','#97948d','#ada697')])   # viele graue Brocken bis 50 cm (Foto 05/2023)
+        q=[tuple(p) for p in np.array(BEET_S.exterior.coords)[:-1]];bord(b,q if BEET_S.exterior.is_ccw else q[::-1],lambda x,y:hz(x,y),.12,.11,'bordstein',srgb('#b0ada6'),1.0,zu=True)
+        jungbaum(b,-14.4,-3.5,hz(-14.4,-3.5)+.05,4.1,.8,131,(1.05,1.05,.52),n=105)
+        for x,y,q in((-13.6,-2.7,.30),(-15.0,-4.9,.24),(-13.7,-5.6,.27)):strauch(b,x,y,hz(x,y)+.05,q,r)
+        for x,y,q in((-11.9,.9,.62),(-11.3,2.2,.5),(-11.5,8.6,.7)):busch(b,x,y,hz(x,y),q,r,'laub',flach=1.05)
         for i in range(5):x,y=-11.4+r.uniform(-.4,.4),2.2+i*2.3;busch(b,x,y,hz(x,y),r.uniform(.28,.42),r,'laub',flach=.85)
         steinbeet(b,BEET_N,HG,r,.55,.02,.55)
         for x,y,h in((-6.,21.2,5.2),(12.7,21.2,5.0),(27.6,21.3,5.4)):jungbaum(b,x,y,HG(x,y),h,1.35,int(x+30),(.72,.85,.55))

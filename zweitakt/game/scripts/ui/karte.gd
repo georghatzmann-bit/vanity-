@@ -10,7 +10,7 @@ const Heim := preload("res://scripts/shop/heimreise.gd")          ## Schnellreis
 const WELT := Rect2(-1536, -2048, 3072, 4096)
 const FILTER := [["mission", "Missionen", "ziel"], ["job", "Aufträge", "paket"], ["eigen", "Händler, Werkstatt", "moped"], ["laden", "Läden", "einkauf"], ["essen", "Essen", "burger"], ["tanken", "Tankstellen", "tanken"], ["amt", "Ämter und Hilfe", "rathaus"], ["wahrzeichen", "Wahrzeichen", "burg"], ["sonst", "Alles andere", "pin"]]
 const ART := {job = "Auftrag", mission = "Mission", eigen = "Rund ums Moped", laden = "Laden", essen = "Essen und Trinken", tanken = "Tankstelle", amt = "Amt oder Hilfe", wahrzeichen = "Wahrzeichen", sonst = "Ort", punkt = "Eigener Punkt", moped = "Hier hast du es abgestellt"}
-const SPALTE := 600.0; const BAND := 88.0
+const SPALTE := 600.0; const BAND := 88.0; const UMLAND := Color("#2f352c")          ## Farbe ausserhalb der Karte
 const TEMPO := 11.0                       ## m/s fuer die Fahrzeit-Schaetzung
 var _k: Control; var _welt := Node2D.new(); var _auf := Control.new(); var _mat: Array[ShaderMaterial] = []
 var _mitte := Vector2.ZERO; var _zoom := .6; var _zz := .6; var _zmin := .2; var _anker := Vector2.INF; var _zm := Vector2.INF
@@ -228,9 +228,9 @@ func _male() -> void:
 	if not _hilfsmaus: var m := _m(); var c := Stil.PAPIER; for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]: _auf.draw_line(m + d * 9, m + d * 23, Stil.RUSS, 7.0); _auf.draw_line(m + d * 10, m + d * 22, c, 4.0)
 	if nur_bild: _wohin()
 	else: _massstab()
-## Die Karte laeuft am Weltrand weich in den Hintergrund aus
+## Die Karte laeuft am Weltrand weich in dunkles Land aus, nicht in Schwarz: sonst stehen links und rechts zwei schwarze Balken
 func _rand_blende() -> void:
-	var a := _zu_bild(WELT.position); var e := _zu_bild(WELT.end); var t := 190.0 * _zoom; var c := Stil.NACHT; var o := Color(c, 0.0); var f := PackedColorArray([c, c, o, o])
+	var a := _zu_bild(WELT.position); var e := _zu_bild(WELT.end); var t := 260.0 * _zoom; var c := UMLAND; var o := Color(c, 0.0); var f := PackedColorArray([c, c, o, o])
 	for q: Array in [[a, Vector2(e.x, a.y), Vector2(e.x, a.y + t), Vector2(a.x, a.y + t)], [Vector2(a.x, e.y), e, Vector2(e.x, e.y - t), Vector2(a.x, e.y - t)], [a, Vector2(a.x, e.y), Vector2(a.x + t, e.y), Vector2(a.x + t, a.y)], [Vector2(e.x, a.y), e, Vector2(e.x - t, e.y), Vector2(e.x - t, a.y)]]: _auf.draw_polygon(PackedVector2Array(q), f)
 	for q: Rect2 in [Rect2(0, 0, a.x, size.y), Rect2(e.x, 0, size.x - e.x, size.y), Rect2(0, 0, size.x, a.y), Rect2(0, e.y, size.x, size.y - e.y)]: if q.size.x > 0.0 and q.size.y > 0.0: _auf.draw_rect(q, c)
 ## Sucht rechts, links oder unter dem Symbol Platz fuer den Namen. malen = false: nur Platz belegen (Seite steht dann in x[3])

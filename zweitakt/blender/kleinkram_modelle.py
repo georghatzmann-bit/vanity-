@@ -275,15 +275,15 @@ def mauer(m,L,d,h,lay,col,cap=None,capcol=None,tief=.8,code=0.):
 def _(m):mauer(m,2.,.24,1.0,'putz','#d2ccbd','beton','#97948c',code=1.)
 @model('mauer_stein',(35,110,400),[('b',0,0,.45,2.,.32,.9)],'fest',schatten=80)
 def _(m):
-    # Muschelkalk-Mauer mit Decksteinen
-    mauer(m,2.,.30,.86,'naturstein','#a59c88')
+    # Bruchsteinmauer aus braunem Heimsheimer Sandstein mit Decksteinen (Strassenfotos 2020, 2025): nie hellgelb
+    mauer(m,2.,.30,.86,'naturstein','#86745f')
     x=-1.
     r=random.Random(9)
     while x<.99:
         w=min(r.uniform(.28,.46),1.-x);w=w if 1.-x-w>.15 else 1.-x;h=r.uniform(.075,.11)
-        if m.l<2:m.box((x+w/2,0,.86+h/2),(w-.012,.36,h),'stein','#a39a87',bev=.014)
+        if m.l<2:m.box((x+w/2,0,.86+h/2),(w-.012,.36,h),'stein','#8d8170',bev=.014)
         x+=w
-    if m.l==2:m.box((0,0,.90),(2.,.36,.09),'stein','#a39a87')
+    if m.l==2:m.box((0,0,.90),(2.,.36,.09),'stein','#8d8170')
 @model('mauer_beton',(35,110,400),[('b',0,0,.5,2.,.22,1.)],'fest',schatten=80)
 def _(m):
     m.box((0,0,.1),(1.985,.20,1.8),'beton','#a9a69e',skip='b',bev=.012)

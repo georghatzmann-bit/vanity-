@@ -303,7 +303,7 @@ def baeume_(which):
     # 4) Hecken und Buesche aus dem Bewuchsraster in Ortsnaehe
     kr=np.zeros((H,W),np.uint8)
     for a,b_,q in zip(x,z,mw*sxz):cv2.circle(kr,(int(a+W/2),int(b_+H/2)),max(1,int(round(q*.8))),1,-1)
-    L.append(hecken(D,K,rng,kr));u=unterholz(D,K,rng,x,z,h);bo=bodenholz(D,K,rng,x,z);L.append(bo)
+    L.append(hecken(D,K,rng,kr));L.append(gebuesch(D,K,rng));u=unterholz(D,K,rng,x,z,h);bo=bodenholz(D,K,rng,x,z);L.append(bo)
     # Holzpolter und Totholz freistellen
     for art,R in(('polter',5.6),('totholz',1.5)):
         q=bo['k']==art
@@ -318,7 +318,9 @@ def baeume_(which):
     for st in(.4,.8,1.2,1.6):
         if not len(i):break
         a,b_=bil(gx,A['x'][i],A['z'][i]),bil(gz,A['x'][i],A['z'][i]);l=np.hypot(a,b_)+1e-6;xn,zn=A['x'][i]+a/l*st,A['z'][i]+b_/l*st;d=FS.abstand(shapely.points(xn,zn),1.6);g=(d>=r[i]+.5)&(bil(D['haus'],xn,zn)>.9);A['x'][i[g]],A['z'][i[g]],ab[i[g]]=xn[g],zn[g],d[g];i=i[~g]
-    fm=fest&(ab<r+.5);print('Staemme in der Fahrspur entfernt',int(fm.sum()),'davon auf der Fahrbahn',int((fest&(ab<=r)).sum()));A={q:v[~fm] for q,v in A.items()};A=fahrbahn_frei(A,K,D);A=kronen_frei(A,K,D)
+    fm=fest&(ab<r+.5);print('Staemme in der Fahrspur entfernt',int(fm.sum()),'davon auf der Fahrbahn',int((fest&(ab<=r)).sum()));A={q:v[~fm] for q,v in A.items()};A=fahrbahn_frei(A,K,D);A=buesche_frei(kronen_frei(A,K,D),K,D)
+    q=gebuesch(D,K,rng,True);q['licht']=np.zeros(len(q['x']))
+    if len(q['x']):A={k_:np.concatenate([v,q[k_].astype(v.dtype)]) for k_,v in A.items()}
     for q in Fb:      # Bekannte Ortsbaeume duerfen nicht still verschwinden
         if np.hypot(A['x'].astype(float)-q['x'],A['z'].astype(float)-q['z']).min()>1.7:print('ACHTUNG: Ortsbaum fehlt (Fahrspur oder Freiflaeche):',q['x'],q['z'],q['art'])
     schreiben(A,META,K,D)
@@ -351,6 +353,22 @@ def kronen_frei(A,K,D):
     gut=(bil(D['haus'],xn,zn)>np.where(na[e],1.6,.9))&(bil(D['hart'],xn,zn)>dw[e]);i=np.nonzero(e)[0];x[i[gut]],z[i[gut]]=xn[gut],zn[gut];dw=bil(D['hart'],x,z);f=np.where(m,np.clip((dw+.05)/np.maximum(r,.1),.05,1.),1.);sx*=f;sy=np.where(bu,sy*np.sqrt(np.maximum(f,.3)),sy)
     weg=(bu&(f<.34))|(na&(f<.42));print('Kronen: ueber Fahrbahn aufgeastet',int((c4&(c>0)).sum()),'ueber Gehweg',int((c2&~c4&(c>0)).sum()),'| Buesche und Nadelbaeume gerueckt',int(gut.sum()),'schmaler',int((f<.98).sum()),'weg',int(weg.sum()))
     A['x'],A['z'],A['sx'],A['sy']=x.astype(A['x'].dtype),z.astype(A['z'].dtype),sx,sy;A['licht']=np.round(c*10);return {q:v[~weg] for q,v in A.items()}
+def buesche_frei(A,K,D):
+    """FESTE REGEL: kein Busch ragt ueber Bordstein und Gehweg oder waechst durch eine Mauer. kronen_frei rechnet im 1-m-Raster, hier die genauen Raender aus boden/net.pkl und die Mauern aus
+    daten/ausstattung.json: wegruecken (hoechstens 1,6 m), sonst schmaler, und was dann nur noch ein Rest waere, faellt weg"""
+    net=pickle.load(open(S+'/boden/net.pkl','rb'));G=shapely.unary_union([net['CL'],net['SW']]);M=shapely.union_all([shapely.LineString(q[2]) for q in json.load(open(R+'/daten/ausstattung.json'))['linien'] if q[0].startswith('mauer') and 'hecke' not in q[0]])
+    k=A['k'];x,z=A['x'].astype(float).copy(),A['z'].astype(float).copy();sx,sy=A['sx'].astype(float).copy(),A['sy'].astype(float).copy();bu=np.nonzero([q[:4]=='busc' for q in k])[0];PR=np.array([K[q]['prof'] for q in k[bu]]);r=np.zeros(len(bu))
+    for i in range(16):r=np.maximum(r,np.where(i*.5*sy[bu]<2.6,PR[:,i],0))
+    r*=sx[bu];n=[0,0,0];weg=np.zeros(len(k),bool);shapely.prepare(G)
+    for F_,rand,dick in((G,G.boundary,0.),(M,M,.18)):
+        P=shapely.points(x[bu],z[bu]);T=shapely.STRtree(P);j=np.unique(T.query(F_,predicate='dwithin',distance=float(r.max())+dick));j=j[shapely.distance(P[j],F_)<r[j]+dick-.05]
+        for i in j:
+            b=bu[i];p=P[i];q=shapely.Point(shapely.shortest_line(rand,p).coords[0]);v=np.array([p.x-q.x,p.y-q.y]);l=float(np.hypot(*v));innen=dick==0. and G.contains(p);v=v/l if l>.02 else np.array([1.,0.]);t=np.array([q.x,q.y])+v*(r[i]+dick)*(-1 if innen else 1)
+            if np.hypot(t[0]-p.x,t[1]-p.y)<=1.6 and G.distance(shapely.Point(t))>=r[i]-.1 and M.distance(shapely.Point(t))>=r[i]+.08 and bil(D['haus'],t[:1],t[1:])[0]>.6:x[b],z[b]=t;n[0]+=1;continue
+            g=0. if innen else min((l-dick)/max(r[i],.1),1.)
+            if g<.5:weg[b]=True;n[2]+=1
+            else:sx[b]*=g;sy[b]*=g**.5;r[i]*=g;n[1]+=1
+    print('Buesche von Gehweg, Bord und Mauer: gerueckt',n[0],'schmaler',n[1],'weg',n[2]);A['x'],A['z'],A['sx'],A['sy']=x.astype(A['x'].dtype),z.astype(A['z'].dtype),sx,sy;return {q:v[~weg] for q,v in A.items()}
 def neben_linien(D,x,z,ab=1.1):
     """kein Stamm in einer belegten Mauer, einem Zaun oder einer Hecke: auf derselben Seite danebenruecken, bei Gleichstand weg von der Fahrbahn"""
     G=[shapely.LineString(q[2]) for q in json.load(open(R+'/daten/ausstattung.json'))['linien']];P=shapely.points(x,z);i,k=shapely.STRtree(G).query(P,predicate='dwithin',distance=.9);x,z=x.copy(),z.copy();n=0
@@ -394,6 +412,12 @@ def hecken(D,K,rng,krone=None):
     pl=np.clip((bil(D['hart'],x,z)+.30)/(.80*np.array([K[q]['w'] for q in k])),.40,9.);sy=np.where(hd,sy,np.minimum(sy,np.maximum(.45,sy*np.sqrt(np.minimum(1.,pl/sx)))));sx=np.where(hd,sx,np.minimum(sx,pl))
     x,z,h,a,hd,v,u,k,sy,sx,fd,fh=[q[~weg] for q in(x,z,h,a,hd,v,u,k,sy,sx,fd,fh)]
     # echte Hecken und Strauchreihen: nur Abschnitte aus daten/ausstattung.json, Lage und Hoehe gemessen oder vom Foto
+    # daten/baeume_fest.json: 'busch_weg' = hier zeigt Foto oder Luftbild keinen Busch, 'gebuesch' = dichte Flaechen (setzt gebuesch())
+    q=np.ones(len(x),bool)
+    for a_,c_,e_ in json.load(open(FEST)).get('busch_weg',[]):q&=np.hypot(x-a_,z-c_)>e_
+    GB=[shapely.Polygon(g['flaeche']).buffer(.6) for g in json.load(open(FEST)).get('gebuesch',[])]
+    if GB:q&=~shapely.contains_xy(shapely.union_all(GB),x,z)
+    x,z,h,a,hd,v,u,k,sy,sx,fd,fh=[w[q] for w in(x,z,h,a,hd,v,u,k,sy,sx,fd,fh)]
     E=beleghecken(D,K,rng);d,_=cKDTree(np.c_[E['x'],E['z']]).query(np.c_[x,z]);q=d>1.7;x,z,h,a,hd,v,u,k,sy,sx,fd,fh=[w[q] for w in(x,z,h,a,hd,v,u,k,sy,sx,fd,fh)];n=len(x);print('Buesche',n,'Hecken und Strauchreihen mit Beleg',len(E['x']))
     B=dict(k=k,x=x,z=z,sy=sy,sx=sx,yaw=np.where(hd,-a+math.pi*(u>.5)+rng.normal(0,.05,n),rng.uniform(0,6.283,n)),hue=np.clip(.5+rng.normal(0,.13,n)+(v-.5)*.2+fd,0,1),li=np.clip(.5+rng.normal(0,.10,n)+fh,0,1),sh=np.ones(n),b=np.ones(n,bool))
     return {q:np.concatenate([B[q],E[q]]) for q in B}
@@ -415,6 +439,20 @@ def beleghecken(D,K,rng):
                 if hecke:sx=l/c/1.75;O.append((typ,*e,np.clip(h/K[typ]['h'],.4,1.7)*rng.uniform(.96,1.04),np.clip(sx,.75,1.15),-w+math.pi*(i%2)))
                 else:t=('busch_hasel','busch_wild','busch_rund')[int(rng.integers(3))];s=np.clip(h/K[t]['h'],.4,1.5)*rng.uniform(.85,1.1);e=e+rng.uniform(-.2,.2,2);O.append((t,*e,s,s*rng.uniform(.95,1.2),rng.uniform(0,6.283)))
     n=len(O);f=lambda i:np.array([o[i] for o in O],float);return dict(k=np.array([o[0] for o in O],object),x=f(1),z=f(2),sy=f(3),sx=f(4),yaw=f(5),hue=np.clip(.5+rng.normal(0,.07,n),0,1),li=np.clip(.5+rng.normal(0,.06,n),0,1),sh=np.ones(n),b=np.ones(n,bool))
+def gebuesch(D,K,rng,insel=False):
+    """Dichte Strauchflaechen, die Foto oder Luftbild zeigen (daten/baeume_fest.json 'gebuesch'): versetztes Raster, nie auf Belag oder im Haus.
+    'insel' = Beete zwischen Fahrbahnen und Stellplaetzen, die das 1-m-Belagraster nicht kennt: dort gilt nur der genaue Fahrbahnrand (0,8 m Abstand)"""
+    O=[];CL=pickle.load(open(S+'/boden/net.pkl','rb'))['CL'] if insel else None
+    for g in json.load(open(FEST)).get('gebuesch',[]):
+        if bool(g.get('insel'))!=insel:continue
+        G=shapely.Polygon(g['flaeche']).buffer(0);x0,z0,x1,z1=G.bounds;sp=g['abstand'];h0,h1=g['h'];n=0
+        for j,z in enumerate(np.arange(z0,z1+sp,sp*.87)):
+            for x in np.arange(x0+(j%2)*sp*.5,x1+sp,sp):
+                e=np.array([x,z])+rng.uniform(-.22,.22,2)*sp
+                if not shapely.contains_xy(G,*e) or bil(D['haus'],e[:1],e[1:])[0]<.6 or (CL.distance(shapely.Point(e))<.8 if insel else bil(D['hart'],e[:1],e[1:])[0]<.35):continue
+                t=g['art'][int(rng.integers(len(g['art'])))];h=rng.uniform(h0,h1);sy=np.clip(h/K[t]['h'],.4,1.5);sx=np.clip(max(sy*rng.uniform(.95,1.15),1.25*sp/K[t]['w']),.4,1.35);O.append((t,*e,sy,sx,rng.uniform(0,6.283)));n+=1
+        print('Gebuesch',g['beleg'][:44],n)
+    n=len(O);f=lambda i:np.array([o[i] for o in O],float);return dict(k=np.array([o[0] for o in O],object),x=f(1),z=f(2),sy=f(3),sx=f(4),yaw=f(5),hue=np.clip(.5+rng.normal(0,.10,n),0,1),li=np.clip(.46+rng.normal(0,.08,n),0,1),sh=np.full(n,.94),b=np.ones(n,bool))
 def unterholz(D,K,rng,tx,tz,th):
     """Waldmantel (dichtes Gebuesch am Rand) und lockerer Unterwuchs im Inneren"""
     w=D['wald']>.5;w=nd.binary_opening(w,structure=np.ones((3,3)),iterations=8);di=cv2.distanceTransform(w.astype(np.uint8),cv2.DIST_L2,5);do=cv2.distanceTransform((~w).astype(np.uint8),cv2.DIST_L2,5);P=[]
@@ -501,6 +539,11 @@ def schlaege(D):
     for f in F:
         L_,a_,b_=f['lab'];gr=a_<125.5;f['gruen']=gr;u=f['u'];A=f['g'].area
         f['k']=(5 if u<.30 else 10 if u<.52 else 7 if u<.90 else 9) if not gr else ((10 if u<.24 else 5 if u<.32 else 6 if u<.46 and f['fill']>.62 else 2) if f['fill']>.5 and A>2600 else 2)
+    # daten/baeume_fest.json 'acker': Schlaege, deren Frucht ein Foto belegt (art 8 = abgeerntet), gehen vor der ausgewuerfelten Frucht
+    for q in json.load(open(FEST)).get('acker',[]):
+        g=shapely.Polygon(q['flaeche'])
+        for f in F:f['g']=max(gpolys(f['g'].difference(g)),key=lambda p:p.area,default=shapely.Polygon()) if f['g'].intersects(g) else f['g']
+        F=[f for f in F if f['g'].area>300]+[dict(g=g,lab=C[0],fill=1.,a=math.radians(q['winkel']),u=.5,h=.5,gruen=False,k=q['art'])]
     print('Schlaege',len(F),{k:(sum(f['k']==k for f in F),round(sum(f['g'].area for f in F if f['k']==k)/1e4,1)) for k in sorted({f['k'] for f in F})},'(Anzahl, ha)');return F
 def feldhaube(D,F):
     """Bestandsoberflaeche je Fruchtart als Netz: Gelaende + Wuchshoehe, 6-m-Raster exakt am Schlagrand geschnitten, dazu Seitenwand"""
@@ -555,9 +598,14 @@ def karte(which):
     kante=pflege&(D['hart']>-.2)&(D['hart']<2.4)&(D['haus']>.5)&(kl>0)&(kl<=2)&(D['sport']!=2)&(D['sport']!=4)&(bef<.6);di[kante]=np.maximum(di[kante],.9)
     # Wegraender im Wald: Licht faellt herein, dort waechst Gras
     sr=(kl==3)&(D['hart']<2.6)&(D['hart']>-.4);kl[sr]=11;di[sr]=np.maximum(di[sr],(.30+.62*np.clip((2.6-D['hart'][sr])/2.2,0,1)))
+    # daten/baeume_fest.json 'rasen_kurz': gemaehte Bankette und Inseln, wo Foto oder Luftbild kurzes Gras zeigt
+    kurz=np.zeros((H,W),np.uint8)
+    for q in json.load(open(FEST)).get('rasen_kurz',[]):
+        for g in gpolys(shapely.LineString(q['linie']).buffer(q['breite']) if 'linie' in q else shapely.Polygon(q['flaeche'])):fill(kurz,g,1,1)
+    kurz=kurz>0;kl[kurz]=1;di[kurz]=.92
     kl[(D['sport']==2)|(D['sport']==4)]=0;hart=np.minimum(D['hart'],D['haus']-.12);di=np.where(hart<-.3,0,di)
     # Wuchshoehe: gross- und kleinraeumig, feuchte Senken hoeher, maehwiesen kurz
-    yy,xx=np.mgrid[0:H,0:W].astype(np.float32);hv=.55*vnoise(xx,yy,47,51)+.45*vnoise(xx,yy,11,52);hv=np.clip((hv-.5)*1.6+.5,0,1);hv=np.where(pflege&~fe,hv*np.where(kl==2,.30,.55),hv);hv=np.where(fe,.35+.3*hv,hv);hv=np.where(fe,row/255.,hv)
+    yy,xx=np.mgrid[0:H,0:W].astype(np.float32);hv=.55*vnoise(xx,yy,47,51)+.45*vnoise(xx,yy,11,52);hv=np.clip((hv-.5)*1.6+.5,0,1);hv=np.where(pflege&~fe,hv*np.where(kl==2,.30,.55),hv);hv=np.where(fe,.35+.3*hv,hv);hv=np.where(kurz,.22*hv,np.where(fe,row/255.,hv))
     rg=lambda a:np.clip(a*255+.5,0,255).astype(np.uint8);K=np.dstack([np.clip(128+hart*32,0,255).astype(np.uint8),kl*16,rg(di),rg(hv)])
     # Halme stehen auf dem Bodennetz, nicht auf dem Hoehenraster (tools/gras_hoehe.py)
     import gras_hoehe;f1=S+'/boden/fields.npz';q=np.load(f1) if os.path.exists(f1) else {};gh=q['G'].astype(np.float32) if 'G' in q else gras_hoehe.grashoehe(S+'/boden',D['hoehe']);gh=D['hoehe'] if gh is None else gh;print('Grashoehe aus','Bodennetz' if gh is not D['hoehe'] else 'Hoehenraster')

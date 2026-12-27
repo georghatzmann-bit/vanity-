@@ -2,15 +2,15 @@
 from wz_teile import *
 from scipy.spatial import ConvexHull
 STEIN=[srgb(q) for q in('#b9b1a6','#a49a90','#cfc8bd','#8f8780','#b7a493','#9c938c')]
-def stein(b,x,y,z,s,r,n=11,flach=.62):
+def stein(b,x,y,z,s,r,n=11,flach=.62,farben=None):
     """Bruchstein: Huelle aus Zufallspunkten, flache Seiten; s = Durchmesser"""
-    P=np.array([unit((r.gauss(0,1),r.gauss(0,1),r.gauss(0,1)))*V(1.,r.uniform(.62,.9),flach)*r.uniform(.82,1.)*s/2 for _ in range(n)]);a=r.uniform(0,6.28);c,q=math.cos(a),math.sin(a);P=P@np.array([[c,-q,0],[q,c,0],[0,0,1]]);H=ConvexHull(P);k=r.uniform(.82,1.12);f=[v*k for v in r.choice(STEIN)]
+    P=np.array([unit((r.gauss(0,1),r.gauss(0,1),r.gauss(0,1)))*V(1.,r.uniform(.62,.9),flach)*r.uniform(.82,1.)*s/2 for _ in range(n)]);a=r.uniform(0,6.28);c,q=math.cos(a),math.sin(a);P=P@np.array([[c,-q,0],[q,c,0],[0,0,1]]);H=ConvexHull(P);k=r.uniform(.82,1.12);f=[v*k for v in r.choice(farben or STEIN)]
     for s_,e in zip(H.simplices,H.equations):
         T_=P[s_]
         if e[2]<-.55:continue                                             # Unterseite sieht niemand
         if np.cross(T_[1]-T_[0],T_[2]-T_[0])@e[:3]<0:T_=T_[::-1]
         b.poly(T_+V(x,y,z+s*flach*.22),'beton',f)
-def steinbeet(b,poly,hz,r,dichte=1.6,gross=.05,graeser=.35,dz=.03,frei=()):
+def steinbeet(b,poly,hz,r,dichte=1.6,gross=.05,graeser=.35,dz=.03,frei=(),brocken=(.42,.85),halm=(.35,.75),farben=None):
     """Beet aus hellem Schotter mit Bruchsteinen und Graesern. dichte = Steine je m2, gross = Anteil grosser Brocken, graeser je m2; frei = [(x,y,Radius)] ohne Steine"""
     belag(b,poly,'kies',hz,srgb('#cbc4b8'),dz=dz,kante=.25)
     for g_ in geoms(poly.buffer(-.22)):
@@ -18,10 +18,10 @@ def steinbeet(b,poly,hz,r,dichte=1.6,gross=.05,graeser=.35,dz=.03,frei=()):
         for i in range(int(g_.area*dichte*(x1-x0)*(y1-y0)/max(g_.area,.1))):
             x,y=r.uniform(x0,x1),r.uniform(y0,y1)
             if not g_.contains(Point(x,y)) or any(math.hypot(x-a,y-c)<q for a,c,q in frei):continue
-            s=r.uniform(.42,.85) if r.random()<gross else r.uniform(.11,.27);stein(b,x,y,hz(x,y)+dz,s,r,12 if s>.4 else 9)
+            s=r.uniform(*brocken) if r.random()<gross else r.uniform(.11,.27);stein(b,x,y,hz(x,y)+dz,s,r,15 if s>.4 else 9,farben=farben)
         for i in range(int(g_.area*graeser*(x1-x0)*(y1-y0)/max(g_.area,.1))):
             x,y=r.uniform(x0,x1),r.uniform(y0,y1)
-            if g_.contains(Point(x,y)):grasbusch(b,x,y,hz(x,y)+dz-.02,r.uniform(.35,.75),r,5)
+            if g_.contains(Point(x,y)):grasbusch(b,x,y,hz(x,y)+dz-.02,r.uniform(*halm),r,5)
 def jungbaum(b,x,y,z,h=4.4,kr=1.05,seed=1,c=(.95,1.,.62),stamm=srgb('#7d6650'),n=150):
     """Junger Ahorn: umwickelter Stamm, ein paar Aeste, lockere Krone aus Blattkarten"""
     r=random.Random(seed);zk=h-kr*1.25;P=[V(x,y,z-.2),V(x+r.uniform(-.03,.03),y,z+zk*.5),V(x+r.uniform(-.05,.05),y+r.uniform(-.05,.05),z+zk)];b.rohr(P[0],P[1],.075,'holz_alt',stamm,9,r1=.068,deckel=False);b.rohr(P[1],P[2],.068,'holz_alt',stamm,9,r1=.055)

@@ -23,11 +23,11 @@ const FAKTOR := [1.0, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0]   ## nach Anzahl v
 const NAME := {wheelie = "Wheelie", stoppie = "Stoppie", scrape = "Scrape", backflip = "Backflip", frontflip = "Frontflip", whip = "Whip", drift = "Drift", air = "Sprung", nearmiss = "Knapp vorbei", speed = "Vollgas", smash = "Umgenietet"}
 ## Meilensteine: Wert aus dem Spielstand -> [Schwelle, Lohn]
 const ZIELE := {
-	km10 = ["Eingefahren", "Fahr zusammen 10 km", "km", 10, 15], km50 = ["Kilometerfresser", "Fahr zusammen 50 km", "km", 50, 50], km200 = ["Einmal Ostsee, bitte", "Fahr zusammen 200 km", "km", 200, 160],
-	wh100 = ["Vorderrad? Wozu?", "Fahr zusammen 100 m Wheelie", "wheelie_m", 100, 10], wh1000 = ["Einrad-Führerschein", "Fahr zusammen 1 km Wheelie", "wheelie_m", 1000, 50], wh10000 = ["König vom Schlossberg", "Fahr zusammen 10 km Wheelie", "wheelie_m", 10000, 300],
-	flip1 = ["Kopfüber", "Lande deinen ersten Flip", "flips", 1, 20], flip25 = ["Waschmaschine", "Lande 25 Flips", "flips", 25, 130], top80 = ["Achtzig!", "Fahr 80 km/h", "top", 80, 20], top110 = ["Papiere, bitte", "Fahr 110 km/h", "top", 110, 60], top150 = ["Das ist kein Moped mehr", "Fahr 150 km/h", "top", 150, 230],
-	luft60 = ["Flugschein", "Sei zusammen 60 s in der Luft", "air_s", 60, 60], sturz10 = ["Aua", "Stürz zehnmal", "crashes", 10, 10], sturz100 = ["Stammgast in der Apotheke", "Stürz hundertmal", "crashes", 100, 40],
-	teile5 = ["Schrauber", "Kauf 5 Tuningteile", "teile", 5, 20], teile25 = ["Halber Katalog", "Kauf 25 Tuningteile", "teile", 25, 100], moped2 = ["Zweitmoped", "Besitz 2 Mopeds", "mopeds", 2, 50], moped5 = ["Sammler", "Besitz 5 Mopeds", "mopeds", 5, 250], geld5000 = ["Mopedmillionär (fast)", "Hab 5.000 € auf einmal", "geld", 5000, 60]}
+	km10 = ["10 km gefahren", "Fahr zusammen 10 km", "km", 10, 15], km50 = ["50 km gefahren", "Fahr zusammen 50 km", "km", 50, 50], km200 = ["200 km gefahren", "Fahr zusammen 200 km", "km", 200, 160],
+	wh100 = ["100 m Wheelie", "Fahr zusammen 100 m Wheelie", "wheelie_m", 100, 10], wh1000 = ["1 km Wheelie", "Fahr zusammen 1 km Wheelie", "wheelie_m", 1000, 50], wh10000 = ["10 km Wheelie", "Fahr zusammen 10 km Wheelie", "wheelie_m", 10000, 300],
+	flip1 = ["Erster Flip", "Lande deinen ersten Flip", "flips", 1, 20], flip25 = ["25 Flips", "Lande 25 Flips", "flips", 25, 130], top80 = ["80 km/h", "Fahr 80 km/h", "top", 80, 20], top110 = ["110 km/h", "Fahr 110 km/h", "top", 110, 60], top150 = ["150 km/h", "Fahr 150 km/h", "top", 150, 230],
+	luft60 = ["Eine Minute in der Luft", "Sei zusammen 60 s in der Luft", "air_s", 60, 60], sturz10 = ["Zehn Stürze", "Stürz zehnmal", "crashes", 10, 10], sturz100 = ["Hundert Stürze", "Stürz hundertmal", "crashes", 100, 40],
+	teile5 = ["5 Tuningteile", "Kauf 5 Tuningteile", "teile", 5, 20], teile25 = ["25 Tuningteile", "Kauf 25 Tuningteile", "teile", 25, 100], moped2 = ["Zweites Moped", "Besitz 2 Mopeds", "mopeds", 2, 50], moped5 = ["Fünf Mopeds", "Besitz 5 Mopeds", "mopeds", 5, 250], geld5000 = ["5.000 € gespart", "Hab 5.000 € auf einmal", "geld", 5000, 60]}
 
 var kombo := {punkte = 0, faktor = 1.0, rest = 0.0, anzahl = 0, text = "", laeuft = false}
 var bonus := {faktor = 1.0, rest = 0.0, name = ""}
@@ -101,7 +101,7 @@ func _ziele() -> void:
 	for id: String in ZIELE:
 		if id in Game.state.ziele: continue
 		var z: Array = ZIELE[id]; if _wert(z[2]) < float(z[3]): continue
-		Game.state.ziele.append(id); _buche(int(z[4]), "Meilenstein: " + z[0], "ziel"); Events.toast.emit(z[0], "%s. Geschafft, dafür gibt es %d €." % [z[1], z[4]], "epic"); meilenstein.emit({id = id, titel = z[0], text = z[1], lohn = z[4]}); return
+		Game.state.ziele.append(id); _buche(int(z[4]), "Meilenstein: " + z[0], "ziel"); Events.toast.emit(z[0], "Geschafft. Dafür gibt es %d €." % int(z[4]), "epic"); meilenstein.emit({id = id, titel = z[0], text = z[1], lohn = z[4]}); return
 
 # ------------------------------------------------------------------ Teile
 func teil(id: String) -> Dictionary:

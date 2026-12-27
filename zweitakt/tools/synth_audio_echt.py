@@ -1,4 +1,5 @@
-"""MOTORKLANG AUS ECHTEN AUFNAHMEN (ab 0.2.2). Loest die gerechneten Schleifen aus synth_audio_motor.py ab.
+"""ZWEITER DURCHGANG (0.2.2): im Spiel gelten fuer die Motoren jetzt die Baender aus synth_audio_band.py. Von hier kommen nur noch motor_50/80.wav und zusatz_*.wav (Jetforce, Defekte) und die Quellenliste Q. auspuff_50/80/125 nicht wieder ins Spiel legen.
+MOTORKLANG AUS ECHTEN AUFNAHMEN (ab 0.2.2). Loest die gerechneten Schleifen aus synth_audio_motor.py ab.
 Weg: Drehzahl und Kurbelphase aus den Zuendungen (synth_audio_spur.py) -> viele aufeinanderfolgende echte Umdrehungen im passenden Drehzahlband
 (Gas auf / wenig Gas / Gas zu getrennt) -> stueckweise zuendungsgenau aneinandergelegt -> Schleife mit S Werten je Umdrehung.
 Keine Umdrehung ist gerechnet, keine wiederholt sich sofort. Dateinamen und Reihenfolge wie bisher, Laengen je Satz in engine_table.gd (LAEN).

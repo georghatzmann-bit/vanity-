@@ -25,7 +25,7 @@ func _run() -> void:
 			if s.offen == "" and s._slots().size() > 0: await mess("  Platz " + s._slots()[0], s._platz_an.bind(s._slots()[0])); await ruhe(s)
 			var l: Array = s._ware(s.offen) if s.offen != "" else []; var i := 0
 			for id: String in l.slice(0, 3): i += 1; await mess("  Teil %d (%s)" % [i, id], s._waehle.bind(id), 60); await ruhe(s)
-			if gr.id == "auspuff" and l.size() > 0: await mess("  Kaufen " + l[0], s._kaufen.bind(l[0])); await ruhe(s); await mess("  Einbauen", s._anbauen.bind([l[0]], l[0]), 60); await ruhe(s)
+			if gr.id == "auspuff" and l.size() > 0: s._waehle(l[0]); await ruhe(s); await mess("  Kaufen " + l[0], s._kaufen.bind(l[0])); await ruhe(s); await mess("  Einbauen", s._anbauen.bind([l[0]], l[0]), 60); await ruhe(s)
 		s._gruppe_an("raeder"); await ruhe(s); await mess("Rollen", func() -> void: s._lr.scroll_vertical += 300)
 		await mess("Suche", func() -> void: s._such.text = "auspuff" if bi != "eride" else "kette"; s._suche(s._such.text)); await ruhe(s); s._such.text = ""; s._suche("")
 		for i in [2, 3, 4]: await mess("Seite " + s.SEITEN[i], s._wechsel.bind(i)); await ruhe(s)

@@ -15,7 +15,7 @@ BELEGT=json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspa
 GASSEN={'Marktstraße','Kirchstraße','Schloßhof','Marktplatz','Kirchgässle','Schleglerstraße','Hirschgasse','Lerchenrain'}
 # Plaetze auf Fahrbahnhoehe (x,z), seit 0.2.2 Asphalt
 PLAZAS=[
- [(-51.4,986.9),(-19.7,986.5),(-8.6,993.3),(-3.4,999.5),(-9.4,1003.3),(-9.3,1013.6),(-20.4,1014.8),(-21.6,1010),(-24.2,1006.4),(-35.1,1005.7),(-52.3,1006.6),(-55,1000)],      # Marktplatz mit Brunnen, bis an den Parkplatz
+ [(-51.4,986.9),(-19.7,986.5),(-8.6,993.3),(-3.4,999.5),(-9.4,1003.3),(-9.3,1013.6),(-20.4,1014.8),(-21.6,1010),(-24.2,1006.4),(-35.1,1005.7),(-53.4,1006.6),(-53.9,1004.5),(-56.35,988.7),(-57.4,987.7)],      # Marktplatz mit Brunnen, bis an den Parkplatz
  [(-90,812),(-57,800),(-55,812),(-61,830),(-62,856),(-52,857),(-52,875),(-70,872),(-76,869),(-84,872),(-93,865),(-100,859),(-94,846)], # Schlosshof
  [(-64.5,812.4),(-36,810.6),(-34.5,818),(-40,834),(-52,834),(-62,835),(-62,828)],                                                      # Hof vor der Zehntscheune
  [(-82,934),(-78,934),(-76,950),(-82,951)],
@@ -230,6 +230,56 @@ def altstadt(R_,bld,BU,BEET,log):
     v=lambda L:shapely.union_all([q.buffer(0) for q in L],grid_size=.002);hart=v([q for k,q in da if k in(ASPH,PAVE,WALK,PARKA,PARKP,DRIVE,FOOTA)]);alles=v([q for _,q in da]+[p for p in polys(BU) if p.intersects(NA)]+polys(BEET))
     ST=shapely.difference(shapely.intersection(hart.buffer(1.1,quad_segs=3),AW.buffer(1.1,quad_segs=3),grid_size=.002),alles,grid_size=.002)
     ST=[p.simplify(.01) for p in polys(ST.buffer(-.04).buffer(.04)) if p.area>.35];ST=shapely.difference(v(ST),alles,grid_size=.002);log('Altstadt: Belag bis an die Wand',len(polys(ST)),'Streifen m2',round(ST.area));return ST
+def luecken(R_,BU,BEET,HOF,town,B,S,log):
+    """Schmale Streifen (bis 3 m) zwischen Fahrbahn, Gehweg, Radweg, Hof und Hauswand, die in keiner Karte stehen: Im Spiel waren sie Rasen.
+    Zeigt das Luftbild dort Grau statt Gruen, geht der Belag durch (neben einem Gehweg als Gehweg, sonst buendig als Hof oder Asphalt). Im Zweifel (Schatten, Baumkrone, blasser Rasen) bleibt es Rasen."""
+    import cv2;HA=(ASPH,PAVE,WALK,PARKA,PARKP,DRIVE,FOOTA,ISLP);hart=[p for k,g,*_ in R_ if k in HA for p in polys(g)];HT=shapely.STRtree(hart);HK=np.array([k for k,g,*_ in R_ if k in HA for p in polys(g)]);HC=np.array([bool(c) for k,g,c in R_ if k in HA for p in polys(g)]);sonst=[p for k,g,*_ in R_ if k not in HA for p in polys(g)]+polys(BEET);NT=shapely.STRtree(sonst);bu=polys(BU);HU=shapely.STRtree(bu)
+    chm=np.load(S+'/out/chm.npy',mmap_mode='r');aus={WALK:[],DRIVE:[]};n=[0,0];C=128.
+    def tex(col,row,_c={}):
+        if (col,row) not in _c:
+            if len(_c)>3:_c.clear()
+            f=cv2.imread(f'{B}/ortho/{row*6+col:02d}.png').astype(np.float32)/255;_c[col,row]=f
+        return _c[col,row]
+    for r in range(int(H/C)):
+        for c in range(int(W/C)):
+            x0,z0=c*C-W/2,r*C-H/2;K_=shapely.box(x0,z0,x0+C,z0+C);Z=K_.buffer(4,join_style=2);ih=HT.query(Z);iu=HU.query(Z)
+            if len(iu)<2 or not HC[ih].any():continue
+            v=lambda L:shapely.union_all([shapely.intersection(q,Z).buffer(0) for q in L],grid_size=.002);A=v([hart[i] for i in ih]);st=v([hart[i] for i in ih if HC[i] or HK[i] in(WALK,FOOTA)]);wk=v([hart[i] for i in ih if HK[i]==WALK]);U_=v([bu[i] for i in iu]);al=shapely.union_all([A,U_],grid_size=.002);ns=v([sonst[i] for i in NT.query(Z)])
+            g=al.buffer(1.5,quad_segs=3).buffer(-1.5,quad_segs=3).difference(al.buffer(.01)).difference(ns).intersection(st.buffer(3.2)).intersection(K_)
+            if g.is_empty:continue
+            f=tex(c//4,r//4);ox,oz=(c//4)*512-W/2,(r//4)*512-H/2
+            for p in polys(opening(g,.2),1.5):
+                a,b,d,e=p.bounds
+                for i in range(int((d-a)//10)+1):
+                    for j in range(int((e-b)//10)+1):
+                        for q in polys(p.intersection(shapely.box(a+i*10,b+j*10,a+i*10+10,b+j*10+10)),.8):
+                            if not town(np.array([q.representative_point().coords[0]]))[0]:continue
+                            w=q.buffer(-.18);w=w if not w.is_empty else q;l,t,m,o=w.bounds;X,Y=np.meshgrid(np.arange(l,m+.2,.2),np.arange(t,o+.2,.2));s=shapely.contains_xy(w,X,Y);X,Y=X[s],Y[s]
+                            if len(X)<8:continue
+                            h=chm[np.clip((Y+H/2).astype(int),0,H-1),np.clip((X+W/2).astype(int),0,W-1)];P_=f[np.clip(((Y-oz)*4).astype(int),0,2047),np.clip(((X-ox)*4).astype(int),0,2047)];mx=P_.max(1);ok=(h<1.3)&(mx>.38);n[0]+=1
+                            if ok.sum()<8 or ok.mean()<.5:continue
+                            P_,mx=P_[ok],mx[ok];ex=(2*P_[:,1]-P_[:,0]-P_[:,2])/(P_.sum(1)+.02);wa=(P_[:,2]-P_[:,0])/(mx+.01);gr=(ex<.045)&(wa<.17)
+                            if gr.mean()<.8 or np.median(ex)>.03:continue
+                            n[1]+=1;aus[WALK if q.distance(wk)<.05 else DRIVE].append(q)
+    G={k:shapely.union_all([q.buffer(.012,join_style=2) for q in v],grid_size=.002) for k,v in aus.items()};ne=shapely.STRtree([g for g,*_ in HOF]) if HOF else None;HOF+=[(q,4,0.) for q in aus[DRIVE] if ne is None or not len(ne.query(q,predicate='dwithin',distance=1.))];log('Streifen am Weg laut Luftbild befestigt',{int(k):(len(v),round(G[k].area)) for k,v in aus.items()},'geprueft',n[0]);return G
+def schlitze(R_,log):
+    """Haarrisse (bis 0,4 m) zwischen Gehweg und Fahrbahn, Hof oder Asphalt: dort wuchs ein Grasstreifen quer ueber den Weg (Radfurt am Edeka). Sie gehoeren zum Gehweg."""
+    HA=(ASPH,PAVE,WALK,PARKA,PARKP,DRIVE,CONC);wk=[p for k,g,*_ in R_ if k==WALK for p in polys(g)];ha=[p for k,g,*_ in R_ if k in HA for p in polys(g)];al=[p for k,g,*_ in R_ for p in polys(g)]
+    TW,TH,TA=shapely.STRtree(wk),shapely.STRtree(ha),shapely.STRtree(al);aus=[];C=128.
+    for r in range(int(H/C)):
+        for c in range(int(W/C)):
+            K_=shapely.box(c*C-W/2,r*C-H/2,(c+1)*C-W/2,(r+1)*C-H/2);Z=K_.buffer(3,join_style=2);iw=TW.query(Z)
+            if not len(iw):continue
+            v=lambda T,L,i:shapely.union_all([shapely.intersection(L[j],Z).buffer(0) for j in i],grid_size=.002)
+            w=v(TW,wk,iw);o=v(TH,ha,TH.query(Z));g=o.buffer(.2,join_style=2).buffer(-.2,join_style=2).difference(v(TA,al,TA.query(Z)).buffer(.001)).intersection(w.buffer(.45)).intersection(K_)
+            aus+=[p for p in polys(g) if p.area>.01 and p.distance(w)<.02]
+    log('Schlitze am Gehweg zu',len(aus),'m2',round(sum(p.area for p in aus),1))
+    return shapely.union_all([p.buffer(.004,join_style=2) for p in aus],grid_size=.002) if aus else None
+def tief_furt(R_,UE):
+    """Radfurt an den Einfahrten der Moensheimer Strasse: Der Weg laeuft dort abgesenkt in den Asphalt (Foto), sonst endet er als 10 cm hohe Stufe. Punkte (x,z,Radius) fuer die Absenkung."""
+    if UE is None or UE.is_empty:return []
+    w=shapely.union_all([p for k,g,*_ in R_ if k==WALK for p in polys(g) if p.distance(UE)<.1],grid_size=.002);L=shapely.intersection(UE.boundary,w.buffer(.12));L=shapely.line_merge(L) if L.geom_type=='MultiLineString' else L
+    return [(q.x,q.y,.9) for l in getattr(L,'geoms',[L]) if l.length>.3 for q in (l.interpolate(s) for s in np.arange(0,l.length+.01,.5))]
 def build(m,bld,S,cache,hof=None):
     osm=load_osm(S);RD=m['roads'];N=np.array(m['nodes'],float)
     bc=np.array([b['c'] for b in bld]);bt=cKDTree(bc);BP=[Polygon(b['p']) for b in bld];BP=[b if b.is_valid else b.buffer(0) for b in BP]
@@ -306,6 +356,9 @@ def build(m,bld,S,cache,hof=None):
     # Ausrundungen schnitten an Ecken durch Haeuser: die Wand bleibt 25 cm frei (Durchfahrten unter einem Haus, also grosse Ueberlappungen, bleiben)
     HA=[BP[i].buffer(.25,join_style=2) for i in shapely.STRtree(BP).query(P1,predicate='intersects') if bld[i].get('f') not in(1610,1800) and BP[i].intersection(P1).area<8]
     if HA:P1=P1.difference(U(HA));log('Haeuser an der Fahrbahnkante freigestellt',len(HA))
+    # ---- von Hand gezeichnete Strassenabschnitte (daten/boden.json "umbau"): im Bereich zaehlt nur die Zeichnung, nicht Mittellinie mal Breite
+    pz=lambda L_:U([Polygon(a).buffer(0) for a in L_]);UL=BELEGT['umbau']['liste'];UB,UF,UE,UW,UG=pz([u['bereich'] for u in UL]),*[pz([a for u in UL for a in u[k]]) for k in('fahrbahn','einfahrt','gehweg','gruen')]
+    P1=U([P1.difference(UB),UF]).buffer(.02).buffer(-.02);UE=UE.difference(P1);P2=U([P2.difference(UB),UE]);log('von Hand gezeichnet m2',round(UB.area))
     # ---- Parkplaetze
     ps=[];pf=[];pp=[];pg=[]
     for q,kind,sf in osm['park']:
@@ -320,7 +373,7 @@ def build(m,bld,S,cache,hof=None):
     # Kerben, die enger sind als ein Bordstein breit ist, zufuellen: dort faltete sich der Stein und stand als Spitze in der Luft (B5, Esso)
     KB=CL.buffer(.22,quad_segs=4).buffer(-.22,quad_segs=4).difference(CL);P1=U([P1,KB.difference(HW)]);CL=U([CL,KB]);log('Kerben im Randstein m2',round(KB.area,1))
     # ---- Verkehrsinseln
-    isl=[Polygon(p).buffer(0) for p in osm['island']];isl=[p for p in isl if p.area>1.5];hatch=[Polygon(p).buffer(0) for p in osm['hatch']]
+    isl=[Polygon(p).buffer(0) for p in osm['island']];isl=[p for p in isl if p.area>1.5];hatch=[Polygon(p).buffer(0) for p in osm['hatch']];hatch=[p for p in hatch if not p.intersects(UB)];isl=[p for p in isl if p.intersection(UG).area<.1*p.area]
     ISG=[];ISP=[]
     for r in RD:
         if r.get('j') and r['p'][0]==r['p'][-1]:
@@ -337,7 +390,9 @@ def build(m,bld,S,cache,hof=None):
     ring=[];disc=[]
     for c,ra in ISG:
         d=Point(c).buffer(ra,quad_segs=24)
-        if ra>5.5:ring.append(d.difference(Point(c).buffer(ra-1.9,quad_segs=24)));disc.append(Point(c).buffer(ra-1.9,quad_segs=24))
+        if ra>5.5:
+            fl=any(math.hypot(c[0]-x,c[1]-z)<6 for x,z in BELEGT['kreisel_flach']['liste']);m_=Point(c).buffer(ra-.5,quad_segs=24)      # flacher Betonstreifen, dahinter dunkler Asphalt
+            ring+=[d.difference(m_),m_.difference(Point(c).buffer(ra-1.9,quad_segs=24))] if fl else [d.difference(Point(c).buffer(ra-1.9,quad_segs=24))];disc.append(Point(c).buffer(ra-1.9,quad_segs=24))
         else:disc.append(d)
     log('Kreisel',[(c.round(1).tolist(),round(ra,1)) for c,ra in ISG])
     RING=U(ring);DISC=U(disc);RAB=U([RING,DISC])
@@ -346,7 +401,7 @@ def build(m,bld,S,cache,hof=None):
     # Furten: Fuss-/Radwege queren die Inseln ebenerdig
     FURT=U([LineString(c['p']).buffer(max(1.3,float(c['w'].mean())/2+.25),cap_style='flat') for c in ch if not c['pr'].any() and len(c['p'])>1 and LineString(c['p']).intersects(U([ISLP_,ISLG_]))])
     ISLP_=U([p for p in polys(ISLP_.difference(FURT)) if p.area>.6]);ISLG_=U([p for p in polys(ISLG_.difference(FURT)) if p.area>.6])
-    ISL=U([ISLP_,ISLG_,DISC])
+    ISLG_=U([ISLG_,UG]);ISL=U([ISLP_,ISLG_,DISC])
     P1=P1.difference(RAB);CL=CL.difference(RAB)
     # ---- Gehwege
     raw=[];FEHLT=gehweg_fehlt(RD,N)                                              # (Strasse, Seite), wo es laut Stadtplan keinen gibt
@@ -381,11 +436,15 @@ def build(m,bld,S,cache,hof=None):
         mask=U([g for w,g in raw if w==wd]).buffer(2.2);SW.append(CL.buffer(wd,quad_segs=8).difference(CL).intersection(mask))
     SW=U(SW).difference(U([HW,RAB]))
     # separat kartierte Gehwege, die direkt an der Strasse liegen, dazunehmen
-    fa=L.get((FOOTA,False),Polygon());near=fa.intersection(CL.buffer(3.2));SW=U([SW,near.difference(CL)]).buffer(.45).buffer(-.45).difference(CL) if not SW.is_empty else SW
+    fa=L.get((FOOTA,False),Polygon()).difference(UB);near=fa.intersection(CL.buffer(3.2));SW=U([SW,near.difference(CL)]).buffer(.45).buffer(-.45).difference(CL) if not SW.is_empty else SW
     cand=BT.query(SW);BU=U([BP[i].buffer(.03,join_style=2) for i in range(len(BP))]);cache['BU']=BU
     KG=[Polygon(q).buffer(0) for q in BELEGT['kein_gehweg']['flaechen']];PZ=U([Polygon(p).buffer(0) for p in PLAZAS+STELL]+KG);PA=U([Polygon(p).buffer(0) for p in PLAZAS]+KG);PF=[(q['art'],Polygon(q['p']).buffer(0)) for q in BELEGT['pflaster']['liste']];PFU=U([g for _,g in PF]);PN=U([Polygon(q['p']).buffer(0) for q in BELEGT['parkplatz']['liste']])
     SW=SW.difference(BU).difference(PZ).difference(L.get((PAVE,True),Polygon()).buffer(.3))
-    SW=U([p for p in polys(opening(SW,.38)) if p.area>2.5]);log('Gehweg m2',round(SW.area))
+    SW=U([p for p in polys(opening(SW,.38)) if p.area>2.5])
+    # belegte Bordsteine ohne kartierten Gehweg: dahinter Rasen oder ein schmaler Asphaltstreifen; dazu gezeichnete Gehwege und Einzelflaechen
+    FL=BELEGT['flaechen']['liste'];BG=[];BA=[]
+    for q in BELEGT['bord']['liste']:(BG if q['art']=='gras' else BA).append(CL.buffer(q['breite'],quad_segs=8).difference(CL).intersection(Polygon(q['maske']).buffer(0)))
+    SW=U([SW.difference(UB),UW,U(BA)]+[Polygon(q['p']).buffer(0) for q in FL if q['k']==WALK]).difference(U([CL,HW,RAB,UE,BU]));BG=opening(U(BG).difference(U([SW,UE,BU,P2])),.2);ISLG_=U([ISLG_,BG]);log('Gehweg m2',round(SW.area),'Bordstein mit Rasen m2',round(BG.area))
     # ---- Absenkungen (x,z,r)
     low=[]
     CB=CL.boundary
@@ -473,11 +532,11 @@ def build(m,bld,S,cache,hof=None):
     DR=U(DR);log('Einfahrten m2',round(DR.area),'Absenkungen',len(low))
     # ---- Prioritaeten -> disjunkte Flaechen
     TR=L.get((GRAV,False),Polygon());TD=L.get((DIRT,False),Polygon());order=[   # (Klasse, Flaeche, gehoert zur Fahrbahn = liegt unter Bordsteinniveau)
-        (ISLP,ISLP_),(ISLG,U([ISLG_,DISC])),(ISLP,RING),
+        (ISLP,ISLP_),(ISLG,U([ISLG_,DISC])),*[(ISLP,g) for g in ring],
         (HWY,HW,1),(PAVE,U([PFU.difference(BU).intersection(U([PZ,P1,P2])),L.get((PAVE,True),Polygon()).intersection(CL)]),1),(PARKP,U([Polygon(p).buffer(0) for p in STELL]),1),
-        (ASPH,U([P1,PA]),1),(PARKP,SSP,1),(PARKA,SSA,1),(WALK,SW),
+        (ASPH,U([P1,PA]),1),(PARKP,SSP,1),(PARKA,SSA,1),(WALK,SW),*[(q['k'],Polygon(q['p']).buffer(0).difference(BU)) for q in FL if q['k']!=WALK],
         (PARKP,U(pp)),(PAVE,L.get((PAVE,False))),(ASPH,U([P2,PN.difference(BU)])),(PARKA,U(pf)),(GRAV,TR),(GRAV,U(pg)),(DRIVE,DR),(FOOTA,fa),(DIRT,TD),(FOOTG,L.get((FOOTG,False)))]
-    BEET=U([Polygon(q).buffer(0) for q in BELEGT['beet']['flaechen']]);CAR={id(x) for x in()};done=Polygon();R_=[];SEC=U([ribbon(c,(c['cl']==ASPH)&np.array([RD[j]['k']=='secondary' for j,_ in c['seg']])) for c in ch if c['k']=='secondary']).difference(RAB)
+    BEET=U([Polygon(q).buffer(0) for q in BELEGT['beet']['flaechen']]);CAR={id(x) for x in()};done=Polygon();R_=[];SEC=U([ribbon(c,(c['cl']==ASPH)&np.array([RD[j]['k']=='secondary' for j,_ in c['seg']])) for c in ch if c['k']=='secondary']).difference(U([RAB,UB]))
     order.insert(5,(ASPH,SEC.difference(PFU),1))
     HOF=[];HOFG=Polygon()
     if hof:                                                                     # Einfahrten und Hoefe je Grundstueck; die Garageneinfahrten von oben gehen darin auf
@@ -494,6 +553,13 @@ def build(m,bld,S,cache,hof=None):
     if not RE.is_empty:R_.append((ASPH,RE,True));log('Luecken in der Fahrbahn zu',len(polys(RE)),'m2',round(RE.area,1))
     alt=altstadt(R_,bld,BU,BEET,log)
     if not alt.is_empty:R_.append((DRIVE,alt,False))
+    if cache.get('B'):
+        for k,g in luecken(R_,BU,BEET,HOF,town,cache['B'],S,log).items():
+            if g.is_empty:continue
+            R_.append((k,g,False))
+            if k==WALK:SW=U([SW,g])
+    sl=schlitze(R_,log)
+    if sl is not None:R_.append((WALK,sl,False));SW=U([SW,sl])
     out={}
     for k,g,_ in R_:out.setdefault(k,[]).append(g)
-    return dict(ch=ch,reg=R_,CL=CL,SW=SW,HW=HW,low=np.array(low),isl=ISL,ring=RING,disc=ISG,hatch=hatch,osm=osm,jn=[(n,tuple(p),deg[n]) for n,p in jn],ndx=ndx,cor=dict(COR=COR,CORD=CORD,DECK=DECK,A8=A8,line=cu['p'],s=cu['s'],s0=s0,s1=s1,hw=hwU),park=[(g,'') for g in pf+pp+pg]+[(g,'ss') for g,_ in ps],P2=P2,hof=HOF,hofg=HOFG,pflaster=PF)
+    return dict(ch=ch,reg=R_,CL=CL,SW=SW,HW=HW,low=np.array(list(low)+tief_furt(R_,UE)),isl=ISL,ring=RING,disc=ISG,hatch=hatch,osm=osm,jn=[(n,tuple(p),deg[n]) for n,p in jn],ndx=ndx,cor=dict(COR=COR,CORD=CORD,DECK=DECK,A8=A8,line=cu['p'],s=cu['s'],s0=s0,s1=s1,hw=hwU),park=[(g,'') for g in pf+pp+pg]+[(g,'ss') for g,_ in ps],P2=P2,hof=HOF,hofg=HOFG,pflaster=PF)

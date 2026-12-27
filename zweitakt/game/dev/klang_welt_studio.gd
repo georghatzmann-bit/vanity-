@@ -10,6 +10,13 @@ func _wert(k: String, v: String) -> String:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--" + k + "="): return a.get_slice("=", 1)
 	return v
 func _initialize() -> void: _run.call_deferred()
+var _st: Array = []
+func _streife(nr: int, bahn: Callable) -> void:
+	var w: Node3D = load("res://scripts/life/police_wagen.gd").new(); w.nr = nr; w.name = "Streife%d" % nr; root.add_child(w); w.set_process(false); w.set_physics_process(false); w.global_position = o + Vector3(200, -1.5, 0)
+	var op: Node3D = load("res://scripts/life/police_optik.gd").new(); w.add_child(op); op.setup(w); _st.append([w, bahn])
+func _streifen() -> void:
+	for x: Array in _st:
+		var a: Array = x[1].call(t); var w: Node3D = x[0]; w.global_position = o + a[0] + Vector3(0, -1.5, 0); w.v = a[1]; w.gas = a[2]; w.sonder = a[3] or a[4]; w.set_meta("ton", a[3]); w.set_meta("kelle", a[4]); w.parken = a[1] < .05 and not w.sonder
 ## Wagen, der zur Zeit t0 mit Abstand quer (m) vorbeikommt, v km/h, richtung +1 / -1
 func _wagen(art: String, nr: int, t0: float, kmh: float, quer: float, richtung := 1.0) -> Auto:
 	var a := Auto.new(); a.art = art; a.nr = nr; a.v = kmh / 3.6; a.vmax = a.v; a.h = Vector2(richtung, 0); a.zufall = fmod(nr * .37, 1.0); a.p = o + ohr_v * t0 + Vector3(-richtung * a.v * t0, -1.5, -quer); auto.append(a); return a
@@ -30,6 +37,14 @@ func _run() -> void:
 			if _wert("sek", "") == "": dauer = 38.0
 		"fahrt":
 			ohr_v = Vector3(12.5, 0, 0); _wagen("kompakt", 1, 5.0, 50, 3.4, -1.0); _wagen("kombi", 3, 10.0, 48, 3.4, -1.0); _wagen("transporter", 5, 15.0, 50, 3.4, -1.0); var v := _wagen("suv", 7, 0.0, 45, 0.2); v.p = o + Vector3(16, -1.5, 0); _wagen("zugmaschine", 9, 22.0, 45, 3.6, -1.0)
+		"polizei":                                                              # echter police_optik.gd an einem Wagen, den die Buehne schiebt: faehrt mit Horn vorbei, ein zweiter kommt und haelt dich an
+			_streife(0, func(z: float) -> Array: return [Vector3(-16.7 * (z - 7.5), 0, -4.5), 16.7, .7, z < 15.5, false])
+			_streife(1, func(z: float) -> Array: var y := clampf(z - 13.0, 0.0, 99.0); var b := clampf(y - 6.0, 0.0, 3.6); return [Vector3(-108.0 + 13.9 * minf(y, 6.0) + 13.9 * b - 13.9 * b * b / 7.2, 0, -5.0), maxf(13.9 * (1.0 - b / 3.6), 0.0) if y > 0.0 else 0.0, .5 if y < 6.0 else 0.0, y > 0.0 and y < 8.6, y > 9.2 and y < 12.5])
+			if _wert("sek", "") == "": dauer = 34.0
+		"menue":
+			var m := ["ui_hover", "ui_klick", "ui_hover", "ui_hover", "ui_klick", "ui_zurueck", "ui_auf", "ui_hover", "ui_klick", "ui_info", "ui_zu", "ui_erfolg", "ui_warnung", "ui_fehler", "ui_level"]; var z := 1.0
+			for i in m.size(): var kn: String = m[i]; plan.append([z, func() -> void: Sfx.go(kn)]); z += .45 if kn == "ui_hover" else (.9 if i < 11 else 1.6)
+			if _wert("sek", "") == "": dauer = z + 1.5
 		"glocke": amb._on_time(stunde - .001); plan.append([1.0, func() -> void: amb.chime(int(round(stunde * 4.0)) % 96, true)])
 	for k in _wert("klaenge", "").split(",", false):
 		var x := k.split("@"); var weit := float(x[2]) if x.size() > 2 else 0.0; plan.append([float(x[1]), func() -> void: Sfx.go(x[0], o + Vector3(0, -.5, -weit) if weit > 0.0 else null)])
@@ -37,7 +52,7 @@ func _run() -> void:
 	while t < dauer:
 		await process_frame; var jetzt := Time.get_ticks_usec(); var dt := clampf((jetzt - uhr) * 1e-6, .0001, .5); uhr = jetzt; t += dt; o += ohr_v * dt; n = cap.get_frames_available()
 		if n > 0: raus.store_buffer(cap.get_buffer(n).to_byte_array())
-		cam.global_position = o
+		cam.global_position = o; _streifen()
 		for a: Auto in auto:
 			if t > a.los: a.a_ist = a.zug * (1.0 - a.v / a.vmax) if a.v < a.vmax - .1 else 0.0; a.v = minf(a.v + a.a_ist * dt, a.vmax)
 			a.p += Vector3(a.h.x, 0, a.h.y) * a.v * dt; a.ab = a.p.distance_to(o)

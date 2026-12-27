@@ -14,7 +14,7 @@ const HUPE_SERIE := {schwalbe = "hupe_schwalbe", star = "hupe_schwalbe", habicht
 const HARD := ["asphalt", "concrete", "cobble", "metal"]
 const HUPE_50 := ["beta", "fantic"]                                                                              ## Enduro: helle Schnarre
 const SCHEIBE_V := ["bre_scheibe", "bre_260", "bre_sr50", "bre_race", "bre_rundum"]; const SCHEIBE_H := ["bre_race", "bre_rundum"]      ## bei den Simson-Mopeds, sonst Trommel. Alle anderen haben ab Werk Scheiben
-const FEIN := {rollen_asphalt = 1, rollen_tempo = 1, rollen_pflaster = 1, rollen_schotter = 1, rollen_gras = 1, rollen_nass = 1, bremse_reibt = 1, bremse_scheibe = 1, reifen_quietschen = 1, reifen_burnout = 1, rutschen_schotter = 1, kette = 1, kette_schnell = 1, kratzen_metall = 1, raste_schleift = 1, scrape = 1, heck_schleift = 1, schieben = 1}
+const FEIN := {rollen_asphalt = 7, rollen_tempo = 7, rollen_pflaster = 6, rollen_schotter = 6, rollen_gras = 6, rollen_nass = 7, bremse_reibt = 11, bremse_scheibe = 11, reifen_quietschen = 5, reifen_burnout = 6, rutschen_schotter = 6, kette = 7, kette_schnell = 7, kratzen_metall = 6, raste_schleift = 6, scrape = 5, heck_schleift = 5, schieben = 5}      ## Hoechstwert am eigenen Moped in dB ueber dem Grundpegel
 const SIMSON := ["s51", "s50", "schwalbe", "star", "habicht", "sr50"]
 var horn := "hupe_s51"
 var riemen := false                        ## Roller mit Keilriemen: keine Kette zu hoeren
@@ -49,7 +49,7 @@ func lv(n: String, target: float, pitch: float, dt: float, up := 14.0, down := 9
 	if p.stream == null: return
 	if not p.playing: p.play(randf() * p.stream.get_length() * .9)
 	p.volume_db = float(Sfx.def(n)[0]) + linear_to_db(maxf(v, .0005)); p.pitch_scale = clampf(pitch, .2, 3.0)
-	if FEIN.has(n): p.max_db = clampf(p.volume_db + 3.0, -24.0, 6.0)      # sonst schneidet Godot am eigenen Moped alles bei +3 dB ab: das Ohr ist so nah, dass halbe Bremse und volle Bremse gleich laut waren
+	if FEIN.has(n): p.max_db = clampf(p.volume_db + float(FEIN[n]), -24.0, 6.0)      # sonst schneidet Godot am eigenen Moped alles bei +3 dB ab: das Ohr ist so nah, dass halbe Bremse und volle Bremse gleich laut waren
 
 func update_state(st: RefCounted, dt: float, dist: float, own: bool) -> void:
 	var spd := absf(st.speed); var vel: Vector3 = st.velocity
@@ -81,12 +81,12 @@ func update_state(st: RefCounted, dt: float, dist: float, own: bool) -> void:
 		Sfx.go("bremse_piept", st.pos_f if own else global_position, randf_range(-9.0, -1.0) - (0.0 if own else 5.0), randf_range(.9, 1.08) - .22 * (1.0 - _scheibe_v))
 	_brv = lerpf(_brv, brv, 1.0 - exp(-dt * 8.0)); _brh = lerpf(_brh, brh, 1.0 - exp(-dt * 8.0)); _tempo = spd
 	# --- Sturz: das Moped schlittert, huepft und dreht sich. Jeder Stoss klappert, dazwischen kratzt es mal lauter, mal leiser
-	var schlitter := clampf(vel.length() / 9.0, 0.0, 1.0) if st.crashed and (on_f or on_r or absf(vel.y) < 1.2) and vel.length() > 1.4 else 0.0; var hieb := (vel - _valt).length(); _valt = vel
+	var schlitter := clampf(vel.length() / 7.0, 0.0, 1.25) if st.crashed and (on_f or on_r or absf(vel.y) < 1.2) and vel.length() > 1.4 else 0.0; var hieb := (vel - _valt).length(); _valt = vel
 	if schlitter > 0.0:
 		_stoss_t -= dt; _schlag -= dt; _stoss = lerpf(_stoss, _stoss_z, 1.0 - exp(-dt * 30.0))
 		if _stoss_t <= 0.0: _stoss_t = randf_range(.05, .28); _stoss_z = randf_range(.06, 1.0)
 		if _schlag <= 0.0 and (hieb > 1.0 or randf() < dt * vel.length() * .30):
-			_schlag = randf_range(.09, .26); _stoss = 1.15; Sfx.go("moped_klappert" if randf() < .5 else "aufprall_leicht", global_position, clampf(-15.0 + 4.0 * hieb + 5.0 * schlitter, -15.0, -2.0) - (0.0 if own else 4.0), randf_range(.88, 1.16))
+			_schlag = randf_range(.09, .26); _stoss = 1.15; Sfx.go("moped_klappert" if randf() < .5 else "aufprall_leicht", global_position, clampf(-12.0 + 4.0 * hieb + 5.0 * schlitter, -12.0, 0.0) - (0.0 if own else 4.0), randf_range(.88, 1.16))
 	else: _stoss = 1.0
 	# --- Rutschen: hinten blockiert oder quer = quietscht; dreht durch = quietscht zuerst, dann reisst und heult der heisse Gummi
 	var dreh := clampf((st.spin_r - 1.2) / 6.0, 0.0, 1.0) * float(on_r); var block := clampf((-st.spin_r - 1.2) / 6.0, 0.0, 1.0) * float(on_r); var quer := clampf((absf(st.slip_side) - .9) / 4.0, 0.0, 1.0) * float(on_r)
@@ -124,7 +124,7 @@ func update_state(st: RefCounted, dt: float, dist: float, own: bool) -> void:
 	lv("schieben", clampf(spd / 1.6, 0.0, 1.0) * clampf((4.5 - spd) / 2.0, 0.0, 1.0) if not st.engine_on and not st.crashed and on_r and spd > .12 else 0.0, .55 + .45 * clampf(spd / 1.4, 0.0, 2.0), dt, 6.0, 5.0)
 	# --- Fahrtwind nur fuer den eigenen Fahrer, ohne Ort. Ab etwa 75 km/h kommt das Zischen dazu
 	if own:
-		var we := clampf((vel.length() - 5.0) / 27.0, 0.0, 1.35); we = we * we * (.80 if Raum.helm > .5 else (.42 if dist > 1.9 else .50)); _wv = lerpf(_wv, we, 1.0 - exp(-dt * 5.0)); var zisch := smoothstep(15.0, 32.0, vel.length()) * PI * .5
+		var we := clampf((vel.length() - 3.5) / 28.0, 0.0, 1.35); we = pow(we, 1.6) * (.80 if Raum.helm > .5 else (.42 if dist > 1.9 else .50)); _wv = lerpf(_wv, we, 1.0 - exp(-dt * 5.0)); var zisch := smoothstep(15.0, 32.0, vel.length()) * PI * .5
 		if _wind == null: _wind = _windspur("fahrtwind"); _wind2 = _windspur("fahrtwind_schnell")
 		_blasen(_wind, _wv * cos(zisch * .75), .94 + clampf(vel.length() / 40.0, 0.0, 1.0) * .12); _blasen(_wind2, _wv * sin(zisch), .94 + clampf(vel.length() / 60.0, 0.0, 1.0) * .12)
 	# --- Landung und harte Kanten
@@ -144,9 +144,9 @@ func update_state(st: RefCounted, dt: float, dist: float, own: bool) -> void:
 		if h < 1.1:
 			if own: Sfx.go("sprung_auf", global_position, clampf(remap(h, .42, 1.1, -21.0, -9.0), -21.0, -9.0), randf_range(1.05, 1.25))      # die Federung arbeitet hoerbar, aber leise
 		else:
-			Sfx.go("bordstein", global_position, clampf(remap(h, 1.1, 4.0, -7.0, 4.0), -8.0, 4.0) - (0.0 if own else 5.0), clampf(1.1 - h * .03, .9, 1.1) * randf_range(.95, 1.06))
+			Sfx.go("bordstein", global_position, clampf(remap(h, 1.1, 4.0, -8.0, 2.0), -8.0, 2.0) - (0.0 if own else 5.0), clampf(1.1 - h * .03, .9, 1.1) * randf_range(.95, 1.06))
 			if own and h > 1.7 and _schlag <= 0.0 and not riemen: _schlag = .2; Sfx.go("kette_schlag", global_position, clampf(remap(h, 1.7, 5.0, -13.0, -4.0), -13.0, -3.0) - 5.0 * _kasten, randf_range(.9, 1.1))      # die Kette klatscht auf die Schwinge
-			Sfx.go("moped_klappert", global_position, clampf(remap(h, 1.1, 4.0, -9.0, 3.0), -9.0, 4.0) - (0.0 if own else 5.0))      # Bleche, Staender, Schutzblech: das macht aus dem dumpfen Schlag ein Moped
+			Sfx.go("moped_klappert", global_position, clampf(remap(h, 1.1, 4.0, -10.0, 1.0), -10.0, 2.0) - (0.0 if own else 5.0))      # Bleche, Staender, Schutzblech: das macht aus dem dumpfen Schlag ein Moped
 			if own and h > 2.6: Sfx.go("gabel_schlag", global_position, clampf(remap(h, 2.6, 5.0, -10.0, 0.0), -10.0, 0.0))
 
 static func _reib(d: float, v: float) -> float: return pow(clampf(d, 0.0, 1.0), .7) * smoothstep(.15, 2.2, v) * (.45 + .55 * clampf(v / 14.0, 0.0, 1.0))

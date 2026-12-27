@@ -402,7 +402,7 @@ for g in PA:
         for i in range(n):BU.append((co[0]+e*(a*(i+.5)/n)+f*(u+v)/2,f*(s if s else 1),g))
 # Fahrgassen grosser Parkplaetze: beidseitig Senkrechtparker
 GAS=unary_union([LineString(GB(r)).buffer(max(2.6,r['w']/2),cap_style='flat') for r in RD if r['k']=='service' and len(r['p'])>1]);shapely.prepare(GAS)
-ng=0
+ng=0;RADW=unary_union([LineString(GB(r)).buffer(r['w']/2+.3) for r in RD if r['k'] in('footway','cycleway','path','pedestrian') and len(r['p'])>1]);MUEND=unary_union([LineString(GB(r)).buffer(r['w']/2+11.) for r in RD if r['k'] in('primary','secondary','tertiary') and len(r['p'])>1]);shapely.prepare(RADW);shapely.prepare(MUEND)      # vor der Radfurt und in der Einmuendung parkt niemand (Edeka-Einfahrt)
 for r in RD:
     if r.get('sv')!='parking_aisle' or r.get('pr'):continue
     p,u,_=raster(GB(r),.5)
@@ -411,18 +411,18 @@ for r in RD:
         i=3
         while i<len(p)-3:
             d=p[i+2]-p[i-2];d/=max(hyp(d),1e-6);h=rechts(d)*sd;c=p[i]+h*(2.75+2.35);K=kiste(*c,h,4.7,2.4)
-            if GAS.intersection(K).area<.4 and FB.intersection(K).area<.3 and SWATH.intersection(K).area<.01 and not FF.intersects(K) and not any(BLD[k].distance(K)<.4 for k in BT.query(K.buffer(.5))) and not nein.intersects(K) and not any(kiste(*o[0],o[1],4.6,2.3).intersects(K) for o in BU[-90:]):BU.append((c,h,None));ng+=1;i+=5
+            if not RADW.intersects(K) and not MUEND.intersects(K) and GAS.intersection(K).area<.4 and FB.intersection(K).area<.3 and SWATH.intersection(K).area<.01 and not FF.intersects(K) and not any(BLD[k].distance(K)<.4 for k in BT.query(K.buffer(.5))) and not nein.intersects(K) and not any(kiste(*o[0],o[1],4.6,2.3).intersects(K) for o in BU[-90:]):BU.append((c,h,None));ng+=1;i+=5
             else:i+=1
 # McDonald's: gebaute Buchten (Lage und Raster wie blender/wz_mcd.py). Am Eingang bleiben Plaetze frei.
 mc=lambda x,y:np.array([476.98+.785*x-.6194*y,-1194.3-(.6194*x+.785*y)]);md=lambda x,y:mc(x,y)-mc(0,0);MB=[]
-for i in range(19):
+for i in range(-2,19):
     x=-7.6+i*2.5+1.25
-    if x+1.25<=43:MB.append((mc(x,-4.4),md(0,1.),4<x<16))
+    if x+1.25<=43:MB.append((mc(x,-4.4),md(0,1.),4<x<16 if i>0 else None))      # None = immer besetzt: die Ecke am Beet (Foto 05/2023)
     if not any(w-.2<x<w+2.3 for w in(11.55,26.65)):MB.append((mc(x,-14.8),md(0,-1.),False))
 q_=np.random.default_rng(24)
 for c,h,fr in MB:
     h=h/hyp(h)
-    if fr or q_.random()>.58:continue
+    if fr or fr is not None and q_.random()>.58:continue
     if q_.random()<.3:h=-h
     rein(*(c+h*q_.uniform(-.2,.2)+rechts(h)*q_.uniform(-.1,.1)),h,TYP[int(q_.choice(7,p=[.2,.24,.2,.17,.1,.075,.015]))],2)
 # Lkw auf dem grossen Parkplatz am Motel und an der Tankstelle: Sattelzuege in einer Reihe

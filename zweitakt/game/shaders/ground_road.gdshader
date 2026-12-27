@@ -18,14 +18,15 @@ void fragment() {
 	// ---- Grundmischung: warmes Grau mit hellem Splitt (Strassenfotos 2020), Nebenstrassen aelter und heller
 	float old = clamp(.24 + age * .60 + (lo.b - .5) * .7 - smoothstep(2.6, 3.8, hw) * .14 * car, 0.0, 1.0); old = mix(old, .35, hwy);
 	float lum = clamp(dot(tint, vec3(.3, .6, .1)) * .60, .055, .15); vec3 tgt = mix(vec3(.072, .070, .069), vec3(.130, .125, .118), old); tgt = mix(tgt, mix(vec3(.176, .168, .156), vec3(.140, .133, .124), age), geh);   // Gehweg-Asphalt: aelter, heller, feiner als die Fahrbahn
-	float korn = mix(1.0, .62, geh); tgt = mix(tgt, vec3(.122, .103, .096), rot); tgt *= mix(1.0, lum / .095, .40);
+	float korn = mix(1.0, .62, geh); tgt = mix(tgt, vec3(.096, .075, .069), rot); float ruhig = 1.0 - rot * .85;   // Kirchstrasse und Schlosshof: gleichmaessig dunkles Rotbraun (Fotos 2020)
+	 tgt *= mix(1.0, lum / .095, .40);
 	float mb = smoothstep(.3, .7, old + (c1.b - .5) * .6); vec3 alb; vec2 dn; float hh; Lay a;
 	if (mb < .5) { a = lay_g(p, 9, .70 * korn, px, py); alb = recolor(a, 9, tgt); } else { a = lay_g(p, 10, .78 * korn, px, py); alb = recolor(a, 10, tgt); }
 	dn = a.n; ro = a.r; ao = a.o; hh = a.h; float mbk = abs(mb - .5) * 2.0;
 	if (mbk < .30 && len < 60.0) { Lay b; vec3 q; if (mb < .5) { b = lay_g(p, 10, .78 * korn, px, py); q = recolor(b, 10, tgt); } else { b = lay_g(p, 9, .70 * korn, px, py); q = recolor(b, 9, tgt); } float w = .5 * (1.0 - mbk / .30) * (1.0 - smoothstep(40.0, 60.0, len)); alb = mix(alb, q, w); dn = mix(dn, b.n, w); ro = mix(ro, b.r, w); hh = mix(hh, b.h, w); }
-	alb = max(mix(tgt, alb, 1.0 + .20 * nearf), tgt * .25); alb *= .84 + .32 * (lo.b * .5 + c1.b * .5);
+	alb = max(mix(tgt, alb, 1.0 + .20 * nearf), tgt * .25); alb *= mix(1.0, .84 + .32 * (lo.b * .5 + c1.b * .5), ruhig);
 	// Netzrisse in alten Belaegen
-	float al = smoothstep(.70, .86, old * .5 + lo.a * .3 + lo.b * .32) * (1.0 - hwy) * (1.0 - geh * .6) * .7 * nearf;
+	float al = smoothstep(.70, .86, old * .5 + lo.a * .3 + lo.b * .32) * (1.0 - hwy) * (1.0 - geh * .6) * .7 * nearf * ruhig;
 	if (al > .06) { Lay k = lay_g(p, 11, 1.0, px, py); alb = mix(alb, recolor(k, 11, tgt * .95), al); dn = mix(dn, k.n * 1.3, al); ao = mix(ao, k.o, al); ro = mix(ro, k.r, al); }
 	if (hwy > .5) { float sl = abs(fract((hw - 1.0 - t) / 3.6 + .0) - .0); sl = min(sl, 1.0 - sl) * 3.6; alb *= 1.0 - .16 * (1.0 - smoothstep(.02, .05, sl)) * nearf; }   // Fertigerbahn-Naht
 	// ---- Fahrspuren: vom Reifen poliert, Mitte mit Oelfahne
@@ -44,7 +45,7 @@ void fragment() {
 		seam = max(seam, (1.0 - smoothstep(.008, .018 + fw, abs(fract((s + side * .37) / 7.5) - .5) * 7.5)) * .8);          // Querfugen alle 7,5 m
 		pm *= ganz; seam *= ganz;
 	} else {
-		float on = (1.0 - smoothstep(.02, .12, jf)) * step(typ, .7) * (1.0 - hwy * .6) * ganz;
+		float on = (1.0 - smoothstep(.02, .12, jf)) * step(typ, .7) * (1.0 - hwy * .6) * ganz * (1.0 - rot);
 		if (on > .01) {
 			vec2 q = vec2(s + wob, t + wob); vec2 cid = vec2(floor(s / 9.0), cb); vec2 h = hash22(cid), g = hash22(cid + 71.3);
 			if (h.x < mix(.03, .13, old)) { vec2 hs = vec2(.35 + 2.3 * g.x * g.x, min(.30 + .75 * g.y, hw * .45)); vec2 ce = vec2((cid.x + .5) * 9.0 + (h.y - .5) * 2.2, (g.x * 2.0 - 1.0) * max(hw - hs.y - .15, 0.0)); flick(box2(q - ce, hs), g.y, fw, pm, seam, pnew); }
@@ -57,19 +58,19 @@ void fragment() {
 	}
 	if (pm > .01) { float w = pm; vec3 pc = mix(tgt * .68, tgt * 1.16, pnew) * (.90 + .24 * c2.b); if (nearf > .4) { Lay k = lay_g(p + 7.7, 9, .72, px, py); pc = mix(pc, recolor(k, 9, pc), 1.15); dn = mix(dn, k.n * .8, w); ro = mix(ro, k.r * .97, w); } alb = mix(alb, pc, w); }
 	// ---- Risse und Bitumenverguss
-	float cz = smoothstep(.55, .72, lo.a * .7 + lo.b * .3 + (old - .6) * .30);   // Risse nur zonenweise -> keine sichtbare Wiederholung
+	float cz = smoothstep(.55, .72, lo.a * .7 + lo.b * .3 + (old - .6) * .30) * ruhig;   // Risse nur zonenweise -> keine sichtbare Wiederholung
 	float cr = cz * max(c1.r * smoothstep(.25, .8, old + .15), c2.r * smoothstep(.55, .95, old)) * (1.0 - pm * .9) * (1.0 - hwy * .9);
 	float bt = max(cz * max(smoothstep(.35, .95, c1.g) * step(.45, old), smoothstep(.35, .95, c2.g) * step(.7, old)) * (1.0 - pm) * (1.0 - hwy * .85), seam * .6);
 	alb = mix(alb, alb * .46, cr); ao *= 1.0 - .40 * cr; ro = mix(ro, 1.0, cr * .6); hh -= cr * .5;
 	alb = mix(alb, vec3(.030, .030, .032), bt * .55); ro = mix(ro, .46, bt); dn *= 1.0 - .7 * bt;
-	float st = smoothstep(.78, .92, max(c1.b, c2.b)) * step(typ, .85); alb = mix(alb, alb * .62, st * .8); ro = mix(ro, ro * .75, st);
+	float st = smoothstep(.78, .92, max(c1.b, c2.b)) * step(typ, .85) * ruhig; alb = mix(alb, alb * .62, st * .8); ro = mix(ro, ro * .75, st);
 	// ---- Rand: Granitrinne (3 Reihen, im Ortskern 60 cm), Tiefbord hinter dem Gehweg, Schmutz und Moos in der Ecke
 	float gb = mix(.42, .62, rot); float gut = gran * (1.0 - smoothstep(.02, .3, jf)) * (1.0 - smoothstep(gb, gb + .012 + fw, de));
 	if (gut > .01) { Lay k = lay_1(mix(p, vec2(s, de + .02), ganz), 14, .46, mix(px, vec2(sx.x, dFdx(de)), ganz), mix(py, vec2(sy.x, dFdy(de)), ganz)); float j = 1.0 - smoothstep(.16, .40, k.h); vec3 gc = mix(recolor(k, 14, vec3(.215, .212, .205)).ggg, recolor(k, 14, vec3(.215, .212, .205)), .4) * (1.0 - .45 * j); gc = mix(gc, vec3(.050, .062, .022), j * smoothstep(.45, .75, c1.b + (.2 - de) * .5) * .8); alb = mix(alb, gc, gut); dn = mix(dn, k.n * 1.2, gut); ro = mix(ro, k.r, gut); ao = mix(ao, k.o * (1.0 - .3 * j), gut); }
 	float bk = geh * (1.0 - smoothstep(.075, .08 + fw, town * 2.0)); if (bk > .01) { float j = (1.0 - smoothstep(.004, .012 + fw, abs(fract(s) - .5))) * ganz; vec3 kc = vec3(.215, .208, .195) * (.75 + .5 * c2.b) * (1.0 - .5 * j); alb = mix(alb, kc, bk); dn *= 1.0 - .6 * bk; }
 	float rand_ = geh > .5 ? min(town * 2.0, de + .12) : de; float dirt = (1.0 - smoothstep(.0, .34, rand_ + (c1.b - .5) * .5)) * (1.0 - hwy * .5) * step(typ, .95); alb = mix(alb, vec3(.078, .069, .055) * (.7 + .6 * hh), dirt * .5); ro = mix(ro, .97, dirt * .7);
 	float moos = geh * (1.0 - smoothstep(.0, .16, abs(town * 2.0 - .10) + (c2.b - .42) * .3)); alb = mix(alb, vec3(.048, .060, .022), moos * .6);
-	float dust = (1.0 - wh) * smoothstep(.45, .8, c2.b * .6 + lo.b * .5) * .16 * (1.0 - hwy) * (1.0 - wetness); alb = mix(alb, vec3(.165, .150, .130), dust);
+	float dust = (1.0 - wh) * smoothstep(.45, .8, c2.b * .6 + lo.b * .5) * .16 * (1.0 - hwy) * (1.0 - wetness) * ruhig; alb = mix(alb, vec3(.165, .150, .130), dust);
 	// ---- ohne Bordstein: Kante bricht leicht aus, Erde und Gras wachsen bis an den Asphalt (kein heller Kiesstreifen: B3)
 	float ob = (1.0 - town) * step(typ, .82) * (1.0 - smoothstep(.01, .13, de + (c1.b - .42) * .26 + (c2.b - .5) * .12)); ob = max(ob, step(.96, typ) * (1.0 - smoothstep(.02, .16, de + (c1.b - .42) * .3)));
 	if (ob > .02) { Lay k = lay_g(p, 8, 1.1, px, py); float w = smoothstep(.3, .7, ob + (k.h - .5) * .7); alb = mix(alb, recolor(k, 8, mix(vec3(.070, .062, .040), tint * .5, .35)), w); dn = mix(dn, k.n, w); ro = mix(ro, .97, w); }
