@@ -328,7 +328,7 @@ func t_verlauf() -> void:
 				var rn := 0.0; var rb := 0.0; var vor := 0.0; var spur := 0.0; var i0 := 72; for i in range(i0, na.size() - 3): rn = maxf(rn, absf(na[i + 3] - na[i]) * 20.0); rb = maxf(rb, absf(bl[i + 3] - bl[i]) * 20.0)
 				var ende := na[-1] - na[i0]; var ri := signf(ende); var spitze := 0.0; var zur := 0.0; var nachl := 0.0
 				for i in range(i0, na.size()): spitze = maxf(spitze, (bl[i] - bl[i0]) * ri); zur = maxf(zur, spitze - (bl[i] - bl[i0]) * ri); vor = maxf(vor, ((bl[i] - bl[i0]) - (na[i] - na[i0])) * ri); nachl = maxf(nachl, absf(na[i] - na[i0] - bl[i] + bl[i0]))
-				var tipp := f.begins_with("tipp"); var gut: bool = not b.st.crashed and rb <= rn * 1.03 + .5 and ro <= 3.6 and nachl < 22.0      # 26.12.: Kamera noch ruhiger (FOLGE 7), beim Wenden auf der Stelle (75 Grad/s) bleibt sie bis 20 Grad zurueck, im normalen Abbiegen um 10
+				var tipp := f.begins_with("tipp"); var gut: bool = not b.st.crashed and rb <= rn * 1.03 + .5 and ro <= 3.6 and nachl < (30.0 if v < 25.0 else 22.0)      # 27.12.: bei 20 km/h voll eingelenkt dreht die Nase 73 Grad/s, die Kamera soll aber ruhig bleiben: bis 30 Grad zurueck, wie schon in den Gassen (ort). 26.12.: Kamera noch ruhiger (FOLGE 7), beim Wenden auf der Stelle (75 Grad/s) bleibt sie bis 20 Grad zurueck, im normalen Abbiegen um 10
 				if tipp: gut = gut and vor <= .35 and spitze <= absf(ende) + .3 and zur <= .25
 				elif f == "halten": gut = gut and zur <= .4 and vor <= 1.5
 				ok("%s %2.0f km/h %-12s" % [m, v, f], gut, "Moped dreht %.1f Grad, hoechstens %.0f/s · Bild hoechstens %.0f/s, eilt %.1f voraus, bleibt %.1f zurueck, schwenkt %.2f zurueck, Horizont %.1f Grad" % [ende, rn, rb, vor, nachl, zur, ro])

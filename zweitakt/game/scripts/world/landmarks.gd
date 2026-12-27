@@ -38,6 +38,7 @@ const TABELLE: Array[Dictionary] = [
 	{"modell": "rathaus", "nah": 110, "innen": 0, "ersetzt": [], "zonen": {"rathaus": ["Rathaus", 14]}},
 	{"modell": "polizei", "nah": 110, "innen": 0, "ersetzt": [], "zonen": {"polizei": ["Polizei", 14]}},
 	{"modell": "lidl", "nah": 130, "innen": 0, "ersetzt": [1803], "zonen": {}},
+	{"modell": "hornung", "nah": 130, "innen": 0, "ersetzt": [2187], "zonen": {}},
 	{"modell": "dm", "nah": 130, "innen": 0, "ersetzt": [2229], "zonen": {}},
 ]
 const DIR := "res://assets/models/wahrzeichen/"

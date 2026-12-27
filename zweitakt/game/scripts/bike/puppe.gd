@@ -274,9 +274,14 @@ func _davor(n: int) -> bool:
 func _loesen() -> void:
 	if not is_instance_valid(moped): _am_moped.clear(); return
 	var sp := get_world_3d().direct_space_state; var q := PhysicsShapeQueryParameters3D.new(); q.collision_mask = moped.collision_layer; var i := _am_moped.size(); var weg := false; var langsam := tempo().length() < 8.0
+	# Steckt noch ein Oberschenkel oder der Rumpf drin, wird auch sonst nichts fest: Der Unterschenkel war es schon, hakte ein, und das Auseinanderschieben trieb beide zusammen an (aus dem Stand bis 5 m weit)
+	var stecken: Array[RigidBody3D] = []; var kern := false
+	for k in _am_moped:
+		var c: CollisionShape3D = k.get_child(0); q.shape = c.shape; q.transform = c.global_transform; q.margin = .02
+		for t: Dictionary in sp.intersect_shape(q, 4): if t.collider == moped: stecken.append(k); kern = kern or k in [koerper[0], koerper[1], koerper[2], koerper[7], koerper[9]]; break
+	langsam = langsam and not kern
 	while i > 0:
-		i -= 1; var k := _am_moped[i]; var c: CollisionShape3D = k.get_child(0); q.shape = c.shape; q.transform = c.global_transform; q.margin = .02; var drin := false
-		for t: Dictionary in sp.intersect_shape(q, 4): if t.collider == moped: drin = true
+		i -= 1; var k := _am_moped[i]; var drin := k in stecken
 		if not drin:
 			if langsam: k.remove_collision_exception_with(moped); k.collision_mask |= moped.collision_layer; _am_moped.remove_at(i)          # frei und langsam: ab jetzt ist das eigene Moped fuer ihn fest (die Ebene 16 fehlte: er sank hinterher wieder hinein). Schnell bleibt es wie es war, sonst reisst das schleudernde Moped an den Gelenken
 		elif alter > .35 and not _ruhig and not weg and k in [koerper[0], koerper[1], koerper[2], koerper[7], koerper[9]]: weg = true

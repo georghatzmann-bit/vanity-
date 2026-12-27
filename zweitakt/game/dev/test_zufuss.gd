@@ -73,6 +73,22 @@ func _kern() -> void:
 	for s in schlecht: print("        ", s)
 	ok("zu eng ist die Ausnahme", eng <= mal * .06, "%d" % eng); ok("Fuss am Boden rutscht nicht", rutsch < .0005, "%.5f m" % rutsch); ok("kein Sprung beim Laufen", max_ruck < .42, "%.2f m in einem Schritt" % max_ruck)
 	await _einzeln()
+## Treppe: Der Koerper geht auf einer geraden Linie, jeder Schritt ist genau eine Stufe. Frueher sackte er gehend je Schritt 51 cm ab und trat ueber zwei bis drei Stufen (Spanne 38,7 cm gegen die Treppenlinie),
+## und die Pruefung "faellt nicht" merkte davon nichts
+func _treppe_neu(o: Vector3, vor: Vector3, steil: float) -> Dictionary: return {o = o, vor = vor, steil = steil, tief = INF, hoch = -INF, ruck = 0.0, y = INF, schw = [false, false], fuss = [], knie = []}
+func _treppe_takt(m: Dictionary, von: float, bis_: float) -> void:
+	var r: Node3D = f.r; var p: Vector3 = r.global_transform * (r.P[0] as Vector3); var s: float = (p - m.o).dot(m.vor); var drin := s > von and s < bis_
+	if drin: var y: float = p.y - m.o.y - s * m.steil; m.tief = minf(m.tief, y); m.hoch = maxf(m.hoch, y); m.ruck = maxf(m.ruck, absf(p.y - m.y) if m.y != INF else 0.0); m.y = p.y
+	for i in 2:
+		var u: bool = f.gang._schw[i]
+		if m.schw[i] and not u and drin:
+			var n: String = ["l", "r"][i]; var a: Vector3 = r.P[r.bi["thigh_" + n]]; var k: Vector3 = r.P[r.bi["calf_" + n]]; m.fuss.append(f.gang._fp[i]); m.knie.append(rad_to_deg((a - k).angle_to(k - (r.P[r.bi["foot_" + n]] as Vector3))))
+		m.schw[i] = u
+func _treppe_ok(m: Dictionary, wie: String) -> void:
+	var stufe := 0.0; var gleich := 0; for i in range(1, m.fuss.size()): var h := absf(m.fuss[i].y - m.fuss[i - 1].y); stufe = maxf(stufe, h); if h < .05: gleich += 1
+	ok("Treppe %s: Koerper sinkt und steigt gleichmaessig" % wie, m.hoch - m.tief < .08 and m.ruck < .035, "%.1f cm Spanne gegen die Treppenlinie, hoechstens %.1f cm je Bild" % [(m.hoch - m.tief) * 100, m.ruck * 100])
+	ok("Treppe %s: eine Stufe je Schritt" % wie, m.fuss.size() >= 4 and stufe < .20 and gleich == 0, "%d Schritte, hoechster %.0f cm" % [m.fuss.size(), stufe * 100])
+	if not m.knie.is_empty(): ok("Treppe %s: Knie gebeugt beim Aufsetzen" % wie, m.knie.min() > 9.0, "%.0f bis %.0f Grad" % [m.knie.min(), m.knie.max()])
 func _steh(p := Vector2(15, 975), yaw := -.6) -> void:
 	if f.zustand != f.Z.FAHREN: f.aufs_moped()
 	bike.teleport(Vector3(p.x, w.sys.ground.ground_y(p.x, p.y) + .05, p.y), yaw); await takte(50)
@@ -95,6 +111,32 @@ func _freunde() -> void:
 	ok("allein gilt wieder das Alte", not f.mit_freunden()); await _steh()
 class Attrappe extends Node:
 	func zurueck() -> void: pass
+## Umfallen aus dem Stand, zwoelfmal: Das Moped schob sich mit dem eingeklemmten Fahrer manchmal bis 5 m weit weg und galt danach 11 s lang nicht als ruhig
+func _sturz_im_stand() -> void:
+	var weit := 0.0; var lang := 0
+	for i in 12:
+		await _steh(); var a := bike.global_position; bike.crash.fall(bike, 9.0, "Test"); var n := 0
+		while n < 900 and not (f.abgestellt and f.zustand == f.Z.LAUFEN): await physics_frame; n += 1
+		weit = maxf(weit, a.distance_to(bike.global_position)); lang = maxi(lang, n)
+	ok("umgefallenes Moped bleibt da und liegt bald ruhig", weit < 1.3 and lang < 360, "hoechstens %.2f m weit, %.1f s" % [weit, lang / 60.0])
+## Das Moped liegt 30 cm neben einer Hauswand: Beim Aufheben steckt kein Gelenk in der Wand. Einmal mit Platz auf der anderen Seite, einmal in einer engen Gasse
+func _heben_an_der_wand() -> void:
+	for gasse in [false, true]:
+		await _steh(); bike.crash.fall(bike, 9.0, "Test"); await bis(900, func() -> bool: return f.abgestellt and f.zustand == f.Z.LAUFEN)
+		var hin := bike.global_basis.x; hin = hin * (-1.0 if hin.y > 0.0 else 1.0); hin.y = 0.0; hin = hin.normalized(); var c := bike.global_position; var d := 0.0
+		for n in ["ik_hand_l", "ik_hand_r", "ik_seat"]: d = maxf(d, ((bike.visual.marker(n) as Node3D).global_position - c).dot(hin))
+		var lage := Basis(hin, Vector3.UP, hin.cross(Vector3.UP)); d += .30; f._auf_die_fuesse(c - hin * .3 + lage.z * 1.9); f.gang.setze(f.global_position, f.gier); var wand := [_kasten(c + hin * (d + 1.0) + Vector3.UP * 1.4, Vector3(2, 3, 8), 1, lage)]
+		if gasse: wand.append(_kasten(c - hin * 1.75 + Vector3.UP * 1.4, Vector3(2, 3, 8), 1, lage))
+		await takte(20); f.aufsteigen(); var drin := -9.0; var i := 0; var wo := ""
+		while i < 600 and f.zustand != f.Z.FAHREN:
+			await physics_frame; i += 1; var r: Node3D = f.r
+			for g_ in r.P.size():
+				var na := str(r.bi.find_key(g_)); if f.zustand == f.Z.HIN and (na.contains("hand") or na.contains("arm") or na.contains("_0")) and not na.contains("spine") and not na.contains("neck"): continue          # auf dem Weg dorthin schwingen die Arme wie beim Gehen an jeder Wand entlang, hier geht es ums Aufheben
+				var s := (r.global_transform * (r.P[g_] as Vector3) - c).dot(hin); var e := maxf(s - d, -.75 - s if gasse else -9.0)
+				if e > drin: drin = e; wo = "%s, Bild %d, Zustand %d" % [r.bi.find_key(g_), i, f.zustand]
+		ok("Aufheben an der Wand%s: kein Gelenk in der Wand" % (" in der Gasse" if gasse else ""), f.zustand == f.Z.FAHREN and drin < .03, "%.0f cm (%s), Zustand %d" % [drin * 100, wo, f.zustand])
+		for n: Node in wand: n.queue_free()
+		await takte(5)
 func _kasten(p: Vector3, gr: Vector3, lage := 2, dreh := Basis()) -> StaticBody3D:
 	var k := AnimatableBody3D.new(); k.sync_to_physics = false; k.collision_layer = lage; var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = gr; c.shape = b; k.add_child(c); root.add_child(k); k.global_transform = Transform3D(dreh, p); return k
 ## Ein Anlauf auf ein Hindernis, das 6 m vor ihm steht. Druck auf die Taste ab Abstand ab (m). -> {vor, hoch (hoechster Punkt), y (am Ende), ruck, takte in der Luft}
@@ -148,13 +190,15 @@ func _einzeln() -> void:
 	var unten := f.global_position; var o := unten + Vector3.UP * 30.0; var b := Basis(Vector3.UP, f.gier); var vor := b * Vector3.FORWARD; var teile: Array[Node] = [_kasten(o - Vector3.UP * .5, Vector3(30, 1, 30), 1)]; await takte(2); f._auf_die_fuesse(o + Vector3.UP * .02); f.gang.setze(o, f.gier); await takte(10)          # hoch oben ist nichts im Weg
 	for i in 6: teile.append(_kasten(o + vor * (2.0 + i * .30) + Vector3.UP * (.085 * (i + 1) - .5 + .085 * i), Vector3(4, 1.0, .30), 2, b))
 	teile.append(_kasten(o + vor * 5.0 + Vector3.UP * (1.02 - .5), Vector3(4, 1.0, 2.4), 2, b)); teile.append(_kasten(o + vor * 7.2 + Vector3.UP * .6, Vector3(6, 1.2, .1), 2, b)); await takte(3); f.fern = {weg = Vector2(vor.x, vor.z)}; var hoch := 0.0
-	for i in 200: await physics_frame; hoch = maxf(hoch, f.global_position.y - o.y); if arg.has("laut") and i % 12 == 0: print("%.2f vor, %.2f hoch, quer %.2f, Tempo %.2f, steigt %.2f, Boden %s" % [(f.global_position - o).dot(vor), f.global_position.y - o.y, (f.global_position - o).dot(b.x), f.tempo, f._steig, f.is_on_floor()], " ", range(f.get_slide_collision_count()).map(func(q: int) -> String: return str(f.get_slide_collision(q).get_normal())))
-	ok("Treppe hinauf (6 Stufen zu 17 cm)", hoch > .95, "%.2f m hoch" % hoch); await takte(120); ok("Zaun haelt", (f.global_position - o).dot(vor) < 7.0 and (f.global_position - o).dot(vor) > 5.0, "%.2f m" % (f.global_position - o).dot(vor)); f.fern = {}
+	var tm := _treppe_neu(o, vor, .17 / .30)
+	for i in 330: await physics_frame; _treppe_takt(tm, 2.2, 3.4); hoch = maxf(hoch, f.global_position.y - o.y); if arg.has("laut") and i % 12 == 0: print("%.2f vor, %.2f hoch, quer %.2f, Tempo %.2f, steigt %.2f, Boden %s" % [(f.global_position - o).dot(vor), f.global_position.y - o.y, (f.global_position - o).dot(b.x), f.tempo, f._steig, f.is_on_floor()], " ", range(f.get_slide_collision_count()).map(func(q: int) -> String: return str(f.get_slide_collision(q).get_normal())))
+	ok("Treppe hinauf (6 Stufen zu 17 cm)", hoch > .95, "%.2f m hoch" % hoch); _treppe_ok(tm, "hinauf"); await takte(120); ok("Zaun haelt", (f.global_position - o).dot(vor) < 7.0 and (f.global_position - o).dot(vor) > 5.0, "%.2f m" % (f.global_position - o).dot(vor)); f.fern = {}
 	# Hinunter galt er frueher auf jeder Stufe kurz als fallend, Haende und Fuesse ruckten
 	for rennt in [false, true]:
-		f._auf_die_fuesse(o + vor * 5.4 + Vector3.UP * 1.03); f.gier = wrapf(b.get_euler().y + PI, -PI, PI); f.gang.setze(f.global_position, f.gier); await takte(20); f.fern = {weg = -Vector2(vor.x, vor.z), rennen = rennt}; var luft := 0
-		for i in (90 if rennt else 200): await physics_frame; if f._luft > .05: luft += 1
-		var tief: float = f.global_position.y - o.y; f.fern = {}; ok("Treppe hinunter, %s: steigt, faellt nicht" % ("rennend" if rennt else "gehend"), luft == 0 and tief < .10, "%d Bilder in der Luft, Ende %.2f m hoch" % [luft, tief]); await takte(30)
+		f._auf_die_fuesse(o + vor * 5.4 + Vector3.UP * 1.03); f.gier = wrapf(b.get_euler().y + PI, -PI, PI); f.gang.setze(f.global_position, f.gier); await takte(20); f.fern = {weg = -Vector2(vor.x, vor.z), rennen = rennt}; var luft := 0; tm = _treppe_neu(o, vor, .17 / .30)
+		# laenger als frueher (90 und 200): auf der Treppe geht er jetzt eine Stufe je Schritt, also langsamer
+		for i in (170 if rennt else 300): await physics_frame; _treppe_takt(tm, 2.0, 3.4); if f._luft > .05: luft += 1
+		var tief: float = f.global_position.y - o.y; f.fern = {}; ok("Treppe hinunter, %s: steigt, faellt nicht" % ("rennend" if rennt else "gehend"), luft == 0 and tief < .10, "%d Bilder in der Luft, Ende %.2f m hoch" % [luft, tief]); _treppe_ok(tm, "hinunter, " + ("rennend" if rennt else "gehend")); await takte(30)
 	for t in teile: t.queue_free()
 	f._auf_die_fuesse(unten); f.gang.setze(unten, f.gier)
 	await takte(60); ok("steht wieder unten", absf(f.global_position.y - y(f.global_position)) < .2, "%.2f" % (f.global_position.y - y(f.global_position)))
@@ -175,6 +219,7 @@ func _einzeln() -> void:
 	g.state.money = 500; f._versetze(f.global_position + Vector3(25, 0, 10)); await takte(30); var pr: int = f.holen_preis(); var gr: String = f.holen(); ok("Moped zurueckholen", gr == "" and bike.global_position.distance_to(f.global_position) < 9.0 and int(g.state.money) == 500 - pr, "%s %d Euro, %.1f m" % [gr, pr, bike.global_position.distance_to(f.global_position)])
 	f._gesucht = 2; f._versetze(f.global_position + Vector3(25, 0, 10)); ok("nicht bei Verfolgung", f.holen() != ""); f._gesucht = 0; bike.teleport(Vector3(15, w.sys.ground.ground_y(15, 975) + .05, 975), -.6); await takte(30); ok("teleport() setzt ihn drauf", f.zustand == f.Z.FAHREN and not bike.rider.top_level and not bike.freeze and bike.st.contact_f)
 	bike.crash.fall(bike, 9.0, "Test"); await takte(20); ok("Sturz erkannt", bike.st.crashed); ok("er steht selbst auf", await bis(400, func() -> bool: return f.zustand == f.Z.LAUFEN), str(meld.slice(-2))); ok("Moped liegt noch da", await bis(700, func() -> bool: return f.abgestellt) and f.moped_liegt)
+	await _sturz_im_stand(); await _heben_an_der_wand(); await _steh(); bike.crash.fall(bike, 9.0, "Test"); await bis(700, func() -> bool: return f.abgestellt and f.zustand == f.Z.LAUFEN)
 	f._reset(); await takte(60); ok("R: wieder auf der Strasse", f.zustand == f.Z.FAHREN and not bike.st.crashed and bike.global_basis.y.y > .9)
 	var alt := {ort = [1, 2], moped = "x"}; g.state["zufuss"] = alt; await _neu(Vector2(15, 975), -.6, true); ok("kaputter Eintrag schadet nicht", f.zustand == f.Z.FAHREN and not g.state.has("zufuss"))
 	ok("alte Staende ohne Eintrag", not f.laden() and f.zustand == f.Z.FAHREN)
@@ -228,7 +273,10 @@ func _ein_druck(ui: Node, mi: Node, jo: Node) -> void:
 			mi.abort(); await _steh(q + Vector2(4.9, 0) if fall == "daneben" else q, 0.0); await takte(150)
 			if fall == "Sturz": bike.crash.fall(bike, 9.0, "Test")
 			else: f.absteigen()
-			await bis(700, func() -> bool: return f.zustand == f.Z.LAUFEN and (fall != "Sturz" or f.abgestellt)); await takte(80)
+			await bis(700, func() -> bool: return f.zustand == f.Z.LAUFEN and (fall != "Sturz" or f.abgestellt))
+			if fall == "Sturz":          # er steht noch auf: F gehoert niemandem. Danach erst warten, bis er steht (frueher verdeckten das 11 s, bis das Moped als ruhig galt)
+				var frueh: float = f._steif; var a3 := await _druck_lang(jo, 6); ok("%s: F beim Aufstehen startet nichts" % id, mi.current.is_empty() and not a3 and f.zustand == f.Z.LAUFEN, "noch %.1f s, Mission '%s'" % [frueh, mi.current.get("titel", "")])
+			await bis(300, func() -> bool: return f._steif <= 0.0); await takte(80)
 			if fall == "daneben": f._versetze(Vector3(q.x + 3.9, bike.global_position.y, q.y))
 			else: f.zum_moped()
 			await takte(30); var kreis: bool = ui.zone == "mission" and f.nahe and mi.current.is_empty(); var wer: String = str(f.hinweis().get("text")); var auch := await _druck_lang(jo, 200 if fall == "F lang" else 6); await bis(400, func() -> bool: return f.zustand == f.Z.FAHREN); await takte(60)

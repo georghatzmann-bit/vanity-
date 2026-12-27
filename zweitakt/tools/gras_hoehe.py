@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hoehe, auf der das Gras wirklich steht: aus den fertigen Bodennetzen (mesh/t_*.bin) auf 1 m gerastert, daneben 3 m weitergezogen.
 Das Gelaende-Netz weicht vom Hoehenraster um bis zu 20 cm ab, Inseln und Beete liegen 10 cm hoeher. Ohne das hier stecken kurze Halme im Boden (8 % ganz) oder schweben.
-grashoehe(ordner boden, T) -> Feld 4096 x 3072 oder None, wenn die Netze fehlen.   Aufruf als Programm (tools/ci_backen.sh): gras_hoehe.py <rohordner>  schreibt boden/fields.npz mit T und G."""
+grashoehe(ordner boden, T) -> Feld 4096 x 3072 oder None, wenn die Netze fehlen.   Aufruf als Programm (tools/ci_backen.sh): gras_hoehe.py <rohordner>  schreibt boden/fields.npz mit T, G und D (genaue Hoehe fuer Laternen und Zaeune, tools/ground_netz.py)."""
 import sys,os,glob,re,json,numpy as np
 from numba import njit
 @njit(cache=False)
@@ -28,4 +28,6 @@ def grashoehe(boden,T):
 if __name__=='__main__':
     b=sys.argv[1]+'/boden/';T=np.load(b+'f/T.npy').astype(np.float32);G=grashoehe(b,T)
     if G is None:print('gras_hoehe: Bodennetze fehlen, Gras nimmt das Hoehenraster');np.savez(b+'fields.npz',T=T)
-    else:np.savez(b+'fields.npz',T=T,G=G);print('gras_hoehe: Abweichung vom Raster 5/50/95 %%: %s m'%np.percentile(G-T,[5,50,95]).round(3))
+    else:
+        sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));from ground_netz import feld
+        np.savez_compressed(b+'fields.npz',T=T,G=G,D=feld(b,T));print('gras_hoehe: Abweichung vom Raster 5/50/95 %%: %s m'%np.percentile(G-T,[5,50,95]).round(3))

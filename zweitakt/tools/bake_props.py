@@ -21,11 +21,16 @@ def netz():
 net=netz();net['reg']=[(r[0],r[1]) for r in net['reg']];CH=net['ch'];CL=net['CL'];SW=net['SW'];HW=net['HW'];log('Netz',len(CH))
 ATL=json.load(open(AS+'schilder.json'));Z,NAM=ATL['zeichen'],ATL['namen'];MOD=json.load(open(AS+'kleinkram.json'));AUS=json.load(open(R+'/daten/ausstattung.json'))   # nur Belegtes: Zaeune, Mauern, Becken, Spielgeraete, Leuchtentypen
 f=S+'/boden/fields.npz'
-if os.path.exists(f):TT=np.load(f)['T'];_s,_o=1.,.5
-else:TT=np.fromfile(G+'/data/height.r32',np.float32).reshape(2049,1537);_s,_o=2.,0.
+if os.path.exists(f):_f=np.load(f);TT=_f['T'];FD=_f['D'] if 'D' in _f else None;_s,_o=1.,.5
+else:TT=np.fromfile(G+'/data/height.r32',np.float32).reshape(2049,1537);FD=None;_s,_o=2.,0.
 def hoehe(x,z):
     u=np.clip((np.asarray(x,float)+W/2)/_s-_o,0,TT.shape[1]-1.001);v=np.clip((np.asarray(z,float)+H/2)/_s-_o,0,TT.shape[0]-1.001);i=u.astype(int);j=v.astype(int);a=u-i;b=v-j
     return (TT[j,i]*(1-a)+TT[j,i+1]*a)*(1-b)+(TT[j+1,i]*(1-a)+TT[j+1,i+1]*a)*b
+from ground_netz import Netz
+BN=Netz(S+'/boden',T=TT,D=FD)
+def stand(x,z):
+    """Hoehe, auf der etwas wirklich steht (fertiges Bodennetz, auf GitHub immer da); ohne Netz das Hoehenraster"""
+    return BN.hoehe(float(x),float(z),float(hoehe(x,z)))
 # ------------------------------------------------------------ OSM-Zusatz (Schildrichtungen, Beleuchtung, Namen ...)
 def osm():
     f=AS+'osm_extra.json'
@@ -128,7 +133,7 @@ def put(t,x,z,yaw,y=0.,s=(1,1,1),cu=(0,0,0,0),g=None,shear=0.,basis=None,roll=0.
         X=X-Y*(X@Y);X/=np.linalg.norm(X);ZZ=np.cross(X,Y)
     if roll or pitch:
         cr,sr,cp,sp=math.cos(roll),math.sin(roll),math.cos(pitch),math.sin(pitch);X,Y=X*cr+Y*sr,Y*cr-X*sr;Y,ZZ=Y*cp+ZZ*sp,ZZ*cp-Y*sp
-    X,Y,ZZ=X*s[0],Y*s[1],ZZ*s[2];gy=float(hoehe(bx,bz)) if h is None else h;g=gid() if g is None else g
+    X,Y,ZZ=X*s[0],Y*s[1],ZZ*s[2];gy=stand(bx,bz) if h is None else h;g=gid() if g is None else g
     INST[t].append((X[0],Y[0],ZZ[0],x,X[1],Y[1],ZZ[1],gy+y,X[2],Y[2],ZZ[2],z,*cu,bx,bz,gy,g));return g
 def rand_weg(x,z,h,ab=.45,start=0.,maxi=14.,mask=ROAD|DRV):
     """von der Fahrbahnmitte nach rechts (Fahrtrichtung h) bis neben die Fahrbahn"""
@@ -243,6 +248,7 @@ def laternen():
             q=e.interpolate(u);b=g.centroid
             if frei(q.x,q.y,.3) and lampe_ok(q.x,q.y,19):laterne('lamp_led',round(q.x,2),round(q.y,2),yawf(b.x-q.x,b.y-q.y));n['parkplatz']+=1
     log('Laternen',dict(n))
+for _t,_x,_z,_a,_b,_h in AUS.get('masten',{}).get('liste',[]):put(_t,_x,_z,yawf(_a,_b),s=(1,_h/MOD[_t]['aabb'][4],1));LAMP.append((_x,_z));kasten(_x,_z,0,.5,.5)       # Laternen laut Foto zuerst, gerechnete halten Abstand
 laternen()
 # ============================================================ 2 Schilder
 HEAD=lambda deg:(math.sin(math.radians(deg)),-math.cos(math.radians(deg)))
@@ -485,7 +491,7 @@ def autobahn():
     tafel_an(395,-1490,(-.2,.98),'vw_nord');tafel_an(528,-1880,(0,-1),'vw_sued')
     for (cx,cz),ra in net['disc']:
         if math.dist((cx,cz),(-162,313))<60:tafel_an(-158,390,(0,1),'vw_kreisel');
-        if math.dist((cx,cz),(-693,438))<80:tafel_an(-640,455,(1,0),'vw_west')
+        if math.dist((cx,cz),(-693,438))<80:tafel_an(-512.4,563.6,(.8,.6),'vw_west')      # steht laut Foto M52 (Fussverkehrskonzept 09/2025) gleich hinter der Einmuendung Jahnstrasse, rechts der Fahrbahn
     def pfeile(x,z,face,L,un=1.7,ra=.5):
         for r in(0,1,1.8,2.6,3.6,5):
             for a in range(0,360,45):
@@ -573,7 +579,8 @@ def modul(t,P,L,face=None,cu=(0,0,0,0),ende=None,luecke=None,y=0.,maxs=1.12,letz
             if luecke and luecke(M,A,B):continue
             d/=q;f=np.array([d[1],-d[0]])            # lokale -Z bei X=d
             if face is not None and f@face(M)<0:d=-d;A,B=B,A;f=-f
-            yw=math.atan2(-d[1],d[0]);ha,hb=hoehe(*A),hoehe(*B);put(t,*M,yw,y=y,s=(q/L,hoch,1),cu=cu,shear=float((hb-ha)/q),h=float((ha+hb)/2));n+=1
+            yw=math.atan2(-d[1],d[0]);w_=np.linspace(0,1,9);G_=np.array([stand(*(A+(B-A)*e)) for e in w_]);k_,h_=np.polyfit(w_,G_,1);h_-=max(0.,float((h_+k_*w_-G_).max())-.03)       # Ausgleichsgerade auf dem Boden, dann so weit herunter, dass nirgends mehr als 3 cm Luft bleibt
+            put(t,*M,yw,y=y,s=(q/L,hoch,1),cu=cu,shear=float(k_/q),h=float(h_+k_/2));n+=1
     return n
 def planken():
     n=0;zur=lambda M:(lambda b:CH[b[1]]['p'][b[2]]-M if b else np.array([0,1.]))(kette_bei(*M,('motorway','motorway_link','secondary','tertiary'),60))
@@ -605,7 +612,7 @@ def planken():
                 if e.length>16:n+=modul('planke',np.array(e.coords),4.,zur,luecke=lambda M,A,B:ist(*A,ROAD) or ist(*B,ROAD))
     log('Schutzplanken-Module',n)
 # Belegliste (daten/ausstattung.json) -> Bauteil, Modullaenge, Farbe. 'hecke' und 'strauchreihe' setzt tools/bake_nature.py
-BAUT=dict(zaun_masche=('zaun_masche',2.5),zaun_draht=('zaun_masche',2.5),zaun_draht_niedrig=('zaun_masche',2.5),zaun_metall=('zaun_metall',2.4),gelaender_metall=('zaun_metall',2.4),zaun_jaeger=('zaun_jaeger',2.5,'#8a7258'),zaun_latten=('zaun_latten',2.,'#8f897c'),zaun_latten_dunkel=('zaun_latten',2.,'#4d4238'),mauer_alt=('mauer_putz',2.,'#8e7d68'),zaun_bretter=('zaun_sicht',1.8,'#94785a'),
+BAUT=dict(zaun_masche=('zaun_masche',2.5),zaun_draht=('zaun_masche',2.5),zaun_draht_niedrig=('zaun_masche',2.5),zaun_metall=('zaun_metall',2.4),gelaender_metall=('zaun_metall',2.4),zaun_jaeger=('zaun_jaeger',2.5,'#8a7258'),zaun_latten=('zaun_latten',2.,'#8f897c'),zaun_latten_dunkel=('zaun_latten',2.,'#4d4238'),mauer_alt=('mauer_putz',2.,'#8e7d68'),zaun_bretter=('zaun_sicht',1.8,'#94785a'),zaun_latten_weiss=('zaun_latten',2.,'#dcdcd6'),mauer_gelb=('mauer_putz',2.,'#c9b873'),
     mauer_quader=('mauer_quader',2.),mauer_naturstein=('mauer_stein',2.),mauer_bruchstein=('mauer_stein',2.),mauer_formstein=('mauer_beton',2.),mauer_beton=('mauer_beton',2.),mauer_putz=('mauer_putz',2.,'#d8d2c2'),mauer_sockel=('mauer_beton',2.))
 def zaeune():
     """nur Abschnitte mit Beleg, genau auf ihrer Lage und in ihrer Hoehe; nichts wird gewuerfelt"""

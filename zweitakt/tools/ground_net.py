@@ -280,6 +280,9 @@ def tief_furt(R_,UE):
     if UE is None or UE.is_empty:return []
     w=shapely.union_all([p for k,g,*_ in R_ if k==WALK for p in polys(g) if p.distance(UE)<.1],grid_size=.002);L=shapely.intersection(UE.boundary,w.buffer(.12));L=shapely.line_merge(L) if L.geom_type=='MultiLineString' else L
     return [(q.x,q.y,.9) for l in getattr(L,'geoms',[L]) if l.length>.3 for q in (l.interpolate(s) for s in np.arange(0,l.length+.01,.5))]
+def laengs(p):
+    """Laengsrichtung einer Pflasterflaeche in Grad (lange Seite des kleinsten umschliessenden Rechtecks): alle Steine einer Flaeche liegen gleich"""
+    r=np.array(Polygon(p).minimum_rotated_rectangle.exterior.coords);e=np.diff(r,axis=0)[:2];e=e[np.argmax(np.hypot(e[:,0],e[:,1]))];return float(np.degrees(np.arctan2(e[1],e[0]))%180)
 def build(m,bld,S,cache,hof=None):
     osm=load_osm(S);RD=m['roads'];N=np.array(m['nodes'],float)
     bc=np.array([b['c'] for b in bld]);bt=cKDTree(bc);BP=[Polygon(b['p']) for b in bld];BP=[b if b.is_valid else b.buffer(0) for b in BP]
@@ -438,7 +441,7 @@ def build(m,bld,S,cache,hof=None):
     # separat kartierte Gehwege, die direkt an der Strasse liegen, dazunehmen
     fa=L.get((FOOTA,False),Polygon()).difference(UB);near=fa.intersection(CL.buffer(3.2));SW=U([SW,near.difference(CL)]).buffer(.45).buffer(-.45).difference(CL) if not SW.is_empty else SW
     cand=BT.query(SW);BU=U([BP[i].buffer(.03,join_style=2) for i in range(len(BP))]);cache['BU']=BU
-    KG=[Polygon(q).buffer(0) for q in BELEGT['kein_gehweg']['flaechen']];PZ=U([Polygon(p).buffer(0) for p in PLAZAS+STELL]+KG);PA=U([Polygon(p).buffer(0) for p in PLAZAS]+KG);PF=[(q['art'],Polygon(q['p']).buffer(0)) for q in BELEGT['pflaster']['liste']];PFU=U([g for _,g in PF]);PN=U([Polygon(q['p']).buffer(0) for q in BELEGT['parkplatz']['liste']])
+    KG=[Polygon(q).buffer(0) for q in BELEGT['kein_gehweg']['flaechen']];PZ=U([Polygon(p).buffer(0) for p in PLAZAS+STELL]+KG);PA=U([Polygon(p).buffer(0) for p in PLAZAS]+KG);PF=[(q['art'],Polygon(q['p']).buffer(0),q['w'] if 'w' in q else laengs(q['p'])) for q in BELEGT['pflaster']['liste']];PFU=U([g for _,g,_ in PF]);PN=U([Polygon(q['p']).buffer(0) for q in BELEGT['parkplatz']['liste']])
     SW=SW.difference(BU).difference(PZ).difference(L.get((PAVE,True),Polygon()).buffer(.3))
     SW=U([p for p in polys(opening(SW,.38)) if p.area>2.5])
     # belegte Bordsteine ohne kartierten Gehweg: dahinter Rasen oder ein schmaler Asphaltstreifen; dazu gezeichnete Gehwege und Einzelflaechen

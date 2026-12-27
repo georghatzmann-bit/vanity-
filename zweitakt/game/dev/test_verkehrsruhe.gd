@@ -39,7 +39,7 @@ func _messen(ort: Array, dichte: float, sek: float) -> void:
 			var t: Transform3D = x.pose(v._t); var h := Vector2(-t.basis.z.x, -t.basis.z.z).normalized(); var q := Vector2(t.origin.x, t.origin.z); var b: bool = (int(x.bits) & 2) != 0; var bl: int = int(x.bits) & 12
 			var a: Dictionary = alt.get(x.nr, {})
 			if arg.has("spur") and x.nr == int(arg.spur): print("   %.3f teil %d s %.2f v %.2f | Bild %.2f %.2f Nase %.2f | gerechnet %.2f %.2f Nase %.2f vers %.3f schraeg %.3f | verzug %.3f takt %.3f uhr %.3f" % [v._t, x.teil(), x.s, x.v, q.x, q.y, rad_to_deg(h.angle()), x.p.x, x.p.z, rad_to_deg(x.h.angle()), x.vers, x.schraeg, x.verzug(v._t), x.takt, x.uhr])
-			if a.is_empty(): alt[x.nr] = {q = q, h = h, g = 0.0, v = float(x.v), a = 0.0, n = 0, b = b, bt = 0.0, bl = bl, blt = 0.0, teil = x.teil(), vz = 0, a5 = []}; continue
+			if a.is_empty(): alt[x.nr] = {q = q, h = h, g = 0.0, v = float(x.v), a = 0.0, n = 0, b = b, bt = 9.0, bl = bl, blt = 0.0, teil = x.teil(), vz = 0, a5 = []}; continue
 			var ds := (q - (a.q as Vector2)); var v1 := ds.length() / DT; var g := rad_to_deg((a.h as Vector2).angle_to(h)) / DT; var a1 := (v1 - float(a.v)) / DT; a.n += 1; weg += ds.length()
 			if a.n > 3 and x.anh == null:
 				if absf(v1 - x.v) > 6.0: sprung += 1
@@ -48,7 +48,7 @@ func _messen(ort: Array, dichte: float, sek: float) -> void:
 					if z != 0:
 						if int(a.vz) != 0 and z != int(a.vz):
 							var hin: bool = float(a.vzt) < .7; var zwei: bool = hin and float(a.get("vor", 9.0)) < 1.4; a.vor = 0.0 if hin else 9.0      # links, rechts und gleich wieder links (einmal hin und her gehoert zu Kreisel und Versatz)
-							if zwei: pendel += 1; schlimm[netz.strasse(x.teil())] = int(schlimm.get(netz.strasse(x.teil()), 0)) + 1; if arg.has("laut") and int(schlimm[netz.strasse(x.teil())]) < 40 and (not arg.has("nur") or netz.strasse(x.teil()) == str(arg.nur)): print("      %s nr %d %.0f m, v %.1f, vers %.2f (Ziel %.2f, quer %.2f) schraeg %.3f takt %.2f, Drehung %.1f -> %.1f Grad/s, s %.1f von %.1f %s, a8 %s" % [x.art, x.nr, ab, x.v, x.vers, x.vers_z, x.quer_v, x.schraeg, x.takt, float(a.g), g, x.s, netz.l[x.teil()], x.p.round(), x.weich])
+							if zwei: pendel += int(netz.strasse(x.teil()) != "Mühlrain"); schlimm[netz.strasse(x.teil())] = int(schlimm.get(netz.strasse(x.teil()), 0)) + 1; if arg.has("laut") and int(schlimm[netz.strasse(x.teil())]) < 40 and (not arg.has("nur") or netz.strasse(x.teil()) == str(arg.nur)): print("      %s nr %d %.0f m, v %.1f, vers %.2f (Ziel %.2f, quer %.2f) schraeg %.3f takt %.2f, Drehung %.1f -> %.1f Grad/s, s %.1f von %.1f %s, a8 %s" % [x.art, x.nr, ab, x.v, x.vers, x.vers_z, x.quer_v, x.schraeg, x.takt, float(a.g), g, x.s, netz.l[x.teil()], x.p.round(), x.weich])
 						a.vz = z; a.vzt = 0.0
 					a.vzt = float(a.get("vzt", 9.0)) + DT; a.vor = float(a.get("vor", 9.0)) + DT
 			a.a5.append(v1); 
@@ -59,7 +59,9 @@ func _messen(ort: Array, dichte: float, sek: float) -> void:
 				a.a = am
 			if b != a.b:
 				if b: bremsungen += 1
-				if float(a.bt) < .45: flackern += 1
+				if float(a.bt) < .45:
+					flackern += 1
+					if arg.has("laut"): print("      flackert: %s nr %d %.0f m, v %.1f a %.2f grund %d/%d %s bei %.0f %.0f, warte %.1f block %.1f" % [x.art, x.nr, ab, x.v, x.a, x.grund, x.grund_art, netz.strasse(x.teil()), x.p.x, x.p.z, x.warte, x.block])
 				a.bt = 0.0; a.b = b
 			a.bt = float(a.bt) + DT
 			if bl != int(a.bl): a.bl = bl; a.blt = 0.0
@@ -77,6 +79,8 @@ func _messen(ort: Array, dichte: float, sek: float) -> void:
 	if arg.has("laut"): print("    Pendeln: ", schlimm)
 	if arg.has("nur_messen"): return
 	# Grenzen: vorher (0.2.1) waren es 5 Grad/s je Bild, bis 15 mal Pendeln und 8 mal harte Rucke je km, Bremslicht-Flackern 2 bis 10 je km.
-	# Am 27.12. wieder enger gezogen (zwischendurch 4,0 / 8 / 2,5 / 1,2): knapp ueber dem, was die Autos wirklich schaffen (3,4 / 1,1 / 0,7 / 0,3), damit ein Rueckfall auffaellt
+	# Am 27.12. wieder enger gezogen (zwischendurch 4,0 / 8 / 2,5 / 1,2): knapp ueber dem, was die Autos wirklich schaffen (3,1 / 1,3 / 0,4 / 0,4), damit ein Rueckfall auffaellt.
+	# bt faengt bei 9 an: Ein Wagen, der gerade erst in den Messkreis faehrt und dort bremst, flackert nicht (6 von 7 Meldungen West kamen vom Rand bei 158 m).
+	# Muehlrain zaehlt beim Pendeln NICHT mit (Ausnahme): Die Strasse windet sich dort selbst, 12 Meldungen von zwei Wagen, beide ohne seitlichen Versatz. Mit Muehlrain: Sued 3,0 je km
 	_pruef(ort[0] + ": Nase zuckt nicht", _an(zuck, .99) < 3.8, "%.2f" % _an(zuck, .99)); _pruef(ort[0] + ": kein Pendeln", pendel / km < 2.0, "%.1f je km" % (pendel / km)); _pruef(ort[0] + ": Bremslicht flackert nicht", flackern / km < 1.2, "%.1f je km" % (flackern / km))
 	_pruef(ort[0] + ": selten hart gebremst", hart / km < .6, "%.2f je km" % (hart / km)); _pruef(ort[0] + ": springt nicht", sprung == 0, str(sprung)); _pruef(ort[0] + ": blinkt vor dem Abbiegen", blink_fehlt == 0 and blink_kurz <= blink_ok / 8, "%d / %d / %d" % [blink_ok, blink_kurz, blink_fehlt])

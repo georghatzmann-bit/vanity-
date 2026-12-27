@@ -34,7 +34,7 @@ const WEICH := .32                        ## Sekunden fuer den Uebergang zwische
 const FOLGE := 6.0                        ## Drehen: so schnell (1/s) zieht die Kamera nach, weich und ohne Nachpendeln. Verzug in Sekunden = 2 / FOLGE. Weniger = traeger
 const FOLGE_MAX := .63                    ## rad/s (36 Grad/s): schneller schwenkt sie in einer Ecke nicht, auch wenn das Moped fuer einen Moment doppelt so schnell dreht (27.12.: vorher S51 44, E Ride 67 Grad/s). Dafuer faengt sie frueher an (FOLGE_VOR) und ist nach der Ecke noch kurz unterwegs
 const FOLGE_WEIT := Vector2(.30, .60)     ## rad: steht die Nase weiter als das vor der Kamera (Kehre, Wenden, Donut, Schleudern), faellt die Grenze weich weg und sie zieht bis 1,9-mal so zuegig mit. So bleibt die Nase immer im Bild
-const FOLGE_VOR := .45                    ## rad: haelt man die Lenktaste, schaut sie bis hierher voraus in die Kurve: so ist die Strasse nach der Ecke frueh im Bild. Antippen zaehlt nicht
+const FOLGE_VOR := .45                    ## rad: haelt man die Lenktaste, schaut sie bis hierher voraus in die Kurve: so ist die Strasse nach der Ecke frueh im Bild. Nur in langsamen Ecken (voll bis 23, gar nicht mehr ab 36 km/h): in schnellen Kurven wuerde sie sonst schneller schwenken als das Moped und danach zurueckpendeln. Antippen zaehlt nicht
 const KURVE_BLICK := .07                  ## rad: so weit schaut sie hoechstens in die Kurve hinein, erst nach KURVE_AB Sekunden Halten und ganz langsam
 const KURVE_AB := .6
 const MITLEGEN := .05                     ## so viel der Schraeglage macht der Horizont mit (Regler auf voll) ...
@@ -296,7 +296,7 @@ func _verfolger(x: Transform3D, st: Variant, g: float, _dt: float) -> void:
 func _drehen(ziel: float, hoehe: float, g: float) -> void:
 	var n := maxi(1, ceili(g / SCHRITT)); var s := g / n; var y0 := _y_z; var a0 := _yaw_z; var le: Variant = bike.get("lenk"); var kz := 0.0
 	if le != null and not _st.crashed and not _st.airborne: kz = clampf(-float(le.gier) * .16, -KURVE_BLICK, KURVE_BLICK) * smoothstep(KURVE_AB, KURVE_AB + .4, float(le.halt))
-	var vz := -clampf(float(le.gier) / .7, -1.0, 1.0) * FOLGE_VOR * smoothstep(.2, .7, float(le.halt)) if le != null and not _st.crashed and not _st.airborne else 0.0
+	var vz := -clampf(float(le.gier) / .7, -1.0, 1.0) * FOLGE_VOR * smoothstep(.2, .7, float(le.halt)) * (1.0 - smoothstep(6.5, 10.0, _st.speed)) if le != null and not _st.crashed and not _st.airborne else 0.0
 	for i in n:
 		var f := float(i + 1) / n; var a := lerpf(a0, ziel, f)
 		var z := _zieh(Vector2(_yaw_f, _yaw_v), a, 60.0, s); _yaw_f = z.x; _yaw_v = z.y

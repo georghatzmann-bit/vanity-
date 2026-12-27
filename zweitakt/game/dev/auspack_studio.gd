@@ -46,7 +46,7 @@ func _film(id: String, art: String, slot: String, n: int) -> void:
 	var S: GDScript = load("res://scripts/ui/schraub_szene.gd"); var s: Node3D = S.new(); var auf := {art = art, slot = slot, punkt = slot}; if _opt("hinten", "") != "": auf.hinten = true
 	var kni := {}; var ende := [false]; s.fertig.connect(func(ok: bool) -> void: ende[0] = true; print("fertig ", ok)); if _opt("teil", "") != "": auf.teil = _opt("teil", "")
 	s.start(raum, id, auf); s.set_process(false); var rumpf := {}; var d: float = s.dauer(); var ab := float(_opt("ab", "0")); var bis := float(_opt("bis", str(d))); var im := Image.create(B * clampi(n, 1, SP), H * maxi(1, ceili(float(n) / SP)), false, Image.FORMAT_RGB8); var i := 0; var t := 0.0; var dt := 1.0 / 30.0; var schlimm := 0.0; var wo := ""; var je := {}
-	var zl := _opt("zeiten", "").split("_", false); var zeiten: PackedStringArray = zl[_nr].split(",") if _nr < zl.size() else PackedStringArray(); _nr += 1; if zeiten.size() > 0: n = zeiten.size()
+	var zl := _opt("zeiten", "").split("_", false); var zeiten: PackedStringArray = zl[_nr].split(",") if _nr < zl.size() else PackedStringArray(); _nr += 1; if zeiten.size() > 0: n = zeiten.size(); im = Image.create(B * clampi(n, 1, SP), H * maxi(1, ceili(float(n) / SP)), false, Image.FORMAT_RGB8)
 	print("%s %s %s: %.1f s" % [id, art, slot, d]); var kam := _opt("kam", "film")
 	for q in 3000:          # hier laeuft die Zeit schneller als in echt: auf die Sichtkarte warten, die im Spiel nach etwa einer Sekunde da ist
 		if s._voll_lager.has(id): break
@@ -69,7 +69,7 @@ func _film(id: String, art: String, slot: String, n: int) -> void:
 		if i < n and t >= (float(zeiten[i]) if i < zeiten.size() else ab + (bis - ab) * (i + .5) / n):
 			var c: Camera3D = s.kam
 			if kam != "film": var z: Vector3 = s.blickziel(); var w: Vector3 = {s = Vector3(0, .35, 2.4), v = Vector3(-1.9, .7, -1.7), o = Vector3(-.5, 2.2, .6), h = Vector3(-2.4, .6, 0), n = Vector3(-.75, .5, -.55)}[kam]; w.x *= -s.seite(); cam.look_at_from_position(z + w, z); cam.fov = 38.0; c = cam
-			c.make_current(); await bild([im, i]); i += 1; print("  Bild %d  t=%.2f  %s  Sicht %.1f" % [i, t, s.schritt(), s._guete])
+			c.make_current(); await bild([im, i]); im.get_region(Rect2i(B * (i % SP), H * (i / SP), B, H)).save_png(out + "%s_%s_%s_%s.png" % [id, art, slot, zeiten[i] if i < zeiten.size() else str(i)]) if n > 0 and not _roh else OK; i += 1; print("  Bild %d  t=%.2f  %s  Sicht %.1f" % [i, t, s.schritt(), s._guete])
 		if n > 0 and i >= n and _opt("kurz", "") != "": s.abbrechen(); break          # --kurz=1: nach dem letzten Bild aufhoeren (der Software-Zeichner braucht je Sekunde Szene mehr Speicher)
 	print("  Rechenzeit je Bild: Mittel %.2f ms, laengstes %.1f ms bei %s" % [_us / 1000.0 / maxi(_uz, 1), _um / 1000.0, _uw])
 	var z2 := ""; for q: String in kni: if kni[q] > 78.0: z2 += "%s %d  " % [q, kni[q]]

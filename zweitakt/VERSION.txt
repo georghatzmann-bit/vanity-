@@ -13,7 +13,7 @@ Neu in 0.2.2:
 - Über 800 Teile, viele davon nach echtem Zubehör. Die Werkstatt sagt dir in einfachen Worten, was ein Teil bringt, und warnt dich, wenn es sich nicht lohnt.
 - Alle Menüs, Knöpfe und Hinweise sind neu.
 - Heimsheim ist überarbeitet: Straßen, Bordsteine, Mauern, Häuser und Pflanzen nach echten Fotos und Karten.
-- Weniger Autos im Ort. Die Polizei ist seltener da und bleibt auf der Straße.
+- Weniger Autos im Ort. Die Polizei ist seltener da, bleibt auf der Straße und lässt sich schwerer abhängen.
 - Neue Klänge für Motoren, Bremsen, Reifen, Stürze und die Stadt, gemacht aus echten Aufnahmen. Achtung: Die Ninja ist sehr laut.
 - Aus „Mehrspieler“ wird „Online“. Die Garage geht jetzt auch mit mehreren Leuten. Wer die Lobby aufmacht, kann Schäden und Tanken ausschalten. Alle brauchen dieselbe Version.
 - Schnell zur Garage: allein kostenlos, online für 15 Euro. Nur wenn du gerade etwas auslieferst, musst du selbst fahren.

@@ -16,6 +16,7 @@ func _haende(dt: float) -> void:
 	if k > .0005: _knien(k)
 	_lehnen(dt); super(dt)
 	for s: String in S: _frei_vom_rumpf(s, dt)
+	_kopf_frei(dt)
 	_eng = maxf(_eng - dt * .12, maxf(durch("l") if greif.has("l") else 0.0, durch("r") if greif.has("r") else 0.0))
 	for s: String in S:
 		var q: Dictionary = greif.get(s, {}); fehler[s] = hand_welt(s).origin.distance_to((q.x as Transform3D).origin) if q.has("x") and float(q.k) > .98 else 0.0
@@ -100,15 +101,35 @@ func _im_rumpf(sch: Vector3, ell: Vector3, ha: Vector3) -> float:
 	return m
 ## Der Ellbogen weicht dem eigenen Koerper aus: er dreht um die Linie Schulter bis Hand, die Hand bleibt genau, wo sie ist. Gesucht wird der kleinste Winkel, bei dem der Arm frei ist und das Handgelenk heil bleibt
 var _aus := {l = 0.0, r = 0.0}; var _war := {l = 0.0, r = 0.0}; var _eng := 0.0
+## Der Kopf weicht einem grossen Teil aus (Rad, Gabel): er neigt ihn zur Seite oder zurueck, statt mit dem Gesicht hindurchzugehen
+var kopf_nah := Callable(); var _kv := Vector2.ZERO          ## kopf_nah: (Kopfmitte in Welt) -> Punkte des Teils in der Naehe (Welt)
+const KOPF := .135
+func _kopf_frei(dt: float) -> void:
+	if not kopf_nah.is_valid(): return
+	var hi: int = r.bi["head"]; var ni: int = r.bi["neck_01"]; var N: Vector3 = r.P[ni]; var v: Vector3 = (r.P[hi] as Vector3) - N; v += v.normalized() * .07; var lg := lage(); var pk: PackedVector3Array = kopf_nah.call(lg * (N + v)); var best := Vector2.ZERO
+	if pk.size() > 0:
+		var iv := lg.affine_inverse(); var bw := INF
+		for i in pk.size(): pk[i] = iv * pk[i]
+		for i in 25:
+			var k := Vector2.ZERO if i == 0 else Vector2.from_angle(((i - 1) % 8) * PI / 4.0) * (.22 * (1 + (i - 1) / 8)); var m := N + (v if i == 0 else v.rotated(Vector3(k.x, 0, k.y).normalized(), k.length())); var b := 9.0
+			for p in pk: b = minf(b, m.distance_squared_to(p))
+			var ko := maxf(0.0, KOPF - sqrt(b)) * 40.0 + k.length() * .8 + k.distance_to(_kv) * .5
+			if ko < bw: bw = ko; best = k
+	_kv = _kv.lerp(best, 1.0 - exp(-9.0 * dt)); if _kv.length() < .004: return
+	var q := Quaternion(Vector3(_kv.x, 0, _kv.y).normalized(), _kv.length()); var qn: Quaternion = q * (r.R[ni] as Quaternion); var qh: Quaternion = q * (r.R[hi] as Quaternion); r.P[hi] = N + q * ((r.P[hi] as Vector3) - N); r._setz(ni, qn); r._setz(hi, qh)
+var hindernis := Callable()          ## (a, b in Welt) -> wie tief (m) der Unterarm durch etwas Festes geht (Kartonwand), 0 = frei
+func _tief(A: Vector3, E: Vector3, H: Vector3) -> float:
+	var m := _im_rumpf(A, E, H); if hindernis.is_valid(): var lg := lage(); m += float(hindernis.call(lg * E, lg * H))
+	return m
 func _frei_vom_rumpf(s: String, dt: float) -> void:
 	var k := clampf(float(greif[s].get("k", 0.0)), 0.0, 1.0) if greif.has(s) else 0.0; if k < .002 and absf(_aus[s]) < .01: _aus[s] = 0.0; _war[s] = k; return
 	var u: int = r.bi["upperarm_" + s]; var lo: int = r.bi["lowerarm_" + s]; var ha: int = r.bi["hand_" + s]; var A: Vector3 = r.P[u]; var E: Vector3 = r.P[lo]; var H: Vector3 = r.P[ha]; var ax := H - A; if ax.length() < .05: return
 	ax = ax.normalized(); var hx: Vector3 = (r.R[ha] as Quaternion) * (r._handachse[s] as Basis).x; var best := 0.0; var bw := INF
 	for i in 31:
 		var w := (i + 1) / 2 * .20 * (1.0 if i % 2 == 0 else -1.0); if absf(w) > 3.0: continue
-		var E2 := A + (E - A).rotated(ax, w); var ko := _im_rumpf(A, E2, H) * 40.0 + maxf(0.0, hx.angle_to(H - E2) - 1.20) * 2.5 + absf(w) * .22 + absf(w - float(_aus[s])) * .12
+		var E2 := A + (E - A).rotated(ax, w); var ko := _tief(A, E2, H) * 40.0 + maxf(0.0, hx.angle_to(H - E2) - 1.20) * 2.5 + absf(w) * .22 + absf(w - float(_aus[s])) * .12
 		if ko < bw: bw = ko; best = w
-	var tief_ := _im_rumpf(A, A + (E - A).rotated(ax, _aus[s]), H); _aus[s] = best if float(_war[s]) < .002 and k > .9 else _weich(_aus[s], best if k > .02 else 0.0, dt, 14.0 + 40.0 * clampf(tief_ / .05, 0.0, 1.0)); _war[s] = k; var q := Quaternion(ax, _aus[s] * smoothstep(0.0, .35, k)); if absf(_aus[s]) < .005: return
+	var tief_ := _tief(A, A + (E - A).rotated(ax, _aus[s]), H); _aus[s] = best if float(_war[s]) < .002 and k > .9 else _weich(_aus[s], best if k > .02 else 0.0, dt, 14.0 + 40.0 * clampf(tief_ / .05, 0.0, 1.0)); _war[s] = k; var q := Quaternion(ax, _aus[s] * smoothstep(0.0, .35, k)); if absf(_aus[s]) < .005: return
 	var qu: Quaternion = q * (r.R[u] as Quaternion); var ql: Quaternion = q * (r.R[lo] as Quaternion); var qh: Quaternion = r.R[ha]; r._setz(u, qu); r.P[lo] = A + q * (E - A); r._setz(lo, ql); r.P[ha] = H; r._setz(ha, qh)
 ## Handgelenk zu einer Handlage
 func _gelenk(x: Transform3D) -> Vector3: return x.origin - x.basis.x * .082

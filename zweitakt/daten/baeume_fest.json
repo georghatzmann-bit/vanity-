@@ -1,6 +1,54 @@
 {
- "_": "Grosse Ortsbaeume, die auf Fotos klar zu sehen sind, in der Baumliste aber fehlen oder an der falschen Stelle standen. x, z = Stamm (Spielkoordinaten), h = Hoehe in m, r = Halbmesser der Krone in m (Oberflaechenmodell). tools/bake_nature.py setzt sie genau hier hin und laesst gemessene Baeume im Umkreis von 4 m weg. 'weg' = [x, z, Umkreis]: Baum steht heute nicht mehr. 'kiefer' = [x, z, Umkreis]: im Wald stehen dort laut Foto Kiefern. 'busch_weg' = [x, z, Umkreis]: dort steht laut Foto oder Luftbild kein Busch. 'gebuesch' = Flaechen mit dichten Straeuchern (Ecken x z, Abstand in m, Hoehe von bis in m, Arten; nur wo Foto oder Luftbild sie zeigen; insel = Beet zwischen Fahrbahnen oder Stellplaetzen).",
+ "_": "Grosse Ortsbaeume, die auf Fotos klar zu sehen sind, in der Baumliste aber fehlen oder an der falschen Stelle standen. x, z = Stamm (Spielkoordinaten), h = Hoehe in m, r = Halbmesser der Krone in m (Oberflaechenmodell). tools/bake_nature.py setzt sie genau hier hin und laesst gemessene Baeume im Umkreis von 4 m weg. 'weg' = [x, z, Umkreis]: Baum steht heute nicht mehr. 'kiefer' = [x, z, Umkreis]: im Wald stehen dort laut Foto Kiefern. 'kiefer' mit viertem Wert = Anteil. 'licht' = [x, z, Umkreis, Anteil]: der Wald ist dort laut Foto so viel lichter, Sonne faellt auf den Weg. 'busch_weg' = [x, z, Umkreis]: dort steht laut Foto oder Luftbild kein Busch. 'gebuesch' = Flaechen mit dichten Straeuchern (Ecken x z, Abstand in m, Hoehe von bis in m, Arten; nur wo Foto oder Luftbild sie zeigen; insel = Beet zwischen Fahrbahnen oder Stellplaetzen).",
  "baeume": [
+  {
+   "x": -85.6,
+   "z": -91.0,
+   "h": 4.2,
+   "r": 2.3,
+   "art": "busch_hasel",
+   "beleg": "Straeucher vor dem Hornung-Turm, Suedseite (Foto 3818297_6990, Luftbild 05/2026)"
+  },
+  {
+   "x": -80.6,
+   "z": -90.4,
+   "h": 2.3,
+   "r": 1.5,
+   "art": "busch_hasel",
+   "beleg": "Straeucher vor dem Hornung-Turm, Suedseite (Foto 3818297_6990, Luftbild 05/2026)"
+  },
+  {
+   "x": -206.6,
+   "z": 674.0,
+   "h": 4.6,
+   "r": 0.95,
+   "art": "fichte_3",
+   "beleg": "Schulstrasse rechts: Saeulen-Nadelbaeume hinter dem weissen Zaun (Foto M40, 09/2025; Luftbild 05/2026)"
+  },
+  {
+   "x": -210.2,
+   "z": 665.3,
+   "h": 4.7,
+   "r": 1.0,
+   "art": "fichte_3",
+   "beleg": "Schulstrasse rechts: Saeulen-Nadelbaeume hinter dem weissen Zaun (Foto M40, 09/2025; Luftbild 05/2026)"
+  },
+  {
+   "x": -211.1,
+   "z": 662.3,
+   "h": 4.9,
+   "r": 1.0,
+   "art": "fichte_3",
+   "beleg": "Schulstrasse rechts: Saeulen-Nadelbaeume hinter dem weissen Zaun (Foto M40, 09/2025; Luftbild 05/2026)"
+  },
+  {
+   "x": -212.0,
+   "z": 659.2,
+   "h": 4.5,
+   "r": 0.95,
+   "art": "fichte_3",
+   "beleg": "Schulstrasse rechts: Saeulen-Nadelbaeume hinter dem weissen Zaun (Foto M40, 09/2025; Luftbild 05/2026)"
+  },
   {
    "x": -86.0,
    "z": 879.6,
@@ -78,12 +126,28 @@
   [-93.7, 889.8, 2.5], [-57.6, 822.0, 3.0], [-47.5, 1000.5, 6.5]
  ],
  "kiefer": [
-  [832, -1145, 90]
+  [832, -1145, 90, 0.95]
+ ],
+ "licht": [
+  [832, -1145, 90, 0.4]
  ],
  "busch_weg": [
   [-262.5, 502.0, 3.6], [-114.0, 936.0, 5.5]
  ],
  "gebuesch": [
+  {
+   "flaeche": [
+    [-16.5, 985.4], [-12.0, 986.4], [-5.0, 986.3], [-2.4, 984.2], [0.4, 980.6], [-1.6, 980.4], [-5.4, 983.8], [-12.0, 984.2], [-16.5, 983.8]
+   ],
+   "abstand": 0.75,
+   "h": [0.45, 0.75],
+   "art": [
+    "farn",
+    "farn",
+    "busch_rund"
+   ],
+   "beleg": "Marktkreuzung: bepflanztes Beet unter den zwei Baeumen (Foto M25, 09/2025; Luftbild 05/2026)"
+  },
   {
    "flaeche": [
     [-62.75, 820.35], [-62.75, 823.35], [-58.35, 822.95], [-58.45, 819.95]

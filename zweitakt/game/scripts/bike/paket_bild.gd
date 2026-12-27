@@ -93,6 +93,18 @@ func kante(i: int, u: float) -> Vector3:
 ## Richtung vom Gelenk zur freien Kante und Oberseite der Klappe (Welt)
 func richtung(i: int) -> Array: var b := _kl[i].global_basis; return [(b * ([Vector3.BACK, Vector3.FORWARD, Vector3.RIGHT, Vector3.LEFT][i] as Vector3)).normalized(), b.y.normalized()]
 func schnitt_ort(u: float) -> Vector3: return global_transform * Vector3(lerpf(-.5, .5, u) * masse.x * .97, masse.y + .004, 0)
+## So tief (m bis zur freien Kante) laeuft die Strecke a-b (Welt) durch eine Wand oder Klappe, 0 = frei. Fuer den Unterarm
+func durch(a: Vector3, b: Vector3) -> float:
+	var h := masse * .5; var ti := minf(h.x, h.z) * .92; var m := 0.0; var inv := global_transform.affine_inverse(); var c := inv * a; var d := inv * b
+	for i in 4:
+		var kx := _kl[i].global_transform.affine_inverse(); var p := kx * a; var q := kx * b; var ax := 2 if i < 2 else 0; var an := 2 - ax; var sg := 1.0 if i % 2 == 0 else -1.0
+		if p.y * q.y < 0.0:
+			var z := p.lerp(q, p.y / (p.y - q.y)); var l := z[ax] * sg; var ln := h.z if i < 2 else ti
+			if l > 0.0 and l < ln and absf(z[an]) < h[an]: m = maxf(m, minf(ln - l, h[an] - absf(z[an])) + .06)          # auch eine Beruehrung am Rand zaehlt, sonst weicht der Ellbogen ihr nicht aus
+		var wo := -sg * h[ax]
+		if (c[ax] - wo) * (d[ax] - wo) < 0.0:
+			var z := c.lerp(d, (wo - c[ax]) / (d[ax] - c[ax])); if z.y > 0.0 and z.y < masse.y and absf(z[an]) < h[an]: m = maxf(m, masse.y - z.y + .06)
+	return m
 func innen() -> Vector3: return global_transform * Vector3(0, masse.y * .42, 0)
 func papier_ab() -> MeshInstance3D:
 	var p := _papier; if p == null: return null

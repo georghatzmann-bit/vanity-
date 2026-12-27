@@ -17,7 +17,7 @@ void fragment() {
 	float sp = .42, ro, ao = 1.0;
 	// ---- Grundmischung: warmes Grau mit hellem Splitt (Strassenfotos 2020), Nebenstrassen aelter und heller
 	float old = clamp(.24 + age * .60 + (lo.b - .5) * .7 - smoothstep(2.6, 3.8, hw) * .14 * car, 0.0, 1.0); old = mix(old, .35, hwy);
-	float lum = clamp(dot(tint, vec3(.3, .6, .1)) * .60, .055, .15); vec3 tgt = mix(vec3(.072, .070, .069), vec3(.130, .125, .118), old); tgt = mix(tgt, mix(vec3(.176, .168, .156), vec3(.140, .133, .124), age), geh);   // Gehweg-Asphalt: aelter, heller, feiner als die Fahrbahn
+	float lum = clamp(dot(tint, vec3(.3, .6, .1)) * .60, .055, .15); vec3 tgt = mix(vec3(.072, .070, .069), vec3(.121, .117, .112), old); tgt = mix(tgt, mix(vec3(.176, .168, .156), vec3(.140, .133, .124), age), geh);   // Gehweg-Asphalt: aelter, heller, feiner als die Fahrbahn
 	float korn = mix(1.0, .62, geh); tgt = mix(tgt, vec3(.096, .075, .069), rot); float ruhig = 1.0 - rot * .85;   // Kirchstrasse und Schlosshof: gleichmaessig dunkles Rotbraun (Fotos 2020)
 	 tgt *= mix(1.0, lum / .095, .40);
 	float mb = smoothstep(.3, .7, old + (c1.b - .5) * .6); vec3 alb; vec2 dn; float hh; Lay a;
@@ -68,8 +68,8 @@ void fragment() {
 	float gb = mix(.42, .62, rot); float gut = gran * (1.0 - smoothstep(.02, .3, jf)) * (1.0 - smoothstep(gb, gb + .012 + fw, de));
 	if (gut > .01) { Lay k = lay_1(mix(p, vec2(s, de + .02), ganz), 14, .46, mix(px, vec2(sx.x, dFdx(de)), ganz), mix(py, vec2(sy.x, dFdy(de)), ganz)); float j = 1.0 - smoothstep(.16, .40, k.h); vec3 gc = mix(recolor(k, 14, vec3(.215, .212, .205)).ggg, recolor(k, 14, vec3(.215, .212, .205)), .4) * (1.0 - .45 * j); gc = mix(gc, vec3(.050, .062, .022), j * smoothstep(.45, .75, c1.b + (.2 - de) * .5) * .8); alb = mix(alb, gc, gut); dn = mix(dn, k.n * 1.2, gut); ro = mix(ro, k.r, gut); ao = mix(ao, k.o * (1.0 - .3 * j), gut); }
 	float bk = geh * (1.0 - smoothstep(.075, .08 + fw, town * 2.0)); if (bk > .01) { float j = (1.0 - smoothstep(.004, .012 + fw, abs(fract(s) - .5))) * ganz; vec3 kc = vec3(.215, .208, .195) * (.75 + .5 * c2.b) * (1.0 - .5 * j); alb = mix(alb, kc, bk); dn *= 1.0 - .6 * bk; }
-	float rand_ = geh > .5 ? min(town * 2.0, de + .12) : de; float dirt = (1.0 - smoothstep(.0, .34, rand_ + (c1.b - .5) * .5)) * (1.0 - hwy * .5) * step(typ, .95); alb = mix(alb, vec3(.078, .069, .055) * (.7 + .6 * hh), dirt * mix(.5, .20, geh)); ro = mix(ro, .97, dirt * .7);
-	float moos = geh * (1.0 - smoothstep(.0, .16, abs(town * 2.0 - .10) + (c2.b - .42) * .3)); alb = mix(alb, vec3(.048, .060, .022), moos * .6);
+	float rand_ = geh > .5 ? min(town * 2.0, de + .12) : de; float dirt = (1.0 - smoothstep(.0, mix(.34, .13, geh), rand_ + (c1.b - .5) * mix(.5, .16, geh))) * (1.0 - hwy * .5) * step(typ, .95); alb = mix(alb, vec3(.078, .069, .055) * (.7 + .6 * hh), dirt * mix(.5, .20, geh)); ro = mix(ro, .97, dirt * .7);
+	float moos = geh * (1.0 - smoothstep(.0, .055, abs(town * 2.0 - .085) + (c2.b - .42) * .12)); alb = mix(alb, vec3(.048, .060, .022), moos * .5);      // nur in der Fuge am Tiefbord (vorher ein breiter dunkler Saum am Gras)
 	float dust = (1.0 - wh) * smoothstep(.45, .8, c2.b * .6 + lo.b * .5) * .16 * (1.0 - hwy) * (1.0 - wetness) * ruhig; alb = mix(alb, vec3(.165, .150, .130), dust);
 	// ---- ohne Bordstein: Kante bricht leicht aus, Erde und Gras wachsen bis an den Asphalt (kein heller Kiesstreifen: B3)
 	float ob = (1.0 - town) * step(typ, .82) * (1.0 - smoothstep(.01, .13, de + (c1.b - .42) * .26 + (c2.b - .5) * .12)); ob = max(ob, step(.96, typ) * (1.0 - smoothstep(.02, .16, de + (c1.b - .42) * .3)));

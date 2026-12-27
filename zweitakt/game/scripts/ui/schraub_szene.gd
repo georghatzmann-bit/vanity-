@@ -18,7 +18,7 @@ const MITTEL := ["zylinder", "kopf", "gehaeuse", "kurbelwelle", "vergaser", "luf
 const TEMPO_SCHNELL := 1.55                  ## dasselbe Teil zum zweiten Mal: geuebte Haende
 const BANK := .87;                           ## Hoehe der Werkbank ueber der Buehne
 const BUEHNE := 1.5; const UNTEN := -.071    ## die Drehscheibe ist 7 cm hoch
-static var _schon := {}                      ## moped|slot -> schon einmal gemacht (diese Sitzung)
+var _merk := ""; static var _schon := {}                      ## moped|slot -> schon einmal gemacht (diese Sitzung)
 
 class Ding extends RefCounted:
 	var k: Node3D; var x := Transform3D.IDENTITY; var an := ""; var rel := {}; var lo := Vector3.ZERO; var hi := Vector3.ZERO; var eins := false; var faellt := -1.0; var ruhe := Transform3D.IDENTITY; var von := Transform3D.IDENTITY; var v := Vector3.ZERO
@@ -42,7 +42,7 @@ func start(raum_: Node3D, moped: String, auftrag: Dictionary) -> void:
 	var t0_ := Time.get_ticks_usec(); raum = raum_; id = moped; auf = auftrag; process_mode = Node.PROCESS_MODE_ALWAYS; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; name = "schraub_szene"; if get_parent() == null: raum.add_child(self)
 	add_to_group("schraub_szene"); _kartons(false)
 	visual = raum.get("visual"); if visual == null or not is_instance_valid(visual): _ende.call_deferred(true); _bereit = true; return
-	M = Transform3D(visual.global_basis.orthonormalized(), visual.global_position); _boden0 = M.origin.y; var key := id + "|" + str(auf.get("slot", auf.get("punkt", ""))) + "|" + str(auf.art); tempo = TEMPO_SCHNELL if auf.get("schnell", _schon.has(key)) else 1.0; _schon[key] = true
+	M = Transform3D(visual.global_basis.orthonormalized(), visual.global_position); _boden0 = M.origin.y; var key := id + "|" + str(auf.get("slot", auf.get("punkt", ""))) + "|" + str(auf.art); tempo = TEMPO_SCHNELL if auf.get("schnell", _schon.has(key)) else 1.0; _merk = key
 	r = load("res://scripts/bike/rider.gd").new(); add_child(r); r.setup("fahrer", null); r.helm("ohne"); r.set_process(false); g = Gang.new(); g.hoehe = _hoehe; g.an(r, M.origin, 0.0); g.bild_vor = _vor; g.bild_nach = _nach; g.tritt = _tritt
 	kam = Camera3D.new(); add_child(kam); kam.near = .03; kam.far = 60.0; kam.top_level = true; var sch: Node3D = raum.get("schau"); if sch: kam.environment = sch.cam.environment
 	match str(auf.art):
@@ -60,6 +60,7 @@ func ueberspringen() -> void: if laeuft() or not _wart.is_empty(): _ende(true)
 func abbrechen() -> void: if laeuft() or not _wart.is_empty(): _ende(false)
 func _ende(ok: bool) -> void:
 	if _aus: return
+	if ok and _merk != "": _schon[_merk] = true          # erst wenn es fertig ist: wer abbricht, sieht beim naechsten Mal wieder die ganze Bewegung
 	_aus = true; _aufraeumen(); fertig.emit(ok); queue_free()
 func _exit_tree() -> void: if (_bereit or not _wart.is_empty()) and not _aus: _aus = true; _aufraeumen(); fertig.emit(false)
 ## Kartons, die noch auf dem Boden warten, stehen so lange nicht im Weg
@@ -120,6 +121,7 @@ func takt(dt: float) -> void:
 	if d.has("geh"): fertig_ = _laufe(dt)
 	for e: Array in _uhr.duplicate(): e[0] -= dt; if e[0] <= 0.0: _uhr.erase(e); (e[1] as Callable).call()
 	if (d.je as Callable).is_valid(): d.je.call(clampf(t / maxf(float(d.d), .001), 0.0, 1.0))
+	if not g.kopf_nah.is_valid(): g.kopf_nah = _kopf_nah
 	g.bild(dt); _dinge(dt); _kamera(dt)
 	if fertig_: _naechster()
 func _naechster() -> void:
@@ -522,7 +524,10 @@ func _plan_auspacken() -> void:
 	paket = K.new(); add_child(paket); paket.top_level = true; paket.global_transform = paket_x; paket.baue("lang" if not quer else _gr(), ms); var F := -Pb.basis.z; var R := Pb.basis.x; var U := Vector3.UP; var c := paket_x.origin; var bb := ms.z if quer else ms.x; var bt := ms.x if quer else ms.z; var seit := R * (1.0 if (M.basis.z).dot(R) * (M.affine_inverse() * Pb.origin).z <= 0.0 else -1.0)
 	bank_netz(self, Transform3D(Pb.basis, Pb * Vector3(0, bank_h - BANK, -.25)), bank_h - UNTEN)
 	g.setze(Pb.origin, Pb.basis.get_euler().y); var messer := ding(Node3D.new(), Transform3D.IDENTITY); messer.k.visible = false; _messer_netz(messer.k)
-	neu.x = liegt; neu.k.visible = true
+	neu.x = liegt; neu.k.visible = true; g.hindernis = func(p: Vector3, q: Vector3) -> float: return paket.durch(p, q) if is_instance_valid(paket) and paket.is_visible_in_tree() else 0.0
+	# Die Klappe auf seiner Seite haengt am Ende ganz herunter, lange ueber die Bankkante (sonst greift er durch sie hindurch), die anderen stehen schraeg nach aussen
+	var weit_ := func(k: int) -> float: var ln_ := ms.z * .5 if k < 2 else minf(ms.x, ms.z) * .46; return (PI + minf(1.25, maxf(asin(clampf(ms.y * .97 / ln_, 0.0, 1.0)), atan2(ms.y * .97, maxf(-.25 - (Pb.affine_inverse() * c).z - bt * .5, .01))))) if paket.aussen(k).dot(F) < -.5 else (K.OFFEN if k < 2 else K.INNEN)
+	var seit_ := PI + minf(.9, asin(clampf(ms.y * .97 / (ms.z * .5), 0.0, 1.0)))          # kleiner Karton: die beiden Seitenklappen legen sich ganz um
 	var L: int = 0; var N: int = 1; var ln: int = 2 if quer else 2; var rn: int = 3          # L/N grosse Klappen (links/rechts, beim langen Karton hinten/vorn), ln/rn die kleinen (vorn/hinten, beim langen links/rechts)
 	_s("ran", .55, func() -> void: klang("paket"); blick_z = (func() -> Vector3: return c + U * ms.y); einstellung(c + F * 1.48 + seit * .88 + U * .76, c + F * 1.36 + seit * .76 + U * .70, c + U * (ms.y * .5 + .24) - F * .16, c + U * (ms.y * .5 + .20) - F * .12, 37.0, 4.0); hand("l", func(_u: float) -> Transform3D: return Gang.griff("l", c + R * -minf(bb * .30, .20) + U * (ms.y + .006) - F * minf(bt * .22, .10), F - U * .10 + R * .15, -U), .5, "offen"))
 	# Messer: am Band entlang, quer liegende Naht von links nach rechts, laengs liegende von hinten zu sich her
@@ -533,34 +538,58 @@ func _plan_auspacken() -> void:
 	# Klappen: Finger in den Spalt, Handflaeche drueckt nach aussen. Weit weg laesst er los, den Rest faellt sie allein
 	var kh := func(s: String, k: int, x: float) -> Transform3D:
 		var q: Array = paket.richtung(k); var hn: Vector3 = paket.aussen(k); var vor := hn.dot(F); var sg := 1.0 if s == "r" else -1.0; var fi := (F * .80 - U * .55) if absf(vor) < .5 else (R * -sg * .85 + U * (.35 if vor > 0.0 else -.45) + F * .15); if absf(vor) >= .5 and signf((paket.kante(k, x) - paket.kante(k, 0.0)).dot(R)) != sg: x = -x
+		if vor < -.5: return Gang.griff(s, paket.kante(k, x) - (q[0] as Vector3) * .050 + (q[1] as Vector3) * .044, (q[0] as Vector3) + R * -sg * .35, -(q[1] as Vector3))          # die Klappe auf seiner Seite fasst er von aussen, sonst steckte der Arm in ihr
 		return Gang.griff(s, paket.kante(k, x) - (q[0] as Vector3) * .030 - (q[1] as Vector3) * (.022 if absf(vor) < .5 else .032), fi, hn * .8 + (q[1] as Vector3) * .5)
 	var gx := 0.0 if quer else .17
 	# auf(k0, k1, weit, los): beide Haende heben ihre Klappe bis zum Winkel los, dann faellt sie allein weiter
 	var auf_ := func(hr_: int, hl_: int, x: float, _d: float, los: float, _ganz_: float) -> void:
 		for q: Array in [["r", hr_, 1.0], ["l", hl_, -1.0]]:
+			if q[1] < 0: continue
 			var halt := {x = Transform3D.IDENTITY, ab = false}
 			hand(q[0], func(_u: float) -> Transform3D:
 				if not halt.ab: halt.x = kh.call(q[0], q[1], x); halt.ab = paket.w[q[1]] > los
 				return halt.x, .05, "offen", 0.0)
-	_s("greift_klappen", .42, func() -> void: hand("r", func(_u: float) -> Transform3D: return kh.call("r", N, -gx), .38, "offen", .05); hand("l", func(_u: float) -> Transform3D: return kh.call("l", L, -gx), .38, "offen", .05); nach(.10, func() -> void: messer.an = ""; messer.k.visible = false))
-	_s("grosse_klappen", .90, func() -> void: blick_z = (func() -> Vector3: return paket.innen()); auf_.call(N, L, -gx, .9, 1.15, K.OFFEN); nach(.62, func() -> void: frei("", .35)), func(u: float) -> void: paket.klappe(0, K.OFFEN * smoothstep(0.0, .85, u)); paket.klappe(1, K.OFFEN * smoothstep(.06, .92, u)))
+	var weg_ := func() -> void: messer.an = ""; messer.k.visible = false
+	var stuetz := func(s: String) -> Callable: var sg := 1.0 if s == "r" else -1.0; return func(_u: float) -> Transform3D: return Gang.griff(s, c + R * sg * (bb * .5 + .032) + U * ms.y * .72 - F * bt * .20, F * .9 + U * .25 - R * .1 * sg, R * -sg)          # Hand liegt aussen an der Kartonseite
+	if quer:
+		_s("greift_klappen", .42, func() -> void: hand("r", func(_u: float) -> Transform3D: return kh.call("r", N, -gx), .38, "offen", .05); hand("l", func(_u: float) -> Transform3D: return kh.call("l", L, -gx), .38, "offen", .05); nach(.10, func() -> void: messer.an = ""; messer.k.visible = false))
+		_s("grosse_klappen", .90, func() -> void: blick_z = (func() -> Vector3: return paket.innen()); auf_.call(N, L, -gx, .9, 1.15, K.OFFEN); nach(.62, func() -> void: frei("", .35)), func(u: float) -> void: paket.klappe(0, seit_ * smoothstep(0.0, .90, u)); paket.klappe(1, seit_ * smoothstep(.06, .96, u)))
+	else:          # erst die vordere, solange haelt die linke Hand den Karton an der Seite. Dann ueber die offene Kante hinweg die hintere
+		var halt := {x = Transform3D.IDENTITY, ab = false}
+		var hoch_ := func(_u: float) -> Transform3D:
+			if not halt.ab: halt.x = kh.call("l", L, -gx); halt.ab = paket.w[L] > 1.0
+			return halt.x
+		_s("greift_klappen", .42, func() -> void: hand("r", func(_u: float) -> Transform3D: return kh.call("r", N, -gx), .38, "offen", .05); hand("l", stuetz.call("l"), .38, "offen", .06); nach(.10, weg_))
+		_s("vordere_klappe", .62, func() -> void: blick_z = (func() -> Vector3: return paket.innen()); auf_.call(N, -1, -gx, .9, 1.25, 0.0); nach(.40, func() -> void: hand("r", stuetz.call("r"), .34, "offen", .06)), func(u: float) -> void: paket.klappe(N, weit_.call(N) * smoothstep(0.0, .96, u)))
+		_s("grosse_klappen", .80, func() -> void: hand("l", hoch_, .28, "offen", .20); nach(.60, func() -> void: frei("l", .30)), func(u: float) -> void: paket.klappe(L, K.OFFEN * smoothstep(.36, .96, u)))
 	var hr: int = ln if quer else rn; var hl: int = rn if quer else ln
-	_s("greift_innen", .38, func() -> void: _blick_karton(c, F, seit, ms.y, bt); hand("r", func(_u: float) -> Transform3D: return kh.call("r", hr, .16), .36, "offen", .06); hand("l", func(_u: float) -> Transform3D: return kh.call("l", hl, .16), .36, "offen", .06))
-	_s("kleine_klappen", .62, func() -> void: auf_.call(hr, hl, .16, .62, .75 if _gr() != "gross" and ms.z < .40 else .45, K.INNEN); nach(.34, func() -> void: frei("", .3)), func(u: float) -> void: paket.klappe(2, K.INNEN * smoothstep(0.0, .85, u)); paket.klappe(3, K.INNEN * smoothstep(.06, .95, u)))
+	if quer:          # kleiner Karton: erst die Klappe vor ihm, die linke Hand haelt solange. Dann die hintere
+		var halt2 := {x = Transform3D.IDENTITY, ab = false}
+		var hinten_ := func(_u: float) -> Transform3D:
+			if not halt2.ab: halt2.x = kh.call("l", hl, .16); halt2.ab = paket.w[hl] > .75
+			return halt2.x
+		_s("greift_innen", .38, func() -> void: _blick_karton(c, F, seit, ms.y, bt); hand("r", func(_u: float) -> Transform3D: return kh.call("r", hr, .16), .36, "offen", .16); hand("l", stuetz.call("l"), .36, "offen", .06))
+		_s("kleine_klappen", .92, func() -> void: auf_.call(hr, -1, .16, .62, 1.1, 0.0); nach(.26, func() -> void: frei("r", .3)); nach(.30, func() -> void: hand("l", hinten_, .28, "offen", .16)); nach(.74, func() -> void: frei("l", .3)), func(u: float) -> void: paket.klappe(hr, weit_.call(hr) * smoothstep(0.0, .46, u)); paket.klappe(hl, weit_.call(hl) * smoothstep(.60, .98, u)))
+	else:
+		_s("greift_innen", .38, func() -> void: _blick_karton(c, F, seit, ms.y, bt); hand("r", func(_u: float) -> Transform3D: return kh.call("r", hr, .16), .36, "offen", .16); hand("l", func(_u: float) -> Transform3D: return kh.call("l", hl, .16), .36, "offen", .16))
+		_s("kleine_klappen", .62, func() -> void: auf_.call(hr, hl, .16, .62, .75 if _gr() != "gross" and ms.z < .40 else .45, K.INNEN); nach(.34, func() -> void: frei("", .3)), func(u: float) -> void: paket.klappe(2, weit_.call(2) * smoothstep(0.0, .85, u)); paket.klappe(3, weit_.call(3) * smoothstep(.06, .95, u)))
 	# Papier zur Seite: eine Hand nimmt den Bausch und laesst ihn neben der Bank fallen
 	var weg := -R * minf(bb * .5 + .14, .40) - F * (bt * .5 + .06)
 	_s("papier", .85, func() -> void:
-		var p := paket.papier_ab(); frei("r", .3); if p == null: return
+		var p := paket.papier_ab()
+		if quer: frei("r", .3)
+		else: hand("r", stuetz.call("r"), .30, "offen", .06)
+		if p == null: return
 		var d := Ding.new(); d.k = p; d.x = p.global_transform; dinge.append(d); _zettel.append(d); var x0 := d.x.origin
 		var hz := func(u: float) -> Transform3D: var e := smoothstep(.36, .92, u); var o: Vector3 = x0.lerp(c + weg + U * (ms.y + .10), e) + U * .10 * sin(PI * e); return Gang.griff("l", o + U * .025 - F * .02, F * .85 - U * .45 - R * .15 * e, -U + R * .25)
 		hand("l", hz, .30, "umarmung", .05); d.rel.l = Transform3D.IDENTITY; nach(.31, func() -> void: d.rel.l = d.x.affine_inverse() * (haende.l as Hand).soll; nimm(d, "l"); klang("papier", d.x.origin)); nach(.80, func() -> void: d.an = ""; d.faellt = 0.0; d.v = -R * .55 - F * .25 + U * .3))
 	# Beide Haende hinein, das Teil kommt heraus, ein Zettel rutscht mit und segelt weg
-	_s("hineingreifen", .50, func() -> void: _hand_an(neu, .46))
-	_s("herausnehmen", 1.10, func() -> void: trage(neu, bahn(liegt, func() -> Transform3D: return _vor_sich(neu, .25, -.46, 0.0 if not neu.eins else .05), .10, .05, 1.0), .12); _segelt(paket.innen() + U * .10, .30); _segelt(paket.innen() + U * .12 - R * .06, .62); blick_z = (func() -> Vector3: return neu.x.origin))
+	_s("hineingreifen", .54, func() -> void: _hand_an(neu, .50, "umarmung", .16))
+	_s("herausnehmen", 1.10, func() -> void: trage(neu, bahn(liegt, func() -> Transform3D: return _vor_sich(neu, .25, -.46, 0.0 if not neu.eins else .05).translated(U * .08), .10, .05, 1.0), .12); _segelt(paket.innen() + U * .10, .30); _segelt(paket.innen() + U * .12 - R * .06, .62); blick_z = (func() -> Vector3: return neu.x.origin))
 	_s("ansehen", .85, func() -> void:
 		var x0 := neu.x
 		trage(neu, func(u: float) -> Transform3D:
-			var x := _vor_sich(neu, .23, -.44, 0.0 if not neu.eins else .05); var m := (neu.lo + neu.hi) * .5; var dr := Basis(U, .34 * sin(PI * u)) * Basis(R, .26 * sin(PI * minf(u * 1.3, 1.0))); var mw := x * (Q.inverse() * m); x = Transform3D(dr * x.basis, mw + dr * (x.origin - mw)); x.origin += F * (.0 if neu.eins else .11) * sin(PI * u); return x0.interpolate_with(x, smoothstep(0.0, .4, u)), .1))
+			var x := _vor_sich(neu, .23, -.44, 0.0 if not neu.eins else .05).translated(U * .08);  var m := (neu.lo + neu.hi) * .5; var dr := Basis(U, .34 * sin(PI * u)) * Basis(R, .26 * sin(PI * minf(u * 1.3, 1.0))); var mw := x * (Q.inverse() * m); x = Transform3D(dr * x.basis, mw + dr * (x.origin - mw)); x.origin += F * (.0 if neu.eins else .11) * sin(PI * u); return x0.interpolate_with(x, smoothstep(0.0, .4, u)), .1))
 func _plan_schluss_paket() -> void: _s("schluss", .35)
 ## Schlichte Werkbank: Holzplatte, Stahlbeine, Ablage. x = Mitte der Vorderkante, -z nach hinten, h = Hoehe ueber dem Hallenboden
 static func bank_netz(o: Node3D, x: Transform3D, h: float) -> void:
@@ -575,9 +604,22 @@ func _messer_netz(k: Node3D) -> void:
 ## Messer in der Faust: Klinge zeigt aus der Hand nach vorn unten zum Band
 func _messer_rel() -> Transform3D: return Transform3D(Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, -1, 0)).orthonormalized(), Vector3(0, -.012, -.004)).affine_inverse()
 ## Haende gehen an das Teil, das noch liegt
-func _hand_an(d: Ding, w: float, f := "umarmung") -> void:
+var _kp := {}
+## Punkte des alten und des neuen Teils nahe am Kopf (hoechstens rund 300 je Teil, einmal gemerkt)
+func _kopf_nah(o: Vector3) -> PackedVector3Array:
+	var l := PackedVector3Array()
+	for d: Ding in [neu, alt]:
+		if d == null or not is_instance_valid(d.k) or not d.k.is_visible_in_tree(): continue
+		if not _kp.has(d):
+			var a_ := T.punkte(d.k); var w := PackedVector3Array()
+			for i in range(0, a_.size(), maxi(1, a_.size() / 300)): w.append(a_[i])
+			_kp[d] = w
+		var oo: Vector3 = d.x.affine_inverse() * o
+		for v: Vector3 in _kp[d]: if v.distance_squared_to(oo) < .09: l.append(d.x * v)
+	return l
+func _hand_an(d: Ding, w: float, f := "umarmung", hoch := .04) -> void:
 	for s: String in haende: if not d.rel.has(s): frei(s, .4)
-	for s: String in d.rel: hand(s, func(_u: float) -> Transform3D: return d.x * (d.rel[s] as Transform3D), w, f, .04)
+	for s: String in d.rel: hand(s, func(_u: float) -> Transform3D: return d.x * (d.rel[s] as Transform3D), w, f, hoch)
 ## Zweite Einstellung beim Auspacken: man sieht in den Karton. Langer Karton der Laenge nach, sonst schraeg von oben ueber die Bank
 func _blick_karton(c: Vector3, F: Vector3, seit: Vector3, hoch: float, bt: float) -> void:
 	var U := Vector3.UP

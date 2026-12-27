@@ -4,6 +4,7 @@ extends SceneTree
 ## --katalog: nur jedes Teil des Katalogs auspacken lassen (Aufbau) und nachmessen, ob es wirklich in seinen Karton passt
 ## Jeder Slot aus Katalog und Verschleiss, jedes Moped: laeuft durch, Dauer (Auspacken 6 bis 9, Anbauen 9 bis 16, Pflege 3 bis 8 s), Haende am Ziel, Teil sitzt am Ende am Moped, nichts bleibt liegen. Dazu Abbruch, Ueberspringen, zweites Mal schneller.
 const S := preload("res://scripts/ui/schraub_szene.gd"); const V := preload("res://scripts/bike/verschleiss.gd")
+const PAPPE := .45                          ## so lange (s, je Szene zusammen) darf die Mittellinie eines Unterarms hoechstens durch eine Wand oder Klappe des Kartons laufen, je Schritt und Klappe hoechstens .21: das sind einzelne Bilder beim Umgreifen, nie eine Haltung. Vor der Korrektur waren es bis zu 4,6 s
 const RUMPF := .70                          ## so lange (s) darf ein Arm in einer Szene hoechstens tiefer als 4 cm im eigenen Koerper stecken (nur im schnellen Wechsel, nie in einer Haltung). Vor der Korrektur waren es bis zu 1,5 s
 const HAND := .030                           ## so weit darf die Hand hoechstens vom Griffpunkt weg sein, sobald sie dort ist (m)
 var g: Node; var checks := 0; var fails := 0; var laut := false; var raum: Node3D; var wirt: Control; var schlimm := {}
@@ -22,14 +23,33 @@ func _laden(m: String) -> bool:
 	return raum.visual != null
 ## Einen Auftrag ganz durchspielen. {dauer, hand (m), wo, ok, weg}
 func _spiel(m: String, auf: Dictionary, bis := 99.0, was := "") -> Dictionary:
-	var s: Node3D = S.new(); var e := {n = 0, ok = false}; s.fertig.connect(func(o: bool) -> void: e.n += 1; e.ok = o); s.start(raum, m, auf); s.set_process(false); var t := 0.0; var h := 0.0; var wo := ""; var dt := 1.0 / 20.0; var rumpf := 0.0; var rw := {}
+	var s: Node3D = S.new(); var e := {n = 0, ok = false}; s.fertig.connect(func(o: bool) -> void: e.n += 1; e.ok = o); s.start(raum, m, auf); s.set_process(false); var t := 0.0; var h := 0.0; var wo := ""; var dt := 1.0 / 20.0; var rumpf := 0.0; var rw := {}; var pappe := 0.0; var pw := {}
 	var luft := 0.0; for d: Variant in s.dinge: if not d.rel.is_empty() and str(auf.art) != "pflege": luft = maxf(luft, _luft(d))
 	while e.n == 0 and t < 60.0:
 		s.takt(dt); t += dt; if e.n == 0 and s.fehler() > h: h = s.fehler(); wo = s.schritt()
 		if e.n == 0 and maxf(s.g.durch("l"), s.g.durch("r")) > .04: rumpf += dt; rw[s.schritt()] = rw.get(s.schritt(), 0.0) + dt
+		if e.n == 0 and str(auf.art) != "anbauen": var pk := _durch_pappe(s); if pk != "": pappe += dt; pw[s.schritt() + "/" + pk] = pw.get(s.schritt() + "/" + pk, 0.0) + dt
 		if t >= bis and e.n == 0: s.call(was)
+	if t > 2.0 and str(auf.art) in ["auspacken", "beides"]: ok("%s %s %s Arm nicht durch Kartonwand oder Klappe" % [m, str(auf.art), str(auf.get("slot", ""))], pappe <= PAPPE + .001 and (pw.is_empty() or float(pw.values().max()) <= .21), "%.2f s %s" % [pappe, pw])
 	if t > 2.0: ok("%s %s %s Arm nicht im eigenen Koerper" % [m, str(auf.art), str(auf.get("slot", ""))], rumpf <= RUMPF * (2.5 if str(auf.art) == "anbauen" and not str(auf.get("slot", "")) in _kann_kaputt() else 1.0), "%.2f s %s" % [rumpf, rw])          # Lenker, Armaturen, Design: baut man in 0.2.2 nie von Hand an (gehen nicht kaputt), dort ist es noch OFFEN: E Ride Lenker 1,65 s. Kommt das dazu (0.2.3), muss hier dieselbe Grenze gelten
 	return {luft = luft, dauer = t, hand = h, wo = wo, ok = e.ok, n = e.n, soll = s.dauer()}
+## Geht ein Unterarm (Ellbogen bis Handgelenk) durch eine Wand (w0..3) oder Klappe (k0..3) des Kartons? "" = nein
+func _durch_pappe(s: Node3D) -> String:
+	var k: Node3D = s.paket if s.get("paket") != null and is_instance_valid(s.paket) else null
+	if k == null or not k.is_inside_tree(): return ""
+	var lg: Transform3D = s.g.lage(); var m: Vector3 = k.masse; var h := m * .5; var ti := minf(h.x, h.z) * .92
+	for sd: String in ["l", "r"]:
+		var a: Vector3 = lg * (s.g.r.P[s.g.r.bi["lowerarm_" + sd]] as Vector3); var b: Vector3 = lg * (s.g.r.P[s.g.r.bi["hand_" + sd]] as Vector3)
+		for i in 4:
+			var x: Transform3D = (k._kl[i] as Node3D).global_transform.affine_inverse(); var p := x * a; var q := x * b
+			if p.y * q.y < 0.0:
+				var z := p.lerp(q, p.y / (p.y - q.y)); var r: Rect2 = [Rect2(-h.x, 0, m.x, h.z), Rect2(-h.x, -h.z, m.x, h.z), Rect2(0, -h.z, ti, m.z), Rect2(-ti, -h.z, ti, m.z)][i]
+				if r.has_point(Vector2(z.x, z.z)): return "k%d%s" % [i, sd]
+			var y: Transform3D = k.global_transform.affine_inverse(); p = y * a; q = y * b; var ax := 2 if i < 2 else 0; var an := 0 if i < 2 else 2; var wo := h[ax] * (-1.0 if i % 2 == 0 else 1.0)
+			if (p[ax] - wo) * (q[ax] - wo) < 0.0:
+				var z := p.lerp(q, (wo - p[ax]) / (q[ax] - p[ax]))
+				if z.y > 0.0 and z.y < m.y and absf(z[an]) < h[an]: return "w%d%s" % [i, sd]
+	return ""
 func _kann_kaputt() -> Array: return V.daten().defekte.map(func(x: Dictionary) -> String: return x.slot)
 ## Fasst er wirklich ans Teil oder in die Luft daneben? Abstand von der Handmitte zum naechsten Punkt auf dem Netz (m)
 func _luft(d: Variant) -> float:
@@ -68,6 +88,7 @@ func _run() -> void:
 	# Zusammen, zweites Mal, Abbruch, Ueberspringen, einstellen, Pflegemittel, Kartons
 	var m0: String = ms[-1]; var sl0 := "auspuff" if m0 != "eride" else "controller"; S._schon.clear(); var e1 := await _eins(m0, {art = "beides", slot = sl0}); ok("Auspacken und Anbauen 15 bis 25 s", e1.dauer >= 15.0 and e1.dauer <= 25.0, "%.1f s" % e1.dauer)
 	var e2 := await _eins(m0, {art = "beides", slot = sl0}); ok("dasselbe Teil geht beim zweiten Mal schneller", e2.dauer < e1.dauer * .75, "%.1f gegen %.1f s" % [e2.dauer, e1.dauer])
+	S._schon.clear(); await _eins(m0, {art = "auspacken", slot = sl0}, 1.0, "abbrechen"); var e4 := await _eins(m0, {art = "auspacken", slot = sl0}); ok("nach einem Abbruch wieder die ganze Bewegung", e4.dauer >= 6.0, "%.1f s" % e4.dauer)
 	for q: Array in [["ueberspringen", true], ["abbrechen", false]]:
 		for t: float in [.0, .4, 3.0, 7.5, 12.0]:
 			var vor := _sicht(); var e := await _eins(m0, {art = "beides", slot = sl0, schnell = false}, t, q[0]); ok("%s nach %.1f s" % [q[0], t], e.n == 1 and e.ok == q[1], str(e)); var nach := _sicht(); var gut := true; for w: String in vor: gut = gut and nach[w][0] == vor[w][0]

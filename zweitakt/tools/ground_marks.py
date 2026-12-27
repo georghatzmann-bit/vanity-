@@ -48,7 +48,7 @@ def build(c):
     seal=unary_union([p for p,k in zip(c.P,c.K) if k in(1,2,3,7,8)]);shapely.prepare(seal);car=unary_union([p for p,k,ca in zip(c.P,c.K,c.C) if ca]);shapely.prepare(car);walk=unary_union([p for p,k in zip(c.P,c.K) if k==WALK]);shapely.prepare(walk);m.car=car
     pave=unary_union([p for p,k in zip(c.P,c.K) if k==PAVE]);shapely.prepare(pave);hw_=unary_union([p for p,k in zip(c.P,c.K) if k==HWY]+[c.n['cor']['DECK']]);shapely.prepare(hw_)
     # wo von Hand gezeichnet ist, keine errechneten Linien; auf belegten Ortsstrassen keine Mittellinie
-    UB=unary_union([Polygon(u['bereich']).buffer(0) for u in gn.BELEGT['umbau']['liste']]);shapely.prepare(UB);KM=gn.BELEGT['keine_mittellinie']['liste']
+    UB=unary_union([Polygon(u['bereich']).buffer(0) for u in gn.BELEGT['umbau']['liste']]+[Polygon(q).buffer(0) for q in gn.BELEGT.get('keine_linie',{}).get('flaechen',[])]);shapely.prepare(UB);KM=gn.BELEGT['keine_mittellinie']['liste']
     for ci,C in enumerate(ch):
         p,s,w=C['p'],C['s'],C['w'];n=gn.normals(p);N_=len(p)
         if N_<3:continue

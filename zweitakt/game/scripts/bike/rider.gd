@@ -218,6 +218,10 @@ func first_person(an: bool) -> void:
 	for n: String in ["koerper", "helm_integral", "helm_jet", "brille", "haar_offen", "haar_helm", "kapuze"]:
 		if mesh.has(n): (mesh[n] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if an else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
+## Durch die eigenen Augen, der Koerper laeuft aber quer oder rueckwaerts zum Blick: Jacke und Haende sind dann nur noch als Schatten da, sonst schaut er von oben auf den eigenen Ellbogen
+func arme_weg(an: bool) -> void:
+	for n: String in ["jacke", "handschuhe"]:
+		if mesh.has(n): (mesh[n] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if an else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 func _gesagt(wer: String, _text: String, sek: float) -> void: if wer.to_lower() == kind: _sag = maxf(sek * .8, .6)
 
 # ================================================================ Skelett-Rechnung (Figurraum, Drehungen relativ zur Ruhehaltung)

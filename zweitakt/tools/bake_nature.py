@@ -266,6 +266,7 @@ def baeume_(which):
     # Baeume mit genauer Stelle von Fotos (daten/baeume_fest.json) ersetzen gemessene in ihrer Naehe
     FJ=json.load(open(FEST));Fb=FJ['baeume'];FX=np.array([(q['x'],q['z'],q['h'],q['r']) for q in Fb],float);q=cKDTree(FX[:,:2]).query(np.c_[x,z])[0]<4.
     for a,c,e in FJ.get('weg',[]):q|=np.hypot(x-a,z-c)<e
+    for a,c,e,v_ in FJ.get('licht',[]):q|=(np.hypot(x-a,z-c)<e)&(forst>.30)&(np.random.default_rng(92).random(n)<v_)
     x,z=np.where(q,1e5,x),z      # weit weg, unten entfernt
     kb=kronenbreite(D,x,z);breit=stadt&(h>5.5)&(kb>3.3)&~(con&(h>8))
     def pick(m,opts):
@@ -275,7 +276,7 @@ def baeume_(which):
         w=np.stack([np.broadcast_to(np.asarray(a,float),(n,))[i] if np.ndim(a) else np.full(len(i),float(a)) for a,_ in opts],1);c=np.cumsum(w,1);c/=c[:,-1:];j=(u[i,None]>c).sum(1);k[i]=np.array([q for _,q in opts],object)[np.minimum(j,len(opts)-1)]
     # Wald: Bestaende wechseln ueber Rauschfelder (Buche/Eiche, Fichte, Kiefer, wenig Laerche)
     fi=np.clip((st-.35)*2.2,0.05,1);ki=np.clip((.62-st)*2.2,0.05,1);la=np.clip((ro(40,3)-.72)*4,0,.5)
-    for a,c,e in FJ.get('kiefer',[]):pick((np.hypot(x-a,z-c)<e)&(forst>.30)&(h>=9)&(np.random.default_rng(91).random(n)<.62),[(.7,'kiefer_1'),(.3,'kiefer_2')])      # Kiefern laut Foto
+    for a,c,e,*v_ in FJ.get('kiefer',[]):pick((np.hypot(x-a,z-c)<e)&(forst>.30)&(h>=9)&(np.random.default_rng(91).random(n)<(v_[0] if v_ else .62)),[(.7,'kiefer_1'),(.3,'kiefer_2')])      # Kiefern laut Foto
     pick(wald&con&(h>=16),[(fi*.62,'fichte_1'),(fi*.38,'fichte_2'),(ki*.7,'kiefer_1'),(ki*.3,'kiefer_2'),(la,'laerche')]);pick(wald&con&(h>=10),[(.55,'fichte_2'),(.25,'kiefer_2'),(.2,'fichte_3')]);pick(wald&con,[(1,'fichte_3')])
     ei=np.clip((ro(48,4)-.35)*2,.05,1);pick(wald&(h>=17),[(.36,'buche_w1'),(.30,'buche_w2'),(ei*.34,'eiche_w'),(.05,'ahorn_g'),(.03,'birke_1')]);pick(wald&(h>=10),[(.30,'buche_w2'),(.22,'buche_r'),(.2,'eiche_w'),(.14,'birke_1'),(.14,'ahorn_g')]);pick(wald&(h>=5.5),[(.35,'birke_2'),(.35,'ahorn_m'),(.3,'kirsche_2')]);pick(wald,[(1,'jung')])
     # Waldrand/Feldgehoelz: tief beastete Randbaeume

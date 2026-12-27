@@ -27,7 +27,11 @@ func eingabe(rig: Node, e: InputEvent) -> bool:
 	return false
 func _wechsel(rig: Node) -> void: ich = not ich; _ueb = 0.0; _kopf_weg(ich); if not ich: _ab = .8
 func _drehe(a: float, h: float) -> void: _yaw = wrapf(_yaw + a, -PI, PI); _nick = clampf(_nick + h, -1.15, 1.25)
-func _kopf_weg(an: bool) -> void: var f := Game.fuss; if is_instance_valid(f) and is_instance_valid(f.r): f.r.first_person(an)
+func _kopf_weg(an: bool) -> void: _quer = false; var f := Game.fuss; if is_instance_valid(f) and is_instance_valid(f.r): f.r.first_person(an); f.r.arme_weg(false)
+## Laeuft er weiter als 75 Grad neben dem Blick (A, D, S), waeren Schulter und Ellbogen von oben im Bild. Wer nach unten schaut, sieht seinen Koerper ganz
+var _quer := false
+func _arme(f: Node3D, an: bool) -> void:
+	if an != _quer and is_instance_valid(f.r): _quer = an; f.r.arme_weg(an)
 func _start(rig: Node, f: Node3D) -> void:
 	_an = true; var x: Transform3D = rig.cam.global_transform; ich = rig.mode in ["helm", "lenker"]; _ab = ABST; var d := f.global_position - x.origin; var v := -x.basis.z; if Vector2(v.x, v.z).length() < .1: v = Basis(Vector3.UP, f.gier) * Vector3.FORWARD
 	_yaw = atan2(-v.x, -v.z) if not ich else float(f.gier); _nick = clampf(-asin(clampf(v.y, -1.0, 1.0)), -.1, .35); _ziel = f.global_position; _kopf = f.kopf(); _fov = rig.cam.fov; _hand = 0.0; _neu = false; _st = 1.0 if f.gang.steht_auf() else 0.0
@@ -57,6 +61,7 @@ func bild(rig: Node, dt: float) -> bool:
 	var liegt: bool = f.zustand == f.Z.GESTUERZT or hoch_; _st = lerpf(_st, 0.0 if not liegt or hoch_ and f.gang.auf_dauer() < .9 else 1.0, 1.0 - exp(-dt * (4.0 if liegt and not hoch_ else 2.6))); var k: Vector3 = f.kopf(); var lz: bool = f.zustand in [f.Z.LAUFEN, f.Z.HIN]
 	if lz and _kp != Vector3.INF: _kopf += Vector3(p.x - _kp.x, 0, p.z - _kp.z)          # der Weg geht ganz mit, nur das Wippen des Kopfes wird weicher: sonst haengt das Auge beim Rennen im Nacken
 	_kp = p if lz else Vector3.INF; _kopf = k if _kopf.distance_to(k) > 1.5 else Vector3(lerpf(_kopf.x, k.x, 1.0 - exp(-dt * 16.0)), lerpf(_kopf.y, k.y, 1.0 - exp(-dt * (8.0 if absf(_kopf.y - k.y) < .07 else 16.0))), lerpf(_kopf.z, k.z, 1.0 - exp(-dt * 16.0))); var grund: float = clampf(rig._weit(ich), 50.0, 95.0)
+	var ab := absf(wrapf(float(f.gang.gier if lz else f.gier) - _yaw, -PI, PI)); _arme(f, ich and lz and ab > (1.15 if _quer else 1.30) and _nick < (.80 if _quer else .70))
 	if ich and not liegt:
 		_folge(p, dt, float(f._luft) > 0.0)                                                   # laeuft auch durch die eigenen Augen mit: sonst haelt sie ihn alle 5 m fuer versetzt
 		cam.near = .05; var q := Basis.from_euler(Vector3(-_nick, _yaw, 0)); cam.global_transform = Transform3D(q, _kopf + Vector3.UP * .085 + Basis(Vector3.UP, _yaw) * Vector3(0, 0, -.13)); _fov = grund

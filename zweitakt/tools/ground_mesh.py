@@ -15,6 +15,19 @@ SURF={0:0,4:0,5:0,10:0,11:0,1:1,2:1,7:1,9:1,3:2,6:2,8:2,12:2,15:2}
 # Physik-Koerper
 PHY=['grass','asphalt','cobble','concrete','gravel','dirt']
 PHYS={0:0,11:0,1:1,2:1,7:1,9:1,3:2,8:2,12:3,6:3,15:2,4:4,10:4,5:5,14:3}
+class Rand:
+    """Abstand zu Randlinien, auf den Zentimeter (cKDTree misst zum naechsten Stuetzpunkt, zwischen zweien bis 20 cm daneben)"""
+    def __init__(s,L,weg):
+        T=shapely.STRtree(L);aus=[]
+        for w in weg:
+            g=[p for p in(w.geoms if hasattr(w,'geoms') else [w])];G=shapely.STRtree(g);L=[q for l in L for q in Rand.teile(l.difference(unary_union([g[i] for i in G.query(l,predicate='intersects')])) if len(G.query(l,predicate='intersects')) else l)]
+        s.L=[LineString(q) for l in L for q in zip(shapely.get_coordinates(l)[:-1],shapely.get_coordinates(l)[1:])];s.T=shapely.STRtree(s.L)
+    @staticmethod
+    def teile(g):return [q for q in getattr(g,'geoms',[g]) if q.length>.05]
+    def query(s,P):
+        P=np.asarray(P,float).reshape(-1,2);d=np.full(len(P),9.);j=np.zeros(len(P),int)
+        if len(P):(a,b),e=s.T.query_nearest(shapely.points(P),return_distance=True,all_matches=False,max_distance=8.);d[a]=e;j[a]=b
+        return d,j
 def smooth01(a,b,x):t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
 class Ctx:
     def __init__(s,B,bg):
@@ -38,6 +51,7 @@ class Ctx:
         trk=np.concatenate([np.isin(np.r_[c['cl'],c['cl'][-1:]],(GRAV,DIRT,FOOTG)) for c in ch]);s.kT=cKDTree(s.cq[trk]);s.iT=np.nonzero(trk)[0]
         s.LS=[LineString(c['p']) for c in ch];s.LT=shapely.STRtree(s.LS)
         s.age=np.random.default_rng(7).random(len(ch))
+        for x_,z_,r_,al_,*_ in gn.BELEGT.get('belag_alter',{}).get('liste',[]):s.age[np.unique(s.ci[s.cpr&(np.hypot(s.cq[:,0]-x_,s.cq[:,1]-z_)<r_)])]=al_          # Strassenzuege, deren Helligkeit ein Foto zeigt
         # Raender fuer Randabstand
         sealed=[p for p,k in zip(P,K) if k in(1,2,3,7,8)];prim=[p for p,k,c in zip(P,K,C) if c]
         def dens(gs):
@@ -47,7 +61,7 @@ class Ctx:
                     if r.length>1:o.append(shapely.get_coordinates(shapely.segmentize(r,.4)))
             return np.vstack(o)
         # Gehweg: Abstand zum hinteren Rand (Tiefbord). Hoefe: Belag und Richtung. Belegte Bereiche aus daten/boden.json
-        gw=[p for p,k in zip(P,K) if k==WALK];q=dens(gw);cl=s.n['CL'];q=q[~shapely.contains_xy(cl.buffer(.3),q[:,0],q[:,1])];ha=unary_union([p for p,k,ca in zip(P,K,C) if k==ASPH and not ca]).buffer(.12);q=q[~shapely.contains_xy(ha,q[:,0],q[:,1])];s.eW=cKDTree(q)          # wo der Weg in Asphalt uebergeht (Einfahrt), ist kein Rand: sonst Tiefbord und Schmutz quer vor dem Wegende
+        gw=[p for p,k in zip(P,K) if k==WALK];cl=s.n['CL'];ha=unary_union([p for p,k,ca in zip(P,K,C) if k==ASPH and not ca]).buffer(.12);s.eW=Rand([r for g in s.bg.geoms(unary_union(gw).buffer(.03).buffer(-.03)) for r in [g.exterior,*g.interiors] if r.length>1],[cl.buffer(.3),ha])          # wo der Weg in Asphalt uebergeht (Einfahrt), ist kein Rand: sonst Tiefbord und Schmutz quer vor dem Wegende
         bp=lambda k:unary_union([Polygon(f).buffer(0) for f in gn.BELEGT[k]['flaechen']]);s.gp,s.rinne,s.rot=bp('gehweg_pflaster'),bp('rinne'),bp('rot');s.hof=s.n.get('hof') or [];s.HT=shapely.STRtree([g for g,*_ in s.hof]) if s.hof else None
         s.ohne=bp('kein_bord');s.kf=[(float(k[0]),float(k[1]),float(ra)) for k,ra in s.n['disc'] if any(math.hypot(k[0]-x,k[1]-z)<6 for x,z in gn.BELEGT['kreisel_flach']['liste'])]      # Kreisel mit flachem Innenring
         for g in(s.gp,s.rinne,s.rot,s.ohne):shapely.prepare(g)
@@ -169,6 +183,14 @@ def tile(c,col,row):
         lt=cKDTree(np.vstack([shapely.get_coordinates(shapely.segmentize(g,.5)) for g in ln]));d,_=lt.query(np.c_[X,Z]);inn=shapely.contains_xy(R,X,Z);sel=(sel.ravel()|(d<5.5)|inn)&(d>.75);sel=sel.reshape(65,65);sel[0]=sel[-1]=False;sel[:,0]=sel[:,-1]=False
     F=np.c_[X,Z][sel.ravel()];PTS=np.vstack([V,F]) if len(F) else V
     q=tr.triangulate(dict(vertices=PTS-[x0,z0],segments=Sg),'pQ');v=q['vertices']+[x0,z0];t=q['triangles'].astype(np.int64)
+    wkp=[p for p,k,_ in pr if k==WALK]
+    for _ in range(3 if wkp else 0):
+        # liegen alle drei Ecken am hinteren Rand, waere der Abstand dazwischen ueberall 0: die ganze Flaeche sah aus wie Tiefbord und Moos (Feuerwehr, Esso)
+        ce=v[t].mean(1);a=v[t];ar=np.abs((a[:,1,0]-a[:,0,0])*(a[:,2,1]-a[:,0,1])-(a[:,2,0]-a[:,0,0])*(a[:,1,1]-a[:,0,1]))/2;m=(ar>.03)&(shapely.contains_xy(unary_union(wkp),ce[:,0],ce[:,1]))
+        if not m.any():break
+        dv=np.full(len(v),9.);ii=np.unique(t[m]);dv[ii]=c.eW.query(v[ii])[0];z=np.nonzero(m)[0];z=z[(dv[t[z]].max(1)<.09)];z=z[c.eW.query(ce[z])[0]>.10] if len(z) else z
+        if not len(z):break
+        q=tr.triangulate(dict(vertices=np.vstack([v,ce[z]])-[x0,z0],segments=Sg),'pQ');v=q['vertices']+[x0,z0];t=q['triangles'].astype(np.int64)
     a=v[t];ar=(a[:,1,0]-a[:,0,0])*(a[:,2,1]-a[:,0,1])-(a[:,2,0]-a[:,0,0])*(a[:,1,1]-a[:,0,1]);t=t[np.abs(ar)>2e-4];ar=ar[np.abs(ar)>2e-4]
     t=np.where((ar>0)[:,None],t,t[:,[0,2,1]])                                                          # einheitlich: Uhrzeigersinn von oben (Godot-Vorderseite)
     ce=v[t].mean(1);kl=np.zeros(len(t),np.int32);cr=np.zeros(len(t),bool)
@@ -255,6 +277,30 @@ class Buf:
 def quads(A,B_,C_,D):
     """Vierecke A-B-C-D (von aussen im Uhrzeigersinn) -> Ecken + Indizes"""
     m=len(A);v=np.stack([A,B_,C_,D],1).reshape(-1,3);i=(np.arange(m)[:,None]*4+np.array([0,1,2,0,2,3])).ravel();return v,i
+AUF=np.array([(a_,b_) for a_ in np.linspace(0,1,13) for b_ in(0,.25,.5,.75,1)]);AUFW=np.c_[(1-AUF[:,0])*(1-AUF[:,1]),AUF[:,0]*(1-AUF[:,1]),AUF[:,0]*AUF[:,1],(1-AUF[:,0])*AUF[:,1]]
+def aufsetzen(M_,v,t,yt,kl,cr,luft=.007):
+    """Markierungen auf das fertige Bodennetz setzen. Ihre Hoehe kam vorher aus den Hoehenfeldern: lag dort eine andere Flaeche (Marktkreuzung: Linie als "Weg" eingetragen, liegt aber auf der Fahrbahn; Lidl, Radfurt Edeka), verschwand sie bis 10 cm unter dem Asphalt.
+    Jetzt zaehlt nur das Dreieck, das wirklich darunter liegt. Was ganz auf Gehweg oder Insel laege, faellt weg. Lange Stuecke ueber gewoelbtem Belag werden dreigeteilt, damit sie nicht schweben. yt (m,3): Hoehen je Dreiecksecke"""
+    if not M_:return M_
+    lo=v[t].min(1);hi=v[t].max(1);T=shapely.STRtree(shapely.box(lo[:,0],lo[:,1],hi[:,0],hi[:,1]));A,B_,C_=v[t[:,0]],v[t[:,1]],v[t[:,2]];nn=(B_[:,1]-C_[:,1])*(A[:,0]-C_[:,0])+(C_[:,0]-B_[:,0])*(A[:,1]-C_[:,1]);hoch=np.isin(kl,(WALK,ISLG,ISLP,TERR))&~cr
+    ek=[int(np.nonzero((AUF[:,0]==e)&(AUF[:,1]==f_))[0][0]) for e,f_ in((0,0),(1,0),(1,1),(0,1))]
+    def sitz(Q,ty):
+        """Eckhoehen, wie weit das Stueck am hoechsten schwebt, faellt weg"""
+        m=len(Q);S_=np.einsum('sk,mkd->msd',AUFW,Q);p=S_.reshape(-1,3)[:,[0,2]];i,j=T.query(shapely.points(p))
+        u=((B_[j,1]-C_[j,1])*(p[i,0]-C_[j,0])+(C_[j,0]-B_[j,0])*(p[i,1]-C_[j,1]))/nn[j];q=((C_[j,1]-A[j,1])*(p[i,0]-C_[j,0])+(A[j,0]-C_[j,0])*(p[i,1]-C_[j,1]))/nn[j];r=1-u-q;g=(u>-1e-6)&(q>-1e-6)&(r>-1e-6);i,j,u,q,r=i[g],j[g],u[g],q[g],r[g]
+        h=u*yt[j,0]+q*yt[j,1]+r*yt[j,2];auf=hoch[j];tief=np.full(len(p),-1e9);np.maximum.at(tief,i[~auf],h[~auf]);ob=np.full(len(p),-1e9);np.maximum.at(ob,i[auf],h[auf]);tief=tief.reshape(m,-1);ob=ob.reshape(m,-1);bl=((tief<-1e8)&(ob>-1e8)).mean(1)>.5
+        hs=np.where(bl[:,None],np.maximum(ob,tief),tief);ec=hs[:,ek];al=Q[...,1];ok=ec>-1e8;y4=np.where(ok,ec+luft,al+(np.where(ok,ec+luft-al,0).sum(1)/np.maximum(ok.sum(1),1))[:,None])        # Ecke ohne Belag darunter (Bordstein, Kachelrand): im Mittel mitgehen
+        y4=y4+np.clip(np.where(hs>-1e8,hs+.004-y4@AUFW.T,-1e9).max(1),0,.08)[:,None];return y4,np.where(hs>-1e8,y4@AUFW.T-hs,0).max(1),bl&(ty==0)&(ob.max(1)>S_[:,:,1].mean(1)-.004)
+    aus=[]
+    for V,N,uv,u2,co,ix in M_:
+        E=[x.reshape(len(V)//4,4,-1) for x in(V,N,uv,u2,co)];ii=ix.reshape(-1,6)-np.arange(len(V)//4)[:,None]*4
+        for _ in range(3):
+            y4,sw,weg=sitz(E[0],E[3][:,0,0]);z=(sw>.016)&(E[3][:,0,0]==0)&~weg&(np.linalg.norm(E[0][:,1]-E[0][:,0],axis=1)>.45)
+            if _==2 or not z.any():break
+            tl=[[np.stack([x[z,0]+(x[z,1]-x[z,0])*a_,x[z,0]+(x[z,1]-x[z,0])*b_,x[z,3]+(x[z,2]-x[z,3])*b_,x[z,3]+(x[z,2]-x[z,3])*a_],1) for a_,b_ in((0,1/3),(1/3,2/3),(2/3,1))] for x in E];E=[np.concatenate([x[~z],*q]) for x,q in zip(E,tl)];ii=np.concatenate([ii[~z]]+[ii[z]]*3)
+        E[0]=E[0].copy();E[0][...,1]=y4;k=~weg
+        if k.any():aus.append((*[x[k].reshape(-1,x.shape[2]) for x in E],(ii[k]+np.arange(k.sum())[:,None]*4).reshape(-1,3)))
+    return aus
 def make_tile(c,col,row):
     v,t,kl,cr,L=tile(c,col,row);b=heights(c,L,v,t,kl,cr);x0,z0=-W/2+col*TS,-H/2+row*TS
     pi,k,ca,y,iv=b['pi'],b['k'],b['ca'],b['y'],b['iv'];P=v[pi];V3=np.c_[P[:,0],y,P[:,1]];N3=grad_normals(c,L,P,k,ca);B=[Buf() for _ in range(5)];ts=np.array([SURF.get(q,S_CURB) for q in range(16)])[kl]
@@ -287,8 +333,8 @@ def make_tile(c,col,row):
     m=ts==S_PAVE
     if m.any():
         ce=v[t[m]].mean(1);dA,jA=c.kA.query(ce);jA=c.iA[jA];jA=np.where(jA+1<c.off[c.ci[jA]+1],jA,jA-1);e=c.cq[jA+1]-c.cq[jA];an=np.arctan2(e[:,1],e[:,0]);an=np.where(hr[m]>=0,hr[m],an);q=np.round(an/(np.pi/16))%16;fa=ha[m].copy();pa=np.zeros(len(ce),int)      # fa Belag des Hofs, pa belegtes Pflaster (1 Porphyr, 2 Platten, 3 Ocker, 4 graues Kleinpflaster)
-        for a_,g_ in c.n.get('pflaster',[]):
-            if g_.intersects(box(x0,z0,x0+TS,z0+TS)):pa[(kl[m]==PAVE)&shapely.contains_xy(g_,ce[:,0],ce[:,1])]=a_
+        for a_,g_,w_ in c.n.get('pflaster',[]):                                            # belegte Flaeche: EINE Verlegerichtung (w_ Grad), sonst reissen die Steine an jeder Dreieckskante
+            if g_.intersects(box(x0,z0,x0+TS,z0+TS)):on=(kl[m]==PAVE)&shapely.contains_xy(g_,ce[:,0],ce[:,1]);pa[on]=a_;q[on]=np.round(np.radians(w_)/(np.pi/16))%16
         w=iv[m];ky=((q+16*(fa+8*pa))[:,None].astype(np.int64)*(1<<32)+w).ravel();u,i=np.unique(ky,return_inverse=True);an=((u>>32)%16)/16.;fa=((u>>32)//16)%8;pa=(u>>32)//128;u=(u&0xffffffff).astype(int)
         ty=np.select([k[u]==WALK,pa==2,pa>=3,k[u]==PAVE,k[u]==PARKP,k[u]==ISLP],[0,.5,.75,.25,.5,.75],1.);fg=np.where(pa==3,1.,np.where(pa==4,.5,fa/8.));B[2].add(V3[u],N3[u],np.c_[np.minimum(b['dA'][pi[u]],12),np.minimum(b['dB'][pi[u]],12)],np.zeros((len(u),2)),np.c_[ty,fg,an,np.ones(len(u))],i.reshape(-1,3))
     # ---- Beton (Widerlager, Flaeche unter der Bruecke)
@@ -316,7 +362,7 @@ def make_tile(c,col,row):
         if len(q):A3,E3=V3[q[:,0]],V3[q[:,1]];sk.append(quads(E3,A3,A3-[0,.6,0],E3-[0,.6,0]))
     if sk:
         vs=np.concatenate([a for a,_ in sk]);of=np.r_[0,np.cumsum([len(a) for a,_ in sk])];ii=np.concatenate([i+o for (_,i),o in zip(sk,of)]);B[0].add(vs,np.tile([0,1.,0],(len(vs),1)),np.tile([0,50.],(len(vs),1)),np.tile([3.,20],(len(vs),1)),np.tile([0,0,0,1.],(len(vs),1)),ii)
-    for g in c.marks.get((col,row),[]):B[4].add(*g)
+    for g in aufsetzen(c.marks.get((col,row),[]),v,t,y[iv],kl,cr):B[4].add(*g)
     # ---- Raster 0,5 m (Hoehe, Flaechenart) fuer ground_y()/surface()
     Yr=np.zeros((257,257),np.float32);Cr=np.zeros((257,257),np.uint8);raster(P,y,iv,(kl+16*cr).astype(np.uint8),x0,z0,.5,257,Yr,Cr)
     # ---- Kollision je Koerper: Punkte + Indizes
@@ -353,24 +399,24 @@ def build_curbs(c):
             # Bordsteinhoehe an den Punkten
             lf=L.lf(q[:,0],q[:,1]);kh=c.bg.CURB_LOW+(c.bg.CURB-c.bg.CURB_LOW)*lf;y=samp(c.f['SA'],q[:,0],q[:,1]);s=np.r_[0,np.cumsum(ln)];n=len(q);nxt=(np.arange(n)+1)%n
             # Vorderkante und Fase stehen 3,4 cm VOR der Belaggrenze: Gehweg und Rasen beginnen genau an der Grenze, auf voller Hoehe, und schauten sonst als dunkler Streifen zwischen Stein und Fahrbahn heraus (Hornung)
-            pr=np.array([[-.038,-.07,0],[-.030,.0,0],[-.016,.80,0],[.0,1.0,0],[.116,1.02,0],[.124,.3,0]])
+            pr=np.array([[-.038,-.07,0],[-.034,.0,0],[-.022,.86,0],[-.006,1.0,0],[.116,1.02,0],[.134,1.0,-.018]])          # hinten 45 Grad in den Gehweg hinein: eine senkrechte Rueckseite stand 1 cm heraus und zog eine schwarze Linie
             for ty,w in((1,1.),(2,1.),(3,.7)):
                 m=np.nonzero(seg==ty)[0]
                 if not len(m):continue
                 def ring(ix):
                     h=kh[ix] if ty==1 else ring_flach(c,q[ix,0],q[ix,1],np.full(len(ix),.103)) if ty==2 else np.where(io[m],.010,.028);o=[]
-                    for a_,b_,_ in pr:o.append(np.c_[q[ix,0]+a[ix,0]*a_*(w if a_>.05 else 1),y[ix]+(h*b_ if b_>0 else b_)+(.004 if b_>=1 else 0),q[ix,1]+a[ix,1]*a_*(w if a_>.05 else 1)])
+                    for a_,b_,c_ in pr:o.append(np.c_[q[ix,0]+a[ix,0]*a_*(w if a_>.05 else 1),y[ix]+(h*b_ if b_>0 else b_)+(.004 if b_>=1 else 0)+c_,q[ix,1]+a[ix,1]*a_*(w if a_>.05 else 1)])
                     return o
                 A,E=ring(m),ring(nxt[m]);pl=np.r_[0,np.cumsum(np.hypot(np.diff(pr[:,0]),np.diff(pr[:,1])*.115))];ca=np.floor((mid[m,0]+W/2)/TS).astype(int);ro=np.floor((mid[m,1]+H/2)/TS).astype(int)
                 for cc in set(zip(ca,ro)):
                     if not(0<=cc[0]<NC and 0<=cc[1]<NR):continue
                     z=(ca==cc[0])&(ro==cc[1])
-                    # weiche Normalen ueber die Fase
+                    # weiche Normalen nur auf der Fase selbst: Vorderseite und Oberseite bleiben flach, mit klarer Kante (ueber alle drei gemittelt sah der Stein rund aus)
                     fn=[]
                     for f in range(5):
-                        g=np.cross(E[f][z]-A[f][z],A[f+1][z]-A[f][z]);g=g/np.maximum(np.linalg.norm(g,axis=1,keepdims=True),1e-9);fn.append(np.where((g[:,1:2]<-.2)|(np.einsum('ij,ij->i',g[:,[0,2]],-nx[m][z])[:,None]<-.5),-g,g) if f<4 else g)
+                        g=np.cross(E[f][z]-A[f][z],A[f+1][z]-A[f][z]);g=g/np.maximum(np.linalg.norm(g,axis=1,keepdims=True),1e-9);fn.append(np.where((g[:,1:2]<-.2)|(np.einsum('ij,ij->i',g[:,[0,2]],-nx[m][z])[:,None]<-.5),-g,g) if f<4 else np.where(g[:,1:2]<0,-g,g))
                     for f in range(5):
-                        n0=fn[f]+(fn[f-1] if f in(2,3) else 0)*1.;n1=fn[f]+(fn[f+1] if f in(1,2) else 0)*1.;n0=n0/np.linalg.norm(n0,axis=1,keepdims=True);n1=n1/np.linalg.norm(n1,axis=1,keepdims=True)
+                        n0=fn[f]+(fn[f-1] if f==2 else 0)*1. if f<4 else fn[3];n1=fn[f]+(fn[f+1] if f==2 else fn[3] if f==4 else 0)*1.;n0=n0/np.linalg.norm(n0,axis=1,keepdims=True);n1=n1/np.linalg.norm(n1,axis=1,keepdims=True)
                         vq,iq=quads(A[f][z],E[f][z],E[f+1][z],A[f+1][z]);N=np.stack([n0,n0,n1,n1],1).reshape(-1,3);tr_=iq.reshape(-1,3);gg=np.cross(vq[tr_[:,1]]-vq[tr_[:,0]],vq[tr_[:,2]]-vq[tr_[:,0]]);bad=np.einsum('ij,ij->i',-gg,N[tr_[:,0]])<0;tr_[bad]=tr_[bad][:,[0,2,1]]
                         k_=z.sum();sa,se=s[m][z]%1000,s[m][z]%1000+ln[m][z];U_=np.stack([np.c_[sa,np.full(k_,pl[f])],np.c_[se,np.full(k_,pl[f])],np.c_[se,np.full(k_,pl[f+1])],np.c_[sa,np.full(k_,pl[f+1])]],1).reshape(-1,2)
                         out.setdefault(cc,[]).append((vq,N,U_,np.tile([.115 if ty==1 else .03,0],(len(vq),1)),np.c_[np.zeros(len(vq)),np.full(len(vq),ty/4),np.tile(gr[m][z],4).reshape(4,-1).T.ravel().astype(float),np.ones(len(vq))],tr_));tot+=len(tr_)

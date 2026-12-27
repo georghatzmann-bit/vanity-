@@ -190,6 +190,7 @@ func _planen(dt: float) -> void:
 			var kn := clampf((linie.k[q] - 0.09) / 0.10, 0.0, 1.0); z = minf(z, lerpf(3.4, 2.3, kn) if not sonder else lerpf(5.6, 4.0, kn) * ENG)
 		vz = minf(vz, sqrt(z * z + 2.0 * ab * 0.8 * maxf(0.0, j - 1.5))); j += 1.0 + v * 0.06
 	vz = minf(vz, sqrt(2.0 * ab * 0.7 * maxf(0.0, n - 2.0 - s - 2.4)))
+	if not krad and absf(lenk) > 0.12: vz = minf(vz, maxf(2.6, sqrt(float(stil.aq) * 1.25 * grip * RADSTAND / tan(absf(lenk)))))      # erst Gas geben, wenn die Raeder wieder gerade stehen (sonst 5 m/s2 quer aus der engen Ecke heraus)
 	if _halt_s >= 0.0 and halt_bei == Vector2.INF: _halt_s = -1.0          # Parkplatz abgesagt (Einsatz)
 	if _halt_s >= 0.0:
 		var d := _halt_s - s
