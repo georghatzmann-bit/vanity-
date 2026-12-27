@@ -13,7 +13,7 @@ test_figuren|300|||3
 test_shop|300||
 test_jobs|500|--fixed-fps 60|--only=fahren,abbruch,arten,orte,geld,speichern,kunden,markt
 test_missionen|400||--only=katalog,kurse,scheitern,serie
-test_verschleiss|300|--fixed-fps 60|--only=daten,aus
+test_verschleiss|300|--fixed-fps 60|--only=daten,aus,vollgas
 test_zufuss|400|--fixed-fps 60|--teil=kern,spiel,polizei --mal=20
 test_netz|400||--only=code,paket,serie,puffer,verteiler,fern,abbruch,version,muell,zwei,eilig,voll|2
 test_freunde|200|||2
@@ -22,7 +22,8 @@ test_bestellen|200||
 test_heimreise|200||
 test_rat|400||--moped=eride,jet --sekunden=20
 test_auspacken|300|--fixed-fps 60|--mopeds=s51,ninja --slots=auspuff,kerze,reifen,verkleidung,gabel,spiegel
-test_anzeige|120||'
+test_anzeige|120||
+test_tacho|240||'
 while IFS='|' read -r n sek gs ts mal <&3; do
   [ $# -gt 0 ] && [[ " $* " != *" $n "* ]] && continue
   t0=$SECONDS

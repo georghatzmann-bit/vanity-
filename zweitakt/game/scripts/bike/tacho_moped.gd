@@ -7,6 +7,7 @@ extends RefCounted
 ## Neues Moped mit Display: ein Eintrag in DISPLAY genuegt, Material "tacho" im Modell (UV = ganzes Glas). Werte gehen nur bei Aenderung an die Grafikkarte.
 const Dyno := preload("res://scripts/bike/dyno.gd")
 const Motor := preload("res://scripts/bike/engine.gd")
+const Verschleiss := preload("res://scripts/bike/verschleiss.gd")
 const Strom := preload("res://scripts/bike/strom.gd")
 const DISPLAY := {eride = "tft", beta = "lcd", ninja = "lcdn"}
 const HELL := ["schwalbe"]                                                  ## elfenbeinfarbenes Zifferblatt
@@ -17,12 +18,13 @@ const RESERVE := 1.2                                                        ## s
 ## Moped__Lenker: so weit liegt das Kameraziel neben der Tachomitte (Meter, x rechts, y hoch, z nach hinten). camera_rig.gd setzt das Auge in festem Abstand dahinter, ein tieferes Ziel laesst es steiler von oben schauen.
 ## Zwei Gruende: Querstrebe des Enduro-Lenkers vor dem Blatt (S51 Enduro, S51) oder das Auge steckt in der Jacke, sobald der Fahrer sich nach vorn legt (alle anderen). Nachmessen mit dev/tacho_sicht.gd --lenker=alle --haltung=alle
 const BLICK := {s51e__stock = Vector3(0, -.08, -.06), s51__enduro = Vector3(0, -.08, -.09), eride__stock = Vector3(0, -.04, -.11), beta__stock = Vector3(0, -.06, -.07), ninja__stock = Vector3(0, -.03, -.05), s51__stummel = Vector3(0, 0, -.07), s51e__stummel = Vector3(0, 0, -.07), s50__stummel = Vector3(0, 0, -.06),
-	jet__stock = Vector3(0, -.045, -.115), sr50__stock = Vector3(0, -.06, -.02), sr50__enduro = Vector3(0, -.06, -.02), sr50__stummel = Vector3(0, -.05, -.08)}
+	jet__stock = Vector3(0, -.045, -.115), sr50__stock = Vector3(0, -.06, -.02), sr50__enduro = Vector3(0, -.06, -.02), sr50__stummel = Vector3(0, -.05, -.08),
+	beta__bt_len_cross = Vector3(0, -.06, -.09), eride__er_len_70 = Vector3(0, -.05, -.14), jet__jt_len_nackt = Vector3(0, -.045, -.125), jet__jt_len_carbon = Vector3(0, -.045, -.125), s51e__enduro = Vector3(0, -.08, -.09)}
 const TAKT := 1.0 / 15.0                                                    ## so oft wechselt eine Ziffer hoechstens
 static var _merk := {}                                                      ## Hoechsttempo je Aufbau (die Rechnung dauert)
 
 var v: Node3D; var art := ""; var zahl := 0                                 ## zahl = Fahrtempo in der eingestellten Einheit, genau so steht es auch im Bild
-var zahl_rad := 0; var ende := 100.0; var km := 0.0; var _km0 := 0.0; var _cfg := {}; var _mph := false; var _gesetzt := {}; var _t := 0.0; var _seit := 9.0; var _zeiger := 0.0; var _kraft := 0.0; var _merker := 0.0; var _eigen: Variant = null; var blick: Node3D; var _n_deckel: MeshInstance3D
+var zahl_rad := 0; var ende := 100.0; var km := 0.0; var _km0 := 0.0; var _cfg := {}; var _mph := false; var _gesetzt := {}; var _t := 0.0; var _seit := 9.0; var _zeiger := 0.0; var _kraft := 0.0; var _merker := 0.0; var _eigen: Variant = null; var blick: Node3D; var _n_deckel: MeshInstance3D; var _drossel := false      ## _drossel: haengt ab Werk im Begrenzer, dann blinkt nichts
 
 # ---------------------------------------------------------------- Rechnung (auch fuer die Anzeige im Bild)
 static func _spiel() -> Node: var l := Engine.get_main_loop(); return (l as SceneTree).root.get_node_or_null("Game") if l is SceneTree else null
@@ -50,7 +52,7 @@ static func material(bike: String, laden: Callable) -> ShaderMaterial:
 # ---------------------------------------------------------------- am Moped
 func neu(bild: Node3D, cfg: Dictionary) -> void:
 	if v == null or art != str(bild.bike): v = bild; art = str(bild.bike); _gesetzt.clear(); km = float(START_KM.get(art, 4000.0)); _km0 = km; _eigen = null
-	_cfg = cfg; _skala_setzen(); _seit = 9.0; _kilometer(); _blick_setzen()
+	_cfg = cfg; _drossel = art != "eride" and Verschleiss.werksdrossel(Motor.params(cfg)); _skala_setzen(); _seit = 9.0; _kilometer(); _blick_setzen()
 func _blick_setzen() -> void:
 	if is_instance_valid(blick): blick.queue_free()
 	blick = null; var s := v.kn.get("speedo") as Node3D; var k := "%s__%s" % [art, v.varianten.get("lenker", "stock")]; if s == null or not BLICK.has(k): return
@@ -97,12 +99,12 @@ func _leistung(st: Variant, dt: float) -> void:
 func _lcd(m: ShaderMaterial, st: Variant, std: float, e: float, dunkel: bool) -> void:
 	var lauf := bool(st.engine_on); var zuend := lauf or bool(st.headlight); var bl: Array = v.anbau._faden if v.anbau and v.anbau.get("_faden") is Array else [0.0, 0.0]; var warn := bool(st.crashed) and float(v._blk_alt) > .5
 	_setz(m, "zahl", zahl); _setz(m, "an", 1.0 if zuend else 0.0); _setz(m, "licht", 1.0 if bool(st.headlight) else 0.0); _setz(m, "drehzahl", snappedf((float(st.rpm) if lauf else 0.0) / 12000.0, 1.0 / 60.0)); _setz(m, "gang", maxi(0, int(st.gear))); _setz(m, "minute", int(std * 60.0))
-	_setz(m, "rot_ab", snappedf(float(st.rpm_max) / 12000.0, .01)); _setz(m, "blitz", 1.0 if bool(st.limiter) and fmod(_t, .16) < .08 else 0.0); _setz(m, "leer", 1.0 if int(st.gear) == 0 else 0.0); _setz(m, "oel", 0.0 if lauf else 1.0); _setz(m, "fern", 1.0 if bool(st.headlight) and dunkel else 0.0)
+	_setz(m, "rot_ab", snappedf(float(st.rpm_max) / 12000.0, .01)); _setz(m, "blitz", 1.0 if bool(st.limiter) and not _drossel and fmod(_t, .16) < .08 else 0.0); _setz(m, "leer", 1.0 if int(st.gear) == 0 else 0.0); _setz(m, "oel", 0.0 if lauf else 1.0); _setz(m, "fern", 1.0 if bool(st.headlight) and dunkel else 0.0)
 	_setz(m, "blink_l", 1.0 if warn or float(bl[0]) > .4 else 0.0); _setz(m, "blink_r", 1.0 if warn or float(bl[1]) > .4 else 0.0); _setz(m, "odo", int(km * e) % 100000); _setz(m, "trip", int((km - _km0) * 10.0 * e) % 10000)
 ## Ninja: helles Display, Drehzahlband bis 12 000 (Balken je 500), Kilometer sechsstellig
 func _lcdn(m: ShaderMaterial, st: Variant, std: float, e: float) -> void:
 	var lauf := bool(st.engine_on); _setz(m, "zahl", zahl); _setz(m, "an", 1.0 if lauf or bool(st.headlight) else 0.0); _setz(m, "licht", 1.0 if bool(st.headlight) else 0.0); _setz(m, "drehzahl", snappedf((float(st.rpm) if lauf else 0.0) / 12000.0, 1.0 / 48.0)); _setz(m, "minute", int(std * 60.0))
-	_setz(m, "rot_ab", snappedf(float(st.rpm_max) / 12000.0, .01)); _setz(m, "blitz", 1.0 if bool(st.limiter) and fmod(_t, .16) < .08 else 0.0); _setz(m, "odo", int(km * e) % 1000000)
+	_setz(m, "rot_ab", snappedf(float(st.rpm_max) / 12000.0, .01)); _setz(m, "blitz", 1.0 if bool(st.limiter) and not _drossel and fmod(_t, .16) < .08 else 0.0); _setz(m, "odo", int(km * e) % 1000000)
 	_n_lampe(lauf and int(st.gear) == 0)
 ## Leerlauf-Lampe der Ninja: Das gruene N steht fest im Modell, mit eingelegtem Gang liegt ein dunkles Plaettchen darueber (Mass aus dem Modell)
 func _n_lampe(an: bool) -> void:

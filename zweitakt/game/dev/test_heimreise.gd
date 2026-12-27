@@ -38,6 +38,16 @@ func _auftraege(h: Node) -> void:
 		h.auftrag = {quelle = x[0], art = x[1], typ = x[2]}; ok("Auftrag %s %s%s: %s" % [x[0], x[1], x[2], "gesperrt" if x[3] != "" else "darf heim"], x[3] in H.grund() if x[3] != "" else H.grund() == "", H.grund())
 	h.auftrag = {quelle = "missionen", typ = "geschichte", id = "kap4", schritt = 0}; ok("Geschichte: vor dem Aufladen darf man", H.grund() == "", H.grund()); h.auftrag.schritt = 2; ok("... mit den Kisten nicht", "Ladung" in H.grund(), H.grund())
 	h.auftrag = {quelle = "jobs", typ = "wette", wette = true}; ok("nicht mitten in einer Wette", "Wette" in H.grund(), H.grund()); h.auftrag = {}
+## Fund 27.12.: "Dorthin führen" zeigte 7 m neben das Tor, war 14 m vorher weg und sagte nichts vom Hupen. Jetzt: genau vor das Tor, das Ziel bleibt bis davor stehen, dann steht da, was zu tun ist
+func _fuehren(u: Node) -> void:
+	print("== Den Schuppen finden"); var tor: Vector2 = H.ort(); ok("Punkt kommt vom Tor selbst", tor.distance_to(Vector2(518, -1219.3)) < .1, str(tor)); ok("Handy sagt, dass man hupen muss", "hup zweimal" in _text().to_lower(), _text().left(200))
+	var kn := _knopf("Dorthin führen"); if kn: kn.pressed.emit()
+	await b.warte(.3); ok("Handy: Ziel genau vor dem Tor", u.hud.ziel.distance_to(tor) < .1, str(u.hud.ziel)); await _ankunft(u, tor, "Handy")
+	u.schliesse_alle(); u.open_map(); await b.warte(.5); var k: Control = u.oberster(); var o: Dictionary = k._orte.filter(func(q: Dictionary) -> bool: return q.id == "werkstatt")[0]; k._waehle(o); await b.bilder(3); ok("Karte sagt, dass man hupen muss", "hup zweimal" in _text().to_lower(), _text().left(200))
+	k._ziel_an(o); var z: Vector2 = u.hud.ziel; u.schliesse_alle(); await b.warte(.3); await _ankunft(u, z, "Karte")
+func _ankunft(u: Node, z: Vector2, wo: String) -> void:
+	meld.clear(); b.p.global_position = Vector3(z.x, 55.0, z.y + 9.0); await b.warte(.3); ok(wo + ": 9 m davor steht das Ziel noch", u.hud.ziel != Vector2.INF and meld.is_empty(), str(meld))
+	b.p.global_position = Vector3(z.x, 55.0, z.y + 3.0); await b.warte(.3); ok(wo + ": davor kommt der Satz mit dem Hupen", u.hud.ziel == Vector2.INF and meld.any(func(t: String) -> bool: return t.begins_with("Angekommen") and "Hup zweimal" in t), str(meld))
 func _run() -> void:
 	laut = "--laut" in OS.get_cmdline_user_args(); b = load("res://dev/ui_buehne.gd").new(self); b.stelle(-104, 690); await b.bilder(3); H = load("res://scripts/shop/heimreise.gd"); var g: Node = b.g; var u: Node = b.ui; g.in_menu = false; u.im_spiel = true
 	b.ev.toast.connect(func(t: String, x: String, _a: String) -> void: meld.append(t + ": " + x))
@@ -65,4 +75,5 @@ func _run() -> void:
 	vor = int(g.state.money); if kn: kn.pressed.emit()
 	ok("allein kostenlos", vor == int(g.state.money)); await b.warte(1.6); ok("und hingereist", b.p.ziel.z < -1200.0, str(b.p.ziel))
 	await _weg(); g.state.spaetschicht.entdeckt = false; u.open_phone("karte"); await b.warte(.6); u.oberster()._finde("heim").grab_focus(); await b.bilder(3); ok("noch keine Werkstatt: nur ein Tipp und der Weg", _knopf("Zur Garage") == null and _knopf("Dorthin führen") != null and "McDonald's" in _text(), _text().left(200))
+	await _fuehren(u)
 	u.schliesse_alle(); b.zurueck(); print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))

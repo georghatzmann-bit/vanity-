@@ -10,7 +10,6 @@ const Strecke := preload("res://scripts/jobs/strecke.gd")
 const Papiere := preload("res://scripts/ui/papiere.gd")
 const Heim := preload("res://scripts/shop/heimreise.gd")
 const Best := preload("res://scripts/career/bestellung.gd")
-const SCHUPPEN := Vector2(518, -1219)          ## vor dem Tor der Spaetschicht
 const APPS := [["jobs", "Jobs", "koffer", "#c9861f"], ["missionen", "Missionen", "stern", "#b5447a"], ["markt", "Markt", "einkauf", "#2f8f6b"], ["teile", "Teile", "kiste", "#94663a"], ["karte", "Karte", "karte", "#3a7fc4"], ["nachrichten", "Nachrichten", "nachricht", "#4aa04f"], ["konto", "Konto", "konto", "#6a5bc2"], ["mopeds", "Mopeds", "moped", "#b8453a"], ["crew", "Crew", "leute", "#7a828f"]]
 const TABS := {jobs = ["Brett", "Kunden", "Wetten", "Sponsor", "Betrieb"], markt = ["Teile", "Mopeds", "Gesuche", "Verkaufen"]}
 const KM_ART := {fahrt = "Fahrten", laden = "Einkäufe", markt = "Markt", trinkgeld = "Trinkgeld", sonstiges = "Sonstiges", kunden = "Kunden", sponsor = "Sponsor", wette = "Wetten", betrieb = "Betrieb", werkstatt = "Werkstatt", strafe = "Strafen", ziel = "Meilensteine"}
@@ -144,7 +143,7 @@ func _leer_rechts() -> void: B.leeren(_dv); B.leeren(_du); _dr.scroll_vertical =
 func _titel(t: String, u := "", farbe: Variant = null) -> void: _dv.add_child(Stil.label(t, "titel2", farbe, true)); if u != "": _dv.add_child(Stil.label(u, "text", Stil.TEXT2, true))
 func _nichts(t: String) -> void: _l.add_child(B.luft(8)); _l.add_child(Stil.label(t, "text", Stil.TEXT2, true)); if _dv.get_child_count() == 0: _leer_rechts(); _heute()
 func _wort(t: String) -> void: var l := Stil.label(t, "klein"); l.custom_minimum_size.y = 34; l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; _l.add_child(l)
-func _hin(ort: Vector2, n: String) -> void: ui.hud.setze_ziel(ort, n); Stil.ton("ui_klick"); ui.schliesse_alle(); Events.toast.emit("Ziel gesetzt", n, "ziel")
+func _hin(ort: Vector2, n: String, tu := "") -> void: ui.hud.setze_ziel(ort, n, tu); Stil.ton("ui_klick"); ui.schliesse_alle(); Events.toast.emit("Ziel gesetzt", n, "ziel")
 func _balken(x: float, h := 8) -> B.Balken: var b := B.Balken.new(h); b.setze(x, x, true); return b
 
 # ------------------------------------------------------------------ Seiten
@@ -339,7 +338,7 @@ func _paket(nr: int) -> void:
 	_dv.add_child(Stil.label("Dein Handy meldet sich, wenn es da ist. Bis dahin kannst du abbestellen und bekommst alles zurück.", "text", null, true))
 	_knopf("Abbestellen", "normal", func() -> void: var gut: bool = b.abbestellen(nr); Stil.ton("ui_zurueck" if gut else "ui_fehler"); _melde("Abbestellt. Du hast dein Geld wieder." if gut else b.letzter_grund, gut); _wahl = ""; _neu = true, "zu")
 func _zur_garage() -> void:
-	if not Orte.entdeckt("werkstatt"): _knopf("Dorthin führen", "haupt", _hin.bind(SCHUPPEN, "Weißer Schuppen"), "ziel"); return
+	if not Orte.entdeckt("werkstatt"): _knopf("Dorthin führen", "haupt", _hin.bind(Heim.ort(), "Weißer Schuppen", Heim.hupen()), "ziel"); return
 	var g := Heim.grund(); if g != "": _dv.add_child(Stil.label(g, "text", Stil.WARNUNG, true))
 	var hi := Heim.hilfe(); if not hi.is_empty(): _hilfe(int(hi.preis)); return
 	_knopf("Zur Garage", "haupt", func() -> void: Heim.los(ui), "weg", Heim.preis_text()).disabled = g != ""
@@ -358,7 +357,7 @@ func _a_karte() -> void:
 		_knopf("Dorthin führen", "haupt", _hin.bind(q.ort, q.name), "ziel")); p.an = q.wichtig
 	if l.is_empty(): _nichts("Gerade gibt es keine besonderen Orte.")
 func _heim() -> void:
-	var g := Heim.grund(); if not Orte.entdeckt("werkstatt"): _titel("Zur Garage", "Du hast noch keine. Hinter dem McDonald's soll nachts noch Licht brennen. Fahr hin und schau nach."); _knopf("Dorthin führen", "haupt", _hin.bind(SCHUPPEN, "Weißer Schuppen"), "ziel"); return
+	var g := Heim.grund(); if not Orte.entdeckt("werkstatt"): _titel("Zur Garage", "Du hast noch keine. Hinter dem McDonald's steht ein weißer Schuppen, und nachts brennt dort Licht. Stell dich vor das Tor und hup zweimal."); _knopf("Dorthin führen", "haupt", _hin.bind(Heim.ort(), "Weißer Schuppen", Heim.hupen()), "ziel"); return
 	var hi := Heim.hilfe(); if not hi.is_empty(): _titel("Zur Garage"); _dv.add_child(Stil.label(g if g != "" else "Dein Moped ist nicht bei dir.", "text", Stil.WARNUNG, true)); _hilfe(int(hi.preis)); return
 	_titel("Zur Garage", "Du stehst sofort mit deinem Moped vor dem weißen Schuppen."); _dv.add_child(T2.zeile("Preis", Heim.preis_text(), Stil.AKZENT)); _dv.add_child(Stil.label("Allein ist es kostenlos. Online kostet es %d €." % Heim.ONLINE, "leise", null, true)); if g != "": _dv.add_child(Stil.label(g, "text", Stil.WARNUNG, true))
 	var k := _knopf("Zur Garage", "haupt", func() -> void: Heim.los(ui), "weg", Heim.preis_text()); k.disabled = g != ""
@@ -370,7 +369,7 @@ func _brief(q: Dictionary) -> void:
 	_titel(q.wer); var g := B.Flaeche.new(18, Color(1, 1, 1, .06), 14); var t := Stil.label(q.text, "text", null, true); t.custom_minimum_size.x = 530; g.add_child(t); _dv.add_child(g); if q.neu: q.neu = false; Api.gelesen(q.id)
 	_knopf({jobs = "Zum Auftrag", kunden = "Zum Kunden", markt = "Zum Markt", teile = "Zum Paket", sponsor = "Zum Sponsor", schuppen = "Dorthin führen"}.get(q.app, "Öffnen"), "haupt", _springe.bind(q), "nachricht")
 func _springe(q: Dictionary) -> void:
-	if q.app == "schuppen": _hin(SCHUPPEN, "Weißer Schuppen"); return
+	if q.app == "schuppen": _hin(Heim.ort(), "Weißer Schuppen", Heim.hupen()); return
 	if q.app == "teile": _zeige("teile"); var pa := _finde("k:" + str(q.ziel)); if pa: _ziel = pa
 	if q.app == "teile": return
 	var k := ""; match str(q.app):
@@ -438,5 +437,5 @@ func _a_crew() -> void:
 			for b: Variant in c.trinkgeld: var k := _knopf("Trinkgeld geben", "normal", func() -> void: _tu("trinkgeld", p.id, int(b), "%s freut sich." % p.name), "geld", Stil.geld(int(b))); k.disabled = int(Game.state.money) < int(b)
 		else: _du.add_child(Stil.label("Heute gab es schon Trinkgeld.", "hinweis", null, true))).balken = p.fortschritt
 func _schuppen() -> void:
-	_titel("Wer schraubt da nachts?", "Hinter dem McDonald's steht ein weißer Schuppen, und nachts brennt dort Licht. Fahr hin und hup zweimal, wenn du magst."); var k := T2.Kartchen.new(420); _dv.add_child(k); k.zeige([{ort = SCHUPPEN, farbe = Stil.AKZENT_HELL, symbol = "frage"}] + _ich())
-	_knopf("Dorthin führen", "haupt", _hin.bind(SCHUPPEN, "Weißer Schuppen"), "ziel")
+	_titel("Wer schraubt da nachts?", "Hinter dem McDonald's steht ein weißer Schuppen, und nachts brennt dort Licht. Fahr hin und hup zweimal, wenn du magst."); var k := T2.Kartchen.new(420); _dv.add_child(k); k.zeige([{ort = Heim.ort(), farbe = Stil.AKZENT_HELL, symbol = "frage"}] + _ich())
+	_knopf("Dorthin führen", "haupt", _hin.bind(Heim.ort(), "Weißer Schuppen", Heim.hupen()), "ziel")

@@ -51,6 +51,7 @@ const STUFE := {
 ## UEBERTREIBEN in Punkten je Einheit (Einheiten siehe defekte.json "_hilfe", meist Minuten). ABKLINGEN Punkte je Minute gehen von selbst weg. Bis GEDULD passiert nichts, erst darueber zaehlt der Schaden. Eine Minute Burnout am Stueck = 1 Punkt
 const MUTWILLE := {burnout = 1.0, hitze = 1.6, begrenzer = 1.2, drehzahl = 0.4, mager = 0.4, schleifen = 0.5, drift = 0.12, kratzen = 0.10, knallen = 0.04, landung = 0.10, kante = 0.25, schalt_hart = 0.2, leer = 0.3, heck = 0.4}
 const HALB := {vollgas = 0.25, last_welle = 0.3, last_motor = 0.3, last_kupplung = 0.3, last_kette = 0.3, wheelie = 0.1, holper = 0.3}      ## zaehlt immer ein bisschen, voll erst beim Uebertreiben
+const WERKSGRENZE := 0.8                                       ## gedrosselt (Beta, Jetforce) und der Begrenzer liegt unter diesem Anteil der Hoechstdrehzahl der Kurbelwelle: zaehlt nicht
 const ABKLINGEN := 0.16
 const GEDULD := 1.0
 const PFLEGE_S := 10800.0                                      ## alle 3 h Fahrzeit
@@ -318,6 +319,8 @@ func neu() -> void:
 	_qual.clear(); _rohr = null; if _an_war and b and b.has_method("faktoren"): b.faktoren(faktor)
 
 ## Was ist in den letzten dt Sekunden passiert? Einheiten siehe defekte.json "_hilfe"
+## Gedrosselt ab Werk: Der Begrenzer greift weit unter dem, was der Motor aushaelt. Der Tacho blinkt dann auch nicht
+static func werksdrossel(p: Dictionary) -> bool: return float(p.get("schnalz", 1.0)) <= 0.0 and float(p.get("n_max", 0.0)) < float(p.get("n_welle", 0.0)) * WERKSGRENZE
 func _messen(dt: float) -> Dictionary:
 	var s: RefCounted = b.st; var m: RefCounted = b.motor; var p: Dictionary = b.p; var v := absf(float(s.speed)); var boden: bool = s.contact_f or s.contact_r
 	var u := {}; var mi := dt / 60.0; var km := v * dt / 1000.0 if boden else 0.0
@@ -329,7 +332,8 @@ func _messen(dt: float) -> Dictionary:
 	if m.running:
 		var n: float = m.rpm(); var x := n / maxf(float(p.n_max), 1.0); var last := clampf(m.load_f, 0.0, 1.5); var nm: float = last * m.nm_peak
 		if s.throttle > 0.9 and last > 0.5: u.vollgas = mi
-		if m.limiter: u.begrenzer = mi
+		# Die Drossel ab Werk regelt weit unter dem ab, was der Motor aushaelt (Jetforce 7750 von 11500/min). Mit Vollgas haengt sie dort von Haus aus: das schadet nicht und ist kein Uebertreiben
+		if m.limiter and not werksdrossel(p): u.begrenzer = mi
 		if s.throttle > 0.8 and last > 0.5 and float(p.get("s_duese", 0.0)) < -0.5: u.mager = mi * minf(-float(p.s_duese), 3.0) * 0.5
 		if x < 0.55 and last < 0.45: u.bummeln = mi
 		if float(p.get("s_duese", 0.0)) > 0.3: u.fett = mi * float(p.s_duese) / 3.0

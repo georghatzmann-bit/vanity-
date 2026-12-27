@@ -8,6 +8,7 @@ const Stil := preload("res://scripts/ui/stil.gd")
 const Z := preload("res://scripts/ui/zeichnen.gd")
 const Sym := preload("res://scripts/ui/symbole.gd")
 const Strom := preload("res://scripts/bike/strom.gd")
+const Verschleiss := preload("res://scripts/bike/verschleiss.gd")
 const Am_Moped := preload("res://scripts/bike/tacho_moped.gd")
 const PAUSE := 60.0                       ## so lange stehen, dann beginnt eine neue Fahrt (Hoechsttempo faengt neu an)
 const BREIT := 330.0; const HOCH := 330.0; const M := Vector2(165, 165); const FELD := 420.0          ## Kreis samt rotem Rand; Mitte; Feld des Shaders (Schein und Druckbogen ragen darueber hinaus)
@@ -46,7 +47,7 @@ func aktualisiere(b: Node3D, dt: float) -> void:
 	_lesen(b, dt); var st: Variant = b.st; _st = st; _uhr -= dt; _blink += dt; if absf(float(st.rpm_max) - _mx) > 40.0 or _kon != Stil.kontrast: _kon = Stil.kontrast; _skala_neu(float(st.rpm_max))
 	if _e: _dreh = float(st.spann) if float(st.spann) > .02 else clampf(float(st.load), 0.0, 1.0); _druck = -1.0; _hoch = 0.0; _kupp = 0.0; _tank = clampf(float(st.akku), 0.0, 1.0); _knapp = Strom.prozent(float(st.akku)) < 15
 	else: _dreh = clampf(float(st.rpm) / ende, 0.0, 1.0); gang = st.gear; _hoch = float(st.shift_hint); _kupp = clampf(float(st.clutch), 0.0, 1.0); _druck = float(b.get("nitro_fill")) if _extra != "" and b.get("nitro_fill") != null else -1.0; _tank = float(st.tank); _knapp = bool(st.reserve) and _tank >= 0.0
-	_zeiger(_dreh, bool(st.limiter), dt); _setz(S_NADEL, nadel + _zitter); _setz(S_VOLL, 1.0 if st.limiter and (Stil.ruhig or fmod(_blink, .12) < .07) else 0.0); _setz(S_TANK, snappedf(_tank, .005)); _setz(S_KNAPP, 1.0 if _knapp else 0.0); _setz(S_DRUCK, _druck)
+	var voll: bool = st.limiter and not (b.get("p") is Dictionary and Verschleiss.werksdrossel(b.p)); _zeiger(_dreh, voll, dt); _setz(S_NADEL, nadel + _zitter); _setz(S_VOLL, 1.0 if voll and (Stil.ruhig or fmod(_blink, .12) < .07) else 0.0); _setz(S_TANK, snappedf(_tank, .005)); _setz(S_KNAPP, 1.0 if _knapp else 0.0); _setz(S_DRUCK, _druck)
 	if zahl != _alt and _uhr <= 0.0: _alt = zahl; _uhr = .08; _t.queue_redraw()
 	var neu := hash([_cfg, gang, roundi(_kupp * 6.0), _blitz(), _tank >= 0.0, _knapp, Strom.prozent(_tank) if _e else 0, st.fahrstufe if _e else "", st.laedt if _e else false, Stil.kontrast])
 	if neu != _alt_l: _alt_l = neu; _links.queue_redraw(); _t.queue_redraw()

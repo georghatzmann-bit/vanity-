@@ -23,7 +23,7 @@ func _run() -> void:
 	if v == null: print("FEHLER kein Verschleiss-Knoten am Moped"); quit(1); return
 	v.immer = true
 	horche()
-	var all := ["daten", "aus", "defekte", "flicken", "reparieren", "speichern", "wechsel", "alt", "leihe", "knallen", "festsitzen", "bremsen", "auftrag", "tank", "mopeds", "sturz", "klemmer", "uebertreiben", "pflege", "kaufen", "teiletausch", "regal", "schutz", "preise", "sprueche", "messung", "tempo", "balance"]
+	var all := ["daten", "aus", "defekte", "flicken", "reparieren", "speichern", "wechsel", "alt", "leihe", "knallen", "festsitzen", "bremsen", "auftrag", "tank", "mopeds", "sturz", "klemmer", "uebertreiben", "vollgas", "pflege", "kaufen", "teiletausch", "regal", "schutz", "preise", "sprueche", "messung", "tempo", "balance"]
 	for n in (Array(str(args.only).split(",")) if args.has("only") else all): var t0 := Time.get_ticks_msec(); print("\n== ", n); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t0))
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
 
@@ -406,6 +406,20 @@ func t_uebertreiben() -> void:
 	ok("Von der Warnung bis zur Panne mindestens 30 s", t - t1 >= 30.0, "%.0f s" % (t - t1)); var t2 := t; var n := signale.size()
 	while signale.size() == n and t < 9000.0: v.takt(1.0, {fahrt = 1.0, km = 0.002, burnout = 0.0167, begrenzer = 0.0167}); t += 1.0
 	ok("Danach mindestens 10 Minuten Ruhe", t - t1 >= 480.0, "naechste Warnung nach %.0f s (seit der Panne %.0f s)" % [t - t1, t - t2])
+
+## Wer im Serienmoped nur Gas haelt, uebertreibt nicht (Fund 27.12.: Die Jetforce haengt mit 45 km/h von Haus aus dauernd im Begrenzer, das zaehlte als Quaelen: 1,8 bis 3,6 Pannen je Stunde statt 0,2 bis 0,4)
+## Punkte bis 0,3 sind erlaubt: Die E Ride sammelt bei Endtempo 109 km/h etwas ueber "drehzahl" (0,22 je Minute), das klingt ab, sobald sie langsamer wird. Vor der Reparatur hatte die Jetforce hier 0,5
+func t_vollgas() -> void:
+	var fahre := func(bk: String, teile: Array) -> Dictionary:
+		await frisch(bk, teile); ruhig(); v.set_physics_process(false); var o := {begrenzer = 0.0, haengt = 0.0, quaal = 0.0}; var t := [0.0]; v._quaal = 0.0
+		await sim(60.0, {gas = 1.0}, func():
+			t[0] += TICK; if b.motor.limiter: o.haengt += TICK / 60.0
+			if t[0] >= 0.1: var u: Dictionary = v._messen(t[0]); v.takt(t[0], u); t[0] = 0.0; o.begrenzer += float(u.get("begrenzer", 0.0)); o.quaal = maxf(o.quaal, v._quaal))
+		v.set_physics_process(true); return o
+	for bk: String in game.catalog.bikes:
+		var o: Dictionary = await fahre.call(bk, []); ok("%s Serie, eine Minute Vollgas: kein Uebertreiben" % bk, o.quaal < 0.3 and o.begrenzer < 0.02, "im Begrenzer %.2f min, gezaehlt %.2f, Punkte %.2f" % [o.haengt, o.begrenzer, o.quaal])
+		if bk == "jet": ok("jet: Sie haengt dabei wirklich im Begrenzer", o.haengt > 0.2, "%.2f min" % o.haengt)
+	var z: Dictionary = await fahre.call("s51", ["zyl_60"]); ok("S51 mit 60er und kurzer Uebersetzung: der Begrenzer zaehlt weiter", z.begrenzer > 0.15 and absf(z.begrenzer - z.haengt) < 0.05, "im Begrenzer %.2f min, gezaehlt %.2f" % [z.haengt, z.begrenzer])
 
 func t_pflege() -> void:
 	for bk: String in game.catalog.bikes: await frisch(bk); var l: Array = v.pflege().map(func(x: Dictionary) -> String: return x.id); ok("Pflege " + bk, l.size() >= 4 and (bk != "ninja" or "oel" in l and "wasser" in l) and (bk != "eride" or not "kerze" in l) and (bk != "jet" or "riemen" in l and not "kette" in l), str(l))

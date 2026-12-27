@@ -170,7 +170,7 @@ func _kap4() -> Array: return [
 ]
 func _kap5() -> Array:
 	var kennt := _ohne_nachricht(); return [
-	{h = "Fahr zum weißen Schuppen am McDonald's" if kennt else "Such den weißen Schuppen beim McDonald's", tu = func() -> void: var s := _spaet(); if s and s.has_method("entdecken"): s.nachricht(); s.entdecken(), ziel = Vector2(518, -1219), genau = true, name = "Weißer Schuppen", symbol = "schluessel", r = 15.0},
+	{h = "Fahr zum weißen Schuppen am McDonald's" if kennt else "Such den weißen Schuppen beim McDonald's", tu = func() -> void: var s := _spaet(); if s and s.has_method("entdecken"): s.nachricht(); s.entdecken(), ziel = (load("res://scripts/shop/heimreise.gd") as GDScript).ort(), genau = true, name = "Weißer Schuppen", symbol = "schluessel", r = 4.5},
 	{h = "%s: zweimal kurz hupen" % _t_("hupe"), bis = func() -> bool:
 		var h: bool = _st().horn; if h and not _merk.get("h", false): _merk.n = int(_merk.get("n", 0)) + 1
 		_merk.h = h; return int(_merk.get("n", 0)) >= 2, max = 25.0},

@@ -133,7 +133,7 @@ func _setze() -> void:
 	if ui.hud.ziel != Vector2.INF and ui.hud.ziel.distance_to(o.pos) < 3.0: _loesche(); return
 	_waehle(o); _ziel_an(o); Stil.ton("ui_ok"); _tafel()
 func _ziel_an(o: Dictionary) -> void:
-	ui.hud.setze_ziel(o.pos, o.name)
+	ui.hud.setze_ziel(o.pos, o.name, Heim.hupen() if o.get("id", "") == "werkstatt" else "")
 func _loesche() -> void:
 	if ui.hud.ziel != Vector2.INF: Stil.ton("ui_zurueck")
 	ui.hud.setze_ziel(Vector2.INF); _wahl = {}; _route = {}; _i = -1; _tafel()
@@ -162,7 +162,7 @@ func _tafel() -> void:
 	elif heim and _wahl.reise and not Heim.hilfe().is_empty(): wort = "Abschleppen lassen  " + Stil.geld(int(Heim.hilfe().preis))
 	if wort != "": var k := B.Tun.new(wort, "x", 52 if nur_bild else 46, not nur_bild); k.pressed.connect(_x); _tun.add_child(k)
 	if nur_bild: return
-	B.leeren(_karte); _karte.add_child(Stil.label(_wahl.name, "titel2", null, true)); if _wahl.id == "werkstatt" and _wahl.name == "???": _karte.add_child(Stil.label("Hinter dem McDonald's soll nachts noch Licht brennen. Fahr hin und schau nach.", "satz", null, true))
+	B.leeren(_karte); _karte.add_child(Stil.label(_wahl.name, "titel2", null, true)); if _wahl.id == "werkstatt" and _wahl.name == "???": _karte.add_child(Stil.label("Hinter dem McDonald's steht ein weißer Schuppen, und nachts brennt dort Licht. Stell dich vor das Tor und hup zweimal.", "satz", null, true))
 	elif not _wahl.has("job") and not _wahl.has("mission") and _wahl.art != "punkt": _karte.add_child(Stil.label(ART.get(_wahl.art, "Ort"), "satz_leise"))
 	if _route.has("m"): var wm: float = ui.hud.rest if ui.hud.ziel == _wahl.pos and get_tree().paused and ui.hud.rest > 0.0 else float(_route.m); var mi := maxi(1, roundi(wm / TEMPO / 60.0)); _karte.add_child(Stil.label("%s, etwa %d %s" % [Stil.strecke(wm), mi, "Minute" if mi == 1 else "Minuten"], "satz"))
 	for a: String in ["job", "mission"]:

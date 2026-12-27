@@ -1028,7 +1028,7 @@ func _burnout(dt: float, vf: float, air: bool, front: bool, rear: bool) -> void:
 	if wr.slip > 1.5: rumble(0.25)
 	_bo_zeit += dt; _bo_leer = 0.0 if wr.slip > 1.0 else _bo_leer + dt              # _bo_leer: so lange dreht es schon nicht (mehr) durch
 	_bo_ruck = _bo_zeit > 0.55 and _bo_zeit < 0.95 and (_bo_ruck or _bo_leer > 0.5)  # zu schwach: Er nimmt hinten kurz das Gewicht weg, dann quietscht es wenigstens einmal
-	if _bo_zeit > 1.6 and _bo_leer > 0.4 and _bo_leer - dt <= 0.4: _hinweis("burnout", 2, "Burnout: zu wenig Kraft", "Halte dazu kurz [%s] und lass los, dann dreht das Rad durch." % _taste("kupplung") if not motor.vario and strom == null else "Mit stärkeren Teilen aus der Werkstatt dreht das Rad richtig durch.")
+	if _bo_zeit > 1.6 and _bo_leer > 0.4 and (_bo_leer - dt <= 0.4 or _bo_zeit - dt <= 1.6): _hinweis("burnout", 2, "Burnout: zu wenig Kraft", "Halte dazu kurz [%s] und lass los, dann dreht das Rad durch." % _taste("kupplung") if not motor.vario and strom == null else "Mit stärkeren Teilen aus der Werkstatt dreht das Rad richtig durch.")
 
 ## So viel Halt hat das Hinterrad dabei. Zug gegen Gewicht im ersten Gang: Serie um 0,35, mit etwas Tuning ab 0,55, E Ride ueber 1. Schwache bekommen das Rad nur mit der Kupplung los, dann bleibt es aber los
 func _bo_haft() -> float:

@@ -8,10 +8,20 @@ import autos_tex; from autos_modelle import *; from autos_gross import *
 Z = autos_tex.ZIEL
 PKW = dict(klein=KLEIN, kompakt=KOMPAKT, kombi=KOMBI, suv=SUV, limo=LIMO, transporter=TRANSPORTER, streife=STREIFE, oldie=OLDIE)
 GROSS = dict(zugmaschine=zugmaschine, auflieger=auflieger, bus=bus, traktor=traktor, anhaenger=anhaenger, blitzkasten=blitzkasten, blitzstativ=blitzstativ)
+GLANZ, NAHT = 100., 3.5          # lackiertes Blech: so viel mehr zaehlt die Normale bei der Kantenreduktion (rund 3500 Dreiecke je Auto mehr, nur nah), sonst sieht die Spiegelung verbeult aus; NAHT ebenso fuer die Fugen
 ZIEL_TRIS = dict(pkw=(None, 3600, 420), gross=(None, 4200, 520))
+# Leuchten, Glas und Kennzeichen werfen auf glattes Blech keinen Umgebungsschatten, und alles unter 3 cm Abstand zaehlt dort nicht: Auf den grossen Flaechen liegen nur wenige Punkte,
+# der schmale Schatten zog sich als schwarze Schliere bis 15 cm weit und sah aus wie eine Delle.
+ANBAU = (11, 12, 13, 14, 15, 16, 17, 18, 21, 31, 40, 41, 42)
+def nah_netz(roh):
+    """Nahstufe der Pkw: Blech mit genauer Spiegelung, dafuer Sitze und Innenraum (nur durchs Glas zu sehen) sparsamer, damit das Auto kaum teurer wird"""
+    P, N, F, M, U, K = roh; i = np.isin(M, (8, 9)); a, b = [weniger(P, N, F[w], M[w], U, K, fehler=e, glanz=GLANZ, naht=NAHT) if w.any() else None for w, e in ((~i, .0014), (i, .004))]
+    a = (a[0], glanznormalen(roh, a), *a[2:])
+    if b is not None: n = len(a[0]); a = tuple(np.concatenate([x, y + n if k == 2 else y]) for k, (x, y) in enumerate(zip(a, b)))
+    return fase(*a)
 def teile(q, mitte, extra=None, ao=96, weite=.9):
     """-> Listen fuer glb: deckend und durchsichtig, Folien-UV je Dreieck, Umgebungsschatten"""
-    P, N, F, M, U, K = q; ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); F, M = F[ok], M[ok]; a = umgebung(P, N, F, ao, weite, extra=extra); out = []; fq = autos_tex.folie_uv(P); vi = F.reshape(-1); m = np.repeat(M, 3); uv = U[vi].copy(); naht = np.where(U[:, 0] < -1e-6, 1 + U[:, 0] / NAHT_U, 1.); uv[uv[:, 0] < -1e-6] = 0          # COLOR.g: Abstand zur naechsten Fuge (1 = keine in der Naehe)
+    P, N, F, M, U, K = q; ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); F, M = F[ok], M[ok]; a = umgebung(P, N, F, ao, weite, extra=extra); bl = np.zeros(len(P), bool); bl[F[np.isin(M, (0, 29))].reshape(-1)] = True; a = np.where(bl, umgebung(P, N, F[~np.isin(M, ANBAU)], ao, weite, extra=extra, bias=np.where(bl, .03, .004)[:, None]), a); out = []; fq = autos_tex.folie_uv(P); vi = F.reshape(-1); m = np.repeat(M, 3); uv = U[vi].copy(); naht = np.where(U[:, 0] < -1e-6, 1 + U[:, 0] / NAHT_U, 1.); uv[uv[:, 0] < -1e-6] = 0          # COLOR.g: Abstand zur naechsten Fuge (1 = keine in der Naehe)
     for k, f in fq.items():
         i = np.nonzero(m == k)[0]
         if len(i): uv[i] = f(vi[i]); m[i] = 19
@@ -44,7 +54,7 @@ def baue(name):
             else: raeder = [(rad(r, br, zo, 'stahl', 'felge', st, scheibe=False), r, br)] if I['achsen'] else []
         mitte = I.get('mitte', dict(auflieger=1.55, anhaenger=.04).get(name)); mitte = (I['achsen'][0] + I['achsen'][-1]) / 2 if mitte is None else mitte
         if st == 0:
-            w = fase(*weniger(*b.fertig(), fehler=.0014)); ex = Bau(); mit_raedern(ex, raeder, I); e = ex.fertig() if I['achsen'] else None; wb = Bau(); wb.netz(w[0], w[2], w[3], w[1], w[4], w[5])
+            roh = b.fertig(); w = nah_netz(roh) if pk else fase(*weniger(*roh, fehler=.0014)); ex = Bau(); mit_raedern(ex, raeder, I); e = ex.fertig() if I['achsen'] else None; wb = Bau(); wb.netz(w[0], w[2], w[3], w[1], w[4], w[5])
             if not name.startswith('blitz'): schatten(wb, I['B'], 0, I['L'])
             q = wb.fertig(); kn.append(dict(name='koerper_0', teile=teile(q, mitte, None if e is None else (e[0], e[2])))); tr.append(len(q[2]))
             for i, (R, r_, br_) in enumerate(raeder): f = weniger(*R.fertig(), fehler=.0006); kn.append(dict(name='rad_0' if i == 0 else 'rad_h', teile=[(p[0], *p[1:]) for p in teile(f, 0., ao=64, weite=.25)])); tr.append(len(f[2]))

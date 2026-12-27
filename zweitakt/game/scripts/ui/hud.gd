@@ -26,7 +26,8 @@ var tacho: Control; var mini: Control; var kunst := Kunst.new(); var _z := Contr
 var auftrag := {}                          ## letzter Stand aus mission_started/updated
 var ziel := Vector2.INF; var ziel_name := ""  ## eigenes Ziel von der Karte (setze_ziel); geht vor, bis du da bist oder etwas Neues annimmst
 var rest := 0.0                            ## Meter bis zum Ziel auf der Strasse
-var _halt := Vector2.INF; var _marke: Node3D; var _weg := Weg.new(); var _ziel_a := 0.0; var _weg_t := 0.0; var _t := 0.0; var _st_t := 0.0; var _stunde := 15.0; var _sturz := 0.0
+const ZIEL_GENAU := 4.5          ## m. Kleiner als die 5 m, in denen das Tor der Spaetschicht die Hupe hoert
+var _ziel_tu := ""; var _halt := Vector2.INF; var _marke: Node3D; var _weg := Weg.new(); var _ziel_a := 0.0; var _weg_t := 0.0; var _t := 0.0; var _st_t := 0.0; var _stunde := 15.0; var _sturz := 0.0
 var _strasse := ""; var _str_n := 0; var _limit := 0; var _str_t := 0.0; var _str_a := 0.0; var _defekt: Array = []; var _def_t := 0.0; var _def_seit := {}; var _tat := {}; var _polizei := 0.0; var _pol_t := 0.0; var _stufe := 0
 var _aa := 0.0; var _letzt := {}; var _auf_t := 0.0; var _auf_k := ""        ## Auftrag: Deckkraft, letzter Stand, seit wann, welcher Schritt
 var _geld := 0.0; var _geld_von := 0.0; var _geld_z := 1.0; var _geld_t := 0.0; var _delta := 0; var _delta_t := 0.0
@@ -48,9 +49,10 @@ func neu_start(neues_spiel: bool) -> void:
 	var j := get_tree().get_first_node_in_group("jobs"); if j and j.get("current") is Dictionary: auftrag = j.current
 func _ordne() -> void: mini.position = Vector2(0, size.y - Mini.G.y); tacho.position = Vector2(size.x - RAND - Tacho.BREIT, size.y - UNTEN - Tacho.HOCH); _malt = true
 ## Eigenes Ziel (Karte, Handy): Weg, gelber Streifen und der Zielpfeil. Vector2.INF = loeschen
-func setze_ziel(p: Vector2, name_ := "") -> void:
+## tu = was man dort tun muss ("Hup zweimal ..."). Dann bleibt das Ziel stehen, bis man wirklich davor steht, und der Satz kommt bei der Ankunft
+func setze_ziel(p: Vector2, name_ := "", tu := "") -> void:
 	if is_instance_valid(_marke): _marke.queue_free()
-	_marke = null; ziel = p; ziel_name = name_ if p != Vector2.INF else ""; _weg_t = 0.0; _halt = p; if p == Vector2.INF: _ziel_sofort(); return
+	_marke = null; ziel = p; _ziel_tu = tu; ziel_name = name_ if p != Vector2.INF else ""; _weg_t = 0.0; _halt = p; if p == Vector2.INF: _ziel_sofort(); return
 	var h: Dictionary = Strecke.halt(p, 60.0, false); if not h.is_empty() and p.distance_to(h.ort) > 7.0: _halt = h.ort
 	_ziel_sofort()
 	if is_instance_valid(Game.world) and Game.world.is_inside_tree() and (DisplayServer.get_name() != "headless" or has_meta("marken")): _marke = (load("res://scripts/jobs/marker.gd") as GDScript).make("ziel", Stil.SCHILD, name_); Game.world.add_child(_marke); _marke.global_position = Vector3(_halt.x, Strecke.hoehe(_halt), _halt.y)
@@ -105,7 +107,7 @@ func _umgebung(b: Node3D, dt: float) -> void:
 		_defekt = v.anzeige() if is_instance_valid(v) and v.has_method("anzeige") else []; _tat = v.aktion() if is_instance_valid(v) and v.has_method("aktion") else {}
 		var da := {}; for d: Dictionary in _defekt: var k := str(d.name) + str(d.stufe); da[k] = _def_seit.get(k, _t)
 		_def_seit = da
-	if ziel != Vector2.INF and (p.distance_to(ziel) < 14.0 or p.distance_to(_halt) < 10.0): Events.toast.emit("Angekommen", ziel_name, "ok"); setze_ziel(Vector2.INF)
+	if ziel != Vector2.INF and (p.distance_to(ziel) < ZIEL_GENAU if _ziel_tu != "" else p.distance_to(ziel) < 14.0 or p.distance_to(_halt) < 10.0): Events.toast.emit("Angekommen", _ziel_tu if _ziel_tu != "" else "Hier steht dein Moped." if ziel_name == "deinem Moped" else ziel_name, "ok"); setze_ziel(Vector2.INF)
 	_weg_neu(p)
 func _weg_neu(p: Vector2) -> void:
 	var z := ziel_ort(); var eig := ziel != Vector2.INF; mini.ziel = z; mini.ziel_symbol = "ziel" if eig else str(auftrag.get("symbol", "ziel"))

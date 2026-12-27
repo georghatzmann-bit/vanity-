@@ -4,12 +4,12 @@ void vertex() { dat = DATEN; bits = int(dat.z + 0.5); ort = VERTEX; wn = NORMAL;
 void fragment() {
 	int m = clamp(int(UV2.x + 0.5), 0, 35); int k = int(UV2.y + 0.5);
 	vec4 s = STOFF[m]; vec2 mc = METALL[m]; vec3 a = s.rgb; float r = s.a, me = mc.x, cc = mc.y; float ao = COLOR.r; float sp = 0.5; vec3 em = vec3(0.0);
-	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float zuf = dat.w; bool lack = false; float l_met = 0.0;
+	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float zuf = dat.w; bool lack = false; float l_met = 0.0, l_hell = 0.0;
 	if (m == 0) {
-		vec4 l = LACK[clamp(int(dat.x + 0.5), 0, 23)]; a = l.rgb; lack = true; l_met = l.w;
+		vec4 l = LACK[clamp(int(dat.x + 0.5), 0, 23)]; a = l.rgb; lack = true; l_met = l.w; l_hell = smoothstep(0.28, 0.52, max(l.r, max(l.g, l.b))) * smoothstep(0.7, 0.2, l.w);          // 1 = weiss, creme, gelb ohne Metallic
 		// Metallplaettchen: nur aus der Naehe einzeln sichtbar, sonst Farbkipp zum Rand
 		vec3 q = ort * 420.0; vec2 u = abs(wn.y) > 0.6 ? q.xz : (abs(wn.x) > 0.5 ? q.zy : q.xy); float px = length(fwidth(u)); float nah = 1.0 - smoothstep(0.3, 1.5, px); vec3 h = a_h3(floor(u));
-		a *= mix(1.0, 0.66 + 0.58 * ndv, l.w); a *= 1.0 + l.w * nah * (h.z - 0.5) * 0.55; me = l.w * 0.45; r = mix(0.045, 0.12, l.w);
+		a *= mix(1.0, 0.66 + 0.58 * ndv, l.w); a *= 1.0 + l.w * nah * (h.z - 0.5) * 0.55; me = l.w * 0.45; r = mix(0.045, 0.12, l.w) + 0.045 * l_hell;
 	} else if (m == 20) {                                  // Fuge: 5 mm schmal. Wird sie duenner als ein Bildpunkt, nimmt sie nur ihren Anteil ein, statt als gestrichelte Linie zu flimmern
 		float px = max(length(dFdx(ort)), length(dFdy(ort))); float deck = clamp(0.0045 / max(px, 0.0001), 0.12, 1.0);
 		if (UV2.y < 0.5) { vec4 l = LACK[clamp(int(dat.x + 0.5), 0, 23)]; a = mix(l.rgb * 0.55, a, deck); r = mix(0.45, r, deck); }
@@ -51,12 +51,13 @@ void fragment() {
 	// SPIEGELUNG IM KLARLACK. Das Spiegelbild des Himmels (sky.gd) ist unter dem Horizont nur halb so dunkel wie die Strasse neben dem Wagen, und das Umgebungslicht (rund 0,5) nimmt die Haelfte weg:
 	// darum sah der Lack aus wie Knete. Hier zaehlt, wohin der gespiegelte Blick geht: oben heller Himmel mit Wolken, dicht ueber dem Horizont Haeuser und Baeume als welliger Rand, darunter dunkle Strasse.
 	// Bewusst ohne CLEARCOAT: Die Engine deckelt ihn bei 4 % (darueber wird Metallic-Lack schwarz) und rechnet ihn als zweite Schicht extra. SPECULAR 1,0 = 16 % von vorn, zum Rand hin von selbst mehr.
+	// HELLER LACK (l_hell): Weiss leuchtet selbst so hell, dass man darin in echt nur einen weichen Verlauf sieht, keine harte Kante und keine einzelnen Wolken. Hart gespiegelt sah jede kleine Woelbung aus wie eine Delle.
 	if (cc > 0.01) {
-		vec3 rw = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float rand_ = 0.01 + 0.12 * a_rausch(vec3(normalize(rw.xz + vec2(0.0001)) * 5.0, 3.0)); float hell = smoothstep(rand_ - 0.04, rand_ + 0.05, rw.y);
-		sp = mix(sp, mix(0.30, mix(1.18, 0.46, smoothstep(0.30, 0.60, rw.y)), hell), cc);          // steil nach oben (dort steht mittags die Sonne) weniger, sonst ueberstrahlt der Sonnenfleck das halbe Auto
+		vec3 rw = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float rand_ = 0.01 + (0.12 - 0.09 * l_hell) * a_rausch(vec3(normalize(rw.xz + vec2(0.0001)) * 5.0, 3.0)); float hell = smoothstep(rand_ - 0.04 - 0.09 * l_hell, rand_ + 0.05 + 0.09 * l_hell, rw.y);
+		sp = mix(sp, mix(0.30, mix(1.18 - 0.16 * l_hell, 0.46, smoothstep(0.30 - 0.12 * l_hell, 0.60 + 0.06 * l_hell, rw.y)), hell), cc);          // steil nach oben (dort steht mittags die Sonne) weniger, sonst ueberstrahlt der Sonnenfleck das halbe Auto
 		if (lack) {
 			float nv = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0); float f0 = 0.16 * sp * sp; float fr = f0 + (1.0 - f0) * nv * nv * nv * nv * nv;          // was der Klarlack spiegelt, kommt nicht mehr bei der Farbe an
-			a *= (1.0 - 0.9 * fr) * mix(0.68, 1.0, hell) * mix(0.82, 1.0, smoothstep(0.15, 0.75, ort.y)) * mix(1.0, mix(0.60, 1.10, smoothstep(-0.35, 0.40, rw.y)), 0.25 + 0.75 * l_met);
+			a *= (1.0 - 0.9 * fr) * mix(0.68 + 0.10 * l_hell, 1.0, hell) * mix(0.82, 1.0, smoothstep(0.15, 0.75, ort.y)) * mix(1.0, mix(0.60, 1.10, smoothstep(-0.35, 0.40, rw.y)), 0.25 + 0.75 * l_met);
 		}
 	}
 	ALBEDO = a * mix(0.55, 1.0, ao); METALLIC = me; ROUGHNESS = r; SPECULAR = sp * smoothstep(0.0, 0.45, ao); AO = ao; AO_LIGHT_AFFECT = 0.25; EMISSION = em;

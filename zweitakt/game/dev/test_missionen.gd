@@ -312,13 +312,14 @@ func t_serie() -> void:
 		ok("%s: mit den genannten Teilen geht jede Wheelie-Mission auf" % bk, fehler.is_empty(), satz if fehler.is_empty() else str(fehler.slice(0, 4)))
 	ok("mit Serie geht der Grossteil: zu sind nur Wheelie und Topspeed", sperre.values().all(func(n: int) -> bool: return n <= 8), str(sperre))
 ## Kapitel 6 mit und ohne die Nachricht von Unbekannt: Wer den Schuppen selbst gefunden hat, darf nichts von einer Nachricht hoeren
+## Seit 27.12. steht das Ziel genau vor dem Tor und gilt erst dort (r 4,5 statt 15 m). Vorher zaehlte das Hupen 7 m daneben, "Komm rein" hiess es, aber das Tor blieb zu
 func t_schuppen() -> void:
 	var j: Node = load("res://scripts/jobs/jobs.gd").new(); j.set_physics_process(false); root.add_child(j); j.build(null)
 	for selbst: bool in [false, true]:
 		neu(5); g.state.money = 600; j._pruefe_stand(); frei_alle(); var s: Object = j.spaet; if selbst: s.entdecken()
 		var wie := "Schuppen selbst gefunden: " if selbst else "Schuppen noch unbekannt: "; var q: Dictionary = m.geschichte.liste()[5]; ok(wie + "Karte", q.offen and ("Nachricht" in q.text) != selbst, q.text)
 		m._pause = 0.0; toasts.clear(); gesagt.clear(); ok(wie + "startet", m.start("kap5")); var h := str(m.current.hinweis); var t := 0
-		while m.geschichte.laeuft() and t < 30 * 90: t += 1; setze(Vector2(518, -1219), Vector2(0, -1), 0.0); p.st.horn = t % 20 < 6; takt()
+		while m.geschichte.laeuft() and t < 30 * 90: t += 1; setze(Vector2(514.15, -1225.24), Vector2(0, -1), 0.0); p.st.horn = t % 20 < 6; takt()
 		var kam := toasts.any(func(x: Array) -> bool: return "Unbekannt" in str(x[0])); ok(wie + "Texte passen", m.kapitel() == 6 and s.entdeckt() and kam != selbst and gesagt.size() == 1 and ("Nachricht" in str(gesagt[0][1])) != selbst, "%s / %s" % [h, str(gesagt[0][1]) if gesagt.size() else "-"]); st_neu()
 	j.free()
 ## Haelt einen die Streife mitten in einer Mission an, steht die Uhr

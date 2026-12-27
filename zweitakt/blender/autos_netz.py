@@ -261,15 +261,34 @@ def glaetten(P, F, winkel, uv=None):
     return Pn[i], inv.reshape(-1, 3), N[i], None if Un is None else Un[i]
 
 # ---------------------------------------------------------------- Vereinfachen
-def weniger(P, N, F, M, U, K, ziel=None, fehler=.001, nw=.004, grob=False, sperre=None):
-    """Kantenreduktion mit Normalentreue. Punkte je Material getrennt; Fehler in Metern"""
+def weniger(P, N, F, M, U, K, ziel=None, fehler=.001, nw=.004, grob=False, sperre=None, glanz=1., naht=1.):
+    """Kantenreduktion mit Normalentreue. Punkte je Material getrennt; Fehler in Metern.
+    glanz: so viel genauer bleibt die Normale auf lackiertem Blech. Ohne das duerfen es 20 Grad Fehler sein, und der Lack spiegelt im Zickzack, als haette er Dellen.
+    naht: dasselbe fuer den Abstand zur Fuge, sonst reisst die Linie der Heckklappe auf."""
     key = np.concatenate([np.round(P, 5), np.round(N, 3), np.round(U, 4), np.round(K, 2)[:, None]], 1); mk = np.zeros(len(P)); 
     fm = np.repeat(M, 3); vi = F.reshape(-1); kk = np.concatenate([key[vi], fm[:, None]], 1); _, i, inv = np.unique(kk, axis=0, return_index=True, return_inverse=True); src = vi[i]; F2 = inv.reshape(-1, 3).astype(np.uint32); M2 = fm[i].astype(int)
-    F2 = F2[(F2[:, 0] != F2[:, 1]) & (F2[:, 1] != F2[:, 2]) & (F2[:, 0] != F2[:, 2])]; V = P[src].astype(np.float32).copy(); n = N[src]; u = U[src]; A = np.ascontiguousarray(np.concatenate([n, u * 5, K[src][:, None] * 5], 1).astype(np.float32)); w = np.array([nw * 1.] * 3 + [nw] * 2 + [nw], np.float32); idx = np.ascontiguousarray(F2.reshape(-1)); dst = np.zeros_like(idx); err = np.zeros(1, np.float32)
+    F2 = F2[(F2[:, 0] != F2[:, 1]) & (F2[:, 1] != F2[:, 2]) & (F2[:, 0] != F2[:, 2])]; V = P[src].astype(np.float32).copy(); n = N[src] * np.where(np.isin(M2, (0, 29)), glanz, 1.)[:, None]; u = U[src]; A = np.ascontiguousarray(np.concatenate([n, np.where(u[:, :1] < -1e-6, naht, 1.) * u * 5, K[src][:, None] * 5], 1).astype(np.float32)); w = np.array([nw * 1.] * 3 + [nw] * 2 + [nw], np.float32); idx = np.ascontiguousarray(F2.reshape(-1)); dst = np.zeros_like(idx); err = np.zeros(1, np.float32)
     ti = int(ziel) * 3 if ziel else 0
     if grob: c = mo.simplify_sloppy(dst, idx, V, target_index_count=ti, target_error=fehler)
     else: c = mo.simplify_with_attributes(dst, idx, V, A, w, vertex_lock=(np.zeros(len(V), np.uint8) if sperre is None else sperre), target_index_count=ti, target_error=float(fehler), options=mo.SIMPLIFY_ERROR_ABSOLUTE, result_error=err)
     G = dst[:c].reshape(-1, 3).astype(np.int64); use, inv = np.unique(G, return_inverse=True); G = inv.reshape(-1, 3); s2 = src[use]; m = M2[use]; return P[s2], N[s2], G, m[G[:, 0]], U[s2], K[s2]
+
+def glanznormalen(alt, neu, stoff=(0, 29), halt=.04):
+    """Nach der Kantenreduktion: Normalen auf lackiertem Blech so setzen, dass der Verlauf zwischen den Punkten (nicht nur an ihnen) die feine Flaeche trifft (kleinste Quadrate).
+    Kostet kein Dreieck. Ohne das knickt das Spiegelbild an den langen Dreiecken im Zickzack und die Heckklappe sieht verbeult aus."""
+    from scipy.spatial import cKDTree; from scipy.sparse import csr_matrix, eye; from scipy.sparse.linalg import splu
+    P0, N0, F0, M0 = alt[:4]; P, N, F, M = neu[:4]; G = F[np.isin(M, stoff)]; q = np.unique(F0[np.isin(M0, stoff)])
+    if len(G) < 20: return N
+    A, B, C = P[G[:, 0]], P[G[:, 1]], P[G[:, 2]]; fn = np.cross(B - A, C - A); fl = np.linalg.norm(fn, axis=1); ok = fl > 1e-10; G, A, B, C, fn, fl = G[ok], A[ok], B[ok], C[ok], fn[ok], fl[ok]; fn = fn / fl[:, None]
+    # Suchpunkte dicht auf die groben Dreiecke streuen, dann fuer jeden feinen Punkt das beste Dreieck der naechsten Kandidaten
+    st = np.array([(i / 6, j / 6) for i in range(7) for j in range(7 - i)]); X = (A[:, None] + st[None, :, :1] * (B - A)[:, None] + st[None, :, 1:] * (C - A)[:, None]).reshape(-1, 3); tr = np.repeat(np.arange(len(G)), len(st)); Q, n0 = P0[q], N0[q]
+    _, k = cKDTree(X).query(Q, k=10); T_ = tr[k]; best = np.full(len(q), 1e9); wb = np.zeros((len(q), 3)); tb = np.zeros(len(q), np.int64)
+    for i in range(T_.shape[1]):
+        t = T_[:, i]; v = Q - A[t]; e1, e2 = B[t] - A[t], C[t] - A[t]; h = (v * fn[t]).sum(1); a, b, c = (e1 * e1).sum(1), (e1 * e2).sum(1), (e2 * e2).sum(1); d, e = (v * e1).sum(1), (v * e2).sum(1); D = np.maximum(a * c - b * b, 1e-20); u, w = (c * d - b * e) / D, (a * e - b * d) / D
+        aus = np.maximum(0, -np.minimum(np.minimum(u, w), 1 - u - w)); kosten = np.abs(h) + aus * np.sqrt(np.maximum(a, c)) + .004 * (1 - (n0 * fn[t]).sum(1)); m = kosten < best; best[m] = kosten[m]; wb[m] = np.stack([1 - u - w, u, w], 1)[m]; tb[m] = t[m]
+    wb = np.clip(wb, 0, 1); wb /= wb.sum(1, keepdims=True); m = (best < .004) & ((n0 * fn[tb]).sum(1) > .85); us, inv = np.unique(G, return_inverse=True); inv = inv.reshape(-1, 3); z = np.nonzero(m)[0]
+    S = csr_matrix((wb[z].reshape(-1), (np.repeat(np.arange(len(z)), 3), inv[tb[z]].reshape(-1))), (len(z), len(us))); L = splu((S.T @ S + halt * eye(len(us))).tocsc()); r = N.copy(); x = unit(L.solve(S.T @ n0[z] + halt * N[us]))
+    weit = (x * N[us]).sum(1) < .94; x[weit] = N[us][weit]; r[us] = x; return r          # mehr als 20 Grad weg = Kante, die bleibt
 
 def fase(P, N, F, M, U, K, breit=.0032, kipp=.8):
     """Schmale gerundete Kante an allen Fugen: Flaechenrand um breit einruecken, Randnormale zur Fuge kippen. Wandkanten sind mit Kanal 9 (oben) / 8 (unten) markiert."""

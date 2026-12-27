@@ -18,9 +18,10 @@ varying flat vec3 bx; varying flat vec3 by; varying flat vec3 bz;
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz; float sx = length(MODEL_MATRIX[0].xyz), sy = MODEL_MATRIX[1].y; inst = INSTANCE_CUSTOM;
-	// gepackt: z = Art + 64 * (Anheben in dm + 32 * lichte Hoehe in dm), dann in x Abstand zur Fahrbahn (halbe Meter) und in y Richtung (Sechzehntel) als ganze Teile
-	float gp = floor((inst.z + 0.5) / 64.0), heb = mod(gp, 32.0) * 0.1, licht = floor(gp / 32.0) * 0.1; inst.z -= gp * 64.0; frei = vec4(0.0); krone = vec4(0.0); float ra = 0.0;
-	if (heb > 0.05) { frei.x = floor(inst.x) * 0.5; ra = floor(inst.y) * 0.392699; inst.xy = fract(inst.xy); frei.w = heb; }
+	// gepackt: z = Art + 64 * (Anheben in dm + 64 * lichte Hoehe in dm), dann in x Abstand zur Fahrbahn (halbe Meter) und in y Richtung (Sechzehntel) als ganze Teile
+	float gp = floor((inst.z + 0.5) / 64.0), heb = mod(gp, 64.0) * 0.1, licht = floor(gp / 64.0) * 0.1; inst.z -= gp * 64.0; frei = vec4(0.0); krone = vec4(0.0); float ra = 0.0;
+	if (heb > 0.05) { frei.x = floor(inst.x) * 0.5; ra = floor(inst.y) * 0.392699; frei.w = heb; }
+	inst.xy = fract(inst.xy);      // immer: ganze Teile sind nie Farbe
 	vec3 v = cam_pos - root; float d = length(v.xz); float fi = 1.0 - smoothstep(nah.x, nah.y, d), fo = 1.0 - smoothstep(weit.x, weit.y, d);
 	vec2 q = UV; vec4 m = mass[int(inst.z + 0.5)];
 	if (fi >= 0.999 || fo <= 0.001) { VERTEX = root; }
@@ -43,7 +44,8 @@ void fragment() {
 	vec2 dx = dFdx(UV) * vec2(1.0 / 12.0, 0.5), dy = dFdy(UV) * vec2(1.0 / 12.0, 0.5); vec2 q = UV;
 	if (frei.w > 0.05) {      // dieselbe Verformung wie im Nahbereich, rueckwaerts gelesen: sonst springt die Krone beim Wechsel ins Fernbild
 		float y = krone.w + (0.5 - q.y) * krone.y, x = (q.x - 0.5) * krone.z, w = krone.z * 0.38, b = krone.x;
-		float g = frei.x > 0.1 ? smoothstep(-1.4, 0.2, x * frei.y + sqrt(max(w * w - x * x, 0.0)) * frei.z * 0.8 - frei.x) : 1.0, y0 = b + g * frei.w;
+		float g = frei.x > 0.1 ? smoothstep(-1.4, 0.2, x * frei.y - sqrt(max(w * w - x * x, 0.0)) * frei.z * 0.4 - frei.x) : 1.0, y0 = b + g * frei.w;
+		// Den Umriss bestimmt die hintere Haelfte der Krone, die nicht angehoben ist. Frueher zaehlte die Vorderseite (+0.8): von der Strasse her fehlten im Fernbild 30 bis 55 % der unteren Krone, jetzt 4 bis 7 %
 		// unter der Krone: der Stamm in der Mitte bleibt bis zum Boden stehen, das Laub daneben rueckt nach oben
 		float u = y < y0 ? mix(y * b / y0, b - (y0 - y) / mix(1.0, 0.4, g), smoothstep(0.25, 0.6, abs(x))) : b + (y - y0) / mix(1.0, 0.6667, g);
 		if (y < b + frei.w * 3.0) q.y += (y - u) / krone.y;

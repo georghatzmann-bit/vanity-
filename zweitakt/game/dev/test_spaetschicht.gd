@@ -24,7 +24,7 @@ func _run() -> void:
 	b = Bike.new(); if not args.has("fahrer"): b.set_meta("no_rider", true)
 	root.add_child(b); game.player = b; b.setup(game.config()); b.teleport(Vector3(530, 55.1, -1200), 0.0); s = S.new(); w.add_child(s); await s.build(w); ok("gebaut", s._kab.size() == 2)
 	if ResourceLoader.exists("res://scripts/jobs/spaet.gd"): var sp: Node = load("res://scripts/jobs/spaet.gd").new(); root.add_child(sp); if sp.has_method("setup"): sp.call("setup") if sp.get_method_argument_count("setup") == 0 else null
-	var all := ["ablauf", "abbruch", "versteck", "schnittstelle", "crew", "preise", "texte"]
+	var all := ["ankunft", "ablauf", "abbruch", "versteck", "schnittstelle", "crew", "preise", "texte"]
 	for n in (Array(str(args.only).split(",")) if args.has("only") else all):
 		if not has_method("t_" + n): continue
 		var t0 := Time.get_ticks_msec(); print("\n== ", n); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t0))
@@ -61,6 +61,13 @@ func raus() -> bool: s.hupen(); s.hupen(); return await bis(func() -> bool: retu
 func frei(n: String) -> void: ok(n, not b.freeze and b.input_enabled and b.visible and game.camera == kam and kam.current and w.sys.ground.visible and b.global_position.y > 50.0, "freeze %s input %s kam %s y %.1f" % [b.freeze, b.input_enabled, game.camera == kam, b.global_position.y])
 
 # --- Prüfungen
+## Fund 27.12.: Das Handy fuehrte 7 m neben das Tor, dort hoert es die Hupe nicht. Ueberall, wo "Angekommen, hup zweimal" kommen kann, muss das Tor auch aufgehen
+func t_ankunft() -> void:
+	var ziel: Vector2 = load("res://scripts/shop/heimreise.gd").ort(); var r: float = load("res://scripts/ui/hud.gd").ZIEL_GENAU - .1; var zu := []; var n := 0; var ab := []
+	for i in 13:
+		var q := ziel + (Vector2.from_angle(TAU * i / 12.0) * r if i < 12 else Vector2.ZERO); var l: Vector3 = s._lok(Vector3(q.x, 55.1, q.y)); if l.z < 2.4: continue          # so nah an der Wand steht kein Moped mehr
+		s._neu(s.Z.ZU); s._tor_an("obena", false); await sim(1.5); b.teleport(Vector3(q.x, 55.1, q.y), s._gier(s.rahmen.basis)); await sim(.5); await hup(); await sim(.3); n += 1; ab.append(Vector2(l.x, l.z).snappedf(.1)); if s.zustand != s.Z.AUF: zu.append(ab[-1])
+	ok("Tor geht ueberall auf, wo das Ziel ankommt (%d Stellen)" % n, n >= 7 and zu.is_empty(), "zu bei %s" % [zu] if zu.size() else str(ab)); s._neu(s.Z.ZU); s._tor_an("obena", false); b.teleport(Vector3(530, 55.1, -1200), 0.0); await sim(2.0)
 func t_ablauf() -> void:
 	var n := int(args.get("runden", "20")); var gut := 0; var zeit := []; var maxsprung := 0.0; var kamfern := 0.0
 	for i in n:
