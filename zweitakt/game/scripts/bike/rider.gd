@@ -80,6 +80,7 @@ var _fuss := {l = 0.0, r = 0.0}; var _fuss_t := {l = Vector3.ZERO, r = Vector3.Z
 var _gang := 0; var _schalt := 0.0; var _schalt_r := 1.0; var _kup := 0.0; var _br := 0.0; var _bh := 0.0
 var _trick := {superman = 0.0, nohander = 0.0, tabletop = 0.0, heelclicker = 0.0}
 var _streck := 0.0                       ## weiche Zusatz-Vorneigung, damit die Arme reichen
+var _steh_z := 0.0                       ## Ziel fuers Stehen, laeuft in den Trick weich aus
 var _trick_v := {superman = 0.0, nohander = 0.0, tabletop = 0.0, heelclicker = 0.0}
 var _t := 0.0; var _emo := ""; var _emo_t := 0.0; var _emo_k := 0.0; var _lang := 0.0
 var _blinz := 2.0; var _sag := 0.0; var _auf := 1.0; var _ab := false; var _versetzt := false; var _auf_d := 1.3; var _auf_von := Transform3D()
@@ -341,7 +342,8 @@ func _dynamik(st: RefCounted, dt: float) -> void:
 	var tempo: float = absf(st.speed); var wh: bool = st.wheelie; var gel: bool = str(st.surface_r) in ["gravel", "dirt", "grass", "forest"]
 	_whe = _weich(_whe, clampf(st.pitch / .75, 0.0, 1.0) if wh else 0.0, dt, 9.0); _haeng = _weich(_haeng, smoothstep(1.30, 1.90, st.pitch) if wh else 0.0, dt, 7.0); _sto = _weich(_sto, 1.0 if st.stoppie else 0.0, dt, 10.0); _air = _weich(_air, 1.0 if flug else 0.0, dt, 12.0 if flug else 7.0)
 	var hk: float = st.hocke; _tief = _weich(_tief, hk if hk != 0.0 or not flug else .35, dt, 26.0 if hk < 0.0 else 12.0)      # im Flug zieht er die Beine etwas an, das Moped kommt ihm entgegen
-	_steh = _weich(_steh, 1.0 if (flug or hk != 0.0 or (gel and tempo > 5.5 and not wh)) and st.trick == "" else 0.0, dt, 14.0 if hk != 0.0 else (7.0 if flug else 4.5))
+	var stz := 1.0 if flug or hk != 0.0 or (gel and tempo > 5.5 and not wh) else 0.0; _steh_z = stz if st.trick == "" else _weich(_steh_z, 0.0, dt, 14.0)      # aus dem Stehen in den Trick: weich loslassen (wie _trick_v), sonst faellt er im ersten Bild auf den Sitz und der Kopf ruckt
+	_steh = _weich(_steh, _steh_z, dt, 14.0 if hk != 0.0 else (7.0 if flug else 4.5))
 	_tuck = _weich(_tuck, clampf((tempo - 12.0) / 10.0, 0.0, 1.0) * clampf(st.throttle * 1.3, 0.0, 1.0) * (1.0 if st.body_z < -.25 else .45), dt, 3.0)
 	_rueck = _weich(_rueck, 1.0 if st.speed < -.25 else 0.0, dt, 6.0); _gas = _weich(_gas, st.throttle, dt, 14.0); _kup = _weich(_kup, st.brake_r if st.stufenlos else st.clutch, dt, 22.0); _br = _weich(_br, st.brake_f, dt, 18.0); _bh = _weich(_bh, st.brake_r, dt, 14.0)
 	var ku: float = clampf(st.steer * 1.0 + st.lean * .55, -.95, .95); _schau = _weich(_schau, ku, dt, 6.0)

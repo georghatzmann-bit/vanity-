@@ -6,7 +6,7 @@ Neu in 0.2.2:
 - Benziner: Die Kupplung ziehst du mit Shift. In der Luft kannst du sie nicht mehr dauernd nachdrücken, und je mehr Leistung dein Moped hat, desto weniger brauchst du sie.
 - Den Stoppie (Shift und S) hältst du jetzt selbst im Gleichgewicht.
 - Burnout: W und S gleichzeitig halten. Springen: zu Fuß mit der Leertaste.
-- Stürze, Laufen, Rennen und Absteigen sehen echter aus.
+- Stürze, Laufen, Rennen und Absteigen sehen echter aus, und dein Fahrer bewegt sich flüssiger.
 - Runder Tacho mit Zeiger, Tempo in der Mitte, dazu Gang und Tankanzeige.
 - Tanken: Ein voller Tank reicht etwa 45 Minuten. An der Esso tankst du selbst, bezahlt wird der echte Preis.
 - Mopeds können kaputtgehen, aber nur selten und vor allem, wenn du es übertreibst oder sie nie pflegst. Neue Teile kaufst du im Laden oder bestellst sie, packst sie zuhause aus und baust sie an.
