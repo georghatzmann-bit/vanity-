@@ -158,7 +158,7 @@ var _id := ""
 # ================================================================ Je Takt
 func _physics_process(dt: float) -> void:
 	if b == null or not is_instance_valid(b) or r == null or not is_instance_valid(r): return
-	_pr -= dt; _anstoss = maxf(0.0, _anstoss - dt); _f_los(); _will_takt(dt); _halten_takt(dt)
+	_pr -= dt; _anstoss = maxf(0.0, _anstoss - dt); _f_los(); _will_takt(dt); _halten_takt()
 	if zustand != Z.FAHREN: _moped_takt(dt)
 	match zustand:
 		Z.FAHREN: _still = _still + dt if absf(b.st.speed) < 1.3 and not b.st.crashed else 0.0; global_position = b.global_position; _alt = global_position
@@ -252,28 +252,29 @@ func _will_takt(dt: float) -> void:
 ## F VOR EINEM ORT (27.12.: "in online koennen andere Freunde ned absteigen"): Online starten alle vor der eigenen Garage, und dort ging mit F immer nur die Garage auf. Am Pad gab es gar keinen anderen Knopf.
 ## Jetzt gilt ueberall dasselbe, auch fuer Y am Pad: F kurz = was da steht (Garage, Laden, Auftrag), F halten = absteigen. Bei einer Panne umgekehrt: halten = schrauben, kurz = absteigen
 ## Der kurze Druck wird beim Loslassen nachgereicht, damit ihn Garage, Laden und Auftrag ganz normal bekommen
-const HALTEN := .42
-var _fh := -1.0; var _fh_e: InputEvent; var _nach := 0; var _nach_f := 0; var _panne_t := -1.0
+## Gemessen wird mit der echten Uhr, nicht mit der Spielzeit: Ruckelt ein schwacher Rechner, laeuft das Spiel langsamer, und aus "gehalten" wurde sonst "kurz gedrueckt"
+const HALTEN := .36
+var _fh := -1.0; var _fh_ab := 0; var _fh_e: InputEvent; var _nach := 0; var _nach_f := 0; var _panne_t := -1.0
 func _input(e: InputEvent) -> void:
 	if _nach > 0 or _fh >= 0.0 or not e.is_pressed() or e.is_echo() or not e.is_action_pressed("interagieren"): return
 	if zustand != Z.FAHREN or b == null or not is_instance_valid(b) or Game.in_menu or get_tree().paused or not b.input_enabled or _still <= .15 or get_viewport().gui_get_focus_owner() is LineEdit: return
 	var u := get_tree().get_first_node_in_group("ui"); if u and (bool(u.offen()) or u.dialog_offen()): return
 	match _f_wem():
-		"ort", "auftrag": _fh = 0.0; _fh_e = e.duplicate(); get_viewport().set_input_as_handled()
-		"panne": _panne_t = 0.0
+		"ort", "auftrag": _fh = 0.0; _fh_ab = Time.get_ticks_msec(); _fh_e = e.duplicate(); get_viewport().set_input_as_handled()
+		"panne": _panne_t = 0.0; _fh_ab = Time.get_ticks_msec()
 ## Wie weit F gehalten ist: 0..1, sonst -1 (hud.gd zeigt den Balken)
-func f_halten() -> float: return clampf(_fh / HALTEN, 0.0, 1.0) if _fh >= 0.0 else -1.0
-func _halten_takt(dt: float) -> void:
-	var an := Input.is_action_pressed(&"interagieren")
+func f_halten() -> float: return clampf(_uhr() / HALTEN, 0.0, 1.0) if _fh >= 0.0 else -1.0
+func _uhr() -> float: return (Time.get_ticks_msec() - _fh_ab) * .001
+func _halten_takt() -> void:
+	if _panne_t < 0.0 and _fh < 0.0: return
+	var an := Input.is_action_pressed(&"interagieren"); var t := _uhr()
 	if _panne_t >= 0.0:
-		_panne_t += dt
-		if not an: if _panne_t < .28 and zustand == Z.FAHREN: _ab_taste()
-		if not an or _panne_t >= .28: _panne_t = -1.0
+		if not an: if t < .28 and zustand == Z.FAHREN: _ab_taste()
+		if not an or t >= .28: _panne_t = -1.0
 	if _fh < 0.0: return
-	if zustand != Z.FAHREN or not b.input_enabled: _fh = -1.0; return
-	if not an: _fh = -1.0; _nach = 1; _nach_f = Engine.get_physics_frames() + 2; return          # kurz gedrueckt: gehoert dem Ort
-	_fh += dt
-	if _fh >= HALTEN: _fh = -1.0; _f_nehmen(); _ab_taste()
+	if zustand != Z.FAHREN or not b.input_enabled or not an and t > 1.5: _fh = -1.0; return          # nach einer Pause nicht nachtraeglich
+	if t >= HALTEN: _fh = -1.0; _f_nehmen(); _ab_taste(); return
+	if not an: _fh = -1.0; _nach = 1; _nach_f = Engine.get_physics_frames() + 2          # kurz gedrueckt: gehoert dem Ort
 ## Aus _process, damit alle den Druck im selben naechsten Takt sehen (missions.gd und jobs.gd fragen die Taste dort selbst ab)
 func _nachreichen() -> void:
 	if _nach == 0 or Engine.get_physics_frames() < _nach_f: return
