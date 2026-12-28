@@ -1,4 +1,8 @@
-0.2.5
+0.2.5.1
+Neu in 0.2.5.1 (28.12.2026):
+- Auf der Grafikstufe „Niedrig“ waren unter vielen Fenstern schwarze Dreiecke. Die sind weg.
+- Wer noch 0.2.5 hat, kann trotzdem mit euch zusammen fahren.
+
 Neu in 0.2.5 (28.12.2026):
 - Hinten mitfahren: Steht ein Freund mit seinem Moped neben dir, steigst du mit F hinten auf. Mit F oder U wieder ab. Zu zweit ist das Moped schwerer, und bei einem Sturz fliegen beide.
 - Drag Race gegen Freunde: 201 oder 402 Meter, jeder mit seinem eigenen Moped. Im Handy unter „Missionen“, am Startplatz oder in der Online-Liste. Reifen warm machen, Ampel, los. Allein fährst du gegen acht Gegner.

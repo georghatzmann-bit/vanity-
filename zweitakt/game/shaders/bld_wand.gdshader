@@ -2,6 +2,7 @@ shader_type spatial;
 // Waende, Fachwerk, Rinnen, Bretter - ein Material fuer alles Feste ausser Dachhaut und Einbauteilen.
 // UV = Meter in der Wand, UV2 = (Hoehe ueber Gelaende, Abstand unter Traufe), COLOR = Farbton + Schicht, CUSTOM0 = (AO, Hausseed, Drehung, Metall)
 // Schicht < 16: CUSTOM0.a = Alterung des Hauses 0..127 (Neubau 0 bis 12, Ortskern bis 127); Bit 7 = Wandstueck unter einer Fensterbank, dann ist r = Stelle quer unter der Bank, b = Tiefe darunter (0..1 auf 1,3 m)
+// Aendert sich hier die Bedeutung von COLOR oder CUSTOM0, muss bld_wand_spar (Stufe niedrig) mit
 #include "res://shaders/bld_lib.gdshaderinc"
 uniform bool fein = true;            // aus auf der Stufe niedrig: ohne Risse, Flicken und das feine Rauschen
 varying flat int lay;
