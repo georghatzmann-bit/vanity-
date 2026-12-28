@@ -7,3 +7,5 @@ dist/
 **/obj/
 __pycache__/
 *.part
+# Tonproben zum Vergleichen: enthalten fremde Vergleichsaufnahmen, nicht veroeffentlichen
+shots/ton/
