@@ -1,4 +1,16 @@
-0.2.4.1
+0.2.5
+Neu in 0.2.5 (28.12.2026):
+- Hinten mitfahren: Steht ein Freund mit seinem Moped neben dir, steigst du mit F hinten auf. Mit F oder U wieder ab. Zu zweit ist das Moped schwerer, und bei einem Sturz fliegen beide.
+- Drag Race gegen Freunde: 201 oder 402 Meter, jeder mit seinem eigenen Moped. Im Handy unter „Missionen“, am Startplatz oder in der Online-Liste. Reifen warm machen, Ampel, los. Allein fährst du gegen acht Gegner.
+- Die Yamaha R125 in Blau und der Opel Rocks sind da, beide zum Fahren und mit über 100 Tuning-Teilen.
+- Polizei: Sie bleibt länger dran und sucht dich, wenn sie dich verliert. Anhalten, Kontrolle und Festnahme sind richtige Szenen.
+- Einbauen ist jetzt wie ein kleiner Film: altes Teil ab, neues dran, jedes Teil mit der passenden Bewegung.
+- McDonald's: Du isst jetzt selbst. F beißt ab, gehalten isst du weiter, A und D wählen aus, Leertaste steht auf. Bestellen geht mit drei Klicks, und „Wie letztes Mal“ steht gleich vorne.
+- Neue Grafik: Licht, Himmel, Straßen, Häuser, Leute und Autos sehen echter aus, und dein Fahrer bewegt sich natürlicher.
+- Simson, Schwalbe und die anderen Zweitakter klingen voller, vor allem bei Vollgas und wenn du das Gas zumachst.
+- Auf PCs mit wenigen Kernen konnte das Spiel beim Laden oder beim Händler für immer stehen bleiben. Das ist behoben.
+- Alle in eurer Runde brauchen diese Version.
+
 Neu in 0.2.4.1 (28.12.2026):
 - Geht das Spiel bei dir gleich wieder aus? Dann probiert der Launcher jetzt von selbst andere Arten zu starten und merkt sich, welche bei dir klappt.
 - Beim ersten Start richtet die Grafikkarte alles ein. Das dauert auf manchen PCs ein paar Minuten. Jetzt siehst du, wie weit es ist, und der Launcher sagt Bescheid, falls das Fenster kurz stehen bleibt.
