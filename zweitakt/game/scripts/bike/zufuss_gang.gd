@@ -224,7 +224,7 @@ func _aufnahme(dt: float) -> void:
 	if ruhig > .001:
 		var c: Dictionary = _c.stehen; _st += dt * c.fps; if _st >= c.n: _st -= c.n
 		_um_in -= dt; if _um_in < 0.0 and _um < 0.0: _um = 0.0
-		var uw := 0.0; if _um >= 0.0: var u: Dictionary = _c.umschauen; _um += dt * u.fps; uw = smoothstep(0.0, 9.0, _um) * (1.0 - smoothstep(u.n - 10.0, u.n - 1.0, _um)); if _um >= u.n - 1.0 or _gk > .99: _um = -1.0; _um_in = randf_range(9.0, 22.0); uw = 0.0
+		var uw := 0.0; if _um >= 0.0: var u: Dictionary = _c.umschauen; _um += dt * u.fps; uw = smoothstep(0.0, 9.0, _um) * (1.0 - smoothstep(u.n - 10.0, u.n - 1.0, _um)); if _um >= u.n - 1.0 or _gk > .99: _um = -1.0; _um_in = randf_range(9.0, 22.0); uw = 0.0          # innen
 		else: _dazu(_o, u.ab, u.n, _um, uw * ruhig, false)
 		_dazu(_o, c.ab, c.n, _st, (1.0 - uw) * ruhig, true)
 	if _gk > .001: for k in ZAHL: _o[k] += _p[k] * _gk

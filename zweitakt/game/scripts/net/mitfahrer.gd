@@ -39,11 +39,14 @@ func setup(id_: int, nm: String, f: Color, c: Dictionary) -> void:
 	if ResourceLoader.exists("res://scripts/ui/stil.gd") and DisplayServer.get_name() != "headless": _schild.font = (load("res://scripts/ui/stil.gd") as GDScript).liste()
 	add_child(_schild); _schild.top_level = true; _beschrifte()
 func _beschrifte() -> void:
-	_schild.text = ("Fänger\n" if _rolle == "faenger" else "") + name_ + ("\ngleich wieder da" if fehlt else "\nPanne" if _panne else ""); _schild.modulate = Color("#c0bcae") if fehlt else (Color("#ff5a41") if _rolle == "faenger" else farbe.lerp(Color("#f6f3ea"), .6))
+	_schild.text = ("Fänger\n" if _rolle == "faenger" else "") + name_ + ("\ngleich wieder da" if fehlt else "\nPanne" if _panne else "\n" + _wunsch if _wunsch != "" else ""); _schild.modulate = Color("#c0bcae") if fehlt else (Color("#ff5a41") if _rolle == "faenger" else farbe.lerp(Color("#f6f3ea"), .6))
 func zeige_rolle(r: String) -> void: if r != _rolle: _rolle = r; _beschrifte()
 func wartet(an: bool) -> void: if an != fehlt: fehlt = an; _beschrifte()
 var _panne := false                                    ## liegt mit einer Panne: steht unter dem Namen
-func ort() -> Vector3: return fuss.ort if fuss and fuss.an else st.transform.origin
+## Sitzt er hinten bei jemandem (net/sozius.gd), ist er dort, wo dessen Moped ist
+var sitz_bei: Node3D = null; var _wunsch := ""
+func zeige_wunsch(t: String) -> void: if t != _wunsch: _wunsch = t; _beschrifte()
+func ort() -> Vector3: return sitz_bei.global_position if is_instance_valid(sitz_bei) and sitz_bei.is_inside_tree() else fuss.ort if fuss and fuss.an else st.transform.origin
 func hinter() -> float: return (_uhr() - w.versatz - w.t) if is_finite(w.t) and is_finite(w.versatz) else 0.0
 func _uhr() -> float: return probe_ms if probe_ms >= 0.0 else Time.get_ticks_usec() * .001
 
@@ -66,6 +69,7 @@ func _modell() -> void:
 	if n == null: n = Fahrzeug.neu(art); n.name = "Moped"; add_child(n); n.set_remote(true)
 	n.setup(cfg); _teile = ""; var f: Variant = n.get("rider"); if is_instance_valid(f) and f.has_method("aussehen"): f.aussehen(cfg.figur if cfg.get("figur") is Dictionary else {jacke = "#" + farbe.lerp(Color("#262a30"), .35).to_html(false), helm = "#" + farbe.to_html(false), helm_art = "integral", visier = "dunkel"})
 func _wegwerfen() -> void:
+	sitz_bei = null
 	if fuss and fuss.an: fuss.weg()
 	fuss = null; n.name = "Altes"; n.visible = false; n.process_mode = Node.PROCESS_MODE_DISABLED; n.collision_layer = 0; n.queue_free(); n = null; _stehend_war = null
 func neu_cfg(c: Dictionary) -> void:

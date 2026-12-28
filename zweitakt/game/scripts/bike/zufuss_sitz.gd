@@ -495,7 +495,7 @@ func _t_bring(_dt: float, s: Dictionary) -> bool:
 	return not s.get("genau", false) or s.t > float(s.sek) + .5 or (gang.hand_welt(q.hs[0]).origin as Vector3).distance_to(((q.ist as Transform3D) * (q.G[q.hs[0]] as Transform3D)).origin) < .02
 func _t_los(_dt: float, s: Dictionary) -> bool:
 	var q := _gehalten(s.k); if q.is_empty(): return true
-	_traegt.erase(q); if is_instance_valid(q.k): if s.has("ziel"): (s.ziel as Callable).call(q.k)
+	_traegt.erase(q); if is_instance_valid(q.k): if s.has("ziel"): (s.ziel as Callable).call(q.k)          # innen
 	else: (q.k as Node3D).global_transform = s.x
 	for h: String in q.hs: _frei(h, .38)
 	return true

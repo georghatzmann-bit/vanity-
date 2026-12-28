@@ -54,7 +54,8 @@ func _messen(ort: Array, dichte: float, sek: float) -> void:
 			a.a5.append(v1); 
 			if a.a5.size() > 16:
 				a.a5.pop_front(); var am: float = ((a.a5[15] + a.a5[14] + a.a5[13]) - (a.a5[0] + a.a5[1] + a.a5[2])) / 3.0 / (13.0 * DT); laengs.append(absf(am)); ruck.append(absf(am - float(a.a)) / DT if a.a5.size() > 15 and a.n > 24 else 0.0)
-				if am < -4.0 and not a.get("ha", false): hart += 1; a.ha = true; if arg.has("laut"): print("      bremst hart: %s nr %d %.0f m, v %.1f a %.1f grund %d/%d %s s %.1f von %.1f %s, sperre %.1f schock %.1f alarm %.1f, naechster Halt %s" % [x.art, x.nr, ab, x.v, x.a, x.grund, x.grund_art, netz.strasse(x.teil()), x.s, netz.l[x.teil()], x.p.round(), x.sperre, x.schock, x.alarm, x.frei])
+				if am < -4.0 and not a.get("ha", false):
+					hart += 1; a.ha = true; if arg.has("laut"): print("      bremst hart: %s nr %d %.0f m, v %.1f a %.1f grund %d/%d %s s %.1f von %.1f %s, sperre %.1f schock %.1f alarm %.1f, naechster Halt %s" % [x.art, x.nr, ab, x.v, x.a, x.grund, x.grund_art, netz.strasse(x.teil()), x.s, netz.l[x.teil()], x.p.round(), x.sperre, x.schock, x.alarm, x.frei])
 				elif am > -1.5: a.ha = false
 				a.a = am
 			if b != a.b:

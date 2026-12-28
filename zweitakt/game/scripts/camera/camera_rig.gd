@@ -80,6 +80,10 @@ func _ready() -> void:
 	vorgaben_heben(); mode = str(Game.settings.get("camera", "verfolger"))
 	for s in [["crash", _auf_sturz], ["stunt", _auf_stunt]]: Events.connect(s[0], s[1])
 	Events.respawned.connect(func() -> void: schnitt())
+## Hinten bei einem Freund: dieselben Ansichten, nur um sein Moped herum. fig = die eigene Figur, durch deren Augen man im Helm schaut. mitfahren(null, null) = zurueck
+var gast: Node3D = null; var _gast_e := Vector3.ZERO
+func mitfahren(b: Node3D, fig: Node3D) -> void:
+	_kopf_weg(false); gast = fig; if is_instance_valid(b): follow(b); _kopf_weg(mode == "helm" and fig != null)
 func follow(b: Node3D) -> void:
 	bike = b; _st = b.get("st"); _neu = true; cam.make_current(); Game.camera = cam; _anmelden()
 func _anmelden() -> void: var p := _post(); if p: p.moped = bike
@@ -108,6 +112,7 @@ func _setze_modus(m: String) -> void:
 		else: _ueb_kurz = false; _ueb = 1.0; _ueb_x = _flach(bike.get_global_transform_interpolated() if bike.is_inside_tree() else bike.global_transform).affine_inverse() * cam.global_transform; _ueb_fov = cam.fov
 	_neu = true; _k = {}; _k_erst = mode == "kino"; _kopf_weg(mode == "helm")
 func _kopf_weg(an: bool) -> void:
+	if is_instance_valid(gast): gast.first_person(an); return
 	if bike and bike.get("rider") and bike.rider.has_method("first_person"): bike.rider.first_person(an)
 func _exit_tree() -> void:
 	if _zl_an: Engine.time_scale = 1.0
@@ -176,6 +181,7 @@ func _process(dt_: float) -> void:
 	match mode:
 		"helm" when Wagen.ist(bike): Wagen.innen(self, x, st, dt_, dt)
 		"lenker" when Wagen.ist(bike): Wagen.haube(self, x, st, dt_, dt)
+		"helm" when is_instance_valid(gast) and not gast.get("_puppe"): _helm_hinten(x, st, dt_, dt)
 		"helm": _helm(x, st, dt_, dt)
 		"lenker": _lenker(x, st, dt_, dt)
 		"kino": _kino(x, st, dt_, dt)
@@ -468,6 +474,12 @@ func _tacho_nick(auge: Vector3, g: float) -> float:
 	var soll := 0.0; if m: var t: Vector3 = bike.global_transform.affine_inverse() * m.global_position; soll = clampf(atan2(auge.y - t.y, maxf(auge.z - t.z, .05)) - .285 - atan(.86 * tan(deg_to_rad(_fov * .5))), 0.0, .16)
 	_tacho_n = soll if _neu else lerpf(_tacho_n, soll, 1.0 - exp(-g * 2.0)); return _tacho_n
 var _hb_z := Quaternion.IDENTITY
+## Durch die eigenen Augen, hinten sitzend: am Helm des Fahrers vorbei, Maus und Stick schauen frei herum
+func _helm_hinten(x: Transform3D, st: Variant, g: float, dt: float) -> void:
+	var f := gast; var k: Vector3 = x.affine_inverse() * (f.global_transform * (f.P[f.bi.head] as Vector3)); k += Vector3(signf(k.x if absf(k.x) > .01 else 1.0) * .07, .10, -.10); _gast_e = k if _neu else _gast_e.lerp(k, 1.0 - exp(-g * 9.0)); if _neu: _hb = x.basis.orthonormalized(); _fov = _weit(true)
+	var e := x.basis.orthonormalized().get_euler(EULER_ORDER_YXZ); var roll := e.z * (.08 if bool(Game.settings.get("ruhiger_horizont", false)) else clampf(float(Game.settings.get("kamera_mitlegen", .5)), 0.0, 1.0) * .8); _nachdrehen(Basis.from_euler(Vector3((e.x * .58 if absf(e.x) < 1.2 else e.x * .9) - .10, e.y - float(st.lean) * .20, roll), EULER_ORDER_YXZ), 12.0, g)
+	var dreh := clampf(_frei.x, -2.3, 2.3) * (1.0 - _rueck) + 2.75 * smoothstep(0.0, 1.0, _rueck)
+	cam.global_transform = Transform3D(_hb * Basis(Vector3.UP, dreh) * Basis(Vector3.RIGHT, -_frei.y * .8), x * _gast_e + _ruhig(x, .8)); _fov = lerpf(_fov, _weit(true), 1.0 - exp(-dt * 3.0)); cam.fov = _fov; cam.near = .035; _tiefe(0, 0, 0, 0, 0)
 ## Blick weich nachfuehren, in kleinen festen Schritten zum mitwandernden Ziel (gleich bei jeder Bildrate)
 func _nachdrehen(ziel: Basis, k: float, g: float) -> void:
 	var z := Quaternion(ziel.orthonormalized()); if _neu: _hb = ziel.orthonormalized(); _hb_z = z; return

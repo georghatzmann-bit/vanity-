@@ -7,6 +7,7 @@ extends RefCounted
 ## Rechnet im Rahmen U: Ort und Richtung des Mopeds, aber ohne Schraeglage (es lehnt noch auf dem Staender, waehrend er aufsteigt)
 const GIER := .55                         ## so weit ist er am Standplatz zum Moped gedreht
 var r: Node3D; var seite := -1.0; var boden_y := 0.0
+var griff_name := "lenker"               ## Fingerhaltung, solange die Haende halten (hinten: umarmung)
 var _da := false; var _L: Array[Quaternion] = []; var _p := Vector3.ZERO; var _q := Quaternion.IDENTITY; var _f := {}; var _kn := {}; var _hoch := .80; var _anf := {}
 func _init(rider: Node3D) -> void: r = rider
 ## Welt -> U
@@ -27,11 +28,14 @@ func vergiss() -> void: _da = false
 func _fuss(d: Transform3D, q: Quaternion, s: String) -> Array: var f: int = r.bi["foot_" + s]; var g := q * (r.R[f] as Quaternion); return [d * (r.P[f] as Vector3) + g * _ballen(s), g]          # [Punkt unter dem Ballen, Drehung des Fusses]
 func _ballen(s: String) -> Vector3: var f: Vector3 = r.rh[r.bi["foot_" + s]]; var b: Vector3 = r.rh[r.bi["ball_" + s]]; return Vector3(b.x, f.y - r._sohle, b.z) - f
 func _pol(d: Transform3D, s: String) -> Vector3: var a: Vector3 = d * (r.P[r.bi["thigh_" + s]] as Vector3); var k: Vector3 = d * (r.P[r.bi["calf_" + s]] as Vector3); var c: Vector3 = d * (r.P[r.bi["foot_" + s]] as Vector3); var m := (c - a).normalized(); var p := k - a - m * (k - a).dot(m); return p.normalized() if p.length() > .012 else Vector3(0, .1, -1)
+## Was sozius_aufab.gd anders macht: Sitzpunkt im Figurraum, Moped, ueber dessen Heck das Bein muss
+func _sitzpunkt() -> Vector3: return r._marke("ik_seat").origin
+func _heck_figur() -> Node3D: return r.visual
 ## So hoch ist es hinter dem Fahrer (Bank, Gepaecktraeger, Hoecker, Koffer): darueber muss der Fuss
 func _heck(U: Transform3D, sz: Vector3) -> void:
-	_hoch = sz.y + .05; if not is_instance_valid(r.visual) or not r.visual.is_inside_tree(): return
+	_hoch = sz.y + .05; var hv := _heck_figur(); if not is_instance_valid(hv) or not hv.is_inside_tree(): return
 	var inv := U.affine_inverse()
-	for m: MeshInstance3D in r.visual.find_children("*", "MeshInstance3D", true, false):
+	for m: MeshInstance3D in hv.find_children("*", "MeshInstance3D", true, false):
 		if m.mesh == null or not m.is_visible_in_tree(): continue
 		var a := (inv * m.global_transform) * m.get_aabb(); if a.position.z > sz.z - .25 and a.position.z < sz.z + .52 and a.end.y > _hoch and a.position.x < .12 and a.end.x > -.12: _hoch = minf(a.end.y, sz.y + .42)
 func los() -> void: _anf = {}
@@ -49,11 +53,11 @@ func bild(t: float) -> void:
 	# Sitzhaltung (Ziel), im Rahmen U
 	var Ls := L.duplicate(); var qs := ci * (r.R[0] as Quaternion); var hs: Vector3 = d * (r.P[0] as Vector3) + qs * off; var fs := {}; var ks := {}; var has := {}; var el := {}; var kopf_s := ci * (r.R[bi.head] as Quaternion)
 	for s: String in ["l", "r"]: fs[s] = _fuss(d, ci, s); ks[s] = _pol(d, s); var g := ci * (r.R[bi["hand_" + s]] as Quaternion); var ax: Basis = r._handachse[s]; has[s] = [d * (r.P[bi["hand_" + s]] as Vector3) + g * ax.x * .082 + g * ax.z * .030, g * ax.x, g * ax.y]; el[s] = (d * (r.P[bi["lowerarm_" + s]] as Vector3) - (d * (r.P[bi["upperarm_" + s]] as Vector3) + d * (r.P[bi["hand_" + s]] as Vector3)) * .5).normalized()
-	if _anf.is_empty(): _heck(U, d * (r._marke("ik_seat").origin as Vector3)); _anf = {ok = true}
+	if _anf.is_empty(): _heck(U, d * _sitzpunkt()); _anf = {ok = true}
 	if not _da: steh(); L = r.L
 	var sd := seite; var na := "l" if sd < 0.0 else "r"; var fe := "r" if sd < 0.0 else "l"; var H: float = r._hip0.y + float(r.masse.get("sohle", .027)) - .022
 	# Fuesse. Der nahe steht waehrend des Schwungs neben dem Moped, moeglichst schon dort, wo er auch beim Sitzen steht
-	var sn: Vector3 = fs[na][0]; var am_boden := smoothstep(.24, .06, sn.y); var N1 := Vector3(.35 * sd, boden_y * .55, .05).lerp(Vector3(clampf(absf(sn.x), .30, .40) * sd, minf(sn.y, .10), clampf(sn.z, -.02, .16)), am_boden)          # fliessend: ein Schalter liess Fuss und Becken in einem Bild springen
+	var sn: Vector3 = fs[na][0]; var am_boden := smoothstep(.24, .06, sn.y); var N1 := Vector3(.35 * sd, boden_y * .55, .05 + float(_sitzpunkt().z - .342 if griff_name != "lenker" else 0.0)).lerp(Vector3(clampf(absf(sn.x), .30, .40) * sd, minf(sn.y, .10), clampf(sn.z, -.02, .16)), am_boden)          # fliessend: ein Schalter liess Fuss und Becken in einem Bild springen
 	var n0: Vector3 = _f[na][0]; var weit := Vector2(N1.x - n0.x, N1.z - n0.z).length(); var gn := Quaternion(Vector3.UP, sd * .16) ; var fn: Vector3; var qn: Quaternion
 	if t < .24: var e := smoothstep(.02, .22, t); fn = n0.lerp(N1, e) + Vector3(0, minf(.075, weit * .5) * sin(PI * clampf((t - .02) / .20, 0.0, 1.0)), 0); qn = (_f[na][1] as Quaternion).slerp(gn, e) * Quaternion(Vector3.RIGHT, -.30 * sin(PI * clampf((t - .02) / .13, 0.0, 1.0)) * minf(weit * 3.0, 1.0))
 	else: var e := smoothstep(.80, .98, t); var w := N1.distance_to(sn); fn = N1.lerp(sn, e) + Vector3(sd * .10 * smoothstep(.10, .25, w), minf(w * .30, .06), 0) * sin(PI * e); qn = gn.slerp(fs[na][1], e)
@@ -86,7 +90,7 @@ func bild(t: float) -> void:
 	var kq := Quaternion(Vector3.UP, sd * -.0 + sd * lerpf(.10, -.12, smoothstep(.25, .5, t))) * Quaternion(Vector3.RIGHT, -.50 * (1.0 - .6 * smoothstep(.45, .7, t))); var kz := (r.R[bi.head] as Quaternion).slerp(kq, schau * .9).slerp(kopf_s, e2); r._setz(bi.neck_01, (r.R[bi.neck_01] as Quaternion).slerp(kz, .4 * maxf(schau, e2))); r.P[bi.head] = r.P[bi.neck_01] + (r.R[bi.neck_01] as Quaternion) * (rh[bi.head] - rh[bi.neck_01]); r._setz(bi.head, kz)
 	# Haende: im Bogen zum Griff, dann fest
 	for s: String in ["l", "r"]:
-		var e: float = gz[s]; r._fing_ist[s].ziel = "lenker" if e > .92 and t < .9 else ("offen" if e > .15 and e < .92 else str(r._fing_ist[s].ziel) if t > .9 else "locker"); if e < .002: _el.erase(s); continue
+		var e: float = gz[s]; r._fing_ist[s].ziel = griff_name if e > .92 and t < .9 else ("offen" if e > .15 and e < .92 else str(r._fing_ist[s].ziel) if t > .9 else "locker"); if e < .002: _el.erase(s); continue
 		var ho: int = bi["hand_" + s]; var ax: Basis = r._handachse[s]; var R: Quaternion = r.R[ho]; var von := Basis(R * ax.x, R * ax.y, (R * ax.x).cross(R * ax.y)).orthonormalized(); var o0: Vector3 = (r.P[ho] as Vector3) + R * ax.x * .082 + R * ax.z * .030; var m: Array = mk[s]
 		var b := Basis(von.get_rotation_quaternion().slerp(Basis(m[1], m[2], (m[1] as Vector3).cross(m[2])).orthonormalized().get_rotation_quaternion(), e)); var sch: Vector3 = r.P[bi["upperarm_" + s]]; var p0: Vector3 = (r.P[bi["lowerarm_" + s]] as Vector3) - (sch + (r.P[ho] as Vector3)) * .5; if p0.length() < .03: p0 = Vector3(0, -.2, 1)
 		var ar := -1.0 if s == "l" else 1.0; var hz: Vector3 = o0.lerp(m[0], e) + Vector3(ar * .05, .10, .02) * sin(PI * e); var arm := [r.L[bi["upperarm_" + s]], r.L[bi["lowerarm_" + s]], r.L[ho]]; r._hand(s, hz, b.x, b.y, _ellbogen(s, p0.normalized().lerp((m[3] as Vector3).lerp(el[s], smoothstep(.55, .85, t)), e), (hz - sch).normalized()))
