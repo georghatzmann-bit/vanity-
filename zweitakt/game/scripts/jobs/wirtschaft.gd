@@ -57,7 +57,7 @@ static func moped_neu(bike: String) -> float:
 	var p := float(game().catalog.get("bikes", {}).get(bike, {}).get("price", 0)); return p if p > 0.0 else S51_NEU
 static func moped_name(bike: String) -> String: return str(game().catalog.get("bikes", {}).get(bike, {}).get("name", bike.capitalize()))
 static func moped_da(bike: String) -> bool:
-	return game().catalog.get("bikes", {}).has(bike) and (ResourceLoader.exists("res://assets/models/mopeds/%s.glb" % bike) or bike == "s51")
+	return game().catalog.get("bikes", {}).has(bike) and (load("res://scripts/bike/fahrzeug.gd").datei(bike) != "" or bike == "s51")
 ## Mopeds fuer Kunden, Wracks, Wetten und Leihauftraege. Die E Ride nicht: Dort dreht sich alles um Vergaser, Zylinder und Auspuff
 static func mopeds() -> Array:
 	var o := []; for b: String in game().catalog.get("bikes", {}): if moped_da(b) and not game().elektrisch(b): o.append(b)

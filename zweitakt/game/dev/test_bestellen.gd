@@ -166,7 +166,7 @@ func _p_sackgasse() -> void:
 		await _druecke(s, "t:" + id); ok("... Anbauen", _knopf_wort(s) == "Anbauen", _knopf_wort(s)); await _knopf_an(s); await _handgriff_zu_ende(s); ok("... heil", s._pan().defekte(m).is_empty() and s.seite == "Werkstatt", str(s._pan().defekte(m).map(func(d: Dictionary) -> String: return d.id))); b.ui.schliesse_alle(); await b.warte(.3)
 	# Fund 1: die Meldung waehrend der Fahrt sagt, wo das neue Teil herkommt, und passt ganz auf den Balken
 	var M: GDScript = load("res://scripts/ui/meldungen.gd"); var karte: Control; var kurz := 0
-	for m: String in ["s51", "beta", "jet", "ninja", "eride"]:
+	for m: String in ["s51", "beta", "jet", "ninja", "r125", "eride"]:
 		g.state.bikes[m] = g.stock_config(m); g.state.current = m; var v: Node = V.new(); v.process_mode = Node.PROCESS_MODE_DISABLED; root.add_child(v); v._binde(g.state.bikes[m])
 		for x: Dictionary in v._meine:
 			if float(x.reparatur.teil) <= 0.0 or int(x.schwere) != 2: continue

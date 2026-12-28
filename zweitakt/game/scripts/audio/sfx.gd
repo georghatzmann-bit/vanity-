@@ -46,7 +46,7 @@ const ALIAS := {
 const DAUER := {auto_hupe = .42, auto_hupe_tief = .5, lkw_hupe = .75, hupe_s51 = .32, hupe_schwalbe = .32, hupe_50er = .32, hupe_ente = .8, hupe_mehrklang = 1.5, hupe_sirene = 3.9, sirene = 2.9, reifen_quietschen = .5, tanken = 2.5, menge = 4.0}
 ## Fahrklaenge am eigenen Moped: ohne eigene Obergrenze schneidet Godot sie in der Naehe alle bei +3 dB ab, leiser Stoss und harter Stoss waren dann gleich laut
 const FEIN := {bordstein = 1, landung = 1, gabel_schlag = 1, sprung_auf = 1, kette_schlag = 1, moped_klappert = 1, bremse_piept = 1, reifen_chirp = 1, helm_schlag = 1, plastik_bruch = 1, aufprall_leicht = 1, scrape_an = 1, heck_aufsetzen = 1}
-const VERKLEIDET := ["jet", "ninja", "r125", "sr50"]      ## Plastik ringsum: bricht beim Sturz
+const VERKLEIDET := ["jet", "ninja", "r125", "sr50", "rocks"]      ## Plastik ringsum: bricht beim Sturz
 const Waechter := preload("res://scripts/audio/waechter.gd")
 static var inst: Node = null
 static var _lib := {}                      ## Name -> Array[AudioStream]

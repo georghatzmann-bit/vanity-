@@ -104,6 +104,7 @@ func _sprung() -> int: var n: Variant = _p.get("spruenge"); return int(n) if n !
 func _strom() -> bool: return _st().get("elektro") == true          ## E Ride: nichts zu schalten, der Motor dreht im Stand nicht hoch
 func _kam() -> String: var r: Node = Game.camera.get_parent() if is_instance_valid(Game.camera) else null; return str(r.get("mode")) if r else ""          ## die Ansicht steht am Kamera-Gestell (camera_rig.gd), nicht an der Kamera
 ## Werksdrossel (Beta): Mit der Kupplung kommt das Vorderrad nicht hoch. Dann lernt man in Kapitel 2 den Stoppie
+const Fahrzeug := preload("res://scripts/bike/fahrzeug.gd")
 static func gedrosselt(moped: Variant) -> bool: var w: Variant = moped.get("p") if is_instance_valid(moped) else null; return w is Dictionary and float(w.get("schnalz", 1.0)) <= 0.0
 ## Zu wenig Kraft zum Obenbleiben (Serien-Simson): Dann lobt man schon den Hopser
 func _hopser() -> bool: return float(m.kann().hebt) < .55
@@ -114,6 +115,8 @@ func _loslassen() -> String:
 	if zieht and float(_st().rpm) < float(_st().rpm_max) * _hoch(): return "%s halten und dabei %s: Der Motor dreht hoch" % [_t_("kupplung"), _t_("gas")]
 	return ("Jetzt %s LOSLASSEN und weiter Gas geben" if int(_merk.los) < 9 else "Noch mal: langsam rollen, %s halten, Gas geben, loslassen") % _t_("kupplung")
 func _kap1() -> Array: return [
+	{h = "Mit dem Auto geht das nicht. Hol dein Moped aus der Garage", bis = func() -> bool: return not _p is Node or not Fahrzeug.ist_auto(Game.player), max = 45.0},
+] if Fahrzeug.ist_auto(_p) else [
 	{h = "Gedrosselt: Das Vorderrad hebt damit nicht", min = 5.0},
 	{h = "Das Hinterrad schon! Fahr schneller als 25", bis = func() -> bool: return float(_st().speed) > 7.0, max = 60.0},
 	{h = "", live = func() -> String: return "Jetzt %s und %s zusammen halten" % [_t_("kupplung"), _t_("bremse")] if float(_st().speed) > 6.0 or _st().stoppie else "Mehr Schwung! Dann %s und %s zusammen" % [_t_("kupplung"), _t_("bremse")], bis = func() -> bool: return bool(_st().stoppie), max = 90.0},

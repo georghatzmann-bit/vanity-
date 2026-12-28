@@ -18,7 +18,7 @@ func setup(strecke: Dictionary, d: Dictionary) -> void:
 	_str = strecke; _w = d.werte; name_ = d.name; farbe = Color(str(d.get("farbe", "#ffffff"))); _faktor = d.get("faktor", 1.0); _rng.seed = int(d.get("seed", 1)); _pr = Kurse.profil(strecke.pts, _w); _ende = strecke.tore[-1].i
 	var pl := Kurse.aufstellung(strecke, int(d.get("platz", 1))); _i = maxi(0, Kurse.VORLAUF - 1 - int(int(d.get("platz", 1)) / 2.0) * 2); _x = float(_i); _quer = 1.15 if int(d.get("platz", 1)) % 2 == 0 else -1.15; _quer_z = _quer
 	if DisplayServer.get_name() != "headless" or d.get("modell", false):
-		n = (load("res://scripts/bike/bike.gd") as GDScript).new(); n.name = "Moped"; add_child(n); n.set_remote(true); n.setup(d.cfg)
+		n = load("res://scripts/bike/fahrzeug.gd").neu(str(d.cfg.get("bike", "s51"))); n.name = "Moped"; add_child(n); n.set_remote(true); n.setup(d.cfg)
 		var f: Variant = n.get("rider"); if is_instance_valid(f) and f.has_method("aussehen"): f.aussehen({jacke = "#" + farbe.lerp(Color("#24262b"), .30).to_html(false), helm = "#" + farbe.to_html(false), helm_art = "integral", visier = "dunkel"})
 	_setzen(pl[0], pl[1], 0.0); st.engine_on = true; st.headlight = true; if n: n.global_transform = st.transform; n.apply_remote(st)
 

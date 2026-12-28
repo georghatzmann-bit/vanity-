@@ -89,6 +89,7 @@ const Motor := preload("res://scripts/bike/engine.gd")
 const Dyno := preload("res://scripts/bike/dyno.gd")
 const Krumm := preload("res://scripts/bike/krumm.gd")
 const Schrauben := preload("res://scripts/bike/schrauben.gd")
+const Fahrzeug := preload("res://scripts/bike/fahrzeug.gd")
 const CREW := ["Toni", "Jessi", "Olaf"]
 
 static var _d := {}                                            ## Inhalt der JSON
@@ -723,6 +724,7 @@ func sturz(imp: float, seite := 0.0) -> void:
 	if _frng.randf() < 0.45 + 0.4 * h: s.hebel = clampf(seite * _frng.randf_range(0.4, 1.0), -1.0, 1.0)
 	if _frng.randf() < 0.45 + 0.4 * h: s.raste = clampf(seite * _frng.randf_range(0.35, 0.6 + 0.4 * h), -1.0, 1.0)
 	if _frng.randf() < 0.4: s.auspuff = minf(1.0, float(s.auspuff) + 0.12 + 0.2 * h)
+	if b and b.get("raeder") is Array: s.krumm = 0.0; s.lenker = 0.0; s.hebel = 0.0; s.raste = 0.0; s.auspuff = 0.0; s.kratzer = maxf(float(b.crash.beulen), 0.02)          # Auto: kein Lenker, der sich verbiegt. Was zerbeult ist, zaehlt vierrad_schaden.gd
 	_conf.zustand.rahmen = snappedf(1.0 - 0.65 * float(s.kratzer), 0.001); if sperre: _krumm_zeigen(1.0); return
 	var ab: Array[String] = []; for id: String in ["spiegel_ab", "blinker_ab"]:
 		var x := def(id); if imp > 5.0 and _frng.randf() < 0.42 * h and _passt(x, moped) and not _f.weg.has(x.slot) and not _im_slot(x.slot).any(func(e: Dictionary) -> bool: return e.id == id) and _teil(x.slot).get("visual", "") != "ohne": _brich_ab(x); ab.append(slot_name(x.slot))
@@ -746,7 +748,7 @@ func aufgehoben() -> void:
 func spur() -> Dictionary: return _f.spur if not _f.is_empty() else SPUR
 ## k = so viel vom Weg zwischen grob gerade und krumm (nur beim Biegen kleiner als 1)
 func _krumm_zeigen(k: float) -> void:
-	if b == null or b.visual == null or _f.is_empty(): return
+	if b == null or b.visual == null or _f.is_empty() or b.get("raeder") is Array: return
 	_krumm_v = b.visual; var s: Dictionary = _f.spur; Krumm.setze(b.visual, float(s.lenker) * lerpf(0.22, 1.0, k), float(s.raste) * lerpf(0.4, 1.0, k), float(s.hebel) * lerpf(0.3, 1.0, k))
 
 # ------------------------------------------------------------------------------------------------ Lesen
@@ -792,7 +794,7 @@ const KLEINKRAM := ["rahmen", "lenker", "fussrasten", "spiegel", "blinker"]     
 func _im_slot(slot: String, m := "") -> Array: return (_fach_von(m).get("pannen", {}).get("liste", []) as Array).filter(func(e: Dictionary) -> bool: return def(e.id).slot == slot)
 func selbst_moeglich(slot: String, m := "") -> bool: return _im_slot(slot, m).all(func(e: Dictionary) -> bool: return bool(def(e.id).reparatur.selbst))
 func _preis(slot: String, m := "") -> float:
-	var c := _fach_von(m); var t := katalogteil(str(c.get("pannen", {}).get("weg", {}).get(slot, c.get("parts", {}).get(slot, "")))); var serie := float(_d.teile.get(slot, [20])[0])
+	var c := _fach_von(m); var t := katalogteil(str(c.get("pannen", {}).get("weg", {}).get(slot, c.get("parts", {}).get(slot, "")))); var serie := float(_d.teile.get(slot, [20])[0]); if slot == "rahmen" and c.get("bike", m) == "rocks": serie = 320.0          # am Auto sind das Tueren, Stossfaenger und Kotfluegel
 	var grund := maxf(serie, 80.0); var p := maxf(serie, float(t.get("price", 0))); return p if p <= grund else roundf(grund * pow(p / grund, TAUSCH))
 ## Kostet der Ersatz viel weniger als das Teil neu? Dann kommt er im Tausch gegen das alte (die Garage sagt das dazu)
 func im_tausch(slot: String, m := "") -> bool: var c := _fach_von(m); return float(katalogteil(str(c.get("pannen", {}).get("weg", {}).get(slot, c.get("parts", {}).get(slot, "")))).get("price", 0)) > _preis(slot, m) * 1.25
@@ -1073,7 +1075,7 @@ func _liegen(dt: float) -> void:
 
 func _melde(titel: String, text: String, art: String) -> void:
 	if stumm or not is_inside_tree(): return
-	_rede_t = 12.0; var ev := get_node_or_null("/root/Events"); if ev: ev.toast.emit(titel, text, art)
+	_rede_t = 12.0; var ev := get_node_or_null("/root/Events"); if ev: ev.toast.emit(Fahrzeug.text(titel, moped), Fahrzeug.text(text, moped), art)
 ## Benzin im Tank: 0 genug (oder gar kein Tank), 1 auf Reserve, 2 leer
 func _tank() -> int: return 0 if b == null or float(b.st.tank) < 0.0 else 2 if float(b.st.tank) <= 0.0 else int(b.st.reserve)
 ## Fuer tank.gd: gerade steht eine Panne im Bild, der Kolben klemmt oder das Moped liegt mit einem Schaden. Dann mit Reserve und "Tank leer" noch warten

@@ -18,6 +18,7 @@ const Defekt := preload("res://scripts/audio/defekt_audio.gd")
 const Raum := preload("res://scripts/audio/raum.gd")
 const Stimmen := preload("res://scripts/audio/motor_stimmen.gd")
 const Motor := preload("res://scripts/bike/engine.gd")
+const AutoTon := preload("res://scripts/audio/auto_audio.gd")          ## Opel Rocks: tiefer, ohne Kette, mit Tueren, Blinker, Musikanlage
 const Elektro := preload("res://scripts/audio/elektro_audio.gd")      ## E Ride: eigener, leiser Klang statt der Zweitakt-Saetze
 const Ninja := preload("res://scripts/audio/ninja_audio.gd")         ## Kawasaki: Viertakt, offenes Rohr
 var strom: Node3D
@@ -69,13 +70,14 @@ var _st: Stimmen; var _band := ""; var _saug := 0.0; var _saug_ist := 0.0      #
 ## Laedt alles, was dieses Moped braucht, im Hintergrund. Aufrufen, sobald feststeht, womit gefahren wird (Ladeschirm, Werkstatt, Haendler).
 static func elektrisch(cfg: Dictionary) -> bool: return str((Motor._catalog().bikes.get(cfg.get("bike", "s51"), {}) as Dictionary).get("antrieb", "")) == "elektro"
 static func viertakt(cfg: Dictionary) -> bool: return str((Motor._catalog().bikes.get(cfg.get("bike", "s51"), {}) as Dictionary).get("antrieb", "")) == "viertakt"
-static func _topf(cfg: Dictionary) -> bool: return float(Motor.klang(cfg).laut) < 2.0      ## Serienanlage verbaut = leise
+static func _topf(cfg: Dictionary) -> bool: return float(Motor.klang(cfg).laut) < (2.0 if _viertaktsatz(cfg) == "ninja" else .65)      ## Serienanlage verbaut = leise
+static func _viertaktsatz(cfg: Dictionary) -> String: return "r125" if str(cfg.get("bike", "")) == "r125" else "ninja"
 ## Schuss der Ninja: Flamme am Rohr, und neben geparkten Autos geht auch mal eine Alarmanlage an
 func _schuss(x: float) -> void:
 	backfire.emit(x); if x < .75 or not _own: return
 	var g := get_node_or_null("/root/Game"); var w: Variant = g.world if g else null; var l: Variant = w.sys.get("life") if w is Node and w.get("sys") is Dictionary else null; if l is Node and l.get("parkend") != null and is_instance_valid(l.parkend) and randf() < .5: l.parkend.erschrecken(global_position, x)
 static func vorladen(cfg: Dictionary) -> void:
-	if viertakt(cfg): Ninja.vorladen(_topf(cfg))
+	if viertakt(cfg): Ninja.vorladen(_topf(cfg), _viertaktsatz(cfg))
 	if elektrisch(cfg): Elektro.vorladen()
 	for n: String in _namen(cfg): _anfordern(n)
 static func _namen(cfg: Dictionary) -> Array:
@@ -126,12 +128,13 @@ func setup(bike_id: String, cfg: Dictionary) -> void:
 	if elektrisch(c) or viertakt(c):
 		if _ex == null: _build()
 		_halt(); _exs = null; _mos = null; _ready_ok = false; _will = []; _habe = []; knallt = 0.0; flammen = false; extra = "ohne"; turbo = 0.0; gerade = false; geblaese = 0.0; laut = 0.0; hell = 0.0; aussetzer = 0.0; _pops.clear(); _on = false; _gain = 0.0; _seq = -1.0
-		if strom and (strom is Ninja) != viertakt(c): strom.queue_free(); strom = null
+		var wagen := str(c.get("bike", "")) == "rocks"; if strom and ((strom is Ninja) != viertakt(c) or (strom is AutoTon) != wagen): strom.queue_free(); strom = null
 		if strom == null:
-			strom = Ninja.new() if viertakt(c) else Elektro.new(); add_child(strom)
+			strom = Ninja.new() if viertakt(c) else AutoTon.new() if wagen else Elektro.new(); add_child(strom)
 			if strom is Ninja: strom.backfire.connect(_schuss)
-		if strom is Ninja: strom.setup(_topf(c))
-		if roll: roll.setup(bike_id, c, str(Motor.klang(c).get("hupe", "stock"))); roll.riemen = false
+		if strom is Ninja: var vk: Dictionary = Motor.klang(c); strom.setup(_topf(c), _viertaktsatz(c), float(vk.laut), float(vk.knall))
+		if roll: roll.setup(bike_id, c, str(Motor.klang(c).get("hupe", "stock"))); roll.riemen = wagen
+		if wagen: strom.setze(c)
 		if _eigen(): _farbe()
 		return
 	if strom: strom.queue_free(); strom = null
@@ -242,7 +245,7 @@ func update_state(st: RefCounted, dt: float) -> void:
 	var cam := get_viewport().get_camera_3d(); var d := cam.global_position.distance_to(global_position) if cam else 4.0
 	if not _own: _dran = _unter_den_naechsten(d)
 	roll.update_state(st, dt, d if _dran else 999.0, _own); _one_t -= dt; if _one_t < 0.0 and _one.playing: _one.stop()          # der Knaller-Kanal lief sonst stumm immer mit
-	if not _dran or d > ((380.0 if _own else 260.0) if strom == null else (420.0 if strom is Ninja else 90.0)): _halt(); _dist = -1.0; return
+	if not _dran or d > ((380.0 if _own else 260.0) if strom == null else (strom.weite if strom is Ninja else 130.0 if strom is AutoTon else 90.0)): _halt(); _dist = -1.0; return
 	# --- Doppler: aus der Abstandsaenderung, bei der eigenen Verfolgerkamera ausgeblendet
 	var vr := (d - _dist) / dt if _dist >= 0.0 else 0.0
 	_dist = d

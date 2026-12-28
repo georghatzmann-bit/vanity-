@@ -12,6 +12,7 @@ const LEITER := {
 	sr50 = [["serie", []], ["1: Ritzel 15", ["rit_r15"]], ["2: + 60er", ["rit_r15", "zyl_60", "zue_vape"]], ["3: + Auspuff", ["rit_r15", "zyl_60p", "zue_vape", "aus_sport", "krm_32", "ver_19"]], ["70er + Reso", ["rit_r16", "aus_reso", "ver_21", "zyl_70", "kup_4", "krm_32", "zue_vape", "kw_verst"]], ["voll", ["aus_reso2", "krm_36", "ver_32", "pri_lang", "get_5w", "zyl_125gp", "zue_race", "kw_renn", "kup_5", "kpf_sport", "mem_doppel", "ket_verst", "rit_r20"]]],
 	beta = [["serie", []], ["1: Drossel raus", ["bt_dro_offen"]], ["2: + Auspuff", ["bt_dro_offen", "bt_aus_renn"]], ["3: + Vergaser", ["bt_dro_offen", "bt_aus_renn", "bt_ver_19"]], ["70er", ["bt_dro_offen", "bt_aus_renn", "bt_ver_21", "bt_zyl_70", "bt_kup_verst"]], ["voll", ["bt_dro_offen", "bt_aus_88", "bt_ver_28", "bt_zyl_88", "bt_kup_verst", "bt_zue_offen", "bt_luf_sport", "bt_mem_carbon"]]],
 	ninja = [["serie", []], ["125 scharf", ["ni_ecu_race", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_renn", "ni_kol_renn", "ni_kw_renn", "ni_ver_40", "ni_rit_15", "ni_get_quick"]], ["250 scharf", ["ni_zyl_250", "ni_ecu_race", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_renn", "ni_kol_renn", "ni_kw_renn", "ni_ver_46", "ni_kup_renn", "ni_get_renn", "ni_kra_44", "ni_kue_gross", "ni_ket_renn"]], ["voll", ["ni_zyl_450", "ni_ecu_race", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_port", "ni_kol_schmiede", "ni_kw_renn", "ni_ver_46", "ni_kup_renn", "ni_get_renn", "ni_kra_36", "ni_kue_gross", "ni_ket_renn", "ni_schw_alu", "ni_rit_17", "ni_vkl_carbon", "ni_fel_carbon"]]],
+	r125 = [["serie", []], ["125 scharf", ["yr_ecu_race", "yr_luf_renn", "yr_krm_renn", "yr_aus_titan", "yr_kpf_port", "yr_kw_verst", "yr_rit_13", "yr_get_quick"]], ["183 scharf", ["yr_zyl_183", "yr_ecu_race", "yr_luf_renn", "yr_krm_renn", "yr_aus_titan", "yr_kpf_port", "yr_kw_verst", "yr_kup_kera", "yr_rit_13", "yr_get_quick2"]], ["voll", ["yr_zyl_195", "yr_kpf_port", "yr_ecu_race", "yr_luf_renn", "yr_krm_renn", "yr_aus_titan", "yr_kw_verst", "yr_kup_kera", "yr_get_quick2", "yr_ket_verst", "yr_kue_zusatz", "yr_rit_13"]]],
 	jet = [["serie", []], ["70 Alu", ["jt_dro_offen", "jt_zyl_alu", "jt_ver_21p", "jt_aus_tt", "jt_gew_34", "jt_kup_delta", "jt_zue_offen"]], ["80 Langhub", ["jt_dro_offen", "jt_zyl_80", "jt_kw_lang", "jt_zue_innen", "jt_ver_24", "jt_mem_v", "jt_luf_offen", "jt_aus_replica", "jt_kup_sport", "jt_gew_34", "jt_rie_breit", "jt_var_gross", "jt_fed_wandler", "jt_pri_renn", "jt_kue_gross"]], ["Start 15 PS", ["jt_dro_offen", "jt_zyl_70", "jt_ver_21", "jt_aus_renn", "jt_kup_sport", "jt_gew_29", "jt_rie_aramid", "jt_spi_ohne"]], ["voll", ["jt_dro_offen", "jt_zyl_95", "jt_kw_renn", "jt_zue_prog", "jt_ver_28", "jt_mem_doppel", "jt_luf_carbon", "jt_aus_95", "jt_kup_renn", "jt_gew_24", "jt_rie_breit", "jt_var_giga", "jt_fed_cnc", "jt_pri_renn2", "jt_kue_gross"]]],
 	eride = [["serie", []], ["1: Akku", ["x_akku"]], ["2: + Controller", ["x_akku", "x_ctrl"]], ["3: + Motor", ["x_akku", "x_ctrl", "x_motor"]], ["voll", ["x_akku", "x_ctrl", "x_motor", "x_kranz"]], ["nur Controller", ["x_ctrl"]], ["nur Motor", ["x_motor"]], ["krass", ["x_akku60", "x_ctrl60", "x_motor60"]]],
 }
@@ -19,7 +20,7 @@ const LEITER := {
 const KRASS := {s51 = ["zyl_125gp", "x_170", "ver_32", "luf_box", "aus_gp", "krm_ti40", "zue_race", "kol_schmiede", "kup_renn", "kw_renn", "geh_cnc", "mem_doppel", "kpf_sport", "krz_race", "get_6", "ket_race", "rit_18"], star = ["zyl_75", "ver_24", "luf_box", "aus_titan", "krm_ti34", "zue_race", "kol_schmiede", "kup_renn", "kw_renn", "geh_weit", "mem_doppel", "kpf_sport", "krz_race", "get_5r", "ket_race"]}
 ## Teile, die es im Laden noch nicht gibt (Werte aus dem Teileplan), damit man die Stufen der E Ride schon messen kann
 const NEU := {x_akku = {slot = "akku", mods = {kw_akku = 42, akku_wh = 3672}}, x_ctrl = {slot = "controller", mods = {kw_ctrl = 50, nm = 95}}, x_motor = {slot = "motor", mods = {kw_motor = 46, nm = 118, kwd_motor = 16, masse_p = 1.5, n_zuend_p = 250}}, x_170 = {slot = "zylinder", mods = {ccm = 168, bmep = 9.6, n_port = 9500, carb_x = 1.3, kr_d_x = 1.15, aus_d_x = 1.2, port_lo = 0.74, port_hi = 0.4, masse_p = 6.5, nm_welle_p = 16}}, x_akku60 = {slot = "akku", mods = {akku_wh = 3840, kw_akku = 61, volt = 96, masse_p = 3.5}}, x_ctrl60 = {slot = "controller", mods = {kw_ctrl = 76, nm = 104}}, x_motor60 = {slot = "motor", mods = {kw_motor = 81, nm_x = 1.24, kwd_motor = 26, n_zuend_p = 350, masse_p = 2.6}}, x_kranz = {slot = "kettenrad", mods = {kranz = 62}}}
-static func leiter(bk: String) -> Array: return LEITER[{sr50 = "sr50", s50 = "klein", star = "klein", habicht = "klein", beta = "beta", eride = "eride", ninja = "ninja", jet = "jet"}.get(bk, "simson")]
+static func leiter(bk: String) -> Array: return LEITER[{sr50 = "sr50", s50 = "klein", star = "klein", habicht = "klein", beta = "beta", eride = "eride", ninja = "ninja", r125 = "r125", jet = "jet"}.get(bk, "simson")]
 
 func liste() -> Array: return ["verlauf"]
 func bau(bk: String, teile: Array, hilfe := NORMAL, stufe := "race") -> void:
@@ -227,7 +228,7 @@ func ein_ueber(tau: float, samen: int, zeig := false) -> Dictionary:
 		return false)
 	r.ueber90 = m.zeit; return r
 func t_ueber() -> void:
-	for bk: String in (str(args.moped).split(",") if args.has("moped") else ["s51", "beta", "eride", "ninja", "jet"]):
+	for bk: String in (str(args.moped).split(",") if args.has("moped") else ["s51", "beta", "eride", "ninja", "r125", "jet"]):
 		var z := []; var gut := 0; var heil := 0; var n := int(args.get("n", "6")); var mx := 0.0
 		for i in n:
 			await bau(bk, _umbau(bk), float(args.get("hilfe", "0.6"))); await sim(0.4, func(_t): return false)
@@ -244,7 +245,7 @@ func t_dauergas() -> void:
 		print("   %-9s %s" % [bk, " | ".join(z)])
 ## AUS VERSEHEN (--only=versehen [--n=20] [--tau=250]): will balancieren, passt aber immer wieder nicht auf und bleibt 0,4 bis 0,9 s zu lange auf W. Wie oft faellt er in 20 s nach hinten?
 func t_versehen() -> void:
-	for bk: String in (str(args.moped).split(",") if args.has("moped") else ["s51", "beta", "eride", "ninja", "jet"]):
+	for bk: String in (str(args.moped).split(",") if args.has("moped") else ["s51", "beta", "eride", "ninja", "r125", "jet"]):
 		var n := int(args.get("n", "10")); var s := 0; var oben := 0.0; var g := {}
 		for i in n:
 			await bau(bk, _umbau(bk), float(args.get("hilfe", "0.6"))); await sim(0.3, func(_t): return false); launch((12.0 + i % 3 * 4.0) / 3.6); b.drive = {gas = 0.25}; await sim(0.35, func(_t): return false)
@@ -264,7 +265,7 @@ func t_versehen() -> void:
 ## BURNOUT mit W und S (--only=burnout [--moped=] [--bau=] [--zeig]): erst W dann S, erst S dann W, mit Kupplung, Schwenk mit D, S loslassen
 func t_burnout() -> void:
 	for bk: String in (str(args.moped).split(",") if args.has("moped") else game.catalog.bikes):
-		for l: Array in ([leiter(bk)[0], leiter(bk)[1], leiter(bk)[-1]] if bk == "jet" else [leiter(bk)[0], leiter(bk)[-1]] if bk == "ninja" else [leiter(bk)[0], leiter(bk)[-3], leiter(bk)[-2]] if not args.has("bau") else leiter(bk).filter(func(x): return str(x[0]).begins_with(args.bau))):
+		for l: Array in ([leiter(bk)[0], leiter(bk)[1], leiter(bk)[-1]] if bk == "jet" else [leiter(bk)[0], leiter(bk)[-1]] if bk in ["ninja", "r125"] else [leiter(bk)[0], leiter(bk)[-3], leiter(bk)[-2]] if not args.has("bau") else leiter(bk).filter(func(x): return str(x[0]).begins_with(args.bau))):
 			var z := []
 			for art: String in ["ws", "sw", "kup"]:
 				if art == "kup" and (b.strom or b.motor.vario) and bk == game.state.current: continue
@@ -292,7 +293,7 @@ func t_stand() -> void:
 		await sim(4.0, func(t: float): b.drive = {lenk = 1.0 if fmod(t, 2.0) < 1.0 else -1.0}; o.w = maxf(o.w, absf(wrapf(b.global_rotation.y - g0.y, -PI, PI))); o.k = maxf(o.k, absf(b.global_rotation.z - g0.z)); o.d = maxf(o.d, (b.global_position - p0).length()); o.l = maxf(o.l, absf(b.st.steer)); return false)
 		print("   %-9s dreht sich %.2f°, kippt %.2f°, wandert %.1f cm, Lenker bis %.0f°" % [bk, deg(o.w), deg(o.k), o.d * 100.0, deg(o.l)])
 func t_huepf() -> void:
-	for bk: String in (str(args.moped).split(",") if args.has("moped") else ["s51", "eride", "ninja", "jet"]):
+	for bk: String in (str(args.moped).split(",") if args.has("moped") else ["s51", "eride", "ninja", "r125", "jet"]):
 		for f: Array in [["nur huepfen", {}], ["mit D", {lenk = 1.0}], ["mit W", {gas = 1.0}], ["mit W und D", {gas = 1.0, lenk = 1.0}], ["W nur in der Luft", {gas = -1.0}], ["ohne Huepfen, W und D", {gas = 1.0, lenk = 1.0, ohne = true}]]:
 			await bau(bk, []); await sim(0.5, func(_t): b.drive = {}; return false); var p0 := b.global_position; var o := {y = 0.0, v = 0.0, n = 0, l = 0.0}; var war := [false]
 			await sim(4.0, func(t: float):

@@ -7,7 +7,7 @@ extends "res://dev/test_physik.gd"
 ## hoechstens rund 90 Grad/s (0.2.1, "zu hektisch": bis 170). Das Gas nimmt die Lenkung nie mehr weg (t_gas). Antippen bleibt fein, das macht FORM in lenkung.gd
 ## das Drehen beginnt trotzdem sofort, nach dem Loslassen dreht sie kaum nach, und jede enge Ecke geht mit gehaltener Taste. Nach oben UND nach unten begrenzt: zu hektisch faellt durch, zu traege auch.
 ## Die Fahrt durch den echten Ort steht in dev/test_ort.gd (Fahrer: dev/fahrer_tastatur.gd).
-const BIKES := ["s51", "schwalbe", "star", "habicht", "sr50", "s50", "s51e", "beta", "eride", "jet", "ninja"]
+const BIKES := ["s51", "schwalbe", "star", "habicht", "sr50", "s50", "s51e", "beta", "eride", "jet", "ninja", "r125"]
 var hang_y := {}
 
 func liste() -> Array: return ["gas", "verlauf", "nachtippen", "tipper", "ecken", "lenkart", "antwort", "radius", "schritt", "drift", "gerade10", "rangieren", "hang15", "gas_bremse", "schlaege", "kisten", "zappeln", "kosten"]

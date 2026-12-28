@@ -29,6 +29,9 @@ const TEXT := {
 }
 ## Bei der E Ride geht der Wheelie anders
 const TEXT_E := {kupplung = [["kupplung"], "Wheelie-Modus", "Antippen, dann Gas und Bremse im Wechsel.", 8.0, ""]}      ## E Ride, Roller und wer den Fahrer kuppeln laesst (Game.wheelie_antippen)
+## Im Auto gibt es kein Vorderrad hoch, dafuer die Handbremse und Blinker
+const TEXT_A := {kupplung = [["kupplung"], "Handbremse", "In der Kurve ziehen: Das Heck rutscht.", 8.0, ""], fahrstufe = [["runter", "hoch"], "Blinker", "Links und rechts. Beide zusammen: Warnblinker.", 8.0, ""], reset = [["reset"], "Zurück auf die Straße", "Wenn du feststeckst oder auf der Seite liegst.", 8.0, ""]}
+func _auto() -> bool: return is_instance_valid(Game.player) and Game.player.get("raeder") is Array
 ## Diese kommen so oft, wie man sie braucht. Alles andere nur einmal
 const HAKEN := .45                         ## so lange (s) steht der Haken
 const IMMER := {reset = 40.0, licht = 90.0, hoch = 25.0, runter = 25.0}      ## Pause (s) bis zum naechsten Mal
@@ -86,7 +89,7 @@ func _dauer(k: String, gilt: bool, dt: float) -> void: _seit[k] = float(_seit.ge
 func _lerne(st: RefCounted, dt: float) -> void:
 	var v: float = absf(st.speed); var g := Input.get_action_strength(&"gas"); var br := Input.get_action_strength(&"bremse"); var ku := Input.get_action_strength(&"kupplung"); if v > 2.0: _fahrt += dt
 	_halte("gas", g > .3 and v > 1.5, .25, dt); _halte("lenken", v > 1.0 and absf(Input.get_axis(&"links", &"rechts")) > .3, .25, dt); _halte("bremse", br > .3 and st.speed > 1.0, .2, dt); _halte("stoppie", st.stoppie and ku > .3, .25, dt)
-	_halte("kupplung", id == "kupplung" and st.wheelie, .1, dt); _halte("kamera", Input.is_action_pressed(&"kamera"), .2, dt); _halte("extra", Input.is_action_pressed(&"nitro") and st.nitro > .1, .1, dt)
+	_halte("kupplung", id == "kupplung" and (st.wheelie or ku > .3 and v > 2.0 and _auto()), .1, dt); _halte("kamera", Input.is_action_pressed(&"kamera"), .2, dt); _halte("extra", Input.is_action_pressed(&"nitro") and st.nitro > .1, .1, dt)
 	_halte("springen", Input.is_action_pressed(&"springen") and not st.crashed, .05, dt)
 	if IMMER.has(id) and Input.is_action_just_pressed(id): _geschafft(id)                    # heisst wie die Taste
 	if st.elektro and (Input.is_action_just_pressed(&"hoch") or Input.is_action_just_pressed(&"runter")): _geschafft("fahrstufe")
@@ -102,13 +105,13 @@ func _noetig(k: String) -> bool: return float(_seit.get(k, 0.0)) > 0.0
 func _brauche(st: RefCounted) -> String:
 	for k: String in AB: if float(_seit.get(k, 0.0)) > float(AB[k]) and _uhr > float(_sperre.get(k, -1.0)): return k
 	if _pause > 0.0: return ""
-	for k: String in GRUND: if not gelernt(k) and float(_tut.get(k, 0.0)) <= 0.0 and not (k == "kupplung" and _zu_schwach()): return k if k != "kupplung" or _fahrt > 10.0 and hud.auftrag.is_empty() or _fahrt > 120.0 else ""      # schon angetippt = kennt er
+	for k: String in GRUND: if not gelernt(k) and float(_tut.get(k, 0.0)) <= 0.0 and not (k == "kupplung" and _zu_schwach() and not _auto()): return k if k != "kupplung" or _fahrt > 10.0 and hud.auftrag.is_empty() or _fahrt > 120.0 else ""      # schon angetippt = kennt er
 	if st.wheelie or st.airborne: return ""
 	if not gelernt("kamera") and float(_seit.get("kamera", 0.0)) > 1.4: return "kamera"
 	if not gelernt("karte") and float(_seit.get("karte", 0.0)) > 5.0: return "karte"
 	if not gelernt("handy") and (_nachricht or _fahrt > 150.0 and hud.auftrag.is_empty()): return "handy"
 	if not gelernt("extra") and hud.tacho._extra != "" and st.speed > 8.0: return "extra"
-	if not gelernt("springen") and _fahrt > 45.0 and st.speed > 3.0 and st.speed < 15.0 and (hud.auftrag.is_empty() or _fahrt > 200.0): return "springen"
+	if not gelernt("springen") and not _auto() and _fahrt > 45.0 and st.speed > 3.0 and st.speed < 15.0 and (hud.auftrag.is_empty() or _fahrt > 200.0): return "springen"
 	if not gelernt("fahrstufe") and st.elektro and _fahrt > 60.0: return "fahrstufe"
 	if not gelernt("stoppie") and _wheelie > 0.0 and _uhr - _wheelie > 12.0 and st.speed > 7.0 and hud.auftrag.is_empty(): return "stoppie"
 	return ""
@@ -117,7 +120,7 @@ func _brauche(st: RefCounted) -> String:
 ## Links ueber der kleinen Karte (laeuft ein Auftrag, darueber): dort steht der Tipp nie auf dem Moped oder der Strasse. Taste, Wort, ein Satz. Geschafft = Haken hinter dem Wort
 func _male() -> void:
 	if id == "" or a <= .01: return
-	var q: Array = TEXT_E[id] if TEXT_E.has(id) and Game.wheelie_antippen() else TEXT[id]; var ok := _fertig and _haken > 0.0; var kh := 50.0; var g := 46; var namen: Array = (q[0] as Array).map(func(t: String) -> String: return Z.taste_name(t)); var luft := 36.0 if q[4] != "" else 10.0
+	var q: Array = TEXT_A[id] if TEXT_A.has(id) and _auto() else TEXT_E[id] if TEXT_E.has(id) and Game.wheelie_antippen() else TEXT[id]; var ok := _fertig and _haken > 0.0; var kh := 50.0; var g := 46; var namen: Array = (q[0] as Array).map(func(t: String) -> String: return Z.taste_name(t)); var luft := 36.0 if q[4] != "" else 10.0
 	var kb := -luft; for n: String in namen: kb += Z.kappenbreite(n, kh) + luft
 	var bt := Z.breite(q[1], Stil.liste(), g); var h := kh + (42.0 if q[2] != "" else 0.0); var b := maxf(kb + 20.0 + bt + 46.0, Z.breite(q[2], Stil.satz(), 28)); var x: float = hud.RAND - 32.0 - (0.0 if Stil.ruhig else (1.0 - Stil.sanft(a)) * 24.0); var y: float = hud.links_oben() - 30.0 - h; hud.flaechen.append(Rect2(x, y, b, h)); var x0 := x
 	for i in namen.size():

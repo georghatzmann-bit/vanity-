@@ -65,23 +65,25 @@ func eigen_setzen(k: String, w: Variant) -> void:
 func start_new(wahl := {}) -> void:
 	state = new_state(); if not wahl.is_empty(): _startmoped(str(wahl.get("moped", "s51")), false)
 	else: state.start = {moped = "s51", schild = "klein", alt = false}; state.bikes.s51.original = ""
-	state.merge(vorab, true); vorab = {}; state.angebot_022 = true; save()                # wer neu anfaengt, hat die neuen schon zur Auswahl
+	state.merge(vorab, true); vorab = {}; state.angebot_022 = true; state.angebot_025 = true; save()                # wer neu anfaengt, hat die neuen schon zur Auswahl
 ## Spielstand ohne Startmoped (aus 0.1): Es wurde noch nicht gefragt. Ohne Spielstand auch nicht
 func start_fehlt() -> bool: return not has_save() or not state.get("start") is Dictionary
 ## Alter Spielstand: das gewaehlte Moped kommt geschenkt dazu (schon da: nur merken). Geht genau einmal, alles andere bleibt, wie es war
 func start_dazu(bike: String) -> bool:
 	if not has_save() or not start_fehlt() or not catalog.get("bikes", {}).has(bike): return false
-	_startmoped(bike, true); state.angebot_022 = true; save(); return true
-## Update 0.2.2: Alte Spielstaende werden beim ersten Start genau einmal gefragt, ob ihnen eins der neuen Mopeds in echt gehoert (ui/startwahl.gd). Leer = nichts zu fragen
+	_startmoped(bike, true); state.angebot_022 = true; state.angebot_025 = true; save(); return true
+## Update 0.2.2 und 0.2.5: Alte Spielstaende werden beim ersten Start genau einmal gefragt, ob ihnen eins der neuen Mopeds in echt gehoert (ui/startwahl.gd). Leer = nichts zu fragen.
+## Wer bei 0.2.2 schon geantwortet hat, sieht nur noch die von 0.2.5
 const ANGEBOT := ["jet", "ninja"]
-func angebot_liste() -> Array: return ANGEBOT.filter(func(b: String) -> bool: return catalog.get("bikes", {}).has(b) and ResourceLoader.exists("res://assets/models/mopeds/%s.glb" % b))
+const ANGEBOT_025 := ["r125"]
+func angebot_liste() -> Array: return ((ANGEBOT if state.get("angebot_022") != true else []) + (ANGEBOT_025 if state.get("angebot_025") != true else [])).filter(func(b: String) -> bool: return catalog.get("bikes", {}).has(b) and ResourceLoader.exists("res://assets/models/mopeds/%s.glb" % b))
 func angebot() -> Array:
-	if not has_save() or start_fehlt() or state.get("angebot_022") == true: return []
+	if not has_save() or start_fehlt(): return []
 	return angebot_liste().filter(func(b: String) -> bool: return not state.bikes.has(b))
 ## Antwort: genau eins kommt geschenkt dazu, "" = keins davon. Danach fragt das Spiel nie wieder, alles andere bleibt
 func angebot_nehmen(bike := "") -> bool:
 	var ja := bike in angebot(); if ja: _dazustellen(bike)
-	state.angebot_022 = true; save(); return ja
+	state.angebot_022 = true; state.angebot_025 = true; save(); return ja
 ## Manche Mopeds gibt es beim Haendler nur, wenn man alleine spielt (Katalog: nur_allein)
 func kaufbar(bike: String) -> bool: return runden_regeln.is_empty() or not (catalog.get("bikes", {}).get(bike, {}) as Dictionary).get("nur_allein", false)
 ## So steht das Startmoped da: Serie, dazu die Startteile aus dem Katalog (bikes.x.start.klein)

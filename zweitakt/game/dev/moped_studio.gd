@@ -35,6 +35,7 @@ func _los() -> void:
 	var v: Node3D = load("res://scripts/bike/bike_visual.gd").new(); w.add_child(v); var id: String = a.get("bike", "s51"); var teile := {}
 	for q in str(a.get("t", "")).split(",", false): teile[q.get_slice(":", 0)] = q.get_slice(":", 1)
 	var farb := {lack = a.get("farbe", "#c2301c"), lack2 = a.get("lack2", "#b9bcc0"), felge = a.get("felge", "#d0d0d0"), sitz = a.get("sitz", "#171717"), finish = a.get("finish", "")}
+	if a.has("motor"): farb.motor = a.motor
 	v.setup(id, {parts = teile, colors = farb}); if a.has("licht") or nacht: v.licht(true)
 	if a.has("pose"):
 		var st: RefCounted = load("res://scripts/bike/bike_state.gd").new(); st.headlight = nacht or a.has("licht"); st.engine_on = false

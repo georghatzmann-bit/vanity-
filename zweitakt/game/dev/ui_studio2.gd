@@ -107,7 +107,7 @@ func _zettel() -> String: return "K7Q-M3X"
 func b_lobby(n: String) -> void:
 	var x: Node = load("res://dev/test_ui2.gd").Netz.new(); root.add_child(x); var i := int(n.right(1)); if i == 8: x.freunde.l = []; x.set_meta("leer", 1)
 	if i == 1: x.n = 3
-	await _los(); _grund(true); b.g.state.angebot_022 = true; b.ui.im_spiel = i in [7, 9]; var s: Control = b.ui.oeffne("lobby", {}); _s = s; await b.bilder(6); s._name.text = "Schorsch"
+	await _los(); _grund(true); b.g.state.angebot_022 = true; b.g.state.angebot_025 = true; b.ui.im_spiel = i in [7, 9]; var s: Control = b.ui.oeffne("lobby", {}); _s = s; await b.bilder(6); s._name.text = "Schorsch"
 	match i:
 		0: s.ablage = _zettel; s._fund_suchen(true)
 		1, 2, 3, 7: await s._host(); s._mehr_auf = i == 3; s._modus = "rennen"; s._reiter.setze({1: 0, 2: 1, 3: 1, 7: 2}[i]); s._baue()

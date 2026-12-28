@@ -7,6 +7,7 @@ const Zustand := preload("res://scripts/bike/bike_state.gd")
 const Wiedergabe := preload("res://scripts/net/wiedergabe.gd")
 const Crash := preload("res://scripts/bike/crash.gd")
 const MOPEDS := "res://assets/models/mopeds/"
+const Fahrzeug := preload("res://scripts/bike/fahrzeug.gd")
 const FIGUR := "res://assets/models/figuren/fahrer.glb"
 var id := 0; var name_ := ""; var farbe := Color.WHITE; var cfg := {}
 var n: Node3D                                ## bike.gd oder null (Tests ohne Bild, Modell laedt noch)
@@ -38,7 +39,7 @@ func hinter() -> float: return (_uhr() - w.versatz - w.t) if is_finite(w.t) and 
 func _uhr() -> float: return probe_ms if probe_ms >= 0.0 else Time.get_ticks_usec() * .001
 
 # ------------------------------------------------------------------ Modell
-static func _wege(c: Dictionary) -> Array: var p := MOPEDS + str(c.get("bike", "s51")) + ".glb"; return [p if ResourceLoader.exists(p) else MOPEDS + "s51.glb", MOPEDS + "teile.glb", FIGUR].filter(func(x: String) -> bool: return ResourceLoader.exists(x))
+static func _wege(c: Dictionary) -> Array: var p := Fahrzeug.datei(str(c.get("bike", "s51"))); return [p if p != "" else MOPEDS + "s51.glb", MOPEDS + "teile.glb", FIGUR].filter(func(x: String) -> bool: return ResourceLoader.exists(x))
 ## Erst im Hintergrund laden, dann aufbauen
 func _bestelle() -> void:
 	_laedt = _wege(cfg); for p: String in _laedt: if not _lager.has(p) and ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_IN_PROGRESS: ResourceLoader.load_threaded_request(p)
@@ -52,8 +53,12 @@ func _lade_weiter() -> void:
 	if Time.get_ticks_msec() - _bau_ms < 250: return
 	_bau_ms = Time.get_ticks_msec(); _laedt = []; _lag = false; _modell()
 func _modell() -> void:
-	if n == null: n = (load("res://scripts/bike/bike.gd") as GDScript).new(); n.name = "Moped"; add_child(n); n.set_remote(true)
+	var art := str(cfg.get("bike", "s51")); if n and not Fahrzeug.passt(n, art): _wegwerfen()                # vom Moped ins Auto umgestiegen
+	if n == null: n = Fahrzeug.neu(art); n.name = "Moped"; add_child(n); n.set_remote(true)
 	n.setup(cfg); _teile = ""; var f: Variant = n.get("rider"); if is_instance_valid(f) and f.has_method("aussehen"): f.aussehen(cfg.figur if cfg.get("figur") is Dictionary else {jacke = "#" + farbe.lerp(Color("#262a30"), .35).to_html(false), helm = "#" + farbe.to_html(false), helm_art = "integral", visier = "dunkel"})
+func _wegwerfen() -> void:
+	if fuss and fuss.an: fuss.weg()
+	fuss = null; n.name = "Altes"; n.visible = false; n.process_mode = Node.PROCESS_MODE_DISABLED; n.collision_layer = 0; n.queue_free(); n = null; _stehend_war = null
 func neu_cfg(c: Dictionary) -> void:
 	var nur := n != null and _ohne(cfg) == _ohne(c); cfg = c
 	if n == null:

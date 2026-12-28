@@ -10,6 +10,7 @@ extends Node3D
 ##   zu()                            raeumt auf und gibt die alte Kamera zurueck
 const Schau := preload("res://scripts/camera/mopedschau.gd")
 const BV := preload("res://scripts/bike/bike_visual.gd")
+const Fahrzeug := preload("res://scripts/bike/fahrzeug.gd")
 const Stil := preload("res://scripts/ui/stil.gd")
 const PH := "res://assets/textures/ph/%s/%s.jpg"
 var schau: Node3D; var visual: Node3D; var _weg: Node3D = null; var spaet: Node = null; var laden: Node = null; var kam: Camera3D; var film: Camera3D = null; var versatz := Vector2.ZERO: set = _vs; var weite := 1.0
@@ -51,10 +52,11 @@ func moped(id: String, cfg: Dictionary) -> void:
 		if visual == null: _dunkel()
 		return
 	_merke(pf)
-	var neu := id != _id; if visual == null: visual = BV.new(); visual.name = "Schaustueck"; _halter.add_child(visual)
+	var neu := id != _id; if visual == null or Fahrzeug.sicht_auto(visual) != Fahrzeug.auto(id):          # Moped und Auto haben verschiedene Modellskripte
+		visual = Fahrzeug.sicht(id, visual); visual.name = "Schaustueck"; schau.ziel = null; if visual.get_parent() == null: _halter.add_child(visual)
 	var bild := _bild(id, cfg); if not neu and bild == _gezeigt: return                  # sieht genauso aus (Kolben, Getriebe, dasselbe Teil nach der Vorschau): nichts neu bauen
 	_id = id; visual.setup(id, cfg); _gezeigt = _bild(id, cfg); visual.parken(true); visual.licht(false)
-	if schau.ziel == null: schau._versatz = versatz; schau._za = 3.9 * weite; schau.zeige(visual)
+	if schau.ziel == null: schau._versatz = versatz; schau._za = (6.4 if Fahrzeug.auto(id) else 3.9) * weite; schau.zeige(visual)
 	_hell()
 	if neu: blick("ganz")
 ## Alles, was man am Moped sieht, als eine Zahl
@@ -72,7 +74,7 @@ func _dunkel() -> void:
 func _hell() -> void:
 	if _vor == null: return
 	var v := _vor; _vor = null; var t := v.create_tween(); t.tween_interval(.05); t.tween_property(v, "modulate:a", 0.0, .2); t.tween_callback(v.queue_free)
-static func _datei(id: String) -> String: var p := BV.ORT + id + ".glb"; return p if ResourceLoader.exists(p) else BV.ORT + "s51.glb"
+static func _datei(id: String) -> String: var p := Fahrzeug.datei(id); return p if p != "" else BV.ORT + "s51.glb"
 static func _merke(pf: String) -> void:
 	var r: Resource = _vorrat.get(pf); if r == null: r = load(pf)
 	_vorrat.erase(pf); _vorrat[pf] = r; while _vorrat.size() > 3: _vorrat.erase(_vorrat.keys()[0])
@@ -85,6 +87,7 @@ func _geholt() -> void:
 ## Sind Modell und Bilder dieses Teils schon im Speicher? Wenn nicht, holt sie ein Nebenfaden. true = jetzt umbauen, es ruckelt nicht (frueher bis 390 ms, weil im Hauptfaden geladen wurde)
 static var _teile_da := {}
 func bereit(id: String, slot: String, teil: String) -> bool:
+	if Fahrzeug.auto(id): return load("res://scripts/bike/vierrad_teile.gd").holen(not _hinten())          # alle Teile vom Auto liegen in einer Datei
 	var gut := true; var wie := str(Game.part(teil).get("groesse_von", teil))
 	for n: String in BV.Zub.braucht(visual, id, slot, wie):
 		if not _hinten(): BV.Zub._szene(n)
@@ -102,7 +105,8 @@ func bereit(id: String, slot: String, teil: String) -> bool:
 var _platz := ""
 func vorladen(id: String, slot: String) -> void:
 	if _platz == id + "/" + slot: return
-	_platz = id + "/" + slot; if _hinten(): BV.Zub.vorladen(visual, id, slot)
+	_platz = id + "/" + slot; if Fahrzeug.auto(id): bereit(id, slot, ""); return
+	if _hinten(): BV.Zub.vorladen(visual, id, slot)
 ## Teile an den eigenen Mopeds: die braucht gleich das Moped draussen
 static func _eigene() -> Array[String]:
 	var o: Array[String] = []; var l: Dictionary = Game.state.get("bikes", {})
@@ -119,7 +123,7 @@ func farben(c: Dictionary) -> void:
 	if visual: visual.farben(c); _gezeigt = 0
 func blick(n: String) -> void:
 	if schau == null or schau.ziel == null: return
-	schau.blick(n); schau._za = clampf(schau._za * 1.22 * weite * weite, .9, 4.0) if n != "ganz" else schau._za * weite     # zwischen den Tafeln ist nur die Mitte frei
+	schau.blick(n); schau._za = clampf(schau._za * 1.22 * weite * weite, .9, 5.6 if Fahrzeug.auto(_id) else 4.0) if n != "ganz" else schau._za * weite     # zwischen den Tafeln ist nur die Mitte frei
 func eingabe(an: bool) -> void: if schau: schau.eingabe = an
 func _process(dt: float) -> void:
 	if not _offen: return

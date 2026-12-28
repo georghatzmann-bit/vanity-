@@ -19,6 +19,7 @@ static func entdeckt(id: String) -> bool:
 static func liste() -> Array[Dictionary]:
 	if _l.is_empty():
 		for h: Array in HAUPT: _l.append({id = h[0], name = h[1], art = h[2], symbol = h[3], pos = Vector2(h[4], h[5]), farbe = FARBE[h[2]], wichtig = true, reise = h[6] != "" or h[0] in ["schloss", "wanne", "stadthalle"], zone = h[6]})
+		for p: Array in Geo.map.get("pts", []): if p[0] == "charging_station": _l.append({id = "strom%d" % _l.size(), name = "Ladesäule", art = "tanken", symbol = "blitz", pos = Vector2(p[1], p[2]), farbe = FARBE.tanken, wichtig = false, reise = false, zone = ""})
 		for p: Array in Geo.map.pois:
 			var q := Vector2(p[2], p[3]); if p[1] in ["bench", "bus_stop", "police", "doctors", "dentist", "veterinary", "physiotherapist", "alternative", "medical_supply", "social_facility"] or _l.any(func(o: Dictionary) -> bool: return o.wichtig and o.pos.distance_to(q) < 26.0) or _l.any(func(o: Dictionary) -> bool: return o.name == p[0]): continue
 			var a: String = ART.get(p[1], "sonst"); _l.append({id = "poi%d" % _l.size(), name = str(p[0]), art = a, symbol = str(p[1]) if Sym.gibt(str(p[1])) else {bank = "geld", florist = "blume", garden_centre = "blume", hairdresser = "person", car_repair = "werkzeug", kindergarten = "wuerfel", heritage = "haus", library = "buch", stables = "herz", bar = "flasche", butcher = "gabel_messer", convenience = "einkauf", post_office = "nachricht"}.get(p[1], "pin"), pos = q, farbe = FARBE[a], wichtig = false, reise = false, zone = ""})

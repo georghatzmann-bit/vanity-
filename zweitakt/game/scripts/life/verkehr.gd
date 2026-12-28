@@ -913,6 +913,7 @@ func _wache(w: Wagen, r: Rad, dt: float, look: float) -> float:
 	var p2 := Vector2(w.p.x, w.p.z); var q := r.q - p2; var weit := look + 16.0
 	if q.length_squared() > weit * weit or absf(r.y - w.p.y) > 4.0: return 99.0
 	var fh := w.fh; var re := Vector2(-fh.y, fh.x); var vor := q.dot(fh); var halb := w.breit * .5; var laengs_ := absf(r.h.dot(fh)); var rad := .95 if r.sturz else maxf(.42, .10 + .32 * laengs_ + .95 * sqrt(maxf(0.0, 1.0 - laengs_ * laengs_))); var lang := .95      # steht es quer oder driftet es, ist es so breit wie es lang ist
+	if is_instance_valid(r.knoten) and r.knoten.get("raeder") is Array: lang = 1.2; rad = 1.2 if r.sturz else .60 * laengs_ + 1.2 * sqrt(maxf(0.0, 1.0 - laengs_ * laengs_))      # Rocks: 1,39 m breit, 2,41 m lang
 	if vor < -w.hinten - 1.5 and not w.ueber: return 99.0                                           # hinter mir
 	var x := vor; var y := q.dot(re) + w.vers; var vl := r.ve.dot(fh); var vq := r.ve.dot(re); var weg_ := false
 	if vor > w.bug - .5:

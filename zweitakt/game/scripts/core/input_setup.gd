@@ -30,8 +30,11 @@ const AXIS := {"0-": "Stick ←", "0+": "Stick →", "1-": "Stick ↑", "1+": "S
 ## Bei der E Ride heissen drei Tasten anders (sie hat keine Kupplung und keine Gaenge), beim Roller auch: er faehrt immer mit Automatik
 const NAMES_E := {kupplung = "Wheelie-Modus, mit Bremse Stoppie", hoch = "Fahrstufe höher", runter = "Fahrstufe niedriger"}
 const NAMES_R := {kupplung = "Wheelie-Modus, mit Bremse Stoppie", hoch = "Höher schalten (nicht beim Roller)", runter = "Runter schalten (nicht beim Roller)"}
+## Im Auto (Opel Rocks)
+const NAMES_A := {kupplung = "Handbremse", handbremse = "Handbremse", hoch = "Blinker rechts", runter = "Blinker links", springen = "Springen (nur Moped und zu Fuß)", gewicht_hinten = "Nach hinten lehnen (nur Moped)", gewicht_vorn = "Nach vorn lehnen (nur Moped)", interagieren = "Benutzen, aus- und einsteigen", absteigen = "Aussteigen (geht überall)", trick1 = "Trick 1 (nur Moped)", trick2 = "Trick 2 (nur Moped)", trick3 = "Trick 3 (nur Moped)", nitro = "Nitro (nur Moped)", schaltmodus = "Automatik an/aus (nur Moped)"}
 static func name_fuer(a: String) -> String:
 	var g := _game(); var da: String = str(g.state.get("current", "")) if g != null and g.state is Dictionary else ""
+	if da != "" and int((g.catalog.bikes.get(da, {}).get("base", {}) as Dictionary).get("raeder", 2)) == 4 and NAMES_A.has(a): return NAMES_A[a]
 	var n: Dictionary = {} if da == "" else (NAMES_E if g.elektrisch(da) else (NAMES_R if g.stufenlos(da) else {})); return str(n[a]) if n.has(a) else str(NAMES.get(a, a))
 static func _game() -> Node: return (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Game")
 

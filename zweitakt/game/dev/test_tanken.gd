@@ -5,7 +5,7 @@ extends SceneTree
 ## netz: zwei Freunde tanken zugleich an anderen Saeulen, gespeist mit den Nachrichten des eigenen Ablaufs (geprueft wie auf der Leitung); ihre Hand, Pistole und Anzeige muessen genauso stimmen
 ## ablauf: an der Saeule von beiden Seiten; Hand am Griff (hoechstens 15 mm daneben), Pistole im Stutzen, Volltanken 12 bis 15 s, F laesst danach aufsteigen
 const Tank := preload("res://scripts/bike/tank.gd"); const TB := preload("res://scripts/bike/tank_bild.gd")
-const ALLE := ["s51", "s50", "schwalbe", "star", "habicht", "s51e", "sr50", "beta", "jet", "ninja"]
+const ALLE := ["s51", "s50", "schwalbe", "star", "habicht", "s51e", "sr50", "beta", "jet", "ninja", "r125"]
 var g: Node; var bike: Node3D; var f: Node3D; var w: Node3D; var fails := 0; var checks := 0; var arg := {}; var meld: Array[String] = []; var boden_y := 0.0
 class Boden extends Node3D:
 	var y := 0.0
@@ -45,7 +45,7 @@ func t_reichweite() -> void:
 		await moped(id); Input.action_press(&"gas", 1.0); await takte(240); var lang := await fahre(20.0, 30.0 / 3.6); var voll := await fahre(20.0, 99.0, true); var misch := 0.0; var s := 0.0
 		# Gemischt heisst seit dem 27.12. mit Ampeln, Anfahren, Ort und Landstrasse. Vorher rollte der Test nur gleichmaessig dahin: 45 Minuten hier waren im Spiel nur 38. Vorgabe: gemischt 42 bis 48, gemuetlich bis etwa 60, Dauervollgas ab 30
 		for i in 2:
-			for x: Array in [[0.0, 5.0], [50.0, 14.0], [22.0, 5.0], [50.0, 10.0], [68.0 if id != "ninja" else 85.0, 16.0], [0.0, 5.0], [40.0, 8.0]]:
+			for x: Array in [[0.0, 5.0], [50.0, 14.0], [22.0, 5.0], [50.0, 10.0], [68.0 if not id in ["ninja", "r125"] else 85.0, 16.0], [0.0, 5.0], [40.0, 8.0]]:
 				var a: float = bike.tank.inhalt; if x[0] < 25.0: Input.action_press(&"bremse", .6)
 				await fahre(x[1], x[0] / 3.6); Input.action_release(&"bremse"); misch += a - float(bike.tank.inhalt); s += x[1] / 60.0
 		var gem := s / misch; ok("%-9s" % id, gem > 41.5 and gem < 48.5 and voll > 29.0 and voll < 38.0 and lang > 50.0 and lang < 63.0, "gemischt %.0f min, 30 km/h %.0f min, Vollgas %.0f min  |  %.1f l, voll %.2f €" % [gem, lang, voll, Tank.liter(id), Tank.voll_preis(id)])

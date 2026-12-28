@@ -97,7 +97,7 @@ static func stats(cfg: Dictionary) -> Dictionary:
 	if bis < 13.89 and t < 60.0: t *= 13.89 / maxf(bis, 1.0)
 	# Wheelie: Kraftueberschuss im letzten Gang gegen das, was zum Hochkommen noetig ist
 	var need := m * G * 0.40 / 0.74; var w := 0.0
-	for k in p.gaenge.size(): w += clampf(pull(p, k) / need, 0.0, 1.0) / p.gaenge.size()
+	for k in p.gaenge.size() if int(p.get("raeder", 2)) != 4 else 0: w += clampf(pull(p, k) / need, 0.0, 1.0) / p.gaenge.size()
 	var zieht := (float(p.bremse_v) / float(p.rad_v) + float(p.bremse_h) / float(p.rad_h) * 0.55) / (m * G); var brake := clampf(zieht, 0.0, mu * 0.92)
 	var weg50 := maxf(5.0 + 0.7 * 96.5 / (G * maxf(zieht, 0.1)), 96.5 / (G * mu * 0.95))      # Bremsweg aus 50, an der gefahrenen Bremsung abgeglichen (dev/pruef_lenken.gd --only=bremsen, auf 0,8 m genau)
 	return {
@@ -116,6 +116,7 @@ static func hebt(cfg: Dictionary) -> float: return _hebt(Motor.params(cfg))[0]
 static func wh_kraft(cfg: Dictionary) -> float:
 	var p := Motor.params(cfg); var y := _hebt(p); return y[0] if p.antrieb != "vario" else (maxf(y[0], 0.8) if y[1] >= HAELT_V else minf(y[0], HAELT - 0.01))
 static func _hebt(p: Dictionary) -> Array:                            ## [aufrecht, zurueckgelehnt]
+	if int(p.get("raeder", 2)) == 4: return [0.0, 0.0]             # Auto: vorn hebt nichts
 	var nm := 0.0; var n := 0.0; var m := float(p.masse) + FAHRER
 	while n <= float(p.n_max): nm = maxf(nm, Motor.full(p, n)); n += 100.0
 	if p.antrieb == "vario": nm = Vario.nm_los(p)                  # die Gewichte halten die Drehzahl: nur was dort anliegt, zieht

@@ -463,6 +463,7 @@ func extra() -> Dictionary:
 		if v.has_method("zeichen"): var z: int = v.zeichen(); o.panne = z & 2 != 0; o.rauch = maxf(float(o.rauch), .55 if z & 2 and z & 1 else .34 if z & 1 else .20 if z & 4 else 0.0)      # heiss, geklemmt oder Notlauf: das sehen auch die anderen
 		o.schild_weg = float(f.get("kennzeichen", 1.0)) < .5; o.spiegel_weg = float(f.get("spiegel", 1.0)) < .5; o.blinker_weg = float(f.get("blinker", 1.0)) < .5
 	var p: Variant = Game.player; if is_instance_valid(p) and p.get("com") is Vector3: o.com = p.com
+	if is_instance_valid(p) and p.has_method("netz_extra"): o.auto = p.netz_extra()
 	return o
 func _senden(dt: float) -> void:
 	var p: Variant = Game.player; if umzug.laeuft or not is_instance_valid(p) or p.get("st") == null or Game.in_menu: return

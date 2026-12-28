@@ -35,7 +35,7 @@ func t_regal() -> void:
 		var o := ""; var p := -1
 		for t: Dictionary in game.catalog.parts: if t.slot == s and bk in t.get("fits", [bk]) and int(t.get("price", 0)) > p and not str(t.id).ends_with("_ohne"): p = int(t.get("price", 0)); o = t.id
 		return o
-	for bk: String in ["s51", "ninja", "jet", "beta", "schwalbe", "eride"]:
+	for bk: String in ["s51", "ninja", "r125", "jet", "beta", "schwalbe", "eride"]:
 		var schlecht := []; var n := 0; await frisch(bk, [], 50); var stock: Dictionary = game.stock_config(bk).parts
 		for x: Dictionary in V.daten().defekte:
 			if not V._passt(x, bk) or x.get("art", "") == "sturz" or x.get("weg", false) or not stock.has(x.slot): continue
@@ -68,7 +68,7 @@ func t_schutz() -> void:
 	ok("Ohne Auftrag kommt der Schutz langsam wieder", v._f.schutz < 1.0, "%.0f s" % v._f.schutz)
 ## Motorschaden an voll getunten Mopeds: hoechstens rund eine Viertelstunde Arbeit (Fund 27.12.: Ninja 6969 Euro, Jetforce 2503 fuer einen Klemmer)
 func t_preise() -> void:
-	for bk: String in ["s51", "schwalbe", "beta", "ninja", "jet", "eride"]:
+	for bk: String in ["s51", "schwalbe", "beta", "ninja", "r125", "jet", "eride"]:
 		for voll: bool in [false, true]:
 			var l := []
 			if voll:
@@ -393,7 +393,7 @@ func t_klemmer() -> void:
 	ok("Nach 4 bis 5 Klemmern ist der Kolben fest", n in [4, 5] and v.liegen() and v.defekte().any(func(d: Dictionary) -> bool: return d.id in ["kolben_fresser", "kolben_loch"]), "nach %d: %s" % [n, v.defekte().map(func(d: Dictionary) -> String: return d.id)])
 	ok("Am Strassenrand nichts zu machen, der Text sagt was hilft", v.aktion().is_empty() and str(rufe[-1][1]).contains("abschleppen") or rufe.any(func(q: Array) -> bool: return str(q[1]).contains("abschleppen")))
 	game.state.money = 1000; ok("Neuer Kolben und Zylinder: wieder volle Kraft, bis auf die 3 % vor dem Einfahren (0.2.3)", v.reparieren("kolben", "selbst") and v.faktor.leistung >= 0.965 and v.defekte().is_empty() and not v.einfahren().is_empty(), "%.3f" % v.faktor.leistung)
-	for bk: String in ["beta", "ninja", "jet", "eride"]:
+	for bk: String in ["beta", "ninja", "r125", "jet", "eride"]:
 		await frisch(bk); n = 0
 		while v.fahrbereit() and n < 9: b.klemmer = 0.4; await sim(0.8, {gas = 0.3}); n += 1
 		ok("%s: nach %d Mal ist Schluss" % [bk, n], v.liegen() and n >= 3 and n <= 6, str(v.defekte().map(func(d: Dictionary) -> String: return d.id)))
@@ -425,7 +425,7 @@ func t_vollgas() -> void:
 	var z: Dictionary = await fahre.call("s51", ["zyl_60"]); ok("S51 mit 60er und kurzer Uebersetzung: der Begrenzer zaehlt weiter", z.begrenzer > 0.15 and absf(z.begrenzer - z.haengt) < 0.05, "im Begrenzer %.2f min, gezaehlt %.2f" % [z.haengt, z.begrenzer])
 
 func t_pflege() -> void:
-	for bk: String in game.catalog.bikes: await frisch(bk); var l: Array = v.pflege().map(func(x: Dictionary) -> String: return x.id); ok("Pflege " + bk, l.size() >= 4 and (bk != "ninja" or "oel" in l and "wasser" in l) and (bk != "eride" or not "kerze" in l) and (bk != "jet" or "riemen" in l and not "kette" in l), str(l))
+	for bk: String in game.catalog.bikes: await frisch(bk); var l: Array = v.pflege().map(func(x: Dictionary) -> String: return x.id); ok("Pflege " + bk, l.size() >= 4 and (not bk in ["ninja", "r125"] or "oel" in l and "wasser" in l) and (bk != "eride" or not "kerze" in l) and (bk != "jet" or "riemen" in l and not "kette" in l), str(l))
 	await frisch(); for i in 1200: v._pflege_takt(30.0)
 	ok("Ohne Pflegeseite in der Garage wird nichts ueberfaellig", v.pflege().all(func(x: Dictionary) -> bool: return x.stand < 2) and v.pflege_satz() == ""); V.pflege_seite = true; await frisch(); V.pflege_seite = true
 	for i in 240: v._pflege_takt(30.0)

@@ -39,12 +39,12 @@ def _(B):handschutz(B,'rot')
 @teil('griffe','er_gri_schutz','beta',mit=['griffe__stock'])
 def _(B):handschutz(B,'carbon',False)
 # ---------------------------------------------------------------- Handyhalter am Lenker
-HANDY=dict(s51=(-66,298,1014),s51e=(-70,300,1060),s50=(-92,286,1006),schwalbe=(-78,196,1040),star=(-78,220,1040),habicht=(-78,220,1040),sr50=(84,214,1004),eride=(104,282,1104),beta=(112,318,1164),jet=(-138,196,1096),ninja=(0,366,936))
+HANDY=dict(s51=(-66,298,1014),s51e=(-70,300,1060),s50=(-92,286,1006),schwalbe=(-78,196,1040),star=(-78,220,1040),habicht=(-78,220,1040),sr50=(84,214,1004),eride=(104,282,1104),beta=(112,318,1164),jet=(-138,196,1096),ninja=(0,366,936),r125=(-138,350,962))
 HUTZE=dict(schwalbe=(-78.,168.),star=(-78.,199.),habicht=(-78.,199.),sr50=(66.,212.))                                 # dort sitzt der Fuss auf der Lenkerhaube (laengs)
 @teil('deko','hlt_handy_cnc',list(HANDY),farbe=['#c5c8cc',.9,.26])
 def _(B):
     """gefraester Handyhalter: Platte mit vier Krallen, Kugelgelenk, Schelle; Handy steckt drin und zeigt eine Karte"""
-    o=V3(HANDY[B.bike],float);auge=B.ort('cam_fp') if 'cam_fp' in B.M else o+V3([0,-420,420]);n=unit(auge*V3([.35,1,1])+o*V3([.65,0,0])-o);n=n if B.bike!='ninja' else unit(V3([0,-.50,.866]));r=unit(np.cross((0,1.,0),n));r=r if r[0]>0 else -r;u=np.cross(n,r);M=np.stack([r,u,n],1);p=P()
+    o=V3(HANDY[B.bike],float);auge=B.ort('cam_fp') if 'cam_fp' in B.M else o+V3([0,-420,420]);n=unit(auge*V3([.35,1,1])+o*V3([.65,0,0])-o);n=n if B.bike not in('ninja','r125') else unit(V3([0,-.50,.866] if B.bike=='ninja' else [.10,-.36,.93]));r=unit(np.cross((0,1.,0),n));r=r if r[0]>0 else -r;u=np.cross(n,r);M=np.stack([r,u,n],1);p=P()
     k=fillet([(-34,-52),(-20,-58),(20,-58),(34,-52),(24,-20),(24,20),(34,52),(20,58),(-20,58),(-34,52),(-24,20),(-24,-20)],[5,5,5,5,12,12,5,5,5,5,12,12],20,True);p.add(ext(ccw(k),-9,-4,1.4,[rr(18,30,6,(0,0)),circle(5,16,(0,36)),circle(5,16,(0,-36))],k=2).xf(M,o),'rot')
     p.add(ext(rrect(73,150,10),-4,4.6,2.2,k=3).xf(M,o),'schwarz');p.add(ext(rrect(69,146,8),4.5,5.1,.2,k=1).xf(M,o),'lack3' if False else 'schwarz')
     for q,b,m in(([(-32,-40),(-6,-26),(6,4),(33,18)],2.4,'dekorw'),([(-20,-66),(-8,-26),(-24,20),(-14,62)],1.8,'dekorw'),([(6,4),(20,-30),(33,-44)],1.6,'dekorw'),([(-24,20),(8,34),(33,36)],1.6,'dekorw'),([(-12,-60),(-7,-26),(5,5),(8,33),(26,60)],4.6,'blinker')):  # Karte mit Route
@@ -65,6 +65,8 @@ def _(B):
         p.add(rev([(0,2.5),(16.8,2.5),(17.2,2.9),(17.2,5.4),(16.6,6.),(9.4,6.6),(8.4,8.),(8.,13.),(0,13.)],44).xf(A,F),'rot')
         for w in(90,210,330):p+=bolt(4,typ='inbus',washer=False).xf(A,F+A@V3([12.6*math.cos(rad(w)),12.6*math.sin(rad(w)),6.]))
         p.add(rev([(0,-9),(9,-9),(12,-6),(12,3),(8,8),(0,9)],24).xf(M,o-n*17),'schwarz');p.add(tube([o-n*24,F+N*30,F+N*11],6,14,fil=10),'schwarz')
+    elif B.bike=='r125':                                                              # Schelle der linken Lenkerhaelfte: von dort haelt ein kurzer Arm das Handy neben dem Tacho
+        k=o-n*17;z=V3(strahl(dreiecke(B,['lenker__stock']),(-123.6,370,1200),(0,0,-1)),float);p.add(rev([(0,-2),(9,-2),(9.6,-1),(9.6,4),(8,5.5),(6.5,7),(0,7)],30).xf(t=z),'rot');p.add(tube([z+V3([0,0,5]),z+V3([0,0,12]),k],5.,14,fil=5),'schwarz');p.add(rev([(0,-9),(9,-9),(12,-6),(12,3),(8,8),(0,9)],24).xf(M,k),'schwarz')
     elif B.bike=='ninja':                                                             # Stummellenker, kein Rohr in der Mitte: Adapter auf der Mutter der Lenkachse, das Handy liegt tiefer als der Tacho und verdeckt ihn nicht
         D=dreiecke(B,['steer']);z=V3(strahl(D,(0,364,1200),(0,0,-1)),float);k=o-n*17;p.add(rev([(0,-2.5),(13,-2.5),(13.6,-1.5),(13.6,4),(12,5.5),(7.5,7),(6.5,9),(0,9)],36).xf(t=z),'rot');p.add(tube([z+V3([0,0,6]),k],5.6,16),'schwarz');p.add(rev([(0,-9),(9,-9),(12,-6),(12,3),(8,8),(0,9)],24).xf(M,k),'schwarz');p+=bolt(5,typ='inbus').xf(aim((1.,0,0)),k+V3([12,0,0]))
     else:

@@ -193,16 +193,17 @@ func _weg_hin(b: Node3D) -> void:
 		var p1 := Vector2(_moped.global_position.x, _moped.global_position.z); var q1: Vector2 = b.ort(); var e := p1 - q1; _naechste = true; var l := PackedVector2Array()
 		if (p1 - w.mitte()).dot(Vector2(-w.h.y, w.h.x)) < 0.0: l.append(_welt2(Vector2(1.25, -2.5))); l.append(_welt2(Vector2(-1.25, -2.5))); e = p1 - l[1]
 		_ziel = p1 - e.normalized() * 1.35; l.append(_ziel); b.gehe(l, e.normalized()); return
-	var m := Vector2(_moped.global_position.x, _moped.global_position.z); var bv := -_moped.global_transform.basis.z; var h := Vector2(bv.x, bv.z).normalized(); var r := Vector2(-h.y, h.x); var q: Vector2 = b.ort(); var best := Vector2.ZERO; var bd := INF
+	var m := Vector2(_moped.global_position.x, _moped.global_position.z); var bv := -_moped.global_transform.basis.z; var h := Vector2(bv.x, bv.z).normalized(); var r := Vector2(-h.y, h.x); var q: Vector2 = b.ort(); var best := Vector2.ZERO; var bd := INF; var auto: bool = _moped.get("raeder") is Array          # am Auto (Opel Rocks) ans Fenster des Fahrers
 	for s: float in [1.0, -1.0]:
-		var p := m + h * .55 + r * s * 1.28; var y0: float = w.netz._y(m.x, m.y); var frei: float = absf(w.netz._y(p.x, p.y) - y0) * 6.0
+		var p := m + h * (-.22 if auto else .55) + r * s * (1.34 if auto else 1.28); var y0: float = w.netz._y(m.x, m.y); var frei: float = absf(w.netz._y(p.x, p.y) - y0) * 6.0
 		var ray := PhysicsRayQueryParameters3D.create(Vector3(m.x, y0 + 1.0, m.y) + Vector3(r.x, 0, r.y) * s * .55, Vector3(p.x, y0 + 1.0, p.y) + Vector3(r.x, 0, r.y) * s * .35, 2 | 8, [w.get_rid()]); if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): frei += 50.0
-		var d := q.distance_to(p) + frei; if d < bd: bd = d; best = p
+		var d := q.distance_to(p) + frei; if auto and s > 0.0: d += 9.0
+		if d < bd: bd = d; best = p
 	_ziel = best; _naechste = true; var weg := PackedVector2Array(); var vorn := _welt2(Vector2(1.25, -2.5))
 	# nicht durch Motorhaube oder Moped laufen
 	if (best - q).dot(w.h) > 1.0 and absf((best - w.mitte()).dot(Vector2(-w.h.y, w.h.x))) < 1.3 or (best - w.mitte()).dot(Vector2(-w.h.y, w.h.x)) < 0.0: weg.append(vorn)
-	var seite := signf((best - m).dot(r)); var hinten := m - h * 1.35 + r * seite * 1.05; if (q - m).dot(h) < -1.2: weg.append(hinten)
-	weg.append(best); b.gehe(weg, (m + h * .12 - best).normalized())
+	var seite := signf((best - m).dot(r)); var hinten := m - h * (1.75 if auto else 1.35) + r * seite * (1.35 if auto else 1.05); if (q - m).dot(h) < -1.2: weg.append(hinten)
+	weg.append(best); b.gehe(weg, (m + h * (-.40 if auto else .12) - best).normalized())
 
 func aussteigen(b: Node3D) -> void:
 	_moped = b; _figuren()

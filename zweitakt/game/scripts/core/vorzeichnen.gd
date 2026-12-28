@@ -59,7 +59,7 @@ func _liste() -> Array[Callable]:
 	var l: Array[Callable] = []; var dateien := _dateien()
 	for i in range(0, dateien.size(), 6): l.append(_tafeln.bind(dateien.slice(i, i + 6)))
 	l.append(_teilchen); l.append(_teilchen); l.append(_teilchen); l.append(_wetter)
-	for id: String in Game.catalog.get("bikes", {}): if ResourceLoader.exists("res://assets/models/mopeds/%s.glb" % id): l.append(_moped.bind(id))
+	for id: String in Game.catalog.get("bikes", {}): if load("res://scripts/bike/fahrzeug.gd").datei(id) != "": l.append(_moped.bind(id))
 	for k: String in ["fahrer", "beamter", "crew_toni"]: if ResourceLoader.exists("res://assets/models/figuren/%s.glb" % k): l.append(_fahrer.bind(k))
 	var Kat: Script = load("res://scripts/life/auto_katalog.gd"); Kat.info("klein"); for a: String in Kat._info: l.append(_auto.bind(a))
 	var Leute: Script = load("res://scripts/life/leute.gd"); if Leute.da(): for n: String in Leute.namen(): l.append(func() -> Node: return Leute.bringe(n, _kiste))
@@ -85,7 +85,7 @@ func _wetter() -> Node:
 	_himmel.wfx.vor = 4; _himmel.wfx.blitzstrahl(Vector3(0, .3, -1), 900.0); if _himmel.wfx._blitz: _merke(_himmel.wfx._blitz)
 	return null
 func _moped(id: String) -> Node:
-	var n: Node3D = load("res://scripts/bike/bike_visual.gd").new(); _kiste.add_child(n); var c: Dictionary = Game.stock_config(id); n.setup(id, c); return n
+	var n: Node3D = load("res://scripts/bike/fahrzeug.gd").sicht(id); _kiste.add_child(n); var c: Dictionary = Game.stock_config(id); n.setup(id, c); return n
 func _fahrer(k: String) -> Node:
 	var n: Node3D = load("res://scripts/bike/rider.gd").new(); _kiste.add_child(n); n.setup(k, null); return n
 func _auto(a: String) -> Node:

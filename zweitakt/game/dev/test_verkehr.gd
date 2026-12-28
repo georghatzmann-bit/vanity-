@@ -9,6 +9,7 @@ extends SceneTree
 const DT := 1.0 / 60.0
 const ORTE := [Vector2(-155, 315), Vector2(-40, 940), Vector2(500, 860), Vector2(470, -1300), Vector2(-420, 900), Vector2(480, -1720)]
 class Schein extends Node3D:
+	var raeder: Variant = [] if "--auto" in OS.get_cmdline_user_args() else null          ## --auto: der Spieler faehrt den Rocks
 	class St:
 		var transform := Transform3D()
 		var velocity := Vector3.ZERO

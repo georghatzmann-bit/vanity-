@@ -68,7 +68,7 @@ class Teil:
         while n and n not in s.ph:s.ph.add(n);n=s.M[n].parent
     def an(s,eltern,p,zusatz='',o=None,R=None,ang=38,name=None):
         s._kette(eltern);n=Node(name or s.pre+zusatz,eltern,s.M[eltern].o if o is None else o,s.M[eltern].R if R is None else R,ang);n.add(s.dunkel(p));s.N.append(n);return n
-    def dunkel(s,p):return p.re(schwarz='kasten') if s.bike=='ninja' else p                   # Ninja: 'schwarz' ist dort die Rahmenfarbe (im Spiel gruen), Anbauteile nehmen den schwarzen Stoff 'kasten'
+    def dunkel(s,p):return p.re(schwarz='kasten') if s.bike in('ninja','r125') else p                   # Ninja: 'schwarz' ist dort die Rahmenfarbe (im Spiel gruen), Anbauteile nehmen den schwarzen Stoff 'kasten'
     def unter(s,eltern_name,p,name,o,R=None,ang=38):
         n=Node(name,eltern_name,o,np.eye(3) if R is None else R,ang);n.add(s.dunkel(p));s.N.append(n);return n
     def mk(s,name,eltern,pos,d=(0,1,0),u=(0,0,1),eigen=True):
@@ -104,7 +104,7 @@ def bild(x,out,sicht,w=1000,h=720,ss=2,rays=10,v={},allein=False,farbe=None):
     M_={**MATS,**VOR};pv.farben_aus({k:v_ for k,v_ in M_.items()})
     for k,c in FARBEN.get(x.bike,{}).items():pv.MAT[k]=c
     if farbe:pv.MAT['rot']=pv.MAT['elox']=(farbe,.75,.26,0)
-    base=[] if allein else serie(x.M,(x.t['slot'],)+tuple(x.t['k'].get('ohne',())),v);aus=tuple(x.t['k'].get('aus',()))
+    base=[] if allein else serie(x.M,(x.t['slot'],)+tuple(x.t['k'].get('ohne',())),v);aus=tuple(x.t['k'].get('aus',()))+tuple(q for q in os.environ.get('ZUB_WEG','').split(',') if q)   # ZUB_WEG=nase_serie,seiten_serie: Verkleidung nur fuers Bild weg
     base=[n for n in base if not(aus and n.name.startswith(aus))]
     base+=[] if allein else [n for n in serie(x.M,(),v) if n.name.startswith(tuple(x.t['k'].get('mit',())) or ('?',)) and n not in base]   # Serienstuecke, die dazu sichtbar bleiben
     if rays:verschatten(x,rays)
@@ -153,7 +153,7 @@ def seite(o,x0,x1,m='schwarz',bev=.8,r=0,h=(),b=None,k=2):
     """Platte aus einem Umriss (y,z) zwischen x0 und x1"""
     o=ccw(V3(o,float));o=fillet(o,r,20,True) if np.any(r) else o;return P((ext(o,x0,x1,min(bev,abs(x1-x0)*.42),h,k=k).xf(YZ),m,b))
 
-FARBEN=dict(jet=dict(lack=((.75,.73,.68),0,.2,1),lack2=((.012,.012,.014),0,.12,1),felge=((.78,.78,.75),0,.28,.5)),ninja=dict(lack=((.10,.105,.11),.4,.25,1),lack2=((.02,.021,.023),0,.3,.6),felge=((.02,.02,.021),0,.3,.5)))
+FARBEN=dict(jet=dict(lack=((.75,.73,.68),0,.2,1),lack2=((.012,.012,.014),0,.12,1),felge=((.78,.78,.75),0,.28,.5)),r125=dict(lack=((.028,.012,.36),.35,.22,1),lack2=((.62,.29,.03),.8,.3,.5),felge=((.02,.01,.28),.3,.3,.5)),ninja=dict(lack=((.10,.105,.11),.4,.25,1),lack2=((.02,.021,.023),0,.3,.6),felge=((.02,.02,.021),0,.3,.5)))
 def achse(a,e,aussen=(1,0,0)):
     """Rahmen eines Topfes: Spalten = (aussen, oben, Richtung a->e), dazu Laenge"""
     a,e=V3(a,float),V3(e,float);d=unit(e-a);o=unit(V3(aussen,float)-d*(V3(aussen,float)@d));return np.stack([o,np.cross(d,o),d],1),d,float(np.linalg.norm(e-a))

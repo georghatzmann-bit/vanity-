@@ -297,7 +297,7 @@ func t_serie() -> void:
 			ok("%s: Kapitel %d mit Serie" % [bk, ka + 1], m.kapitel() == ka + 1, "%d s, laengster Schritt %d s" % [int(t * DT), int(lang)]); st_neu(); p.st.stoppie = false; p.st.elektro = false; if m.current.size(): m.abort()
 	# Der Sperrsatz nennt Teile: Wer genau die einbaut, muss danach auch duerfen (in 0.2.1 stand dort erst eine Sackgasse). Auch, wenn man schon einen Teil davon hat
 	for bk: String in mopeds:
-		if bk == "eride": continue                                                                     # der hebt ab Werk
+		if bk in ["eride", "rocks"]: continue                                                          # der E Ride hebt ab Werk, das Auto nie
 		var fehler := []; var satz := ""; for id: String in ["w_30", "w_100", "w_burger", "w_300", "w_1000"]:
 			for schon in [0, 2]:
 				neu(8); frei_alle(); var c: Dictionary = g.stock_config(bk); g.state.current = bk; g.state.bikes[bk] = c; var teile: Array = K.teile_bis(c, K.M[id].kraft); if bk in ["beta", "jet"]: c.parts.drossel = {beta = "bt_dro_offen", jet = "jt_dro_offen"}[bk]          # gedrosselt sagt die Mission zuerst nur: Drossel raus

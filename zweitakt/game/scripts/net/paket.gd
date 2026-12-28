@@ -32,6 +32,8 @@ static func packe(st: RefCounted, x: Dictionary, zeit: int) -> PackedByteArray:
 	b.encode_s16(36, _s16(st.lean, 3.2)); b.encode_s16(38, _s16(st.pitch, 6.4)); b.encode_s8(40, _s8(st.steer, 1.2)); b[41] = _u(st.throttle); b[42] = _u(st.brake_f); b[43] = _u(st.brake_r); b[44] = _u(st.clutch); b[45] = _u(st.clutch_kick); b.encode_u16(46, clampi(int(st.rpm), 0, 30000)); b.encode_u16(48, clampi(int(st.rpm_max), 1000, 30000)); b.encode_s8(50, clampi(int(st.gear), -1, 8)); b[51] = _u(st.load)
 	b[52] = _u(st.susp_f, .25); b[53] = _u(st.susp_r, .25); b.encode_s8(54, _s8(st.spin_r, 40.0)); b.encode_s8(55, _s8(st.slip_side, 1.6)); b.encode_s8(56, _s8(st.body_x, 1.0)); b.encode_s8(57, _s8(st.body_z, 1.0)); b[58] = _u(st.nitro)
 	b[59] = maxi(0, BODEN.find(str(st.surface_r))) | (maxi(0, TRICKS.find(str(st.trick))) << 3) | (maxi(0, WART.find(str(st.wheelie_art))) << 5) | (int(bool(x.get("panne", false))) << 7)      # hoechstes Bit: liegt mit Panne
+	if x.has("auto"):                                  # Opel Rocks (vierrad.gd netz_extra): Tuer links, Tuer rechts, Blinker, steigt aus oder ein. Diese Felder braucht ein Auto sonst nicht
+		b[44] = _u(x.auto[0]); b[45] = _u(x.auto[1]); b.encode_s8(57, _s8(x.auto[2], 1.0)); b[59] = (b[59] & 0xe7) | (maxi(0, TRICKS.find(str(x.auto[3]))) << 3)
 	var f := 0; for i in BITS.size(): if st.get(BITS[i]): f |= 1 << i
 	if float(st.hocke) > .25: f |= 1 << 12
 	for i in EXTRA.size(): if x.get(EXTRA[i], false): f |= 1 << (12 + i)

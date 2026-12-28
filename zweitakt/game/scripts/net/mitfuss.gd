@@ -49,10 +49,17 @@ func _nachricht(d: Dictionary) -> void:
 	sitzt.nachricht(d.get("mc", {}), _m, int(d.nr))
 	_ziel = Vector3(d.x, d.y, d.z); _gier = d.g; _v = d.v; _luft = d.l > .5; _liegt = d.u > .5; _kopf = d.b; _h = d.get("h", 0.0) if _luft else 0.0; var j := int(d.get("j", -1)); if j >= 0 and _sprung >= 0 and j != _sprung and gang.r != null: gang.springe(_v); _hop = true
 	_sprung = j; if not an: an = true; ort = _ziel; _alt = ort; _vz = 0.0
+## Sein Fahrzeug wird ausgetauscht (vom Moped ins Auto): Figur sofort zurueckgeben
+func weg() -> void:
+	an = false; sitzt.ende(); if tankt: tankt.ende()
+	if gang.r != null and is_instance_valid(gang.r): gang.aus()
 func _ende() -> void:
 	sitzt.ende()
 	if tankt: tankt.ende()
-	an = false; if gang.r != null and is_instance_valid(gang.r) and not gang.r.get("_puppe"): gang.aus()
+	var war: bool = gang.r != null and is_instance_valid(gang.r) and not gang.r.get("_puppe"); an = false; var ein: bool = war and _m != null and is_instance_valid(_m.n) and _m.n.has_method("einsteigen_fern") and ort.distance_to(_m.st.transform.origin) < 4.0
+	if ein: _m.n.rider.auf_ab.merke()                      # Opel Rocks: er steigt durch die Tuer ein, aus der Haltung, in der er dasteht
+	if war: gang.aus()
+	if ein: _m.n.einsteigen_fern()
 	gang.r = null
 ## Wo er ist, auch wenn ihn gerade niemand sieht oder das Modell noch laedt (Karte, Spielmodi, Polizei und Autos fragen danach). Ist seine Leitung weg, bleibt er stehen, wo er war
 func lauf(dt: float) -> void:

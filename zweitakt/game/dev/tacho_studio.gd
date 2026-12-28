@@ -38,7 +38,7 @@ func _moped(id: String, teile: Dictionary) -> void:
 
 func _zustand(id: String, kmh: float, nacht: bool) -> RefCounted:
 	var st: RefCounted = load("res://scripts/bike/bike_state.gd").new(); st.contact_f = true; st.contact_r = true; st.elektro = id == "eride"; st.engine_on = true; st.speed = kmh / 3.6; st.velocity = Vector3(0, 0, -st.speed); st.throttle = .6 if kmh > 0.0 else 0.0; st.load = clampf(kmh / 90.0, 0.0, 1.0); st.susp_f = .03; st.susp_r = .03
-	st.rpm_max = 11500.0 if id == "beta" else 7000.0; st.gear = 0 if kmh == 0.0 else clampi(int(kmh / 17.0) + 1, 1, 6 if id == "beta" else 4); st.rpm = 1500.0 + (st.rpm_max - 2600.0) * (0.0 if kmh == 0.0 else fmod(kmh, 47.0) / 47.0 * .55 + .4); st.headlight = nacht or a.has("licht"); st.akku = .78 - kmh * .003; st.fahrstufe = "eco" if kmh == 0.0 else ("sport" if kmh < 60.0 else "race")
+	st.rpm_max = 11500.0 if id in ["beta", "ninja", "r125"] else 7000.0; st.gear = 0 if kmh == 0.0 else clampi(int(kmh / 17.0) + 1, 1, 6 if id in ["beta", "ninja", "r125"] else 4); st.rpm = 1500.0 + (st.rpm_max - 2600.0) * (0.0 if kmh == 0.0 else fmod(kmh, 47.0) / 47.0 * .55 + .4); st.headlight = nacht or a.has("licht"); st.akku = .78 - kmh * .003; st.fahrstufe = "eco" if kmh == 0.0 else ("sport" if kmh < 60.0 else "race")
 	for q in str(a.get("pose", "")).split(",", false): st.set(q.get_slice(":", 0), str_to_var(q.get_slice(":", 1)))
 	return st
 

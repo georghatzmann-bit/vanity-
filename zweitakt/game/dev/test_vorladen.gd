@@ -9,7 +9,7 @@ func _mb() -> String: return "%.0f MB Programm, %.0f MB Grafik" % [OS.get_static
 func _run() -> void:
 	var a := {}; for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	g = root.get_node("Game"); g.state = g.new_state(); g.settings = g.default_settings(); g.in_menu = true; var R: GDScript = load("res://scripts/ui/raum3d.gd"); R.set("hinten", true); var Z: GDScript = R.BV.Zub
-	for m: String in str(a.get("mopeds", "s51,s50,s51e,sr50,schwalbe,star,habicht,eride,beta,ninja,jet")).split(","):
+	for m: String in str(a.get("mopeds", "s51,s50,s51e,sr50,schwalbe,star,habicht,eride,beta,ninja,r125,jet")).split(","):
 		var c: Dictionary = g.stock_config(m); g.state.bikes = {m: c}; g.state.current = m; Z._netze.clear()
 		var w := Control.new(); w.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(w); var r: Node3D = R.new(); r.auf(w, "studio"); r.moped(m, c)
 		for i in 6000:

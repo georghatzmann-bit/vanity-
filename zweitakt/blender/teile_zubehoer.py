@@ -8,7 +8,7 @@ import sys,os,time,json,teile_gleich
 import teile_zub_lib as Z
 A=dict(a[2:].split('=',1) if '=' in a else (a[2:],'1') for a in sys.argv[1:])
 _M0={k:v for k,v in Z.MATS.items()}
-for g in ('jet','jn','jr','jx','nin','nx','sim','sm','sr','er','bt','vg','nb')+tuple(g for g in A.get('mehr','').split(',') if g):__import__('teile_zub_'+g)
+for g in ('jet','jn','jr','jx','nin','nx','sim','sm','sr','er','bt','vg','nb','yr')+tuple(g for g in A.get('mehr','').split(',') if g):__import__('teile_zub_'+g)
 Z.MATS.update(_M0)                                                                         # nx laedt moped_ninja, das die Farben der Grundstoffe umstellt (gruener Rahmen): Schnellbilder wieder in Grundfarben
 import numpy as np
 S=dict(jet=dict(rechts=((3.6,.0,.62),(0,.0,.58),70),links=((-3.6,0,.62),(0,0,.58),70),hinten=((1.6,-2.3,.7),(0,-.25,.5),62),hintenl=((-1.6,-2.3,.8),(0,-.25,.55),62),abgas=((1.25,-1.05,.42),(.10,-.50,.32),52),topf=((.95,-1.25,.55),(.14,-.62,.36),62),abgasv=((1.2,.35,.32),(.12,-.45,.28),60),
@@ -18,6 +18,8 @@ S=dict(jet=dict(rechts=((3.6,.0,.62),(0,.0,.58),70),links=((-3.6,0,.62),(0,0,.58
 _SIM=dict(rechts=((3.7,0,.70),(0,0,.58),68),links=((-3.7,0,.70),(0,0,.58),68),vorn=((1.7,2.4,.95),(0,.15,.55),62),vornl=((-1.7,2.4,.95),(0,.15,.55),62),hinten=((1.5,-2.2,1.1),(0,-.35,.6),60),hintenl=((-1.5,-2.2,1.1),(0,-.35,.6),60),heck=((.75,-1.95,.95),(0,-.85,.55),66),cockpit=((-.02,-.62,1.62),(0,.22,1.0),50),lampe=((.7,1.25,1.1),(0,.36,.88),62),sitz=((1.0,-1.1,1.45),(0,-.42,.75),56),rad=((1.3,1.35,.55),(0,.60,.32),58),radl=((-1.3,1.35,.55),(0,.60,.32),58),radh=((1.3,-1.45,.55),(0,-.60,.32),58),motor=((-1.35,.55,.55),(0,.02,.42),60),motorr=((1.35,.55,.55),(0,.02,.42),60),bug=((.8,1.5,.55),(0,.15,.52),60),tank=((.55,-.25,1.35),(0,.12,.85),56))
 S.update({m:_SIM for m in('s51','s50','s51e','schwalbe','star','habicht','sr50')})
 S.update({m:dict(_SIM,cockpit=((-.02,-.55,1.75),(0,.26,1.08),50),lampe=((.7,1.35,1.25),(0,.40,.98),60),heck=((.75,-2.0,1.15),(0,-.80,.80),64),sitz=((1.0,-1.1,1.55),(0,-.28,.86),56)) for m in('eride','beta')})
+S['r125']={k:v for k,v in S['ninja'].items()}
+S['r125'].update(topf=((1.15,-1.35,.62),(.19,-.58,.38),62),abgas=((1.35,-.9,.5),(.15,-.42,.33),50),nahv=((.95,.12,.62),(.18,-.42,.34),62),nahh=((.62,-1.25,.8),(.2,-.62,.42),60),nahr=((1.15,-.52,.42),(.17,-.52,.36),68),krm=((1.0,.95,.12),(.05,.05,.30),52),heck=((.75,-1.95,1.05),(0,-.88,.8),62),heckn=((0,-2.1,.95),(0,-.9,.78),62),sitz=((1.1,-1.55,1.5),(0,-.65,.9),58),cockpit=((-.02,-.38,1.45),(0,.46,.90),50),rad=((1.1,1.25,.48),(0,.662,.295),62),tank=((.8,-.45,1.5),(0,.05,.9),50))
 def sicht(b,l):return {k.replace('/','_'):S.get(b,S['jet'])[k] if '/' not in k else (lambda c:(tuple(c[:3]),tuple(c[3:6]),c[6]))([float(q) for q in k.split('/')]) for k in l.split(',')}   # auch frei: --bild=x/y/z/zielx/ziely/zielz/winkel
 def tafel(neu):
     import fcntl;sp=open('/tmp/zub_tafel.lock','w');fcntl.flock(sp,fcntl.LOCK_EX)

@@ -12,6 +12,7 @@ const Reden := preload("res://scripts/ui/einst_sprechen.gd")
 const TON := [["vol_master", "Gesamt", "Alles zusammen."], ["vol_music", "Musik", "Radio beim Fahren und die Musik im Menü."], ["vol_engine", "Motor", "Dein Moped: Motor, Auspuff und Nitro."], ["vol_umgebung", "Umgebung", "Autos, Wind, Regen, Vögel und Glocken."], ["vol_fx", "Geräusche", "Reifen, Stürze und Funken."], ["vol_reden", "Stimmen", "So laut hörst du die anderen, wenn sie mit dir reden."], ["vol_stimmen", "Hinweise und Funk", "Töne bei Meldungen, Polizeifunk und Publikum."], ["vol_ui", "Menü", "Klicks in den Menüs."]]
 const GASTGEBER := "Das legt der Gastgeber fest."
 ## Ansichten wie in camera_rig.gd (F1 bis F7)
+const Fahrzeug := preload("res://scripts/bike/fahrzeug.gd"); const Wagen := preload("res://scripts/camera/wagen_sicht.gd")
 const ANSICHTEN := [["verfolger", "Verfolger", "Hinter dir. Beim Wheelie geht sie runter und wird weiter."], ["nah", "Nah dran", "Dicht hinter dir, wirkt schneller."], ["tief", "Tief am Hinterrad", "Knapp über dem Boden: Reifen, Qualm und Funken ganz groß."], ["seite", "Von der Seite", "Fährt neben dir her. So siehst du den Wheelie-Winkel am besten."], ["lenker", "Am Lenker", "Tacho und Vorderrad im Blick."], ["helm", "Helmkamera", "Durch deine eigenen Augen."], ["kino", "Kino", "Kameras am Straßenrand, wie im Film."]]
 ## Die ersten sechs braucht man wirklich, alles andere steht unter "Mehr"
 const WICHTIG := ["gas", "bremse", "links", "rechts", "kupplung", "springen"]
@@ -138,7 +139,10 @@ func _kamera() -> void:
 	# Seltenes bleibt zu, bis man es braucht
 	_mehr("Welche Ansichten es gibt, Blick vom Lenker, Stuntkamera.")
 	_titel("Diese Ansichten schaltet die Kamerataste durch"); var l: Array = Game.settings.get("kamera_ansichten", []); var alle := l.is_empty()
-	for i in ANSICHTEN.size(): var a: Array = ANSICHTEN[i]; var z := B.schalter(a[1], a[2], alle or a[0] in l, _ansicht.bind(a[0])); z.set_meta("ansicht", a[0]); _dazu(z)
+	for i in ANSICHTEN.size():
+		var a: Array = ANSICHTEN[i]
+		if Fahrzeug.wort() == "Auto": a = [a[0], Wagen.NAMEN.get(a[0], a[1]), Wagen.SAETZE.get(a[0], a[2])]
+		var z := B.schalter(a[1], a[2], alle or a[0] in l, _ansicht.bind(a[0])); z.set_meta("ansicht", a[0]); _dazu(z)
 	_titel("Am Lenker und im Helm"); _regl("fov_innen", "Sichtfeld am Lenker und im Helm", "Eigener Wert, damit Tacho und Straße zusammen ins Bild passen.", 55, 100, 1, grad); _an("ruhiger_horizont", "Ruhiger Horizont", "Lenker und Helm bleiben in Kurven gerade. Hilft, wenn dir schlecht wird.")
 	_titel("Sonstiges"); _an("stuntkamera", "Stuntkamera", "Wechselt bei langen Wheelies von selbst zur Seite und wieder zurück."); _an("kamera_umkehren", "Hoch und runter tauschen", "Maus nach oben schaut nach unten.")
 ## Ansicht in die Runde nehmen oder herausnehmen. Eine bleibt immer an, sonst haette die Kamerataste nichts zu tun

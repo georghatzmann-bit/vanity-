@@ -48,6 +48,17 @@ def ninja_von(was,_C={}):
         if was=='lenker' and m in('bruenier','plastik') and a[2]>912 and max(b[0],-a[0])>80 and (b-a).max()<14:return True      # Innensechskante der Lenkerschrauben
         return _C[was].query(X)[0].max()<.35
     return f
+def r125_von(was,_C={}):
+    """R125: wie bei der Ninja, Bausteine aus moped_r125_*.py"""
+    def f(a,b,m,X):
+        if was not in _C:
+            from scipy.spatial import cKDTree
+            import moped_r125 as R,moped_r125_cockpit as C;V,H,T=R.VORN,R.HINTEN,R.TECH;lr=lambda r,l:r+l.mir()
+            S=dict(nase=lambda:V.kanzelteil(),seite=lambda:V.flanke().both()+V.bug()+V.bug_l().mir(),lampe=V.RAHMEN['lampe'],deckel=H.tankkappe,heck=lambda:H.schale(H.klinge(),'lack','lack',uv2=H.LEER,t=3.,umbug=4.,rand=1.2).both(),
+                kuehler=T.kuehler,zylinder=T.zylinder,rasten=T.rastenplatte,sozius=lambda:T.beifahrer(1)+T.beifahrer(-1),filter=T.raum,schutz=V.schutzblech,schwinge=R.schwinge,kettenschutz=R.kettenschutz,kette=R.kette,kettenrad=lambda:R.onx(R.kettenrad(),R.AR+[R.KR['x'],0,0]),hebel_r=lambda:C.hebel(True),pumpe=lambda:C.bock(True),zuege=C.zuege,hebel_l=lambda:C.hebel(False).mir())
+            _C[was]=cKDTree(np.concatenate([g.V for g,_,_ in S[was]().it]))
+        return _C[was].query(X)[0].max()<.35
+    return f
 def beta_plastik(a,b,m):return a[2]>585 and(m in('lack','dekorw') or m=='plastik' and (b-a).max()>250 and a[1]>-650)
 def beta_schwinge(a,b,m):return m=='lack' or m=='schwarz' and a[2]>=295 and b[2]<470 and a[1]>-662 and (b-a).max()>50 and not(b[0]-a[0]<10)
 def simson_kasten(a,b,m):
@@ -107,7 +118,12 @@ PLAN=dict(
         ('swingarm','kette__stock',ninja_von('kette')),('swingarm','schwinge__stock',ninja_von('schwinge')),('wheel_r','kettenrad__stock',ninja_von('kettenrad')),
         ('frame','tankdeckel__stock',lambda a,b,m:m in('gefraest','plastik') and a[0]>-55 and b[0]<55 and a[1]>55 and b[1]<157 and a[2]>966 and b[2]<982),
         ('frame','vergaser__stock',lambda a,b,m:m in('gummi','edelstahl','gabelalu','kasten') and a[0]>-45 and b[0]<39 and a[1]>-99 and b[1]<48 and a[2]>584 and b[2]<670),
-        ('frame','luftfilter__stock',lambda a,b,m:m=='plastik' and a[0]>-90 and b[0]<90 and a[1]>-335 and b[1]<-77 and a[2]>603 and b[2]<735)])
+        ('frame','luftfilter__stock',lambda a,b,m:m=='plastik' and a[0]>-90 and b[0]<90 and a[1]>-335 and b[1]<-77 and a[2]>603 and b[2]<735)],
+ # Update 0.2.5: alles, was Zubehoer an der R125 ersetzt, ist ein eigener Knoten
+ r125=[('lenker__stock','bremspumpe_serie',r125_von('pumpe')),('steer','lenker__stock__zuege',r125_von('zuege')),('lenker__stock','armaturen__stock__l',r125_von('hebel_l')),('lenker__stock','armaturen__stock__r',r125_von('hebel_r')),('frame','tankdeckel__stock',r125_von('deckel')),('frame','kuehlung__stock',r125_von('kuehler')),('frame','zylinder__stock',r125_von('zylinder')),
+       ('frame','nase_serie',r125_von('nase')),('frame','seiten_serie',r125_von('seite')),('frame','heck_serie',r125_von('heck')),('frame','scheinwerfer__stock',r125_von('lampe')),('frame','rastenplatte_serie',r125_von('rasten')),('frame','soziusrasten_serie',r125_von('sozius')),('frame','luftfilter__stock',r125_von('filter')),
+       ('frame','vergaser__stock',lambda a,b,m:m in('gummi','gabelalu') and a[0]>-32 and b[0]<32 and a[1]>-104 and b[1]<60 and a[2]>560 and b[2]<670),
+       ('fork_lower','kotfluegel__stock__v',r125_von('schutz')),('swingarm','kette__stock',r125_von('kette')),('swingarm','schwinge__stock',r125_von('schwinge')),('swingarm','kettenschutz_serie',r125_von('kettenschutz')),('wheel_r','kettenrad__stock',r125_von('kettenrad'))])
 # Flaechen, die ganz wegfallen: Moped -> [(Knoten, Auswahl(Dreiecke (n,3,3) in mm, mat) -> Maske)]
 def jet_fenster(D,m):
     """Jetforce: das Fenster im Tunnel ueber dem Trittbrett war innen zu, dahinter sitzt das Federbein. Offen wie in echt"""

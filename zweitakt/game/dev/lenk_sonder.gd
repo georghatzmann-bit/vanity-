@@ -1,6 +1,6 @@
 extends "res://dev/test_physik.gd"
 ## Sonderfaelle der Lenkung als Zahlen (ohne Grafik, freie Flaeche, also ohne Strassenblick): godot --headless --fixed-fps 60 --path . --script res://dev/lenk_sonder.gd -- [--moped=s51,beta] [--only=stand,zittern]
-const ALLE := ["s51", "schwalbe", "beta", "eride", "jet", "ninja"]
+const ALLE := ["s51", "schwalbe", "beta", "eride", "jet", "ninja", "r125"]
 func liste() -> Array: return ["stand", "zittern", "gross", "gasbremse", "pad", "drift", "boden", "nass", "wheelie", "arten"]
 func mopeds() -> Array: return Array(str(args.moped).split(",")) if args.has("moped") else ALLE
 func rein(id: String, art := "normal") -> void: game.settings["lenkung"] = art; mount("serie", id)

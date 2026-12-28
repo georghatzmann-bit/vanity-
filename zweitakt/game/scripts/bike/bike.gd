@@ -75,6 +75,7 @@ const Eingabe := preload("res://scripts/core/input_setup.gd")
 const Crash := preload("res://scripts/bike/crash.gd")
 const Kunst := preload("res://scripts/bike/kunst.gd")
 const Heck := preload("res://scripts/bike/heck.gd")
+const Fahrzeug := preload("res://scripts/bike/fahrzeug.gd")
 const Waerme := preload("res://scripts/bike/waerme.gd")
 const Lenkung := preload("res://scripts/bike/lenkung.gd")
 const Blick := preload("res://scripts/bike/strassenblick.gd")
@@ -327,7 +328,13 @@ func _init() -> void:
 func _ready() -> void:
 	_q.exclude = [get_rid()]
 	var ev := get_node_or_null("/root/Events")
-	if ev: ev.bike_config_changed.connect(func(): if not remote and is_same(_game("player"), self): setup(get_node("/root/Game").config()))
+	if ev: ev.bike_config_changed.connect(_neu_eingestellt)
+
+## Anderes Fahrzeug, Teil oder Farbe. Vom Moped ins Auto (oder zurueck) wechselt das ganze Skript (fahrzeug.gd)
+func _neu_eingestellt() -> void:
+	if remote or not is_same(_game("player"), self): return
+	var c: Dictionary = get_node("/root/Game").config(); if Fahrzeug.passt(self, str(c.get("bike", "s51"))): setup(c)
+	else: Fahrzeug.tausche(self)
 
 func _game(k: String) -> Variant:
 	var g := get_node_or_null("/root/Game"); return g.get(k) if g else null

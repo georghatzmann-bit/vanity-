@@ -29,6 +29,7 @@ const SITZ := {
 	nah = {abst = 2.55, hoehe = 1.34, ziel = .85, schau = 1.12, fov = .88, gier = 0.0, vor = .9, roll = 1.0, luft = .30, tempo = .30, w = [.35, -.36, .46, -.12], s = [.35, .10, .32, .05]},
 	tief = {abst = 2.45, hoehe = .36, ziel = .58, schau = .66, fov = .86, gier = .62, vor = .35, roll = 1.0, luft = .16, tempo = .30, w = [.20, -.06, .10, .26], s = [.40, .05, .0, .20]},
 	seite = {abst = 3.35, hoehe = .90, ziel = .74, schau = .74, fov = .66, gier = -1.42, vor = 0.0, roll = 0.0, luft = .24, tempo = .30, w = [.45, -.10, .0, .20], s = [.45, .0, .0, .20]}}
+const Wagen := preload("res://scripts/camera/wagen_sicht.gd")          ## Opel Rocks: weiter weg, eigene Sicht von innen und auf der Haube
 const ABSTAND := {nah = .84, normal = 1.0, weit = 1.26}
 const WEICH := .32                        ## Sekunden fuer den Uebergang zwischen zwei Ansichten
 const FOLGE := 5.6                        ## Drehen: so schnell (1/s) zieht die Kamera nach, weich und ohne Nachpendeln. Verzug in Sekunden = 2 / FOLGE. Weniger = traeger. In der Ecke bis FOLGE_ZU mal so zuegig
@@ -97,7 +98,7 @@ func naechste() -> void:
 func waehle(m: String) -> void:
 	if not m in MODI: return
 	_stunt = ""; _stunt_zu = true; mode = m; Game.settings.camera = mode; if Game.has_method("save_settings"): Game.save_settings()
-	Events.toast.emit("Kamera", NAMEN[mode], "info")
+	Events.toast.emit("Kamera", (Wagen.NAMEN if Wagen.ist(bike) else NAMEN)[mode], "info")
 func _setze_modus(m: String) -> void:
 	if m == "frei": foto(true); return
 	var alt := mode; mode = m if m in MODI else "verfolger"
@@ -172,6 +173,8 @@ func _process(dt_: float) -> void:
 	if float(st.air_time) > .62 and not _zl_gut and not bool(st.crashed) and p.y - _boden(p) > 1.8 and v.y < 1.5: _zl_gut = true; zeitlupe(.5, .55)
 	elif not bool(st.airborne): _zl_gut = false
 	match mode:
+		"helm" when Wagen.ist(bike): Wagen.innen(self, x, st, dt_, dt)
+		"lenker" when Wagen.ist(bike): Wagen.haube(self, x, st, dt_, dt)
 		"helm": _helm(x, st, dt_, dt)
 		"lenker": _lenker(x, st, dt_, dt)
 		"kino": _kino(x, st, dt_, dt)
@@ -268,7 +271,7 @@ func _sturz_tempo(z: Vector3, g: float) -> Vector3:
 	elif g > .0005: _sturz_t = _sturz_t.lerp(((z - _sturz_z) / g).limit_length(40.0), 1.0 - exp(-g * 10.0))
 	_sturz_z = z; return _sturz_t
 func _verfolger(x: Transform3D, st: Variant, g: float, _dt: float) -> void:
-	var c: Dictionary = SITZ.get(mode, SITZ.verfolger); var v: Vector3 = st.velocity; var sp := Vector2(v.x, v.z).length(); var p := _ank; var weit: float = ABSTAND.get(str(Game.settings.get("kamera_abstand", "normal")), 1.0) if mode in ["verfolger", "nah", "kino"] else 1.0
+	var sitz: Dictionary = Wagen.SITZ if Wagen.ist(bike) else SITZ; var c: Dictionary = sitz.get(mode, sitz.verfolger); var v: Vector3 = st.velocity; var sp := Vector2(v.x, v.z).length(); var p := _ank; var weit: float = ABSTAND.get(str(Game.settings.get("kamera_abstand", "normal")), 1.0) if mode in ["verfolger", "nah", "kino"] else 1.0
 	if _neu: _roll = Vector2.ZERO; _frei = Vector2.ZERO; _frei_v = Vector2.ZERO; _frei_t = -1.0; _weitw = Vector2(clampf(sp / 25.0, 0.0, 1.0), 0); _heb = 0.0; _wand_t = 0.0; _nah = .06; _schw_f = Vector2(1, 0); _seit = 1.0; _eng = Vector2.ZERO; _eng_t = 0.0
 	# Sturz: Sie bleibt ruhig hinter dem FAHRER (weiche Feder, startet mit seinem Tempo) und geht etwas zurueck, damit das Moped moeglichst mit im Bild ist
 	if bool(st.crashed) and bike.get("rider") is Node3D and bike.rider.get("_puppe"):
@@ -523,20 +526,20 @@ func _verdeckt(a: Vector3, b: Vector3) -> bool:
 	return r
 func _kino_neu(p: Vector3, x: Transform3D, v: Vector3, sp: float, trick: bool) -> void:
 	if trick or sp < 1.5:
-		_k = {art = "kreis", t = 0.0, w = _r.randf() * TAU, tempo = (.9 if trick else .22) * (1.0 if _r.randf() > .5 else -1.0), r = _r.randf_range(3.4, 4.8), h = _r.randf_range(-.35, .8), dauer = 2.2 if trick else 11.0, pos = p}
+		_k = {art = "kreis", t = 0.0, w = _r.randf() * TAU, tempo = (.9 if trick else .22) * (1.0 if _r.randf() > .5 else -1.0), r = _r.randf_range(3.4, 4.8) + (1.1 if Wagen.ist(bike) else 0.0), h = _r.randf_range(-.35, .8), dauer = 2.2 if trick else 11.0, pos = p}
 		if not trick and not _rundum(p, 3.0): _k = {art = "hinten", t = 0.0, pos = p}
 		return
 	var vor := v.normalized(); var sei := vor.cross(Vector3.UP).normalized(); var erst := _k_erst; _k_erst = false      # nach dem Umschalten zuerst eine Mitfahrt: kein harter Sprung
 	if erst or _r.randf() < .36:
 		var s := 1.0 if _r.randf() > .5 else -1.0; if erst and cam: var q := _flach(x).affine_inverse() * cam.global_position; s = signf(q.x) if absf(q.x) > .4 else s      # auf der Seite bleiben, auf der die Kamera schon ist
-		var wahl: Array = [[Vector3(s * 2.3, -.25, -.7), 44.0], [Vector3(s * 1.5, -.42, 1.7), 50.0], [Vector3(s * .9, .1, -2.6), 42.0], [Vector3(s * 3.4, .9, .6), 38.0]][_r.randi() % 4]; _k = {art = "seite", t = 0.0, weg = wahl[0], fov = wahl[1], dauer = _r.randf_range(3.5, 6.0), pos = p}
+		var wahl: Array = [[Vector3(s * 2.3, -.25, -.7), 44.0], [Vector3(s * 1.5, -.42, 1.7), 50.0], [Vector3(s * .9, .1, -2.6), 42.0], [Vector3(s * 3.4, .9, .6), 38.0]][_r.randi() % 4]; _k = {art = "seite", t = 0.0, weg = (wahl[0] as Vector3) * (Vector3(1.55, 1, 1.4) if Wagen.ist(bike) else Vector3.ONE), fov = wahl[1], dauer = _r.randf_range(3.5, 6.0), pos = p}
 		if not _verdeckt(p + Basis(Vector3.UP, atan2(-v.x, -v.z)) * (wahl[0] as Vector3), p): return
 		if erst: _k = {art = "hinten", t = 0.0, pos = p}; return
 	for i in 14:
 		var w := clampf(sp * _r.randf_range(1.1, 2.1), 9.0, 46.0); var q := p + vor * w; var ri := Geo.road_near(Vector2(q.x, q.z), 26.0); var br := 3.2
 		if not ri.is_empty(): q = Vector3(ri.pos.x, q.y, ri.pos.y); br = 3.4
 		var s := 1.0 if _r.randf() > .5 else -1.0; var ho: float = [.28, .55, 1.5, 3.8][_r.randi() % 4]; q += sei * s * (br + _r.randf_range(.3, 4.5)); q.y = _boden(q) + ho; if absf(q.y - p.y) > 14.0: continue
-		_k = {art = "strecke", t = 0.0, pos = q, max = maxf(w * 1.35, 24.0), gross = _r.randf_range(1.2, 2.5), fahrt = vor * _r.randf_range(-.4, .8) + Vector3.UP * _r.randf_range(-.03, .10)}; if _platz_da(q) and not _verdeckt(q, p): return
+		_k = {art = "strecke", t = 0.0, pos = q, max = maxf(w * 1.35, 24.0), gross = _r.randf_range(1.2, 2.5) * (1.35 if Wagen.ist(bike) else 1.0), fahrt = vor * _r.randf_range(-.4, .8) + Vector3.UP * _r.randf_range(-.03, .10)}; if _platz_da(q) and not _verdeckt(q, p): return
 	_k = {art = "hinten", t = 0.0, pos = p}
 
 ## Ist ringsum so viel Platz?

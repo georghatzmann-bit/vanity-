@@ -1,6 +1,6 @@
 extends SceneTree
 ## Prüfstand für scripts/shop/spaetschicht.gd (Tor, Aufzug, Werkstatt, Versteck, Preise, Vertrauen).
-##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_spaetschicht.gd -- [--only=ablauf,abbruch,...] [--runden=20] [--fahrer=1]
+##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_spaetschicht.gd -- [--only=ablauf,abbruch,...] [--runden=20] [--fahrer=1] [--auto]
 const Bike := preload("res://scripts/bike/bike.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 var S: Variant                                        # erst zur Laufzeit laden: braucht die Autoloads
@@ -21,7 +21,8 @@ func _run() -> void:
 	for k: String in ["ground", "buildings", "nature", "landmarks", "props"]: var n := Node3D.new(); w.add_child(n); w.sys[k] = n if k != "landmarks" else null
 	var life := Node3D.new(); w.add_child(life); w.sys.life = life; cop = Cop.new(); cop.name = "Polizei"; life.add_child(cop)
 	kam = Camera3D.new(); w.add_child(kam); kam.make_current(); game.camera = kam; await physics_frame
-	b = Bike.new(); if not args.has("fahrer"): b.set_meta("no_rider", true)
+	if args.has("auto"): game.state.bikes["rocks"] = game.stock_config("rocks"); game.state.current = "rocks"          # --auto: mit dem Opel Rocks
+	b = load("res://scripts/bike/vierrad.gd").new() if args.has("auto") else Bike.new(); if not args.has("fahrer"): b.set_meta("no_rider", true)
 	root.add_child(b); game.player = b; b.setup(game.config()); b.teleport(Vector3(530, 55.1, -1200), 0.0); s = S.new(); w.add_child(s); await s.build(w); ok("gebaut", s._kab.size() == 2)
 	if ResourceLoader.exists("res://scripts/jobs/spaet.gd"): var sp: Node = load("res://scripts/jobs/spaet.gd").new(); root.add_child(sp); if sp.has_method("setup"): sp.call("setup") if sp.get_method_argument_count("setup") == 0 else null
 	var all := ["ankunft", "ablauf", "abbruch", "versteck", "schnittstelle", "crew", "preise", "texte"]

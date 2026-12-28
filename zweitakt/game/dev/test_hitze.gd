@@ -5,7 +5,7 @@ const Bike := preload("res://scripts/bike/bike.gd")
 const V := preload("res://scripts/bike/verschleiss.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 const VOLL := {s51 = ["zyl_90", "kol_schmiede", "kw_renn", "ver_28", "luf_race", "aus_reso2", "krm_36", "kup_renn", "get_5r", "zue_race", "ket_race", "rei_semi"],
-	beta = ["bt_zyl_88r", "bt_dro_offen", "bt_luf_sport", "bt_mem_carbon", "bt_kup_verst", "bt_zue_innen", "bt_ver_28", "bt_aus_88"], jet = ["jt_dro_offen", "jt_zyl_95", "jt_aus_95", "jt_ver_28", "jt_mem_doppel", "jt_luf_carbon", "jt_kw_renn", "jt_zue_prog", "jt_kup_renn", "jt_gew_24", "jt_var_giga", "jt_rie_breit", "jt_fed_cnc", "jt_pri_renn2", "jt_kue_gross"], ninja = ["ni_zyl_450", "ni_kup_renn", "ni_ecu_race", "ni_kue_gross", "ni_ket_renn", "ni_schw_alu", "ni_luf_dauer"], eride = ["er_akk_gross"], sr50 = ["zyl_90", "kol_schmiede", "ver_28", "aus_reso2", "zue_race"], schwalbe = ["zyl_90", "kol_schmiede", "ver_28", "aus_reso2", "zue_race"], star = ["zyl_75", "kw_verst"], habicht = []}
+	beta = ["bt_zyl_88r", "bt_dro_offen", "bt_luf_sport", "bt_mem_carbon", "bt_kup_verst", "bt_zue_innen", "bt_ver_28", "bt_aus_88"], jet = ["jt_dro_offen", "jt_zyl_95", "jt_aus_95", "jt_ver_28", "jt_mem_doppel", "jt_luf_carbon", "jt_kw_renn", "jt_zue_prog", "jt_kup_renn", "jt_gew_24", "jt_var_giga", "jt_rie_breit", "jt_fed_cnc", "jt_pri_renn2", "jt_kue_gross"], ninja = ["ni_zyl_450", "ni_kup_renn", "ni_ecu_race", "ni_kue_gross", "ni_ket_renn", "ni_schw_alu", "ni_luf_dauer"], r125 = ["yr_zyl_195", "yr_kpf_port", "yr_ecu_race", "yr_luf_renn", "yr_krm_renn", "yr_aus_titan", "yr_kw_verst", "yr_kup_kera", "yr_get_quick2", "yr_ket_verst", "yr_kue_zusatz"], eride = ["er_akk_gross"], sr50 = ["zyl_90", "kol_schmiede", "ver_28", "aus_reso2", "zue_race"], schwalbe = ["zyl_90", "kol_schmiede", "ver_28", "aus_reso2", "zue_race"], star = ["zyl_75", "kw_verst"], habicht = []}
 var TICK := 1.0 / Engine.physics_ticks_per_second
 var args := {}; var checks := 0; var fails := 0; var game: Node; var ev: Node; var world: Node3D; var b: RigidBody3D; var v: Node3D; var rufe := []; var brueche := []
 
@@ -30,7 +30,7 @@ func frisch(bike := "s51", teile := [], setup := {}) -> void:
 	game.state.bikes[bike] = c; game.state.current = bike; game.settings.assist = 0.6; game.settings.auto_shift = true; b.setup(c); b.motor.auto = true; b.assist = 0.6; b.wet = 0.0; b.klemmer = 0.0; b.waerme.anteil = 0.6
 	if b.st.crashed: b.reset_upright()
 	b.teleport(Vector3.ZERO, 0.0); v.sperre = false; await sim(0.4); v._f.zeit = 9999.0; rufe.clear(); brueche.clear()
-func mopeds() -> Array: return Array(str(args.get("bike", "s51,sr50,star,beta,eride,ninja,jet")).split(","))
+func mopeds() -> Array: return Array(str(args.get("bike", "s51,sr50,star,beta,eride,ninja,r125,jet")).split(","))
 func stufen() -> Array: return Array(str(args.get("stufe", "serie,voll")).split(","))
 
 ## Burnout wie im Spiel: W und S halten. Schwache Mopeds bekommen das Rad mit kurz gezogener Kupplung los (Roller: nur W und S)
@@ -64,7 +64,7 @@ func t_fahrt() -> void:
 			ok("%s %s wird beim Fahren nicht heiss" % [bk, st], hoch[0] < 0.9 and hoch[1] < 0.9, "Stadt %.2f (%.0f Grad), Vollgas %.2f (%.0f Grad) bei %.0f km/h" % [hoch[0], stadt, hoch[1], b.waerme.grad(), b.st.speed * 3.6])
 ## Klemmer bei 60 km/h: ohne und mit gezogener Kupplung
 func t_klemmer() -> void:
-	for bk: String in ["s51", "beta", "ninja", "jet", "eride"]:
+	for bk: String in ["s51", "beta", "ninja", "r125", "jet", "eride"]:
 		for zieht: bool in [false, true]:
 			await frisch(bk); await sim(14.0, {gas = 1.0}); while b.st.speed * 3.6 > 61.0: await sim(0.1, {bremse = 0.4})
 			var v0: float = b.st.speed; var lauf := []; var blo := [0.0, 0.0]; b.klemmen(20.0); var t0 := Time.get_ticks_msec(); var bremst := [0.0]; var vor := [v0]

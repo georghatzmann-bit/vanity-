@@ -41,21 +41,22 @@ var _zuletzt := {}                         ## Klangname -> zuletzt gespielte Num
 var _glut := 0.0; var _schub := -1.0; var _wild := 0.0; var _naechst := 0.0      ## Hitze im Rohr 0..1, s seit Gas weg (-1 = am Gas), wie wild es diesmal knallt, s bis zum naechsten Schlag
 var _hub := 0.0; var _voll := 0.0; var _ohr: AudioStreamPlayer; var _ohr_t := -1.0; var _raum: Node; var _raum_t := 0.0
 
-static func vorladen(topf := false) -> void:
-	for n: String in ["ninja_topf" if topf else "ninja_offen", "ninja_motor", "ninja_hall"]:
+static func vorladen(topf := false, wer := "ninja") -> void:
+	for n: String in [wer + ("_topf" if topf else "_offen"), wer + "_motor", wer + "_hall"]:
 		if not _satz.has(n) and not _jobs.has(n): _jobs[n] = WorkerThreadPool.add_task(_bauen.bind(n), false, "Ninjaklang")
-static func bereit(topf := false) -> bool: return _satz.has("ninja_topf" if topf else "ninja_offen") and _satz.has("ninja_motor") and _satz.has("ninja_hall")
+static func bereit(topf := false, wer := "ninja") -> bool: return _satz.has(wer + ("_topf" if topf else "_offen")) and _satz.has(wer + "_motor") and _satz.has(wer + "_hall")
 ## Laeuft im Hintergrund: Datei holen und in Schleifen schneiden
 static func _bauen(n: String) -> void:
-	var out := []; var p := "res://assets/audio/motor/%s.wav" % n; var w: AudioStreamWAV = load(p) if ResourceLoader.exists(p) else null; var d: Array = DATEI[n]; var fx := {}
+	var out := []; var p := "res://assets/audio/motor/%s.wav" % n; var w: AudioStreamWAV = load(p) if ResourceLoader.exists(p) else null; var d: Array = DATEI["ninja_" + n.get_slice("_", 1)]; var fx := {}
 	if w:
 		var b := w.data; var o := 0; var teil: int = d[1]
 		for r: int in int(d[0]) + int(d[2]):
 			for i in N:
 				if r == int(d[0]) and i < N - 1: continue                                       # letzte Reihe: nur der Begrenzer
-				var m := 2 if n == "ninja_motor" and r == 1 else teil; var len_: int = T.SPR[i] * T.REV[i] / m; var s := AudioStreamWAV.new(); s.format = AudioStreamWAV.FORMAT_16_BITS; s.mix_rate = int(T.SPR[i] * T.REF / m)
+				var m := 2 if n.ends_with("_motor") and r == 1 else teil; var len_: int = T.SPR[i] * T.REV[i] / m; var s := AudioStreamWAV.new(); s.format = AudioStreamWAV.FORMAT_16_BITS; s.mix_rate = int(T.SPR[i] * T.REF / m)
 				var q := b.slice(o * 2, (o + len_) * 2); q.append_array(q.slice(0, 16)); s.data = q; s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_begin = 0; s.loop_end = len_; out.append(s); o += len_
-	if n == "ninja_hall":
+	if n.ends_with("_hall"):
+		if not n.begins_with("ninja"): for k: String in ["_anlasser", "_ab"]: var e := "res://assets/audio/fx/%s%s.wav" % [n.get_slice("_", 0), k]; fx[n.get_slice("_", 0) + k] = [load(e)] if ResourceLoader.exists(e) else []
 		for k: String in SCHLAEGE:
 			var a := []
 			for i in maxi(1, SCHLAEGE[k]):
@@ -66,11 +67,18 @@ static func _bauen(n: String) -> void:
 static func _fertig(n: String, out: Array, fx: Dictionary) -> void:
 	if _jobs.has(n): WorkerThreadPool.wait_for_task_completion(_jobs[n]); _jobs.erase(n)
 	if out.is_empty(): push_warning("Ninjaklang fehlt: " + n)
-	_satz[n] = out; if not fx.is_empty(): _schlag = fx
+	_satz[n] = out; _schlag.merge(fx, true)
 
 func _init() -> void: name = "Ninjaklang"; _noise.seed = get_instance_id() & 0xffff; _noise.frequency = .6
 ## topf = Serienanlage mit Endtopf verbaut (leise), sonst offenes Rohr
-func setup(topf := false) -> void: offen = not topf; _ort_neu = true; vorladen(topf)
+## wer = Klangsatz: "ninja" (offenes Rohr, ohrenbetaeubend) oder "r125" (Yamaha, tools/synth_audio_r125.py). l und k = laut und knall aus dem Teilekatalog, nur fuer die R125:
+## sie wird mit dem Auspuff lauter, uebertoent aber nicht die ganze Welt, und patscht nur mit offenem Topf ab und zu
+func setup(topf := false, wer := "ninja", l := 0.0, k := 1.0) -> void:
+	offen = not topf; _ort_neu = true; satz = wer; vorladen(topf, wer)
+	if wer == "ninja": wucht = 1.0; knallt = 1.0; weite = WEITE; grund = LAUT.offen if offen else LAUT.topf; mech = 0.0; return
+	mech = -3.0 if offen else -6.0
+	wucht = clampf((l - 2.0) * .2, 0.0, .35); knallt = clampf(k, 0.0, 1.0); weite = clampf(190.0 + 50.0 * l, 190.0, 360.0); grund = lerpf(-1.5, 3.0, clampf((l - .6) / 3.0, 0.0, 1.0)) if offen else -4.0 + 2.0 * clampf(l, 0.0, 1.0)
+var satz := "ninja"; var wucht := 1.0; var knallt := 1.0; var weite := WEITE; var grund: float = LAUT.offen; var mech := 0.0      ## wucht = wie stark sie alles andere wegdrueckt, grund = dB am Rohr
 
 func _bauen_spieler(bus: StringName) -> void:
 	var mk := func(ort: Vector3, us: float, grenz: float) -> AudioStreamPlayer3D:
@@ -105,10 +113,10 @@ func _zwillingsbus(n: String, ziel: StringName) -> StringName:
 	var b := AudioServer.get_bus_index(n); if b < 0: AudioServer.add_bus(); b = AudioServer.bus_count - 1; AudioServer.set_bus_name(b, n); var e := AudioEffectAmplify.new(); e.resource_name = "Umblenden"; AudioServer.add_bus_effect(b, e)
 	AudioServer.set_bus_send(b, ziel); var a := AudioServer.get_bus_effect(b, 0) as AudioEffectAmplify; a.volume_db = 0.0 if _amp.is_empty() else OFF; _amp.append(a); return n
 func _einlegen() -> void:
-	var satz := "ninja_offen" if offen else "ninja_topf"
-	if _da == satz or not bereit(not offen): return
-	var lief := _ex.playing; _stopp(); _da = satz; _s.clear()
-	for q: Array in [[_ex, satz], [_mo, "ninja_motor"], [_ha, "ninja_hall"], [_ex2, satz]]:
+	var rohr := satz + ("_offen" if offen else "_topf")
+	if _da == rohr or not bereit(not offen, satz): return
+	var lief := _ex.playing; _stopp(); _da = rohr; _s.clear()
+	for q: Array in [[_ex, rohr], [_mo, satz + "_motor"], [_ha, satz + "_hall"], [_ex2, rohr]]:
 		if q[0] == null: continue
 		var a: Array = _satz[q[1]]; if a.is_empty(): _da = ""; return
 		var y := AudioStreamSynchronized.new(); y.stream_count = a.size(); var v := PackedFloat32Array(); v.resize(a.size()); v.fill(OFF)
@@ -159,6 +167,7 @@ func aus() -> void:
 func _exit_tree() -> void: _loslassen()
 
 func schlag(n: String, vol := 0.0, hoehe := 1.0) -> void:
+	if satz != "ninja" and n.begins_with("ninja"): vol -= 5.0                                 # leiserer Motor, kleinere Schuesse
 	var a: Array = _schlag.get(n, []); if a.is_empty() or _one == null: return
 	var war: Array = _zuletzt.get_or_add(n, []); var k := randi() % a.size(); while war.has(k): k = (k + 1) % a.size()      # nie einer der letzten (halben) Runde
 	war.append(k); if war.size() > a.size() / 2: war.pop_front()
@@ -166,6 +175,8 @@ func schlag(n: String, vol := 0.0, hoehe := 1.0) -> void:
 	var pb := _one.get_stream_playback() as AudioStreamPlaybackPolyphonic; if pb: pb.play_stream(a[k], 0.0, vol, hoehe * randf_range(.95, 1.05))
 ## Knall aus dem Rohr. a 0..1: bis .45 patscht es, bis .74 knallt es, darueber eine ganze Fehlzuendung, und die Haeuser antworten
 func knall(a: float) -> void:
+	if satz != "ninja": if randf() > knallt * 1.4: return
+	if satz != "ninja": a = minf(a, .30 + knallt) * (.55 + .45 * knallt)                      # Kat und Daempfer: seltener und kleiner
 	if not offen: schlag("ninja_patsch", -20.0 + a * 6.0, .8); return
 	if a < .45: schlag("ninja_patsch", -3.0 + a * 19.0, lerpf(1.2, .95, a * 2.2))
 	elif a < .74: schlag("ninja_knall", 6.0 + (a - .45) * 12.0, lerpf(1.1, .92, (a - .45) * 3.4)); _stoss = maxf(_stoss, .5 + .4 * a)
@@ -206,9 +217,9 @@ func _lauf(st: RefCounted, dt: float) -> void:
 		if will and not (_eigen and ea and not bool(ea.get_meta("sofort", false))): _on = true; _gain = 1.0; rpm = st.rpm
 	if will and not _on:
 		_on = true; _gain = 0.0
-		if ruhig: _seq = 0.0; rpm = 480.0; schlag("ninja_anlasser", -7.0 if _eigen else -10.0)
+		if ruhig: _seq = 0.0; rpm = 480.0; schlag(satz + "_anlasser", -7.0 if _eigen else -10.0)
 		else: _seq = -1.0; rpm = st.rpm
-	elif not will and _on: _on = false; _seq = -1.0; _folge.clear(); schlag("ninja_ab", -9.0)
+	elif not will and _on: _on = false; _seq = -1.0; _folge.clear(); schlag(satz + "_ab", -9.0)
 	if _seq >= 0.0:
 		_seq += dt
 		if _seq < .64 and not (st.throttle > .5 and _seq > .5): return
@@ -232,7 +243,7 @@ func _mischen(st: RefCounted, dt: float, dop: float) -> void:
 	_mo.pitch_scale = ps; _ha.pitch_scale = ps; if _ex2 == null: _ex.pitch_scale = ps
 	var k := 0; while k < N - 2 and rpm >= T.RPM[k + 1]: k += 1
 	var f := clampf(log(maxf(rpm, 1.0) / T.RPM[k]) / log(T.RPM[k + 1] / T.RPM[k]), 0.0, 1.0); f = f * f * (3.0 - 2.0 * f)
-	var z := smoothstep(.34, .86, _load); var s := 1.0 - smoothstep(.03, .30, _load); var m := maxf(0.0, 1.0 - z - s); var hoch := clampf(rpm / 9500.0, 0.0, 1.1); var g0 := linear_to_db(maxf(_gain, .0001)); var laut: float = (LAUT.offen if offen else LAUT.topf) + g0 - ABRISS * clampf(_nach - l, 0.0, 1.0); var frei := sqrt(1.0 - _lim_x)
+	var z := smoothstep(.34, .86, _load); var s := 1.0 - smoothstep(.03, .30, _load); var m := maxf(0.0, 1.0 - z - s); var hoch := clampf(rpm / 9500.0, 0.0, 1.1); var g0 := linear_to_db(maxf(_gain, .0001)); var laut: float = grund + g0 - ABRISS * clampf(_nach - l, 0.0, 1.0); var frei := sqrt(1.0 - _lim_x)
 	var alt := _n_alt; _n_alt = rpm; _stand = move_toward(_stand, 1.0 if st.gear == 0 and rpm > alt - 900.0 * dt else 0.0, dt * 5.0)      # ohne Gang auf fester Drehzahl zuendet sie jedes Mal, nur im Schub setzt sie aus
 	for i in N:
 		var w := pow(1.0 - f, .7) if i == k else (pow(f, .7) if i == k + 1 else 0.0)
@@ -240,16 +251,16 @@ func _mischen(st: RefCounted, dt: float, dop: float) -> void:
 		if offen:
 			_setz(_ex, i, w * sqrt(z) * frei, laut + _kurve(T.LEVEL[i])); _setz(_ex, N + i, w * sqrt(mr) * frei, laut + _kurve(T.LEVEL[N + i])); _setz(_ex, 2 * N + i, w * sqrt(sr) * frei, laut + _kurve(T.LEVEL[2 * N + i]) - 3.0 - 6.5 * minf(1.0, i / 3.0))      # Gas weg: in den Aufnahmen faellt sie um 8 dB, erst dadurch stehen die Schuesse frei
 		else: _setz(_ex, i, w * sqrt(z + m * .5), laut + _kurve(T.LEVEL[i])); _setz(_ex, N + i, w * sqrt(s + m * .5), laut + _kurve(T.LEVEL[2 * N + i]) - 3.0)
-		_setz(_mo, i, w, g0 - 15.0 + hoch * 8.0 + _load * 2.0); _setz(_mo, N + i, w * clampf(_load * 1.2, 0.0, 1.0), g0 - 12.0 + hoch * 8.0); _setz(_ha, i, w * frei, g0 - 3.0 + hoch * 3.0)
+		_setz(_mo, i, w, g0 + mech - 15.0 + hoch * 8.0 + _load * 2.0); _setz(_mo, N + i, w * clampf(_load * 1.2, 0.0, 1.0), g0 - 12.0 + hoch * 8.0); _setz(_ha, i, w * frei, g0 - 3.0 + hoch * 3.0)
 	if offen: _setz(_ex, 3 * N, sqrt(_lim_x), laut + _kurve(T.LEVEL[3 * N]))
 	_setz(_ha, N, sqrt(_lim_x), g0)
 	if _ex2: _umblenden(ps)
 	# Von vorn mehr Motor, von hinten mehr Rohr; weit weg traegt der Hall. Im Helm bleibt das Rohr da: es ist einfach zu laut
 	var cam := get_viewport().get_camera_3d(); var vorn := 0.0; var d := 4.0
 	if cam: var v := cam.global_position - global_position; d = v.length(); vorn = -global_basis.z.dot(v.normalized()) if d > 1.5 else 0.0
-	var fern := 6.0 * smoothstep(90.0, 280.0, d) - 34.0 * smoothstep(WEITE - 65.0, WEITE - 3.0, d); _one.volume_db = fern      # schon aus 300 m zu hoeren (Mitspieler), an der Grenze weich aus
+	var fern := (6.0 if satz == "ninja" else 2.0) * smoothstep(90.0, 280.0, d) - 34.0 * smoothstep(weite - 65.0, weite - 3.0, d); _one.volume_db = fern      # schon aus 300 m zu hoeren (Mitspieler), an der Grenze weich aus
 	_d = d; _ex.volume_db = -clampf(vorn, 0.0, 1.0) * 3.0; if _ex2: _ex2.volume_db = _ex.volume_db
-	_mo.volume_db = clampf(vorn, -.5, 1.0) * 2.0; _ha.volume_db = (LAUT.offen if offen else LAUT.topf) - lerpf(21.0, 13.0, smoothstep(12.0, 110.0, d)) + lerpf(-6.0, 0.0, maxf(_load, hoch * .5)) + fern
+	_mo.volume_db = clampf(vorn, -.5, 1.0) * 2.0; _ha.volume_db = grund - lerpf(21.0, 13.0, smoothstep(12.0, 110.0, d)) + lerpf(-6.0, 0.0, maxf(_load, hoch * .5)) + fern
 
 # --- Schuesse und Patschen ------------------------------------------------------------------------------------------------------------------
 ## Unverbranntes Gemisch zuendet im heissen Rohr. In der Aufnahme (von 11000/min hinunter): rund 10 Schlaege je Sekunde in unregelmaessigem Abstand, die meisten klein, einzelne gross.
@@ -304,7 +315,7 @@ static func _klingelton() -> AudioStreamWAV:
 func _druecken(d: float, dt: float) -> void:
 	var nah := 1.0 if _eigen else .8 * (1.0 - smoothstep(5.0, 30.0, d)); var hoch := smoothstep(1800.0, 8500.0, rpm); _stoss = move_toward(_stoss, 0.0, dt * 3.2)
 	# Ein Knall drueckt alles andere weg, hebt den Motor aber nicht mit an: im Schub faellt sie zurueck, erst dadurch knallt es frei heraus
-	var zug := (.06 + .94 * maxf(maxf(_load * lerpf(.6, 1.0, hoch), hoch * .30), _lim_x)) * _gain * nah if offen else 0.0; var ziel := maxf(zug, _stoss * nah if offen else 0.0)
+	var zug := (.06 + .94 * maxf(maxf(_load * lerpf(.6, 1.0, hoch), hoch * .30), _lim_x)) * _gain * nah * wucht if offen else 0.0; var ziel := maxf(zug, _stoss * nah * wucht if offen else 0.0)
 	_hub = lerpf(_hub, zug, 1.0 - exp(-dt * (20.0 if zug > _hub else 7.0)))
 	_druck = lerpf(_druck, ziel, 1.0 - exp(-dt * (20.0 if ziel > _druck else 3.0))); var ich := get_instance_id(); if _druck > .01: _laerm[ich] = [_druck, _hub]
 	else: _laerm.erase(ich)

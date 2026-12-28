@@ -108,7 +108,7 @@ static func _reifen(z: Node3D) -> void:
 
 ## Kerze heraus, ins Licht halten, ansehen, wieder hinein
 static func _kerze(z: Node3D) -> void:
-	var o: Vector3 = z._fokus("kerze"); var s := signf(o.x) if absf(o.x) > .03 else (1.0 if z.id == "ninja" else -1.0); o.x = s * maxf(absf(o.x), .085); _ort(z, z.M * o, s); var R: Vector3 = z.Pj.basis.x; z.werk_art = "kerzen"; var w: RefCounted = z.ding(T.werkzeug("kerzen"), Transform3D.IDENTITY); z.werkz = w; var kn := T.ersatz("kerze"); var ke: RefCounted = z.ding(kn, Transform3D.IDENTITY); kn.visible = false
+	var o: Vector3 = z._fokus("kerze"); var s := signf(o.x) if absf(o.x) > .03 else (1.0 if z.id in ["ninja", "r125"] else -1.0); o.x = s * maxf(absf(o.x), .085); _ort(z, z.M * o, s); var R: Vector3 = z.Pj.basis.x; z.werk_art = "kerzen"; var w: RefCounted = z.ding(T.werkzeug("kerzen"), Transform3D.IDENTITY); z.werkz = w; var kn := T.ersatz("kerze"); var ke: RefCounted = z.ding(kn, Transform3D.IDENTITY); kn.visible = false
 	w.rel.r = z._werk_griff(); z.nimm(w, "r"); var sitz := Transform3D(Basis(z.a, U, (z.a as Vector3).cross(U)), z.B)
 	var hf := Vector3(-.52, .10, -.85); var hp := Vector3(-.75, -.50, .30)
 	z._geh("hingehen", z.Pj, func() -> void: z.blick_z = (func() -> Vector3: return z.B); _bild(z); z.hand("r", func(_u: float) -> Transform3D: return (z.g.lage() as Transform3D) * Gang.griff("r", Vector3(.26, .84, -.18), Vector3(-.1, -.4, -1), Vector3(-1, -.1, 0)), .05, "lenker", 0.0))

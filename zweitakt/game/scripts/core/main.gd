@@ -161,7 +161,7 @@ func _show_bike() -> void:
 	if _show: _show.queue_free(); _show = null
 	if not ResourceLoader.exists(P.visual): return
 	var cfg: Dictionary = Game.config() if Game.has_save() else Game.stock_config("s51")
-	_show = load(P.visual).new(); add_child(_show); _show.setup(cfg.bike, cfg)
+	_show = load("res://scripts/bike/fahrzeug.gd").sicht(cfg.bike); add_child(_show); _show.setup(cfg.bike, cfg)
 	_show.global_transform = Transform3D(Basis(Vector3.UP, -.6), Vector3(START.x, ground_y(START.x, START.y), START.y))
 
 ## Menue-Hintergrund: -1 = eigenes Moped im Werbefilm, sonst Kamerafahrt durch die Stadt
@@ -240,7 +240,7 @@ func _begin(fresh: bool) -> void:
 	if not fresh and pos.size() == 3: at = Vector2(pos[0], pos[1]); yaw = pos[2]
 	if _online() and Zuhause.da(): var heim := Zuhause.platz(Zuhause.andere()); at = heim[0]; yaw = heim[1]          # online beginnt jeder vor seiner Garage
 	await _boden_vor(at)
-	bike = load(P.bike).new(); bike.name = "Moped"; bike.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(bike); bike.setup(Game.config()); Game.player = bike
+	bike = load("res://scripts/bike/fahrzeug.gd").neu(str(Game.config().get("bike", "s51"))); bike.name = "Moped"; bike.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(bike); bike.setup(Game.config()); Game.player = bike
 	bike.teleport(Vector3(at.x, ground_y(at.x, at.y) + .05, at.y), yaw)
 	_zu_fuss_an(fresh); Zuhause.anmelden()
 	cam = _mk("cam", true)
