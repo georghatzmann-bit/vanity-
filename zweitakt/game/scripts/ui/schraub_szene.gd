@@ -355,13 +355,14 @@ func _vorbereiten() -> void:
 static func karton(a_: Dictionary) -> String: var q := str(a_.get("groesse", "")); var sl := str(a_.get("slot", "")); return groesse(sl) if sl != "" and str(a_.get("mittel", "")) == "" or not K.MASSE.has(q) else q
 func _gr() -> String: return karton(auf)
 func _platz(_al: Vector3) -> void:
-	gross = neu.hi.x - neu.lo.x > .20 or neu.hi.y - neu.lo.y > .27; var h := B.y - _boden0; steht = h > .80; rad_ = 1.0 if h < .42 else .15; var ab := .56 if not steht else .50; ab -= .05 * rad_; if str(auf.slot) in ["auspuff", "kruemmer"]: ab += .06
+	gross = neu.hi.x - neu.lo.x > .20 or neu.hi.y - neu.lo.y > .27; var h := B.y - _boden0; steht = h > .80; rad_ = 1.0 if h < .42 else .15; var ab := .56 if not steht else .50; ab -= .05 * rad_; if str(auf.slot) in ["auspuff", "kruemmer"]: ab += .045
+	if steht and str(auf.slot) == "spiegel" and id == "r125": ab -= .09          # der rechte Griff liegt weit drueben
 	Pj.origin = Vector3(B.x, _boden0, B.z) + a * ab - Pj.basis.x * (.07 if not steht else .02); if (neu.hi.z - neu.lo.z) > .3 and not steht: Pj.origin += a * .08
 	if _tief_lang(neu) or steht and neu.hi.z - neu.lo.z > .3: Pj.origin -= a * (.10 if str(auf.get("slot", "")) != "armaturen" else .16)          # Lenker: nah heran, eine Hand geht bis zur Mitte
 	if _ist_rad(): var mz := M.basis.z * signf((M.affine_inverse() * sitz.origin).z); rollt = signf(mz.dot(Pj.basis.x)); Pj.origin = Vector3(B.x, _boden0, B.z) + a * (.53 + maxf(0.0, neu.hi.z - neu.lo.z - .13) * .6) + Pj.basis.x * rollt * .15          # das Rad geht nach vorn (Vorderrad) oder hinten (Hinterrad) aus dem Moped: er kniet etwas dahin versetzt
 	elif neu.hi.x - neu.lo.x > .45: Pj.origin += Pj.basis.x * clampf((sitz.origin - B).dot(Pj.basis.x) + (neu.lo.x + neu.hi.x) * .5, -.25, .25) * .65          # langes Teil: vor seiner Mitte knien, nicht vor der Schraube
 	wagen_h = (.48 if h >= .42 else .42) if not steht else .88; wagen_z = .0 if h >= .42 or steht else .20 if gross else .06
-	tisch_w = .88 + .47 * clampf((((neu.hi.x - neu.lo.x) if _tief_lang(neu) else (neu.hi.z - neu.lo.z)) * 2.0 + .12 - .38) / .22, 0.0, 1.0)
+	tisch_w = .88 + .15 * clampf((((neu.hi.x - neu.lo.x) if _tief_lang(neu) else (neu.hi.z - neu.lo.z)) * 2.0 + .12 - .38) / .22, 0.0, 1.0)
 ## Tisch links: x = quer (radial von ihm weg), z = laengs. raus = weiter von ihm weg
 var tisch_w := .88          ## so weit links steht er. Ein breiter Tisch (Verkleidung, Sitzbank) steht weiter zur Seite, sonst haengt seine Ecke im Moped
 func _tisch_x(raus := 0.0) -> Transform3D: var w := tisch_w; var d := Vector3(-sin(w), 0, -cos(w)); return Transform3D(Basis(Vector3.UP, w + PI / 2), d * (.57 + raus) + Vector3(-.02, 0, .02))
@@ -797,6 +798,7 @@ func _plan_anbauen() -> void:
 	else: _s("ansetzen", .40, func() -> void: blick_z = (func() -> Vector3: return B))
 	# Altes Teil: anfassen, zwei kleine Rucke, dann kommt es
 	_s("anfassen", .60, func() -> void:
+		if steht: g.reich = minf(g.reich, .78)          # weit oben (Spiegel, Scheibe): frueher vorlehnen, sonst fehlen ihm beim Ruckeln ein paar Zentimeter
 		if werk_art == "" or stufe > 0 and not bolzen.is_empty(): nach(.34, _nah)
 		if stufe == 0: X.setze(self, false)
 		alt.k.visible = true; if fund.is_empty(): alt.x = _innen(alt); alt.von = alt.x; alt.ruhe = sitz; alt.faellt = 0.0

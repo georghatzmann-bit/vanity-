@@ -120,9 +120,9 @@ static func an(z: Node3D) -> void:
 		z.links.call(); if not z.neu.eins: z.frei("r", .1)
 		z._nah_schale(); z.blick_z = (func() -> Vector3: return z.schale_x.origin); var h := rh_flach(z, z.schale_x.origin + U * .026); z.hand("r", func(_u: float) -> Transform3D: return h, .48, "zwicken", .05), Callable(), func() -> void: z.klang("klimper"); for k in n: _halt(z, z.bolzen[k], k))
 	z._s("schrauben_an", .34 + .42 * n, func() -> void:
-		z.B = z.B0; z.blick_z = (func() -> Vector3: return z.B); for b: Dictionary in z.bolzen: b.w0 = b.w; b.da = false
+		z.g.reich = minf(z.g.reich, .82); z.B = z.B0; z.blick_z = (func() -> Vector3: return z.B); for b: Dictionary in z.bolzen: b.w0 = b.w; b.da = false
 		for b: Dictionary in z.bolzen: b.o = .026
-		z.hand("r", func(u: float) -> Transform3D: return _fingerweg(z, u, -1.0), .32, "zwicken", .04); z.nach(.40, z._nah_klein),
+		z.hand("r", func(u: float) -> Transform3D: return _fingerweg(z, u, -1.0), .32, "zwicken", .04); z.nach(.20, z._nah_klein),
 	func(u: float) -> void:
 		for k in n:
 			var p := u * n - k; var b: Dictionary = z.bolzen[k]; if p < REISE: continue
@@ -249,7 +249,7 @@ static func haken(z: Node3D, wo: String) -> void:
 					if not (z.fund as Dictionary).is_empty(): fl = z.sitz * (z.Q.inverse() * Vector3((z.neu.lo.x + z.neu.hi.x) * .5, lerpf(z.neu.lo.y, z.neu.hi.y, .12), lerpf(z.neu.hi.z, z.neu.lo.z, .30))); kip = Basis(Quaternion(a, (U * .85 + a * .5).normalized())) * achse
 					wisch(z, 1.0, func() -> Vector3: return fl, .022); var d := _bereit(z, "dichtung", .030); _holen(z, "dichtung_holen", d); _setzen(z, "dichtung", d, Transform3D(kip, fl), .95, false, "papier"); z.weg_mit.append(d)
 				"vergaser": var d := _bereit(z, "duese"); _holen(z, "duese_holen", d); _schau(z, "duese_ansehen", d, .90); var o: Vector3 = _mitte(z, z.neu, z.lege_n); o.y = z._boden0 + z.wagen_h + (z.neu.hi.y - z.neu.lo.y) * .5; _setzen(z, "duese", d, flach(z, o), 1.15, true, "klick"); z.weg_mit.append(d)
-				"auspuff": var d := _bereit(z, "dichtring", .018); _holen(z, "dichtring_holen", d); var o: Vector3 = (z.bolzen[0].p as Vector3) - a * .012 if not z.bolzen.is_empty() else B; _setzen(z, "dichtring", d, Transform3D(achse, o), .95, true, "klick"); z.weg_mit.append(d)
+				"auspuff": z.g.reich = minf(z.g.reich, .76); var d := _bereit(z, "dichtring", .018); _holen(z, "dichtring_holen", d); var o: Vector3 = (z.bolzen[0].p as Vector3) - a * .012 if not z.bolzen.is_empty() else B; _setzen(z, "dichtring", d, Transform3D(achse, o), 1.15, true, "klick"); z.weg_mit.append(d)
 				"bremse": druck(z, "kolben_zurueck", 1.25, [B - a * .012, B - a * .012], "hebel")
 				"antrieb", "blech": wisch(z, 1.1, func() -> Vector3: return B - a * .02, .035)
 				"fahrwerk": wisch(z, 1.0, func() -> Vector3: return B - a * .01, .02)
@@ -297,8 +297,8 @@ static func _einfaedeln(z: Node3D, n: String, sek: float) -> void:
 ## Hinten oder vorn einen Fingerbreit angehoben, sonst koennte sich das Rad nicht drehen
 static func heben(z: Node3D, hinten: bool, e: float) -> void: var x := merke(z, z.visual); var p := Vector3(0, 0, -.62 if hinten else .62); var b := Basis(Vector3.RIGHT, (-.016 if hinten else .016) * e); (z.visual as Node3D).transform = x * Transform3D(b, p - b * p)
 static func _wanne(z: Node3D) -> void:
-	var a: Vector3 = z.a; var R: Vector3 = z.Pj.basis.x; var B: Vector3 = z.B0; var u0: Vector3 = B - a * .05; u0.y = z._hoehe(u0) + .001; var v0: Vector3 = (z.Pj as Transform3D) * Vector3(-.34, 0, -.17); v0.y = z._hoehe(v0) + .001; var d: RefCounted = z.ding(Klein.bau("wanne"), Transform3D(Basis(U, R, U.cross(R)), v0)); var h := Gang.griff("l", Vector3.ZERO, -a * .35 - U * .75 + R * .45, R * .8 - U * .3); var strahl := _strahl(z, Color("#3a2410"))
-	z._s("wanne", 1.15, func() -> void: z.blick_z = (func() -> Vector3: return d.x.origin); z.g.tief = .8; z.nach(.30, func() -> void: z._nah_tief(u0 + U * .12)); z.nach(.45, func() -> void: z.klang("schieben")); z.hand("l", func(u: float) -> Transform3D: var x := h; x.origin = v0.lerp(u0, .30 * smoothstep(.40, .66, u)) - R * .145 + U * .142; return x, .42, "umarmung", .04), func(u: float) -> void: d.x.origin = v0.lerp(u0, .30 * smoothstep(.40, .66, u) + .70 * smoothstep(.60, .96, u)))          # das letzte Stueck rutscht sie von selbst
+	var a: Vector3 = z.a; var R: Vector3 = z.Pj.basis.x; var B: Vector3 = z.B0; var u0: Vector3 = B - a * .05; u0.y = z._hoehe(u0) + .001; var v0: Vector3 = (z.Pj as Transform3D) * Vector3(.09, 0, -.24); v0.y = z._hoehe(v0) + .001; var d: RefCounted = z.ding(Klein.bau("wanne"), Transform3D(Basis(U, R, U.cross(R)), v0)); var h := Gang.griff("r", Vector3.ZERO, -a * .35 - U * .75 - R * .45, -R * .8 - U * .3); var strahl := _strahl(z, Color("#3a2410"))
+	z._s("wanne", 1.15, func() -> void: z.blick_z = (func() -> Vector3: return d.x.origin); z.g.tief = .8; z.nach(.30, func() -> void: z._nah_tief(u0 + U * .12)); z.nach(.45, func() -> void: z.klang("schieben")); z.links.call(); z.hand("r", func(u: float) -> Transform3D: var x := h; x.origin = v0.lerp(u0, .30 * smoothstep(.40, .66, u)) + R * .128 + U * .142; return x, .42, "umarmung", .04), func(u: float) -> void: d.x.origin = v0.lerp(u0, .30 * smoothstep(.40, .66, u) + .70 * smoothstep(.60, .96, u)))          # das letzte Stueck rutscht sie von selbst
 	z._s("oel_ab", 1.55, func() -> void: z.links.call(); z.blick_z = (func() -> Vector3: return B); z.g.tief = z.rad_; z.klang("oel"); z.hand("r", func(u: float) -> Transform3D: return rh(z, B - U * .035 + a * .008, _roll(clampf(u * 2.2, 0.0, 1.0), 1.0)), .35, "zwicken", .03), func(u: float) -> void: _strahl_x(strahl, B - U * .050 - a * .01, Vector3(u0.x, u0.y + .014, u0.z), u > .30 and u < .97, 1.0 - .55 * u), func() -> void: strahl.visible = false)
 static func _oel(z: Node3D) -> void:
 	var a: Vector3 = z.a; var R: Vector3 = z.Pj.basis.x; var B: Vector3 = (z.B0 as Vector3) + U * .050 + a * .004; var d: RefCounted = Pflege._dose(z, "flasche"); var st: Vector3 = (z.Pj as Transform3D) * Vector3(.30, 0, -.16); st.y = z._hoehe(st) + .226; var b0 := Basis(a, U, a.cross(U)); var steh := Transform3D(b0, st); d.x = steh; d.an = ""; var strahl := _strahl(z, Color("#a8741f"))

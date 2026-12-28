@@ -752,7 +752,7 @@ func _haltung(dt: float) -> bool:
 	if not _k or _z.size() != Gang.ZAHL: return false
 	var r: Node3D = gang.r; var L: Array[Quaternion] = r.L; var bi: Dictionary = r.bi; var rh: PackedVector3Array = r.rh; r.global_transform = gang.lage(); _tritte(dt); var inv: Transform3D = gang.lage().affine_inverse()
 	var atem := sin(_zeit * 1.5); var eins := Quaternion.IDENTITY; var bq := Gang._quat(_z[1]); var wi := Gang._quat(_z[2]); if _lehn < 1.0: bq = eins.slerp(bq, _lehn); wi = eins.slerp(wi, _lehn)
-	var ziel := Vector2.ZERO; if schau_zu != Vector3.INF: var d: Vector3 = inv * schau_zu - (r.P[bi.head] as Vector3); ziel = Vector2(clampf(atan2(d.x, -d.z), -1.15, 1.15), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -.6, .4))
+	var ziel := Vector2.ZERO; if schau_zu != Vector3.INF and (_tun.is_empty() or not _tun[0].get("isst", false)): var d: Vector3 = inv * schau_zu - (r.P[bi.head] as Vector3); ziel = Vector2(clampf(atan2(d.x, -d.z), -1.0, 1.0), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -.6, .20))          # beim Essen schaut er aufs Essen, nicht zur Bedienung
 	_ew0 = _weich(_ew0, _ewil, dt, 10.0); _ew = _weich(_ew, _ew0, dt, 10.0); var ha := Gang._quat(_z[3]); var ko := Gang._quat(_z[4])
 	if _ew > .002 and _ez.size() == Gang.ZAHL: wi = wi.slerp(Gang._quat(_ez[2]), _ew * minf(.6, _ekopf * 2.0)); ha = ha.slerp(Gang._quat(_ez[3]), _ew * _ekopf); ko = ko.slerp(Gang._quat(_ez[4]), _ew * _ekopf)
 	var vor := _vorn + _ew * .10

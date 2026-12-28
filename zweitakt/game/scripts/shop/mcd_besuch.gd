@@ -339,7 +339,8 @@ func _beisse(i: int) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	var s := _sitz(); if s == null or not s.sitzt() or s.mahl == null or not is_instance_valid(s.mahl) or not e.is_pressed() or e.is_echo(): return
 	var r := 1 if e.is_action_pressed("rechts") else -1 if e.is_action_pressed("links") else 0; if r == 0: return
-	var da: Array[int] = []; for d: Dictionary in s.mahl.dinge(): if s.mahl.stufe(int(d.i)) > 0: da.append(int(d.i))
+	var da: Array[int] = []; var wo := {}; var cam := get_viewport().get_camera_3d(); for d: Dictionary in s.mahl.dinge(): if s.mahl.stufe(int(d.i)) > 0: da.append(int(d.i)); wo[int(d.i)] = (d.knoten as Node3D).global_position.dot(cam.global_basis.x) if cam and is_instance_valid(d.knoten) else float(d.i)
+	da.sort_custom(func(a: int, b: int) -> bool: return wo[a] < wo[b])          # rechts heisst: was im Bild rechts daneben liegt, egal von welcher Seite man schaut
 	if da.is_empty(): return
 	get_viewport().set_input_as_handled(); _nimmt = da[posmod(da.find(_dran(s)) + r, da.size())]; _t = 0.0; if s.mahl.has_method("hebe"): s.mahl.hebe(_nimmt)
 ## Was man beim Bissen hoert, je nachdem, was es ist

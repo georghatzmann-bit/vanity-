@@ -27,7 +27,7 @@ func _run() -> void:
 func _menue() -> Control: b.ui.im_spiel = false; b.ui.show_menu(); await b.warte(.35); return b.ui.oberster()
 func _ids() -> Array: return load("res://scripts/ui/startwahl.gd").mopeds().map(func(q: Array) -> String: return q[0])
 func _neues() -> void:
-	print("== Neues Spiel mit jedem Moped"); var ids := _ids(); ok("Alle Mopeds aus dem Katalog mit Modell sind dabei", ids.size() == load("res://scripts/ui/dealer.gd").sortiment().size(), str(ids))
+	print("== Neues Spiel mit jedem Moped"); var ids := _ids(); ok("Alle Mopeds aus dem Katalog mit Modell sind dabei", ids.size() == load("res://scripts/ui/dealer.gd").sortiment().filter(func(i: String) -> bool: return i != "rocks").size() and not "rocks" in ids, str(ids))          # der Rocks ist ein Auto fuer 8000 Euro, den gibt es nur beim Haendler
 	for i in ids.size():
 		g.leer(); g.settings.hilfe_gefragt = i != 1; var m := await _menue(); ok("Ohne Spielstand kein Weiterspielen", not g.has_save()); neu.clear(); m._neu(); await b.warte(.3); var s: Control = b.ui.oberster(); ok("Frage kommt", s.name == "startwahl")
 		for k in i: await taste(KEY_RIGHT)

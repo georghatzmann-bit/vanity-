@@ -88,7 +88,7 @@ func s_papiere(_dt: float) -> bool:
 ## Nah auf die Haende, von der Seite, auf der kein Moped steht
 func _bild_haende(sek: float) -> void:
 	var m := mitte(1); var q := ort_ich(); var d := _v3d(_v2(fig[1].global_position - q)).normalized(); var qu := Vector3(-d.z, 0, d.x); var s := 1.0 if (m + qu).distance_to(b.global_position) > (m - qu).distance_to(b.global_position) else -1.0
-	bild([[m + qu * s * 1.45 + Vector3.UP * .34, m + qu * s * 1.25 + Vector3.UP * .28], [m + qu * s * 1.2 - d * .8 + Vector3.UP * .45, m + qu * s * 1.1 - d * .7 + Vector3.UP * .4], [m - qu * s * 1.3 + Vector3.UP * .5, m - qu * s * 1.2 + Vector3.UP * .45]], m + Vector3.UP * .06, sek, 34.0)
+	bild([[m + qu * s * 2.15 + Vector3.UP * .38, m + qu * s * 1.95 + Vector3.UP * .32], [m + qu * s * 1.7 - d * 1.1 + Vector3.UP * .5, m + qu * s * 1.55 - d * 1.0 + Vector3.UP * .45], [m - qu * s * 1.9 + Vector3.UP * .55, m - qu * s * 1.75 + Vector3.UP * .5]], m + Vector3.UP * .24, sek, 27.0)
 
 ## Rundgang: hin, hinsehen (Auspuff: in die Hocke), ein Satz
 func s_station(_dt: float) -> bool:
@@ -101,7 +101,7 @@ func s_station(_dt: float) -> bool:
 		_ph = 0; _an = -1.0; if not frei_ort(ziel): _st += 1; return true
 		x.g.aufrecht = true; x.h.zu("l", Haende.griff("l", Vector3(-.17, 1.12, -.27), Vector3(.35, .1, -.9), Vector3(.5, .8, .2)), .5, "zwicken", Vector3(-.8, -.9, .3)); geh(1, ziel, 1.5, gier_zu(ziel, auf)); x.schau(auf)
 		var m := am(0, 0); var d := _v3d(_r() * _sd); var v := _v3d(_h())
-		if q[0] == "hinten": bild([[m + d * 3.0 + v * .9 + Vector3.UP * .8, m + d * 2.2 - v * 2.6 + Vector3.UP * .75], [m + d * 2.2 - v * 3.2 + Vector3.UP * .9, m + d * 1.8 - v * 3.2 + Vector3.UP * .8], [m - d * 2.6 - v * 2.2 + Vector3.UP * .9, m - d * 2.2 - v * 2.4 + Vector3.UP * .8]], (ziel + auf) * .5 + Vector3.UP * .42, 3.6, 25.0)
+		if q[0] == "hinten": bild([[m + d * 3.0 + v * .9 + Vector3.UP * .8, m + d * 2.2 - v * 2.6 + Vector3.UP * .75], [m + d * 2.2 - v * 3.2 + Vector3.UP * .9, m + d * 1.8 - v * 3.2 + Vector3.UP * .8], [m - d * 2.6 - v * 2.2 + Vector3.UP * .9, m - d * 2.2 - v * 2.4 + Vector3.UP * .8]], (ziel + auf) * .5 + Vector3.UP * .54, 3.6, 22.0)
 		else: var a2 := _v3d(_v2(ziel - auf)).normalized(); var q2 := Vector3(-a2.z, 0, a2.x); bild([[auf + a2 * 1.3 + q2 * 1.9 + Vector3.UP * .5, auf + a2 * 1.1 + q2 * 1.7 + Vector3.UP * .4], [auf + a2 * 1.3 - q2 * 1.9 + Vector3.UP * .5, auf + a2 * 1.1 - q2 * 1.7 + Vector3.UP * .4], [auf - a2 * 1.6 + q2 * 1.2 + Vector3.UP * .8]], brust(1), 3.6, 32.0)
 	if zu_fuss(): dreh_ich(x.global_position)
 	if x.da() and _an < 0.0 and absf(wrapf(x.gier - gier_zu(x.global_position, auf), -PI, PI)) < .25:
@@ -120,7 +120,7 @@ func s_zettel(_dt: float) -> bool:
 	var x: Node3D = fig[1]
 	if neu:
 		_ph = 0; _an = -1.0; x.g.aufrecht = true; x.g.knie = 0.0; x.g.beuge = 0.0; x.g.hocke = 0.0; x.leuchte(Vector3.INF); geh(1, _g1, 1.75, gier_zu(_g1, ort_ich())); var k := kopf_ich(); var d := _v3d(_v2(_g1 - k)).normalized(); var qu := Vector3(-d.z, 0, d.x)
-		var z := _g1 + Vector3.UP * 1.27 - d * .12; bild([[z - d * .7 + qu * 2.3 + Vector3.UP * .3, z - d * .6 + qu * 2.05 + Vector3.UP * .24], [z - d * .7 - qu * 2.3 + Vector3.UP * .3, z - d * .6 - qu * 2.05 + Vector3.UP * .24], [z + d * 1.6 + qu * 1.2 + Vector3.UP * .5], [z + d * 1.6 - qu * 1.2 + Vector3.UP * .5]], z + Vector3.UP * .16, 4.0, 26.0)
+		var z := _g1 + Vector3.UP * 1.27 - d * .12; bild([[z - d * 1.25 + qu * 1.25 + Vector3.UP * .22, z - d * 1.05 + qu * 1.1 + Vector3.UP * .16], [z - d * 1.25 - qu * 1.25 + Vector3.UP * .22, z - d * 1.05 - qu * 1.1 + Vector3.UP * .16], [z + d * 1.6 + qu * 1.2 + Vector3.UP * .5], [z + d * 1.6 - qu * 1.2 + Vector3.UP * .5]], z + Vector3.UP * .07, 4.0, 26.0)
 	if not zu_fuss() or _ph == 0: x.schau(kopf_ich())
 	if x.da() and _ph == 0: _ph = 1; _an = t; hat("papiere", -2); x.r.tu("schreiben"); x.pose("block", .45); x.schau_weg(); if zu_fuss(): dreh_ich(x.global_position)
 	if _ph >= 1: x.schau(x.g.hand_welt("l").origin); x.r._dinge()

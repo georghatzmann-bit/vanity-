@@ -34,7 +34,10 @@ func starte(p: Node3D, wagen: Node3D, g: Dictionary) -> bool:
 	o.szene = self; o._z = "szene"; o._fz = "szene"; ich = Haende.new(f.gang); _sd = _seite(); _bereite(); _weiter(); return true
 func _bereite() -> void: pass
 ## Eine neue Szene uebernimmt die Beamten dieser hier (er bleibt nach dem Weglaufen gleich wieder stehen)
-func gib_ab(an: Node3D) -> void: for x: Node3D in fig: x.reparent(an); x.pfad.clear(); x.ziel = Vector3.INF
+func gib_ab(an: Node3D) -> void:
+	for x: Node3D in fig: x.reparent(an); x.pfad.clear(); x.ziel = Vector3.INF
+	if not _frei: abbruch(false)
+	_vorbei = true; fig = []; queue_free()          # fig neu, nicht geleert: die neue Szene hat dasselbe Feld
 
 # ================================================================ Orte. Rahmen des Mopeds: vor (h), rechts (r)
 func _v3(q: Vector2) -> Vector3: return Vector3(q.x, w.netz._y(q.x, q.y), q.y)
@@ -114,6 +117,7 @@ func schritt() -> String: return str(schritte[i].get("n", "")) if i >= 0 and i <
 func _process(dt: float) -> void:
 	if _vorbei or not is_instance_valid(w) or not is_instance_valid(f): return
 	dt = minf(dt, .05); t += dt; gesamt += dt; b = f.b if is_instance_valid(f.b) else b; _taste(dt)
+	if _haelt and b.get("input_enabled") == true: b.set_input_enabled(false)          # Karte oder Handy zugemacht: ui.gd gibt dabei das Gas frei
 	if not is_nan(_gz) and zu_fuss() and _haelt and f.fern.is_empty(): f.gier = lerp_angle(f.gier, _gz, 1.0 - exp(-dt * 5.0)) if absf(wrapf(_gz - f.gier, -PI, PI)) < .6 else rotate_toward(f.gier, _gz, dt * 3.0)
 	if i < schritte.size():
 		var s: Dictionary = schritte[i]; var aus: bool = s.f.call(dt); neu = false
@@ -211,10 +215,11 @@ func s_heim(_dt: float) -> bool:
 ## Er steigt vom Moped. true, sobald er steht (oder schon stand)
 func steigt_ab() -> bool:
 	if zu_fuss(): return true
-	if f.zustand == f.Z.FAHREN and f.geht_ab() == "" and t > .1:
-		var so: Node = get_tree().get_first_node_in_group("sozius"); if so and so.has_method("runter"): so.runter()
-		f.absteigen()
+	if f.zustand == f.Z.FAHREN and t > .1:
+		if hinten_wer(): get_tree().get_first_node_in_group("sozius").runter()          # erst steigt der hinten ab
+		elif f.geht_ab() == "": f.absteigen()
 	return false
+func hinten_wer() -> bool: var so := get_tree().get_first_node_in_group("sozius"); return so != null and so.has_method("hinter_mir") and so.hinter_mir() != 0
 ## Er schaut dorthin
 func dreh_ich(p: Vector3) -> void: _gz = gier_zu(ort_ich(), p)
 

@@ -97,8 +97,20 @@ func _sitzend(f: Node3D, dt: float) -> void:
 		if not _saf: _dreht = 1.6; _sn = .33; var r := wrapf(_yaw - float(s.p.gier), -PI, PI); _sg = wrapf(float(s.p.gier) + (0.0 if ich else .52 if r >= 0.0 else -.52), -PI, PI)          # durch die eigenen Augen dreht der Blick mit zum Tisch
 	else: _ess = lerpf(_ess, 0.0, 1.0 - exp(-dt * 3.0)); _ess_t = 0.0
 	var isst: bool = am and s.mahl != null and is_instance_valid(s.mahl); if isst and not _isst and ich and _hand < 0.0: _dreht = 1.8; _sn = .80          # das Tablett ist da: durch die eigenen Augen schaut er einmal hin
+	if isst and not _isst and not ich: _vorn_t = 1.1          # von aussen: gleich, wenn die Bedienung wieder aufrecht steht, einmal schraeg nach vorn, damit man ihn essen sieht
+	if not isst: _vorn_t = -1.0
+	elif _vorn_t > 0.0:
+		_vorn_t -= dt; if _vorn_t <= 0.0 and _hand < 0.0 and not ich: var v := _vorn(f, s); if v != INF: _sg = v; _dreht = 3.2; _sn = .27
 	_isst = isst; _saf = am; _sk = lerpf(_sk, 1.0 if am else 0.0, 1.0 - exp(-dt * (2.6 if am else 3.4)))
 	if _dreht > 0.0 and am: _dreht -= dt; _yaw = lerp_angle(_yaw, _sg, 1.0 - exp(-dt * 2.4)); _nick = lerpf(_nick, _sn, 1.0 - exp(-dt * 2.4)); _hand = maxf(_hand, .1)
+## Von wo man ihn am besten essen sieht: schraeg von vorn, sonst von der Seite. Nur wohin genug Platz ist; INF = bleib, wo du bist
+var _vorn_t := -1.0
+func _vorn(f: Node3D, s: Node) -> float:
+	var raum := f.get_world_3d().direct_space_state; var best := INF; var gut := .80; var jetzt := wrapf(_yaw - float(s.p.gier), -PI, PI); _q.transform = Transform3D(Basis(), _sm)
+	for w: float in [2.05, -2.05, 1.75, -1.75, 2.40, -2.40, 1.45, -1.45]:
+		var g := float(s.p.gier) + w; var platz := minf(_frei_bis(raum, .27, g, 1.5), minf(_frei_bis(raum, .27, g + .22, 1.5), _frei_bis(raum, .27, g - .22, 1.5)))
+		var wert := platz - absf(absf(w) - 2.05) * .45 + (.12 if signf(w) == signf(jetzt) else 0.0); if platz >= .80 and wert > gut: gut = wert; best = wrapf(g, -PI, PI)
+	return best
 ## Steht etwas zwischen Auge und Figur (Lehne, Lampe, Wand, Gast), schaut sie von weiter oben darueber. Nur drinnen, draussen bleibt alles wie es war
 ## Fuehler links und rechts merken es vorher, dadurch rueckt sie weich heran und springt nicht. Gibt den Abstand zurueck
 func _hoeher(raum: PhysicsDirectSpaceState3D, auge: Vector3, lang: float, dt: float) -> float:

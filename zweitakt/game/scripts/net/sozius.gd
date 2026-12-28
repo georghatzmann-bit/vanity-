@@ -121,13 +121,14 @@ func _pruefe(m: int, f: int) -> String:
 	if st.crashed: return "weg"
 	if (st.velocity as Vector3).length() > 2.0: return "faehrt"
 	var kn := _knoten(f); if kn and int(kn.halle) != 0: return "weg"
-	if _modus(): return "rennen"
+	if _modus() or _drag(f): return "rennen"
 	return "weit" if _ort(m).distance_to(mo.global_position if mo else (st.transform as Transform3D).origin) > 4.5 else ""
 func _kennwort_gast(f: int) -> String:
 	if not net.players.has(f) or bool(net.players[f].get("fehlt", false)) or _zu_fuss(f) or fahrer_von(f) != 0: return "weg"
 	if mitfahrer_von(f) != 0: return "voll"
 	return "allein" if _allein.get(f, 0) == 1 else "ladung" if _allein.get(f, 0) == 2 else Platz.geht(_cfg(f))
 func _modus() -> bool: var mo: Variant = net.get("modus") if is_instance_valid(net) else null; return mo is Object and is_instance_valid(mo) and str(mo.get("art") if mo.get("art") != null else "") not in ["", "frei"]
+func _drag(f: int) -> bool: var rn := get_tree().get_first_node_in_group("rennen"); return rn != null and rn.has_method("laeuft") and rn.laeuft(f)
 func _steigt_ab(m: int) -> void:
 	var e: Dictionary = sitze[m]; var st := _st(int(e.f)); if int(e.p) == 3 or st != null and (st.velocity as Vector3).length() > 1.8: return
 	e.p = 3; e.t = 0.0; _fertig(m)
@@ -139,7 +140,7 @@ var _fiel := {}          ## Nummer -> wann mit dem Moped gestuerzt. Geht mit der
 func _fertig(m: int) -> void: var e: Dictionary = sitze[m]; _wechsel(m, e); geaendert.emit(m, int(e.f), int(e.p)); _schicke()
 func _schicke(nur := 0) -> void:
 	if not online() or not net.gastgeber: return
-	_nr += 1; var l := []; for m: int in sitze: l.append([m, int(sitze[m].f), int(sitze[m].p), int(sitze[m].s)])
+	_nr = maxi(_nr, _alt) + 1; var l := []; for m: int in sitze: l.append([m, int(sitze[m].f), int(sitze[m].p), int(sitze[m].s)])
 	var zu := []; for nr: int in _allein: if int(_allein[nr]) != 0: zu.append([nr, int(_allein[nr])])
 	var d := {t = "sozius", n = _nr, l = l, zu = zu}; for m: int in _fiel.keys(): if _t - float(_fiel[m]) > 1.0 or sitze.has(m): _fiel.erase(m)
 	if not _fiel.is_empty(): d.fi = _fiel.keys()
@@ -189,8 +190,11 @@ func _wechsel(m: int, e: Dictionary) -> void:
 	if int(e.p) == 3 and _h.has(m): _h[m].ab()
 	elif int(e.p) == 3: e.stumm = true
 	if int(e.p) == 1 and int(e.f) == ich(): Events.toast.emit(name_von(m), "Steigt hinten auf.", "info")
+## Der Fahrer hat unterwegs auf etwas ohne zweiten Platz gewechselt (Opel Rocks, Hoeckersitz)
+func _ohne_platz(e: Dictionary) -> bool: return online() and Platz.geht(_cfg(int(e.f))) != ""
 ## Haltung anlegen, sobald Figur und Moped da sind (die Modelle laden im Hintergrund)
 func _hinsetzen(m: int, e: Dictionary) -> void:
+	if _ohne_platz(e): loesen(m); return
 	var mo := moped_von(int(e.f)); var r := figur_von(m); if mo == null or r == null or bool(e.get("gefallen", false)) or r.get("_puppe"): return
 	if m == ich():
 		var fu: Node3D = Game.fuss
@@ -255,6 +259,7 @@ func _process(dt: float) -> void:
 	for m: int in sitze.keys():
 		if not sitze.has(m): continue
 		var e: Dictionary = sitze[m]; e.t += dt; var mo := moped_von(int(e.f)); var st: RefCounted = mo.st if mo else null
+		if fuehrt() and Engine.get_process_frames() % 20 == 0 and _ohne_platz(e): loesen(m); continue          # innen
 		if e.has("faellt"):
 			e.faellt -= dt
 			if e.faellt < -.5: _gefallen_weg(m); _ende(m); continue          # Figur oder Moped fehlt: dann eben ohne Sturz
@@ -283,6 +288,8 @@ func _mein_blick(mo: Node3D) -> Vector2:
 	var v := mo.global_basis.orthonormalized().inverse() * -c.global_basis.z; return Vector2(atan2(v.x, -v.z), asin(clampf(v.y, -1.0, 1.0)) + .12) if absf(atan2(v.x, -v.z)) < 2.4 else Vector2.INF
 func _leer() -> void:
 	for m: int in sitze.keys(): sitze.erase(m); _ende(m)
+	var fu: Variant = Game.fuss          # Die Runde ist fuer mich zu Ende, und mit ihr meine Nummer: ich sitze sonst fuer immer auf einem Moped, das es nicht mehr gibt
+	if is_instance_valid(fu) and fu.sitzt_hinten(): _kamera(null, null); fu.hinten_ab(fu.global_position, fu.gier, false)
 	_h.clear(); _los.clear(); _winkt.clear(); _allein.clear(); _alt = -1; _ziel = 0; _nimmt_alt = 0
 	if _gewicht != 0: _wiege()
 	if not _angebot.is_empty(): _biete(1.0)

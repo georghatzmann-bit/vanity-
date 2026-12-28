@@ -13,13 +13,15 @@ func _bereite() -> void:
 func _haende_hoch() -> void:
 	for s: String in ["l", "r"]: var sg := -1.0 if s == "l" else 1.0; ich.zu(s, Haende.griff(s, Vector3(sg * .37, 1.47, -.20), Vector3(sg * .10, .98, -.05), Vector3(0, .05, -1)), .55, "offen", Vector3(sg * .8, -.75, .15))
 ## Beide kommen im Laufschritt, er steigt ab und nimmt die Haende hoch
+var _hab := 0.0          ## bis wann noch einer hinten drauf sass
 func s_gestellt(_dt: float) -> bool:
 	if neu: halte(); tuer_auf(); kamera_an(); _bild_raus(); _ph = 0; _nr = 0; sag("Motor aus! Hände hoch, dass ich sie sehe.", 4.0)
 	var z2 := _platz2() if t > 1.2 and not _raus[0] else Vector3.ZERO; steigt_aus(_g1, gier_zu(_g1, ort_ich()), z2, gier_zu(z2, ort_ich()), 2.6)
 	if _nr == 0 and t > 2.2: _nr = 1; if fig[1].rest() > 7.0: _bild_warten(); vorruecken(1, 4.6)
 	fig[1].schau(kopf_ich()); fig[0].schau(kopf_ich()); if _nacht and fig[1].zustand == "frei" and fig[1].rest() > .8: fig[1].leuchte(brust_ich())
+	if hinten_wer(): _hab = t
 	if t > .5 and steigt_ab() and _ph == 0: _ph = 1; _t2 = t; dreh_ich(_g1); _haende_hoch(); if not _raus[1] or fig[1].rest() > 1.0: _bild_warten()
-	if fig[1].da() and _ph == 0 and f.zustand == f.Z.FAHREN and t > 4.5: return true          # absteigen geht hier nicht
+	if fig[1].da() and _ph == 0 and f.zustand == f.Z.FAHREN and t > (8.5 if hinten_wer() else maxf(4.5, _hab + 1.5)): return true          # absteigen geht hier nicht
 	return fig[1].da() and _ph == 1 and t > _t2 + .7
 func brust_ich() -> Vector3: return ort_ich() + Vector3.UP * 1.15
 

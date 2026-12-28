@@ -458,6 +458,7 @@ func _tafel_an(t: String, satz_: String, balken := false, breit := TAFEL) -> voi
 func _tun(wort: String, tu := Callable(), preis := "", an := true) -> void:
 	_tun_.visible = wort != ""; _tun_.titel = wort; _tun_.disabled = not an; _tun_.queue_redraw(); _haupt = tu if an else Callable(); _t_preis.text = preis; _t_preis.visible = preis != ""; _t_preis.add_theme_font_size_override("font_size", Z.passend(preis, Stil.titel(), 56, _tb_breit + 120.0 - Z.breite(wort, Stil.liste(), 44) - 130.0, 34)); _t_preis.add_theme_color_override("font_color", Stil.TEXT if an else Stil.TEXT3)
 func _tu_es() -> void:
+	if Time.get_ticks_msec() < _sperre: return
 	if _haupt.is_valid(): _haupt.call()
 	elif seite == "Laden" and teil != "" and not _habe(teil): Stil.ton("ui_fehler")
 ## Ein Satz auf der Tafel. art: "" ruhig, "schlecht" rot, "wichtig" hell
@@ -1099,7 +1100,7 @@ func _handgriff(auftrag: Dictionary, was: String, sek: float, buchen: Callable) 
 		var n: Object = S.new(); _szene = n; n.fertig.connect(func(ok: bool) -> void:
 			if _szene != n: return
 			_szene = null; if ok: buchen.call()
-			else: _seite(seite, _zuletzt)
+			else: _text_weg(); teil = ""; _seite(seite, _zuletzt)
 			_kartons(), CONNECT_ONE_SHOT)
 		n.gleich = false; n.start(raum, moped, auftrag); return
 	_buchen = buchen; _pflegt = 0.0; _pflege_dauer = sek; _tun("", Callable(), ""); B.leeren(_t_zeilen); _satz(was + " ...", "wichtig"); _pflege_balken = B.Balken.new(12); _t_zeilen.add_child(_pflege_balken); Stil.ton("ratsche")
@@ -1107,8 +1108,9 @@ func _handgriff(auftrag: Dictionary, was: String, sek: float, buchen: Callable) 
 ## vier weitere im Schnitt mit je unter 4 s. Ohne Film: weniger Bewegung, nur abgenommen, Raum ohne Moped
 const WUCHT: Array[String] = ["zylinder", "motor", "verkleidung", "auspuff", "kruemmer", "endtopf", "akku", "felgen", "reifen", "gabel", "daempfer", "schwinge", "vergaser", "getriebe", "kupplung", "controller", "lenker", "sitzbank", "tank", "bremsen", "luftfilter", "scheinwerfer", "kette", "kerze", "ritzel", "primaer"]
 var _gefilmt := false; var _im_film := false
+const AUTO_FILM := ["reifen", "felgen", "bremsen", "stabi", "spoiler", "scheinwerfer", "ruecklicht", "spiegel", "kennzeichen"]          ## beim Auto nur, wo er davor stehen kann. Fuer Sitz und Lenkrad muesste er durch die Tuer
 func _einbaufilm(l: Array, buchen: Callable, slot := "") -> void:
-	var t := []; for i: String in l: var q := slot if slot != "" else str(U.teil(i).get("slot", "")); if q != "" and not i.ends_with("_ohne"): t.append([q, i])
+	var t := []; for i: String in l: var q := slot if slot != "" else str(U.teil(i).get("slot", "")); if q != "" and not i.ends_with("_ohne") and (_bike() != "rocks" or q in AUTO_FILM): t.append([q, i])
 	if t.is_empty() or Stil.ruhig or raum == null or raum.visual == null or not raum.is_inside_tree() or not ResourceLoader.exists(SZENE) or not (load(SZENE) as GDScript).can_instantiate(): buchen.call(); return
 	if _pflegt >= 0.0 or _szene_da(): return
 	t.sort_custom(func(x: Array, y: Array) -> bool: var p := WUCHT.find(x[0]); var o := WUCHT.find(y[0]); return (p if p >= 0 else 99) < (o if o >= 0 else 99)); if raum.einbau_laeuft(): raum.einbau_ende()
@@ -1118,11 +1120,15 @@ func _einbau_teil(t: Array, k: int, buchen: Callable) -> void:
 	raum.bereit(_bike(), t[k][0], t[k][1]); var n: Object = load(SZENE).new(); _szene = n; _im_film = true; n.fertig.connect(func(ok: bool) -> void:
 		if _szene != n: return
 		_szene = null; _im_film = false
-		if not ok: _raum_zurueck(); _seite(seite, _zuletzt)
+		if not ok: _raum_zurueck(); _text_weg(); teil = ""; _seite(seite, _zuletzt)          # teil leer: sonst haelt _seite die Zeile fuer schon gewaehlt, und der Knopf bleibt tot
 		elif k + 1 < t.size() and not n.uebersprungen: _einbau_teil(t, k + 1, buchen); return
-		else: _gefilmt = true; buchen.call(); _gefilmt = false
+		else: _gefilmt = true; buchen.call(); _gefilmt = false; _sperre = Time.get_ticks_msec() + 400
 		_kartons(), CONNECT_ONE_SHOT)
-	n.gleich = k > 0; n.start(raum, _bike(), {art = "anbauen", slot = t[k][0], teil = t[k][1], neu = true, mini = k > 0, cfg = _cfg_vor()})
+	var c := U.mit(_cfg_vor(), t.slice(0, k).map(func(q: Array) -> String: return q[1])); if k > 0: raum.moped(_bike(), c)          # innen. Was im Schnitt davor dran kam, ist jetzt dran
+	n.gleich = k > 0; n.start(raum, _bike(), {art = "anbauen", slot = t[k][0], teil = t[k][1], neu = true, mini = k > 0, cfg = c})
+var _sperre := 0          ## Wer den Film mit Enter ueberspringt und einmal zu oft drueckt, nimmt das neue Teil sonst gleich wieder ab
+## Der Film merkt sich, wie hell der Text unten war. War seine Zeit inzwischen um, macht ihn sonst keiner mehr aus
+func _text_weg() -> void: if _mt <= 0.0: _text.modulate.a = 0.0
 func _raum_zurueck() -> void: _vorschau = ""; if raum: raum.moped(_bike(), _cfg_vor()); if teil != "": _vt = .16
 func _pflege_schritt(dt: float) -> void:
 	_pflegt += dt; if is_instance_valid(_pflege_balken): _pflege_balken.setze(_pflegt / _pflege_dauer, _pflegt / _pflege_dauer, true)

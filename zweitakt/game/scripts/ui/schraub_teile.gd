@@ -13,7 +13,16 @@ static func _gewinde(st: SurfaceTool, lang: float, r: float) -> void:
 	T._dreh(st, p, T.ST, Vector3.ZERO, 12)
 static func _eck(st: SurfaceTool, x0: float, x1: float, r: float, c: Color) -> void: Z.haut(st, [[Vector3(x0, 0, 0), Vector2(r * .93, r * .93), 2.0], [Vector3(x0 + .001, 0, 0), Vector2(r, r), 2.0], [Vector3(x1 - .0012, 0, 0), Vector2(r, r), 2.0], [Vector3(x1, 0, 0), Vector2(r * .86, r * .86), 2.0]], c, 6)
 ## Ring mit Loch um X
-static func _ring(st: SurfaceTool, d: float, ri: float, ra: float, c: Color, sei := 28) -> void: Z.haut(st, [[Vector3(0, 0, 0), Vector2(ri, ri), 2.0], [Vector3(0, 0, 0), Vector2(ra, ra), 2.0], [Vector3(d, 0, 0), Vector2(ra, ra), 2.0], [Vector3(d, 0, 0), Vector2(ri, ri), 2.0], [Vector3(0, 0, 0), Vector2(ri, ri), 2.0]], c, sei, false)
+static func _ring(st: SurfaceTool, d: float, ri: float, ra: float, c: Color, sei := 28) -> void: _topf(st, [[0.0, ri], [0.0, ra], [d, ra], [d, ri], [0.0, ri]], c, sei)
+## Offenes Gefaess um X (oben = +X): p = [[x, Halbmesser], ...] aussen vom Boden zum Rand hinauf und innen wieder hinunter. T._dreh kann das nicht, es verdreht den Ring, sobald es zurueck geht
+static func _topf(st: SurfaceTool, p: Array, c: Color, sei := 36) -> void:
+	st.set_color(c); for i in p.size() - 1:
+		var x0: float = p[i][0]; var r0: float = p[i][1]; var x1: float = p[i + 1][0]; var r1: float = p[i + 1][1]
+		for s in sei:
+			var v := TAU * s / sei; var w := TAU * (s + 1) / sei; var m := (v + w) * .5; var aus := Vector3(r0 - r1, cos(m) * (x1 - x0), sin(m) * (x1 - x0))
+			var a := Vector3(x0, cos(v) * r0, sin(v) * r0); var b := Vector3(x0, cos(w) * r0, sin(w) * r0); var d := Vector3(x1, cos(v) * r1, sin(v) * r1); var e := Vector3(x1, cos(w) * r1, sin(w) * r1)
+			if r0 > .0001: Z._drei(st, a, b, e, aus)
+			if r1 > .0001: Z._drei(st, a, e, d, aus)
 static func netz(art: String) -> ArrayMesh:
 	if _l.has(art): return _l[art]
 	var am := ArrayMesh.new(); var ka := Z.neu(0); var ru := Z.neu(1); var pl := Z.neu(1); var gu := Z.neu(1)
@@ -28,7 +37,7 @@ static func netz(art: String) -> ArrayMesh:
 		"schloss":          # Kettenschloss: zwei Bolzen, Lasche, Federblech
 			for y: float in [-.0064, .0064]: T._dreh(ru, [[-.012, .0020], [.0042, .0020]], T.ST, Vector3(0, 0, y), 10)
 			Z.haut(ru, [[Vector3(0, 0, 0), Vector2(.0112, .0050), 2.6], [Vector3(.0014, 0, 0), Vector2(.0112, .0050), 2.6]], T.ST, 20); Z.haut(ru, [[Vector3(.0020, 0, 0), Vector2(.0104, .0040), 2.6], [Vector3(.0028, 0, 0), Vector2(.0104, .0040), 2.6]], ME, 20)
-		"schale": T._dreh(ru, [[0.0, .046], [.001, .050], [.015, .056], [.016, .0555], [.015, .0535], [.0030, .047], [.0026, .040]], T.ST, Vector3.ZERO, 36)
+		"schale": _topf(ru, [[0.0, 0.0], [0.0, .046], [.001, .050], [.015, .056], [.016, .0555], [.015, .0535], [.0030, .047], [.0026, .040], [.0026, 0.0]], T.ST)
 		"dichtung": _ring(pl, .0014, .024, .036, Color("#8d8f7c"), 32)
 		"dichtring": _ring(ru, .0030, .0155, .0205, T.KU, 28)
 		"duese": T._dreh(ru, [[-.012, .0026], [-.002, .0030], [-.001, .0030]], ME, Vector3.ZERO, 14); _eck(ka, -.001, .007, .0052, ME)
@@ -43,6 +52,6 @@ static func netz(art: String) -> ArrayMesh:
 		"kabel":
 			Z.haut(pl, [[Vector3(-.012, 0, 0), Vector2(.0090, .0062), 5.0], [Vector3(.012, 0, 0), Vector2(.0096, .0068), 5.0], [Vector3(.016, 0, 0), Vector2(.0060, .0050), 3.0]], T.WE, 20)
 			for y: float in [-.0032, 0.0, .0032]: T._weg(pl, [Vector3(.014, 0, y), Vector3(.026, .010, y), Vector3(.026, .040, y + .006), Vector3(.008, .078, y + .020), Vector3(-.030, .112, y + .034), Vector3(-.055, .124, y + .040)], .0017, [T.RO, T.SW, Color("#3f7f52")][int((y + .0032) / .0032 + .5)], 7)
-		"wanne": T._dreh(pl, [[0.0, .130], [.004, .142], [.060, .165], [.064, .172], [.066, .170], [.062, .158], [.010, .134], [.008, .120]], T.DU, Vector3.ZERO, 40)
+		"wanne": _topf(pl, [[0.0, 0.0], [0.0, .117], [.004, .128], [.056, .148], [.060, .154], [.062, .152], [.058, .142], [.010, .120], [.008, .108], [.008, 0.0]], T.DU, 40)
 	for q: Array in [[ka, "metall"], [ru, "metall"], [pl, "plast"], [gu, "gummi"]]: if T._voll(q[0]): Z.fertig(q[0], am, q[1])
 	_l[art] = am; return am

@@ -44,7 +44,12 @@ test_hund|120||
 test_fabian|420|--fixed-fps 60|--teil=weg,suche,knall,netz
 test_schwarzmarkt|200||
 test_admin_show|240||--only=mal,paket,wetter
-test_admin|300|||2'
+test_admin|300|||2
+test_rennen|400|--fixed-fps 60|
+test_polizei_szene|600|--fixed-fps 60|--fall=lang,kurz,fest,wache,flucht,nochmal,karte,beifahrer,halten,sturz,fuss,stelle
+test_einbaufilm|300||
+test_sozius|300|--fixed-fps 60|--teil=platz,faelle --moped=s51
+test_sitz|400|--fixed-fps 60|--teil=plaetze,abbruch,weg,tragen,speichern,tasten --plaetze=1-32'
 # Alle nebeneinander: jeder Pruefstand laeuft als eigener Aufruf dieses Skripts, immer N auf einmal. So kommt ein neuer Eintrag in der Liste von selbst mit dran
 if [[ "${1:-}" == --gleichzeitig=* ]]; then
   N=${1#*=}; shift; IFS=$'\n' read -r -d '' -a namen < <(cut -d'|' -f1 <<<"$LISTE"; printf '\0'); D=$(mktemp -d); i=0; [ $# -gt 0 ] && namen=("$@")
@@ -64,10 +69,10 @@ while IFS='|' read -r n sek gs ts mal <&3; do
     # shellcheck disable=SC2086
     timeout -k 10 "$sek" godot --headless $gs --path . --script "res://dev/$n.gd" -- $ts >"$LOG/$n.log" 2>&1 </dev/null; r=$?; rm -rf "$XDG_DATA_HOME"
     [ $r = 0 ] && ! grep -qE 'SCRIPT ERROR|Parse Error|Failed to load script' "$LOG/$n.log" && { ok=1; break; }
-    ok=0; cp "$LOG/$n.log" "$LOG/$n.versuch$v.log"; [ "$v" -lt "${mal:-1}" ] && { echo "HINWEIS $n: Versuch $v rot, noch einmal"; grep -E '^ *FEHLER' "$LOG/$n.log" | head -5 | sed 's/^/        /'; }
+    ok=0; cp "$LOG/$n.log" "$LOG/$n.versuch$v.log"; [ "$v" -lt "${mal:-1}" ] && { echo "HINWEIS $n: Versuch $v rot, noch einmal"; grep -E '^ *(FEHLER|ROT )' "$LOG/$n.log" | head -5 | sed 's/^/        /'; }
   done
   if [ $ok = 1 ]; then echo "gut     $n ($((SECONDS-t0)) s, Versuch $v)"
-  else rot+=("$n"); echo "FEHLER  $n (Rueckgabe $r nach $((SECONDS-t0)) s)"; { grep -E 'FEHLER|SCRIPT ERROR|Parse Error|Failed to load' "$LOG/$n.log" | head -15; echo ...; tail -n 8 "$LOG/$n.log"; } | sed 's/^/        /'; fi
+  else rot+=("$n"); echo "FEHLER  $n (Rueckgabe $r nach $((SECONDS-t0)) s)"; { grep -E 'FEHLER|^ *ROT |SCRIPT ERROR|Parse Error|Failed to load' "$LOG/$n.log" | head -15; echo ...; tail -n 8 "$LOG/$n.log"; } | sed 's/^/        /'; fi
 done 3<<<"$LISTE"
 [ ${#rot[@]} = 0 ] && { echo "Alle Pruefstaende gruen."; exit 0; }
 echo "Rot: ${rot[*]}"; exit 1
