@@ -1,6 +1,7 @@
 name: ZWEITAKT Online-Hilfe
 
-# Probiert zweitakt/tools/online_hilfe/ZWEITAKT-Online-Hilfe.bat auf einem echten Windows aus. Veroeffentlicht nichts.
+# Probiert zweitakt/tools/online_hilfe/ZWEITAKT-Online-Hilfe.bat auf einem echten Windows aus
+# und legt sie danach als ZIP neben den Launcher (Release "zweitakt"). Andere Dateien dort bleiben, wie sie sind.
 on:
   push:
     branches: ['claude/brave-goldberg-el1cld']
@@ -47,3 +48,24 @@ jobs:
           Set-NetFirewallProfile -All -Enabled True; New-NetFirewallRule -DisplayName 'Kein UDP' -Direction Outbound -Action Block -Protocol UDP -RemotePort 3478, 19302 | Out-Null
           $env:ZT_TEST = '1'; $t = (& 'C:\zt test (1)\ZWEITAKT-Online-Hilfe (1).bat' | Out-String); $t
           if ($t -notmatch 'nicht aktuell' -or $t -notmatch 'sperrt die zwei Seiten' -or $t -notmatch 'UDP') { throw 'Nicht alles erkannt' }
+
+  ablegen:
+    name: Neben den Launcher legen
+    needs: probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: zweitakt-ablegen
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: zweitakt/tools/online_hilfe
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd zweitakt/tools/online_hilfe && zip -X "$RUNNER_TEMP/ZWEITAKT-Online-Hilfe.zip" ZWEITAKT-Online-Hilfe.bat
+          gh release upload zweitakt "$RUNNER_TEMP/ZWEITAKT-Online-Hilfe.zip" -R "$GITHUB_REPOSITORY" --clobber
