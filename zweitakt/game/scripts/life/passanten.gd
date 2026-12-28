@@ -5,6 +5,7 @@ extends Node3D
 ##   · kommt ein Moped auf den Gehweg, bleiben sie stehen und treten zur Hausseite zurueck. Nie auf die Fahrbahn, nie auf ein Fahrzeug zu
 ##   · der Blick folgt lauten Mopeds; manche gehen zu zweit, reden, telefonieren, joggen oder sitzen auf einer Bank
 ## Es wird nie jemand verletzt: sie haben keinen Koerper, und wer doch zu dicht am Moped waere, wird daneben geschoben.
+const Faeden := preload("res://scripts/core/faeden.gd")
 const Leute := preload("res://scripts/life/leute.gd")
 const HOECHSTENS := 34
 const R_WEG := 135.0
@@ -71,7 +72,7 @@ func setup(l: Node) -> void:
 	if bilder and is_inside_tree(): for n: String in _namen: Leute.person(n); await get_tree().process_frame
 	_baenke_suchen()
 func _exit_tree() -> void:
-	if _auftrag >= 0: WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1
+	if _auftrag >= 0: Faeden.warte(_auftrag); _auftrag = -1
 func _vorrechnen() -> void:
 	for w in _lang.size(): _hausseite(w); _querungen(w); _raender(w); _enge(w)
 	for w in _lang.size(): _uebergaenge(w)
@@ -357,7 +358,7 @@ func _process(dt: float) -> void:
 	if _namen.is_empty() or leben.verkehr == null: return
 	if not bereit:
 		if _auftrag < 0 or not WorkerThreadPool.is_task_completed(_auftrag): return
-		WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1; bereit = true
+		Faeden.warte(_auftrag); _auftrag = -1; bereit = true
 	schritt(minf(dt, .1), leben.verkehr.kamera, leben.verkehr.blick)
 func schritt(dt: float, kam: Vector3, blick: Vector3) -> void:
 	if kam.distance_squared_to(_kam) > 10000.0: _erst = true; _nah_t = 0.0; _nach_t = 0.0

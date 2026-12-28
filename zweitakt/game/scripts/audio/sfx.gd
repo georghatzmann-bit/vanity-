@@ -7,6 +7,7 @@ extends Node
 ##   Regler: Sfx.stumm("vol_music"), Sfx.setze_stumm("vol_music", true), Sfx.uebernehmen(), Instanz probe("vol_engine")
 ##   Sfx.stream("auto_diesel")                   nur der Klang (AudioStream), fuer eigene Player
 ## Alternativ ueber die Instanz: get_tree().get_first_node_in_group("sfx").play(name, pos, vol, pitch)
+const Faeden := preload("res://scripts/core/faeden.gd")
 const DIRS := ["res://assets/audio/fx/", "res://assets/audio/umgebung/"]
 ## Grundwerte: [Lautstaerke dB, Bezugsabstand m, Tonhoehen-Streuung, Bus]
 const DEF := {
@@ -131,7 +132,7 @@ func _ready() -> void:
 	_lade = WorkerThreadPool.add_task(_alle_laden, false, "Klaenge laden"); _motor = load("res://scripts/audio/engine_audio.gd"); _motor_vorladen(); Events.bike_config_changed.connect(_motor_vorladen)
 
 func _exit_tree() -> void:
-	if _lade >= 0: WorkerThreadPool.wait_for_task_completion(_lade); _lade = -1
+	if _lade >= 0: Faeden.warte(_lade); _lade = -1
 	if inst == self: inst = null
 func _alle_laden() -> void:
 	var l := {}

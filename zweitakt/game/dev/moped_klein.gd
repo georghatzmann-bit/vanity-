@@ -10,9 +10,9 @@ func _los() -> void:
 	var e := Environment.new(); e.background_mode = Environment.BG_CLEAR_COLOR; e.sky = load("res://scripts/ui/raum3d.gd")._spiegel(); e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.ambient_light_energy = 3.2; e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = 1.5; var we := WorldEnvironment.new(); we.environment = e; sv.add_child(we)
 	for l: Array in [[Vector3(-.75, -.55, 0), 2.6], [Vector3(-.35, .9, 0), 1.1], [Vector3(-.2, 2.4, 0), .8]]: var d := DirectionalLight3D.new(); d.rotation = Vector3(l[0].x, PI * .5 + l[0].y, 0); d.light_energy = l[1]; sv.add_child(d)
 	var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; c.keep_aspect = Camera3D.KEEP_WIDTH; c.size = METER; c.near = .1; c.far = 12.0; sv.add_child(c); var hoch := METER * H / W; c.look_at_from_position(Vector3(5, hoch * .5 - .03, 0), Vector3(0, hoch * .5 - .03, 0)); c.make_current(); print("bereit ", Time.get_ticks_msec())
-	for q: Array in load("res://scripts/ui/startwahl.gd").mopeds():
-		var id: String = q[0]; if not nur.is_empty() and not id in nur: continue
-		var v: Node3D = load("res://scripts/bike/bike_visual.gd").new(); sv.add_child(v); v.setup(id, g.start_config(id)); print(id, " da ", Time.get_ticks_msec()); v.parken(false); v.licht(false); for i in 5: await process_frame
+	var F: GDScript = load("res://scripts/bike/fahrzeug.gd"); var alle: Array = load("res://scripts/ui/startwahl.gd").mopeds().map(func(q: Array) -> String: return q[0]); if not nur.is_empty(): alle = Array(nur)          # auch was kein Startmoped ist (rocks)
+	for id: String in alle:
+		var v: Node3D = F.sicht(id); sv.add_child(v); v.setup(id, g.start_config(id)); c.size = METER * (1.25 if F.auto(id) else 1.0); hoch = c.size * H / W; c.look_at_from_position(Vector3(5, hoch * .5 - .03, 0), Vector3(0, hoch * .5 - .03, 0)); print(id, " da ", Time.get_ticks_msec()); v.parken(false); v.licht(false); for i in 5: await process_frame
 		var z0 := INF; var z1 := -INF          # in der Mitte zwischen vorderstem und hinterstem Punkt
 		for m: MeshInstance3D in v.find_children("*", "MeshInstance3D", true, false): if m.mesh and m.is_visible_in_tree(): var r := m.global_transform * m.get_aabb(); z0 = minf(z0, r.position.z); z1 = maxf(z1, r.end.z)
 		v.position.z -= (z0 + z1) * .5; for i in 2: sv.render_target_update_mode = SubViewport.UPDATE_ONCE; await process_frame; await RenderingServer.frame_post_draw

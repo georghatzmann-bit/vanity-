@@ -19,6 +19,14 @@ func _run() -> void:
 	await _los(s, ["aus_sport"]); await b.warte(1.5); ok("Film laeuft", s._szene_da()); ok("noch nicht gebucht", _teil("auspuff") == alt.auspuff); s.zurueck(); await ruhe(s); ok("Esc: nichts gebucht", _teil("auspuff") == alt.auspuff and not s._szene_da(), _teil("auspuff"))
 	s._zum_teil("aus_sport"); await ruhe(s); s._tu_es(); await b.warte(1.0); ok("Knopf startet den Film", s._szene_da()); s.zurueck(); await ruhe(s); ok("nach Esc geht der Knopf noch", s._haupt.is_valid() and s._tun_.visible); s._tu_es(); await b.warte(.5); ok("und startet den Film neu", s._szene_da()); s.zurueck(); await ruhe(s)
 	s._melde("Gekauft. Jetzt einbauen?"); s._zum_teil("aus_sport"); await ruhe(s); s._tu_es(); await b.warte(.4); s._mt = 0.0; s.zurueck(); await ruhe(s); ok("alte Meldung bleibt nicht stehen", s._text.modulate.a < .05, "%.2f" % s._text.modulate.a)
+	# Esc, waehrend die Tafeln gerade erst ausgeblendet werden: Danach sind sie wieder ganz da
+	for bilder: int in [1, 2, 4, 7]:
+		s._zum_teil("aus_sport"); await ruhe(s); var vor := {}; for c in s.get_children(): if c is CanvasItem and c.visible: vor[c] = c.modulate.a
+		s._tu_es(); for i in 400: if s._szene_da() and not s._szene._blende.is_empty(): break
+		else: await process_frame
+		for i in bilder: await process_frame
+		s.zurueck(); await b.bilder(3); var da := []; for c: CanvasItem in vor: if is_instance_valid(c) and c != s._text and (not c.visible or absf(c.modulate.a - vor[c]) > .01): da.append("%s %.2f" % [c.name, c.modulate.a])
+		ok("Esc nach %d Bildern: Tafeln wieder ganz da" % bilder, da.is_empty() and vor.size() > 1, str(da)); await ruhe(s)
 	# Zylinder mit Kolben und Kopf: Film und zwei Schnitte
 	await _los(s, ["zyl_70"]); var teile := {}; var sek := 0.0; var gebucht := -1.0; var n := 0; var im_schnitt := ""
 	while s._szene_da() and n < 9000:

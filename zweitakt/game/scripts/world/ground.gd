@@ -10,6 +10,7 @@ extends Node3D
 ##   ortho() / tint() / control() / detail_color() / detail_normal() -> Texture   gemeinsame Texturen
 ##   Luftbild-Array: ebene = floor((z+2048)/512)*6 + floor((x+1536)/512), uv = fract((vec2(x,z)+vec2(1536,2048))/512)
 ##   Farbton/Steuerkarte: uv = (vec2(x,z)+vec2(1536,2048))/vec2(3072,4096); Steuerkarte r Gras, g Acker/Erde, b Hof/befestigt, a Wald
+const Faeden := preload("res://scripts/core/faeden.gd")
 const DIR := "res://baked/ground/"
 const NC := 24
 const NR := 32
@@ -202,7 +203,7 @@ func _kol_holen() -> void:
 	for k: Vector2i in _col_want.keys():
 		if _kol_auf.has(k):
 			if not WorkerThreadPool.is_task_completed(_kol_auf[k]): continue
-			WorkerThreadPool.wait_for_task_completion(_kol_auf[k]); _kol_auf.erase(k); _col_want.erase(k); _col_place(k, null)
+			Faeden.warte(_kol_auf[k]); _kol_auf.erase(k); _col_want.erase(k); _col_place(k, null)
 			for e: Array in _kol_stk[k]: _col_queue.append([e[0], e[1], _col[k]])
 			_kol_stk.erase(k); return
 		if ResourceLoader.load_threaded_get_status(_col_want[k]) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
@@ -210,7 +211,7 @@ func _kol_holen() -> void:
 		if r == null: _kol_stk.erase(k); _col_want.erase(k); _col_place(k, null); return
 		_kol_auf[k] = WorkerThreadPool.add_task(_zerteilen.bind(r.get_meta("formen"), l), false, "Bodenstuecke"); return
 func _exit_tree() -> void:
-	for id: int in _kol_auf.values(): WorkerThreadPool.wait_for_task_completion(id)
+	for id: int in _kol_auf.values(): Faeden.warte(id)
 	_kol_auf.clear()
 static func _zerteilen(formen: Dictionary, o: Array) -> void:
 	for i: int in formen:
@@ -245,7 +246,7 @@ func ensure_collision(p: Vector3, r := 60.0) -> void:
 			if _col_queue.size() and _col_pending(k): for e in _col_queue.duplicate(): if e[2] == _col[k]: _col_queue.erase(e); _body(e[0], e[1], e[2])
 			continue
 		if _kol_auf.has(k):                   # wird gerade im Hintergrund geteilt: abwarten und ganz einsetzen
-			WorkerThreadPool.wait_for_task_completion(_kol_auf[k]); _kol_auf.erase(k); _col_want.erase(k); _col_place(k, null); for e: Array in _kol_stk[k]: _body(e[0], e[1], _col[k])
+			Faeden.warte(_kol_auf[k]); _kol_auf.erase(k); _col_want.erase(k); _col_place(k, null); for e: Array in _kol_stk[k]: _body(e[0], e[1], _col[k])
 			_kol_stk.erase(k)
 		elif _col_want.has(k): _col_place(k, ResourceLoader.load_threaded_get(_col_want[k])); _col_want.erase(k)
 		else: _col_place(k, ResourceLoader.load(_col_path(k), "", ResourceLoader.CACHE_MODE_IGNORE))

@@ -10,6 +10,7 @@ extends Node3D
 ##             Wann es knallt, steht bei _schuesse; dieselbe Aufnahme kommt nie zweimal kurz hintereinander (schlag). Erzeugt von tools/synth_audio_ninja_knall.py
 ## KNACKSER: AudioStreamSynchronized setzt neue Pegel mitten in der Welle auf einen Schlag. Darum laeuft das Rohr des eigenen Mopeds doppelt (_ex, _ex2 auf zwei kleinen Bussen):
 ## Neue Anteile bekommt immer der stumme Zwilling, dann blenden die Busse um (_umblenden). Weich ziehen in Godot 4.7 nur AudioEffectAmplify und Spieler, nicht AudioStreamPolyphonic.
+const Faeden := preload("res://scripts/core/faeden.gd")
 const T := preload("res://scripts/audio/ninja_table.gd")
 signal backfire(strength: float)           ## Schuss aus dem Rohr 0..1 - fuer Flammen (bike_fx)
 const N := 8
@@ -65,7 +66,7 @@ static func _bauen(n: String) -> void:
 			fx[k] = a
 	_fertig.call_deferred(n, out, fx)
 static func _fertig(n: String, out: Array, fx: Dictionary) -> void:
-	if _jobs.has(n): WorkerThreadPool.wait_for_task_completion(_jobs[n]); _jobs.erase(n)
+	if _jobs.has(n): Faeden.warte(_jobs[n]); _jobs.erase(n)
 	if out.is_empty(): push_warning("Ninjaklang fehlt: " + n)
 	_satz[n] = out; _schlag.merge(fx, true)
 

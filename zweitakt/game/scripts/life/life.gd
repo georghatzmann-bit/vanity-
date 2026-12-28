@@ -7,6 +7,7 @@ extends Node3D
 ##   fahre(art, teile, opt := {}) -> Wagen   Auto auf fester Strecke fahren lassen (opt: tempo m/s, farbe, kz, ab, kreis); weg(wagen) entfernt es
 ##   dichte(0..1), autos() -> Array, police (Knoten oder null), netz, verkehr, parkend, passanten, tiere, radar
 ## Kinder: jedes Teil ist eine eigene Datei in scripts/life/ und fehlt ohne Absturz.
+const Faeden := preload("res://scripts/core/faeden.gd")
 const Netz := preload("res://scripts/life/netz.gd")
 const Verkehr := preload("res://scripts/life/verkehr.gd")
 const Startklar := preload("res://scripts/core/startklar.gd")
@@ -31,7 +32,7 @@ func build(world: Node) -> void:
 	if bilder:                                                                 # Vorfahrt, Kreisel und Buslinie ausrechnen: reine Rechnerei, im Hintergrund, solange fasst das Netz niemand an
 		var r := WorkerThreadPool.add_task(verkehr.nz.richten.bind(netz), true, "Verkehrsnetz")
 		while not WorkerThreadPool.is_task_completed(r): await get_tree().process_frame
-		WorkerThreadPool.wait_for_task_completion(r); verkehr.gerichtet = true
+		Faeden.warte(r); verkehr.gerichtet = true
 	add_child(verkehr); verkehr.setup(netz); add_to_group("spart"); _stufe = str(Game.settings.get("preset", "hoch")); verkehr.grafik(_stufe)
 	if bilder:                                                                 # Modelle im Hintergrund einlesen, dann Art fuer Art aufstellen
 		_halt = await ZL.hole(self, Verkehr.VORRAT.keys().map(func(a: String) -> String: return Verkehr.Kat.ORT + a + ".glb") + ["polizei/streife", "polizei/teile", "mopeds/beta", "mopeds/teile"].map(func(a: String) -> String: return "res://assets/models/" + a + ".glb"))

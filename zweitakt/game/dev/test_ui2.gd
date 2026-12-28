@@ -24,7 +24,7 @@ func _seite(s: Control, n: String, wege: bool) -> void:
 # ------------------------------------------------------------------ Werkstatt
 var U: GDScript; var UB: GDScript                ## umbau.gd und die Umbauten der Pruefstaende; erst nach dem Start laden: vorher gibt es "Game" noch nicht
 ## Einbauen zeigt seit 0.2.5 erst den Film (schraub_szene.gd) und bucht danach: hier gleich ueberspringen
-func _film_zu(s: Control) -> void: if is_instance_valid(s) and s.get("_im_film") and s._szene_da(): s._szene.ueberspringen()
+func _film_zu(s: Control) -> void: if is_instance_valid(s) and s.get("_im_film") and s._szene_da(): s._szene.ueberspringen(); s._sperre = 0          # die Sperre gegen den Druck zu viel prueft test_einbaufilm.gd
 func _voll(s: Control) -> void:
 	await b.bilder(2); _film_zu(s); await b.bilder(1); var n := 0; while not s._warte.is_empty() and n < 200: n += 1; await process_frame
 	await b.bilder(3)
@@ -183,7 +183,7 @@ func _pr(id: String) -> int: return int(U.teil(id).price)
 func _handgriff_zu_ende(s: Control) -> void:
 	for i in 6000:
 		if not s._szene_da() and s._pflegt < 0.0: break
-		if s._szene_da(): s._szene.ueberspringen()
+		if s._szene_da(): s._szene.ueberspringen(); s._sperre = 0          # die Sperre gegen den Druck zu viel prueft test_einbaufilm.gd
 		await process_frame
 	await _voll(s)
 func _frisch(bike: String) -> void: b.g.state.bikes[bike] = b.g.stock_config(bike); b.g.state.owned[bike] = {}
@@ -271,7 +271,11 @@ func _teile_garage(alle: Array) -> void:
 		for art: String in UB.ARTEN:
 			var teile: Array = UB.paket(bike, art); _frisch(bike); g.state.money = 200000; var preis: int = U.kosten(U.kette(g.state.bikes[bike], teile, hab), hab); if art == "serie": U.montiere(eco, bike, UB.paket(bike, "vollgas")); preis = 0; g.state.money = 200000
 			var r: Dictionary = U.montiere(eco, bike, teile); var c: Dictionary = g.state.bikes[bike]; ok("%s Umbau %s" % [bike, art], r.ok and U.kette(c, teile, hab).is_empty() and int(g.state.money) == 200000 - preis, str(r)); ok("%s Umbau %s: passt zusammen" % [bike, art], D.hinweise(c).all(func(h: Dictionary) -> bool: return h.art != "bad"), str(D.hinweise(c))); var x: Dictionary = D.stats(c); ps[art] = x.ps; vm[art] = x.vmax; he[art] = D.hebt(c)
-		ok(bike + ": Umbauten steigern sich", ps.serie == st.ps and (ps.schneller > ps.serie * 1.2 or g.elektrisch(bike)) and (ps.vollgas > ps.wheelie or g.elektrisch(bike) and vm.vollgas > vm.wheelie + 10) and vm.vollgas > vm.schneller + 10, "%s %s" % [ps, vm]); ok(bike + ": Wheelie-Maschine hebt ab", (he.wheelie > he.schneller * 1.5 or g.elektrisch(bike) and he.wheelie > maxf(he.schneller, he.vollgas)) and he.wheelie >= .85, str(he)); _frisch(bike)          # E Ride: ein Motor, die Umbauten unterscheiden sich in Uebersetzung und Freigabe
+		var yr := bike == "r125"          # Yamaha: der groesste Zylinder hat 195 ccm, 141 kg. Wie in echt kommt sie auch getunt nur mit der Kupplung hoch. Wheelie und Vollgas haben denselben Zylinder und unterscheiden sich in der Uebersetzung
+		ok(bike + ": Umbauten steigern sich", ps.serie == st.ps and (ps.schneller > ps.serie * 1.2 or g.elektrisch(bike)) and (ps.vollgas > ps.schneller + 2.0 if yr else ps.vollgas > ps.wheelie or g.elektrisch(bike) and vm.vollgas > vm.wheelie + 10) and vm.vollgas > vm.schneller + (5 if yr else 10), "%s %s" % [ps, vm])
+		if load("res://scripts/bike/fahrzeug.gd").auto(bike): ok(bike + ": vier Raeder, vorn hebt nichts", he.wheelie == 0.0, str(he))
+		else: ok(bike + ": Wheelie-Maschine hebt ab", he.wheelie > he.schneller * 1.2 and he.wheelie > he.vollgas and he.wheelie >= .7 if yr else (he.wheelie > he.schneller * 1.5 or g.elektrisch(bike) and he.wheelie > maxf(he.schneller, he.vollgas)) and he.wheelie >= .85, str(he))
+		_frisch(bike)          # E Ride: ein Motor, die Umbauten unterscheiden sich in Uebersetzung und Freigabe
 	print("  Teile an/ab geprueft: ", zahl, " an ", alle.size(), " Mopeds"); for bike: String in alle: if bike != "s51": g.state.bikes.erase(bike); g.state.owned.erase(bike)
 ## Spielstaende aus 0.1: verstellte Regler, abgenutzte Teile, Defekte, unbekannte und fehlende Eintraege
 func _alte_staende(s: Control) -> void:
@@ -290,7 +294,7 @@ func _t_dealer(s: Control, n: String, w: bool) -> void:
 		s._reiter.setze(i); s._seite(s.SEITEN[i]); await _seite(s, "%s %s" % [n, s.SEITEN[i]], w)
 		for c in s._ll.get_children(): if c is Button: c.grab_focus(); await _seite(s, "%s %s %s" % [n, s.SEITEN[i], c.titel], false)
 func _ablauf_dealer() -> void:
-	b.g.state.money = 5000; var s: Control = b.ui.oeffne("dealer", {}); await b.bilder(5); var k: Dictionary = b.g.catalog.bikes; ok("Sortiment nur mit Modell", s.sortiment().all(func(i: String) -> bool: return ResourceLoader.exists("res://assets/models/mopeds/%s.glb" % i)))
+	b.g.state.money = 5000; var s: Control = b.ui.oeffne("dealer", {}); await b.bilder(5); var k: Dictionary = b.g.catalog.bikes; ok("Sortiment nur mit Modell", s.sortiment().all(func(i: String) -> bool: return load("res://scripts/bike/fahrzeug.gd").datei(i) != ""))
 	s._gekauft("schwalbe", int(k.schwalbe.price), 0, {lack = "#1f4f9c"}, "", {}); ok("Schwalbe gekauft", b.g.state.bikes.has("schwalbe") and int(b.g.state.money) == 5000 - int(k.schwalbe.price) and str(b.g.state.current) == "schwalbe" and str(b.g.state.bikes.schwalbe.colors.lack) == "#1f4f9c", str(b.g.state.money)); await b.bilder(3)
 	var g0 := int(b.g.state.money); var w: int = int(b.j.markt.preis_moped("s51") * .92); s._gekauft("sr50", 1200, w, {}, "s51", {id = "sr50", zustand = .6, preis = 1200, farbe = "#151515"}); ok("Tausch: S51 weg, SR50 da", not b.g.state.bikes.has("s51") and b.g.state.bikes.has("sr50"), str(b.g.state.bikes.keys())); ok("Tausch: Geld stimmt", int(b.g.state.money) == g0 - maxi(0, 1200 - w) + maxi(0, w - 1200), "%d -> %d, Wert %d" % [g0, b.g.state.money, w]); ok("Zustand gemerkt", is_equal_approx(b.j.markt.fach().zustand["moped/sr50"], .6))
 	s._seite("Verkaufen"); await _seite(s, "Zwei Mopeds verkaufen", true); s._seite("Anmelden"); await _seite(s, "Zwei Mopeds anmelden", true); b.g.state.bikes.s51 = b.g.stock_config("s51"); b.g.state.owned.s51 = {}; b.g.state.current = "s51"; b.ev.bike_config_changed.emit()

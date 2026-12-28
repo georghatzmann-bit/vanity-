@@ -6,6 +6,7 @@ extends RefCounted
 ##   takt(ort, licht, himmel, sonne, boden, nacht, sofort) -> bool     alle paar Zehntelsekunden rufen; true = das Bild hat sich merklich geaendert
 ##   boden                            mittlere Farbe des Bodens ringsum (0..1): Asphalt, Wiese, Acker, Wald
 ## Rechnet im Nebenfaden (etwa 5 ms je Lauf), beim ersten Mal baut er dort sein grobes Hoehenraster (4 m).
+const Faeden := preload("res://scripts/core/faeden.gd")
 const N := 96; const ZELLE := 4.0; const NX := 768; const NZ := 1024
 const PUTZ := Vector3(.50, .47, .41); const DACH := Vector3(.135, .072, .045); const LAUB := Vector3(.040, .062, .020); const HANG := Vector3(.050, .070, .030)
 const GRUND := [Vector3(.125, .118, .108), Vector3(.060, .085, .030), Vector3(.085, .095, .040), Vector3(.045, .050, .025)]          ## befestigt, Wiese, Feldfrucht, Wald
@@ -20,7 +21,7 @@ func setup(mat: ShaderMaterial) -> void:
 
 func takt(ort: Vector3, licht: Vector3, himmel: Vector3, sonne: Vector3, nacht: float, sofort := false) -> bool:
 	if _auftrag >= 0 and (sofort or WorkerThreadPool.is_task_completed(_auftrag)):
-		WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1; _soll = _erg.f; _tb = _erg.b
+		Faeden.warte(_auftrag); _auftrag = -1; _soll = _erg.f; _tb = _erg.b
 	var na: Node = Game.world.sys.get("nature") if Game.world and Game.world.get("sys") else null; var wald: bool = na != null and bool(na.get("ok"))
 	var m := [ort.snapped(Vector3.ONE * 1.5), sonne.snapped(Vector3.ONE * .02), licht.snapped(Vector3.ONE * .05), himmel.snapped(Vector3.ONE * .01), wald]
 	if _auftrag < 0 and m != _merk:
@@ -34,7 +35,7 @@ func takt(ort: Vector3, licht: Vector3, himmel: Vector3, sonne: Vector3, nacht: 
 	if weit < .004: return false
 	_bild.set_data(N, 2, false, Image.FORMAT_RGBAF, _ist.to_byte_array()); _tex.update(_bild); return true
 func ende() -> void:
-	if _auftrag >= 0: WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1
+	if _auftrag >= 0: Faeden.warte(_auftrag); _auftrag = -1
 
 ## Grobes Raster: Haeuser aus den Umrissen, Baeume als Kreis ihrer Krone
 static func _raster(haeuser: Array, baum: Array) -> void:

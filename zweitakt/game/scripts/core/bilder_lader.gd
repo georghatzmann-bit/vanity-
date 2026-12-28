@@ -8,6 +8,7 @@ extends ResourceFormatLoader
 ##   klasse                0 = alles voll (hoch, ultra)  1 = mittel  2 = niedrig  3 = niedrig mit hoechstens 2 GB, oder das letzte Laden ging zweimal schief
 ## Schwankt die Automatik nur gerade unten, bleiben die Bilder gross (es zaehlt die hoechste Stufe, die zur Karte passt).
 ## Oberflaeche (assets/ui) und kleine Bilder bleiben immer, wie sie sind.
+const Faeden := preload("res://scripts/core/faeden.gd")
 const Startklar := preload("res://scripts/core/startklar.gd")
 const FORMATE := {71: 17, 72: 17, 98: 22, 99: 22, 77: 19, 78: 19, 83: 21, 80: 20}          ## DXGI -> Image.Format
 const GROSS := 4 << 20                      ## ab so vielen Bytes geht ein Bild einzeln auf die Karte, siehe _anstehen()
@@ -195,7 +196,7 @@ static func umstellen(baum: SceneTree) -> int:
 		var t: Texture = _felder[p].get_ref() if _felder.has(p) else (ResourceLoader.get_cached_ref(p) as Texture if ResourceLoader.has_cached(p) else null); if t == null or klasse != neu: continue
 		var erg := {}; var a := WorkerThreadPool.add_task(_neu_lesen.bind(p, neu, int(stand.get(p, 0)), erg), false, "Bilder umstellen")
 		while not WorkerThreadPool.is_task_completed(a): await baum.process_frame
-		WorkerThreadPool.wait_for_task_completion(a); if not erg.has("rid"): continue
+		Faeden.warte(a); if not erg.has("rid"): continue
 		RenderingServer.texture_replace(t.get_rid(), erg.rid); if not erg.feld: RenderingServer.texture_set_size_override(t.get_rid(), erg.gross.x, erg.gross.y)
 		stand[p] = erg.weg; n += 1; await baum.process_frame
 	baum.call_group("bilder", "bilder_neu"); _laeuft = false; print("[Grafik] Bilder umgestellt auf Klasse %d: %d getauscht" % [neu, n]); return (n + await umstellen(baum)) if klasse_jetzt() != klasse else n

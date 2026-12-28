@@ -5,6 +5,7 @@ extends "res://scripts/life/freund.gd"
 ##   h       nur bei weg: rennt · sitzt (in der Ecke) · ruhig (Spieler nr hockt daneben) · folgt (Spieler nr fuehrt ihn) · wartet · heim (laeuft allein zurueck)
 ## Gerechnet wird ueberall dasselbe: s = Meter auf der Runde, hp = Ort des Hundes. Entscheiden tut nur, wer kern.fuehrt(); jede Aenderung geht mit _setz() an alle, n zaehlt sie. Darum haengt nichts, wenn der Gastgeber geht.
 ## Dateien dazu: leine.gd (Seil), streicheln.gd (Haltung), gassi_wege.gd (Wege), fabian_worte.gd (was er sagt), hund.gd. Pruefen: dev/test_fabian.gd, dev/fabian_studio.gd
+const Faeden := preload("res://scripts/core/faeden.gd")
 const Hund := preload("res://scripts/life/hund.gd")
 const Leine := preload("res://scripts/life/leine.gd")
 const Haltung := preload("res://scripts/life/streicheln.gd")
@@ -29,9 +30,9 @@ var _uhr := 0.0; var _wink_t := 0.0; var _auto_o := Vector2.INF; var zufall := R
 func bereit() -> void:
 	saetze = Worte.S; zufall.randomize(); _platz = Node3D.new(); _platz.name = "Platz"; _platz.top_level = true; add_child(_platz); kern.knall.connect(_knall)
 	_faden = WorkerThreadPool.add_task(wege.laden, false, "Fabians Wege")
-func _exit_tree() -> void: if _faden >= 0: WorkerThreadPool.wait_for_task_completion(_faden); _faden = -1
+func _exit_tree() -> void: if _faden >= 0: Faeden.warte(_faden); _faden = -1
 func _wege_da() -> bool:
-	if _faden >= 0 and WorkerThreadPool.is_task_completed(_faden): WorkerThreadPool.wait_for_task_completion(_faden); _faden = -1; s = zufall.randf() * wege.lang; hp = wege.punkt(s)
+	if _faden >= 0 and WorkerThreadPool.is_task_completed(_faden): Faeden.warte(_faden); _faden = -1; s = zufall.randf() * wege.lang; hp = wege.punkt(s)
 	return _faden < 0 and wege.da
 func ort() -> Vector3:
 	if is_instance_valid(figur): return figur.global_position

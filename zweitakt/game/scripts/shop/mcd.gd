@@ -13,6 +13,7 @@ extends Node3D
 ## STUEHLE: stuhl(nr) -> Transform3D (Ruhelage) · stuhl_jetzt(nr) · stuhl_setze(nr, x) · stuhl_sperrt(nr, bool) Kollision an/aus
 ## LADEN: ab 150 m im Hintergrund, in Haeppchen; geladen() -> bool, Signal bereit. Bis dahin bleibt die Tuer zu. raum: Node3D, Ursprung = lokaler Nullpunkt auf dem Fussboden, x = lokal x, z = -lokal y.
 ## F: f_meins() innen gehoert F gerade dem Laden · hinweis() {} | {taste, text} · druck() einmal F
+const Faeden := preload("res://scripts/core/faeden.gd")
 signal zustand(neu: int)
 signal bereit
 enum B {DRAUSSEN, DRIN, SAEULE, HAT_NUMMER, SITZT, WARTET, ESSEN_DA, TRAEGT}
@@ -230,13 +231,13 @@ func _neben_an() -> void:
 	if _sofort: tu.call()
 	else: _faden = WorkerThreadPool.add_task(tu, false, "McDonald's Wege")
 func _faden_aus() -> void:
-	if _faden >= 0: WorkerThreadPool.wait_for_task_completion(_faden); _faden = -1
+	if _faden >= 0: Faeden.warte(_faden); _faden = -1
 	if _gaeste_vor: _gaeste_vor.free(); _gaeste_vor = null
 func _exit_tree() -> void: _faden_aus()
 func _neben_da() -> bool:
 	if _faden < 0: return true
 	if not WorkerThreadPool.is_task_completed(_faden): return false
-	WorkerThreadPool.wait_for_task_completion(_faden); _faden = -1; return true
+	Faeden.warte(_faden); _faden = -1; return true
 func _wege_bau() -> bool:
 	if wege == null: wege = _teil_neu("wege")
 	return wege == null or bool(wege.baue(999))

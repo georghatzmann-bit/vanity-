@@ -277,11 +277,12 @@ static func klang(cfg: Dictionary) -> Dictionary:
 static func hinweise(p: Dictionary) -> Array:
 	if p.antrieb == "elektro": return _hinweise_e(p)
 	var o := []; var add := func(art: String, text: String) -> void: o.append({art = art, text = text})
-	var h := heat(p); var q := float(p.stau); var v := float(p.ccm) * float(p.n_port) / (float(p.carb) * float(p.carb)) / (1950.0 * float(p.luft))
+	var h := heat(p); var q := float(p.stau) * (0.5 if p.antrieb == "viertakt" else 1.0); var v := float(p.ccm) * float(p.n_port) / (float(p.carb) * float(p.carb)) / (1950.0 * float(p.luft))
 	var druck := 0.0; var dn := 2000.0; while dn <= float(p.n_max): druck = maxf(druck, indicated(p, dn) / (0.015915 * float(p.ccm))); dn += 500.0
 	if druck > float(p.bar_max) * 0.93: add.call("info", "Dieser Zylinder gibt nicht mehr her. Mehr PS kommen nur mit einem größeren oder schärferen Zylinder.")
 	if h >= 1.0: add.call("bad", "Zu heiß! So klemmt der Kolben bei langem Vollgas. Stell die Düse fetter oder die Zündung später.")
 	elif h > 0.93 and (float(p.s_duese) < 0.0 or float(p.s_zuendung) > 0.0): add.call("warn", "Der Motor läuft an der Grenze. Noch magerer wäre gefährlich.")
+	# Der Viertakter pustet nur bei jeder zweiten Umdrehung aus: gleicher Kruemmer, halb so eng. Nur fuer den Hinweis, die Leistung ist mit stau auf die echten Werte eingestellt
 	if q > 0.72: add.call("bad" if q > 0.95 else "warn", "Der Krümmer ist zu dünn für diesen Zylinder. Oben staut sich das Abgas.")
 	elif q < 0.2: add.call("warn", "Der Krümmer ist zu dick für diesen Zylinder. Unten fehlt der Zug.")
 	if float(p.fit_rohr) < 0.55: add.call("warn", "Krümmer und Auspuff sind verschieden dick. Am Übergang geht Leistung verloren.")

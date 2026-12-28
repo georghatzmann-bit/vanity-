@@ -136,7 +136,7 @@ static func gruppen(bike: String) -> Array:
 	if liste != GRUPPEN: for g: Dictionary in liste: for s: String in g.slots: bekannt[s] = true
 	for g: Dictionary in liste:
 		var l: Array = (g.slots as Array).duplicate(); for s: Dictionary in Game.catalog.get("slots", []): if not bekannt.has(s.id) and SONST.get(str(s.get("group", "")), "aussehen") == g.id: l.append(str(s.id))
-		l = l.filter(func(s: String) -> bool: return karten(s, bike).size() > 1 or (ohne(s, bike) != "" and not karten(s, bike).is_empty()))
+		l = l.filter(func(s: String) -> bool: return karten(s, bike).size() > 1 or s in Satz.PLATZ.values() and passende(s, bike).size() > 1 or (ohne(s, bike) != "" and not karten(s, bike).is_empty()))
 		if not l.is_empty() or g.id == "lack": var q := g.duplicate(); q.slots = l; o.append(q)
 	if liste != GRUPPEN: return o
 	if not Game.elektrisch(bike): return o.filter(func(g: Dictionary) -> bool: return not (g.id == "akku" or g.id == "controller"))

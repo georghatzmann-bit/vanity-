@@ -4,6 +4,7 @@ extends RefCounted
 ##   Figur: clip("gehen", uebergang) · weiter(dt, tempo) · stoff(Color) · sieh(Winkel) dreht den Kopf (nur Menschen) · groesse, eile = kleine Unterschiede
 ##   GAESTE (Schnellrestaurant, scripts/shop/mcd_gaeste.gd): gaeste() · bringe_gast(name, eltern) -> Gast: dieselben Leute mit Fingern, Mund und Lidern, dazu die Bewegungen
 ##   sitzen_ruhe, sitzen_essen(_nimm, _halt), sitzen_pommes, sitzen_trinken, sitzen_reden(2), sitzen_lachen, sitzen_nicken, sitzen_handy(_nimm), setzen, aufstehen, ranruecken, tippen, gehen_tablett, stehen_tablett, tablett_nimm, tablett_weg (gebaut von blender/gaeste.py)
+const Faeden := preload("res://scripts/core/faeden.gd")
 const ORT := "res://assets/models/leute/"
 static var _js := {}                           ## Name -> Angaben (Menschen und Tiere)
 static var _menschen: Array = []
@@ -157,7 +158,7 @@ static func gaeste_bereit() -> bool:
 		_gast_holen(n)
 	return true
 static func _gast_holen(n: String) -> void:
-	WorkerThreadPool.wait_for_task_completion(_gjob[n][0]); _gfertig[n] = _gjob[n][1][0] if not _gjob[n][1].is_empty() else {}; _gjob.erase(n)
+	Faeden.warte(_gjob[n][0]); _gfertig[n] = _gjob[n][1][0] if not _gjob[n][1].is_empty() else {}; _gjob.erase(n)
 static func _gast_bau(n: String, d: Dictionary, bild: Texture2D = null, relief: Texture2D = null) -> Dictionary:
 	var f := FileAccess.open(GORT + "gaeste.bin", FileAccess.READ); if f == null: return {}
 	f.seek(int(d.ab[0])); var b := f.get_buffer(int(d.ab[1])).decompress(int(d.roh), FileAccess.COMPRESSION_DEFLATE); var o := {hoehe = float(d.hoehe), frau = bool(d.frau), clips = d.clips, spur = {}}

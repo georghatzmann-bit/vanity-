@@ -11,6 +11,7 @@ extends Node3D
 ## Triebwerk, Rakete, Nitro, Huepf-Zylinder, Kuehlgeblaese und geradverzahnter Primaertrieb. "hell" und "dumpf" macht der Klangregler auf dem Bus MotorIch
 ## (nur eigenes Moped). Krankheiten (Klopfen, loser Kruemmer, Lager ...) steuert defekt_audio.gd ueber zusatz().
 ## Motorsaetze werden im Hintergrund geladen: vorladen(cfg). Bis ein neuer Satz da ist, laeuft der alte weiter.
+const Faeden := preload("res://scripts/core/faeden.gd")
 const T := preload("res://scripts/audio/engine_table.gd")
 const Sfx := preload("res://scripts/audio/sfx.gd")
 const Roll := preload("res://scripts/audio/roll_audio.gd")
@@ -121,7 +122,7 @@ static func _bauen(n: String) -> void:
 			s.data = b; s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_begin = 0; s.loop_end = len_; out.append(s); o += len_
 	_fertig.call_deferred(n, out)
 static func _fertig(n: String, out: Array) -> void:
-	if _jobs.has(n): WorkerThreadPool.wait_for_task_completion(_jobs[n]); _jobs.erase(n)
+	if _jobs.has(n): Faeden.warte(_jobs[n]); _jobs.erase(n)
 	if out.is_empty(): push_warning("Motorklang fehlt: " + n)
 	_bank[n] = out
 	if _bank.size() > 16: for k: String in _bank.keys(): if not k.begins_with("zusatz") and k != n: _bank.erase(k); break      # nur die letzten Saetze behalten (laufende Spieler halten ihre selbst)

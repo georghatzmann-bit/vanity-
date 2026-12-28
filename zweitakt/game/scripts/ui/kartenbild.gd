@@ -1,6 +1,7 @@
 extends RefCounted
 ## Zeichendaten fuer Minikarte, grosse Karte und Ladeschirm: Gelaende-Textur, Flaechen, Haeuser und Strassen als fertige 2D-Netze (einmal gebaut, danach nur noch Transform).
 ## Koordinaten wie im Spiel: x = Ost, y = Sued (Meter). vorbereiten() baut im Hintergrund, holen() liefert die Netze (wartet, wenn noetig).
+const Faeden := preload("res://scripts/core/faeden.gd")
 const FLAECHE := {F = Color("#2f4236"), A = Color("#3a3f36"), M = Color("#434f3a"), O = Color("#4c5939"), P = Color("#4d4f4d"), W = Color("#3f6a80"), Y = Color("#4d4f4d"), J = Color("#4f4c42"), C = Color("#45543e"), S = Color("#48634a")}
 ## Farbe je Strassenklasse; alpha < .7 = Nebenweg (verschwindet, wenn man weit herauszoomt)
 const STRASSE := {motorway = Color("#f5f3ec"), motorway_link = Color("#d9d6cb"), secondary = Color("#f5f3ec"), tertiary = Color("#f5f3ec"), residential = Color("#c9c6ba"), living_street = Color("#c9c6ba"), busway = Color("#9d9b90"), service = Color("#8d8b80", .6), track = Color("#6f7361", .6), footway = Color("#76766b", .5), path = Color("#6f7361", .5), steps = Color("#76766b", .5)}
@@ -18,7 +19,7 @@ static func strassen_material(kontur := 0.0, farbe := Color(0, 0, 0, 0), mindest
 
 static func vorbereiten() -> void: if _aufgabe < 0 and _netze.is_empty(): _aufgabe = WorkerThreadPool.add_task(_bauen, false, "Kartenbild")
 static func holen() -> Dictionary:
-	if _aufgabe >= 0: WorkerThreadPool.wait_for_task_completion(_aufgabe); _aufgabe = -1
+	if _aufgabe >= 0: Faeden.warte(_aufgabe); _aufgabe = -1
 	if _netze.is_empty(): _bauen()
 	for k: String in ["flaechen", "haeuser", "strassen"]: if _netze[k] is Array: _netze[k] = _mesh(_netze[k])
 	return _netze

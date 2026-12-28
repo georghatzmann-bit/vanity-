@@ -192,7 +192,7 @@ func _netz(id: String, mit_wand := false) -> Dictionary:
 	if mit_wand and v.get("kn") is Dictionary: auf = _wandteile(v)
 	var erg := {}; var k := WorkerThreadPool.add_task(_backe.bind(teile, auf, erg, _halt), false, "Moped fuer den Laden"); _backt[k] = true
 	while not WorkerThreadPool.is_task_completed(k): await get_tree().process_frame
-	_backt.erase(k); WorkerThreadPool.wait_for_task_completion(k); v.queue_free()
+	_backt.erase(k); Faeden.warte(k); v.queue_free()
 	if st == 0 or erg.get("netz") == null: return {}
 	var n := {mesh = erg.netz, mats = teile.keys(), lack = [], teil = [], id = q}
 	for i in n.mats.size():

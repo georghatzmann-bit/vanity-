@@ -8,6 +8,7 @@ extends Node3D
 ##   anker : Node3D                    Fahrzeug, das Halme umknickt und um das Staemme fest sind (Standard: Game.player, sonst Kamera)
 ##   sofort()                          nach Teleport alles sofort aufbauen
 ## Staemme sind StaticBody3D auf Ebene 2 mit meta "surface" = "forest" und meta "baum" = true.
+const Faeden := preload("res://scripts/core/faeden.gd")
 const ART := "res://assets/models/natur/"
 const BAK := "res://baked/natur/"
 const NCX := 96
@@ -203,7 +204,7 @@ func _windvektor() -> Vector3:
 
 func sofort() -> void:
 	if not ok: return
-	if _auftrag >= 0: WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1
+	if _auftrag >= 0: Faeden.warte(_auftrag); _auftrag = -1
 	_tauschen(true)
 	if not _erg.is_empty(): _uebernehmen(); _tauschen(true)
 	var c := get_viewport().get_camera_3d()
@@ -222,7 +223,7 @@ func stream(cam: Vector3) -> void:
 		for m in _alle_mats: m.set_shader_parameter(&"boe_weg", _boe)
 	if not _tausch.is_empty(): _tauschen()
 	if cam.distance_squared_to(_mat_cam) > .0025: _mat_cam = cam; for m in _alle_mats: m.set_shader_parameter(&"cam_pos", cam)
-	if _auftrag >= 0 and WorkerThreadPool.is_task_completed(_auftrag): WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1
+	if _auftrag >= 0 and WorkerThreadPool.is_task_completed(_auftrag): Faeden.warte(_auftrag); _auftrag = -1
 	if _auftrag == -1 and not _erg.is_empty(): _uebernehmen(900)
 	var j := Vector2(cam.x - _pos.x, cam.z - _pos.z).length() if _pos.is_finite() else 1e9
 	if j > 60.0: sofort()                 # Sprung: ohne Verzoegerung
@@ -233,7 +234,7 @@ func stream(cam: Vector3) -> void:
 	if Vector2(q.x, q.z).distance_to(_st_pos) > 5.0: _staemme(q)
 
 func _exit_tree() -> void:
-	if _auftrag >= 0: WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1
+	if _auftrag >= 0: Faeden.warte(_auftrag); _auftrag = -1
 
 func _anker() -> Node3D:
 	if anker and is_instance_valid(anker): return anker

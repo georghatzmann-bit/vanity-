@@ -9,6 +9,7 @@ const Sym := preload("res://scripts/ui/symbole.gd")
 const B := preload("res://scripts/ui/bausteine.gd")
 const DRINGEND := {bad = 0, warn = 1, epic = 2, money = 2, ok = 3, info = 3, nachricht = 2}      ## was von den Wartenden zuerst drankommt
 const OBEN := 64.0                         ## Abstand vom oberen Rand
+var oben := OBEN; var ruhe := false        ## Drag Race (rennen/anzeige.gd): unter der Ampel; ruhe = der Zettel liegt da, nur Warnungen kommen durch
 var ui: Node; var _liste := Control.new(); var _warte: Array = []; var _sagt := B.spalte(8); var _mitte := Control.new(); var _letzt := ""          ## _liste = die eine Meldung, _mitte = Wichtiges am selben Platz (geht vor)
 var _halt: Array = []; var _menue := false; var _im_kopf := false; var _platz := Rect2()      ## Fahr-Meldungen in der Warteschleife: [Titel, Text, Art, Restzeit]
 func _init() -> void:
@@ -41,11 +42,11 @@ func _kopfplatz() -> Rect2:
 func _stelle() -> void:
 	_platz = _kopfplatz(); _im_kopf = _platz.size.x > 0.0
 	for k: Node in _liste.get_children(): if k is ToastKarte: _setze(k)
-	for k: Node in _mitte.get_children(): (k as Control).position = Vector2(0, OBEN)
+	for k: Node in _mitte.get_children(): (k as Control).position = Vector2(0, oben)
 ## Beim Fahren am linken Rand; im Menue schmal in der Kopfzeile; sonst frei oben rechts
 func _setze(k: ToastKarte) -> void:
 	var fahrt: bool = ui == null or ui.im_spiel and ui.oberster() == null
-	if fahrt: k.form(0, _breit()); k.position = Vector2(0, OBEN)
+	if fahrt: k.form(0, _breit()); k.position = Vector2(0, oben)
 	elif _im_kopf: var b := minf(_platz.size.x - 20.0, 760.0); k.form(1, b); k.position = Vector2(_platz.get_center().x - k.size.x * .5, clampf(_platz.get_center().y - k.size.y * .5, 6.0, maxf(6.0, size.y - k.size.y - 6.0)))
 	else: k.form(1, 620.0); k.position = Vector2(size.x - 64.0 - k.size.x, OBEN)
 ## Nicht breiter, als dass oben in der Mitte noch Platz fuer Wheelie, Meter und Sekunden ist
@@ -81,7 +82,7 @@ func _naechste(unwichtig := false) -> Array:
 	for w: Array in _warte: var d: int = DRINGEND.get(w[2], 3) - DRINGEND.get(b[2], 3); if (d > 0 if unwichtig else d < 0): b = w
 	return b
 func _weiter() -> void:
-	if _warte.is_empty() or _besetzt() or not is_inside_tree(): return
+	if _warte.is_empty() or _besetzt() or not is_inside_tree() or ruhe and str(_naechste()[2]) != "warn": return
 	var w := _naechste(); _warte.erase(w); _toast_neu(w[0], w[1], w[2], w[3])
 func _toast_neu(titel: String, text: String, art: String, rest := 0.0) -> void:
 	_stelle(); _letzt = titel + "|" + text; var k := ToastKarte.new(titel, text, art); k.set_meta("was", [titel, text, art]); _liste.add_child(k); _setze(k); Stil.herein(k, Vector2(-k.size.x * .7, 0) if k.am_rand else Vector2(0, -16), 0.0, Stil.MITTEL)
@@ -142,7 +143,7 @@ func _vor() -> void:
 	for k: Node in _liste.get_children(): if k is ToastKarte and k.zeit > k.ges * .5: _warte.push_front(k.get_meta("was") + [0.0])
 	B.leeren(_liste); B.leeren(_mitte)
 func _zeige_mitte(q: Control, sek: float) -> void:
-	_mitte.add_child(q); q.position = Vector2(0, OBEN); if _menue: q.visible = false; q.set_meta("halt", true)
+	_mitte.add_child(q); q.position = Vector2(0, oben); if _menue: q.visible = false; q.set_meta("halt", true)
 	Stil.herein(q, Vector2(-q.size.x * .7, 0), 0.0, Stil.MITTEL); var r := sek
 	while r > 0.0:
 		await get_tree().create_timer(.1, true, false, true).timeout; if not is_instance_valid(q) or not q.is_inside_tree(): return
