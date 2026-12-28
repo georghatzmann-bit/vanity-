@@ -2,7 +2,7 @@
 Neu in 0.2.3.3 (28.12.2026):
 - Admin Abuse: Der Admin kann jetzt eine Show für alle starten, mit großem Countdown. Dann regnet es Geld, es gibt Pakete mit seltenen Teilen, Feuerwerk, bunten Himmel, verrücktes Wetter und viel Quatsch.
 - Mitspieler können dabei als Rakete starten, als Ballon schweben, im Käfig landen, winzig oder riesig werden oder auf einmal verkehrt herum lenken. Kaputt geht davon nichts.
-- Das Admin-Panel öffnet mit F8, aber nur mit dem Admin-Code. Der Admin kann Freunden für eine Runde Rechte geben.
+- Das Admin-Panel öffnet mit F8, aber nur mit dem Admin-Code. Der Admin kann Freunden für eine Runde Rechte geben. Im Pausenmenü steht es unter „Admin“.
 - Maxi: Du kannst das Helfen jederzeit abbrechen. Mert fährt um Hindernisse herum. Das Rennen startet erst, wenn die Straße wirklich frei ist, und es kommen euch keine Autos mehr in den Weg.
 - Fabians Hund läuft schöner an der Leine, und Najib lehnt richtig am Tisch.
 - Alle in eurer Runde brauchen diese Version.
