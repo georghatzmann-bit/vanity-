@@ -1,6 +1,8 @@
 0.2.5.1
 Neu in 0.2.5.1 (28.12.2026):
 - Auf der Grafikstufe „Niedrig“ waren unter vielen Fenstern schwarze Dreiecke. Die sind weg.
+- Auf schwachen PCs lädt der McDonald's von innen erst, wenn du nah dran bist. Das spart Grafikspeicher.
+- Drag Race: Dein Einsatz und dein Gewinn stehen auf dem Zettel jetzt klar getrennt von den Zeiten.
 - Wer noch 0.2.5 hat, kann trotzdem mit euch zusammen fahren.
 
 Neu in 0.2.5 (28.12.2026):
