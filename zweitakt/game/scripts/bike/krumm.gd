@@ -14,7 +14,7 @@ static func setze(v: Node, lenker: float, raste: float, hebel: float) -> void:
 	for n: String in kn:
 		var k: Node3D = kn[n]; if k == null or not is_instance_valid(k): continue
 		var x := Transform3D.IDENTITY
-		if n.begins_with("lenker__") or n.begins_with("griffe__") or n.begins_with("tacho__") or n.begins_with("spiegel__") or n.begins_with("ik_hand") or n.begins_with("grip_"):
+		if n.begins_with("lenker__") or n.begins_with("griffe__") or n.begins_with("armaturen__") or n.begins_with("tacho__") or n.begins_with("spiegel__") or n.begins_with("ik_hand") or n.begins_with("grip_"):
 			if k.get_parent() != st: continue
 			x = dreh; if n.begins_with("griffe__") and n.ends_with("__r" if hebel > 0.0 else "__l"): var a := Vector3(0.0, c.y, c.z); x = x * Transform3D(Basis.IDENTITY, a) * Transform3D(Basis(Vector3.RIGHT, -absf(hebel) * HEBEL), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -a)
 		elif n.begins_with("fussrast") and (n.ends_with("_r") or n.ends_with("_l")):

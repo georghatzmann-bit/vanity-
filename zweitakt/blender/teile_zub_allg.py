@@ -18,13 +18,17 @@ def schnitt(V,N,T,n,d):
         else:L+=[(p,j,l),(p,l,q)]
     if L:out.append(np.array(L))
     return (np.r_[V,nv] if nv else V),(np.r_[N,nn] if nn else N),np.concatenate(out).astype(np.int64)
-def kopie(B,quelle,stoff=None,schnitte=(),xf=None,teilen=None,nur=None,dick=0.):
-    """Serienstueck noch einmal, in anderem Stoff, beschnitten oder verformt. stoff = {alt:neu}, neu=None laesst weg. teilen(Mitten,alt)->Liste Stoffe je Dreieck. xf(V)->V (Normalen neu). dick = so viel mm ueber der Flaeche"""
+def eckennormalen(V,N):
+    """eine gemeinsame Richtung je Ort: sonst reisst eine aufgesetzte Schicht an jeder harten Kante auf und die Farbe darunter blitzt durch"""
+    k=np.unique(np.round(V,2),axis=0,return_inverse=True)[1].ravel();S=np.zeros((k.max()+1,3));np.add.at(S,k,N);n=S/np.maximum(np.linalg.norm(S,axis=1,keepdims=True),1e-9);n=np.where(np.linalg.norm(S,axis=1,keepdims=True)>1e-6,n,0)[k]
+    c=np.full(len(S),1.);np.minimum.at(c,k,(n*N).sum(1));return n/np.clip(c[k],.55,1)[:,None]
+def kopie(B,quelle,stoff=None,schnitte=(),xf=None,teilen=None,nur=None,dick=0.,ecken=False):
+    """Serienstueck noch einmal, in anderem Stoff, beschnitten oder verformt. stoff = {alt:neu}, neu=None laesst weg. teilen(Mitten,alt)->Liste Stoffe je Dreieck. xf(V)->V (Normalen neu). dick = so viel mm ueber der Flaeche, ecken=True haelt die Schicht an harten Kanten zusammen (nur fuer runde Formen, an engen Kerben schlechter)"""
     p=P()
     for d in B.M[quelle].surf:
         m=(stoff or {}).get(d['mat'],d['mat'])
         if m is None or(nur and d['mat'] not in nur):continue
-        V,N,T=d['V'],d['N'],d['T'];V=V+N*dick if dick else V
+        V,N,T=d['V'],d['N'],d['T'];V=V+(eckennormalen(V,N) if ecken else N)*dick if dick else V
         for n,w in schnitte:V,N,T=schnitt(V,N,T,n,w)
         if not len(T):continue
         C=V[T].mean(1);W=xf(V) if xf else V;S=teilen(C,m) if teilen else np.full(len(T),m,object)
@@ -115,10 +119,10 @@ def schildtraeger(w=112,h=138,dick=2.5,r=9,m='schwarz',schlitze=True):
     """Tragblech hinter dem Schild, lokal: x rechts, z oben, Schild sitzt bei y=-3 (Blick von hinten)"""
     H=[rr(22,5,2.4,(x,z)) for x in(-32,32) for z in(-h/2+22,h/2-22)]+[rr(40,16,7,(0,z)) for z in(-22,4,30)] if schlitze else []
     return P((ext(rrect(w,h,r),0,dick,.6,H,k=1).xf(np.stack([(1,0,0),(0,0,1),(0,-1,0)],1).astype(float)),m,None))
-def schild_marken(B,ort,neig,eltern='frame',tiefer=26.):
-    """neig = Neigung nach hinten oben in Grad (Schild zeigt nach hinten und etwas zum Himmel)"""
+def schild_marken(B,ort,neig,eltern='frame',tiefer=26.,seit=0.):
+    """neig = Neigung nach hinten oben in Grad (Schild zeigt nach hinten und etwas zum Himmel). tiefer = Mitte des grossen Schilds unter der des kleinen: 35 = gleiche Oberkante (Halter unter dem Ruecklicht), -35 = gleiche Unterkante (Halter darueber); seit = Versatz nach rechts"""
     a=math.radians(neig);v=V3([0,math.cos(a),-math.sin(a)]);u=V3([0,math.sin(a),math.cos(a)]);B._kette(eltern)
-    for n,o in(('schild',V3(ort)),('schild_gross',V3(ort)-u*tiefer)):
+    for n,o in(('schild',V3(ort)),('schild_gross',V3(ort)-u*tiefer+V3([seit,0,0]))):
         q=Node(B.pre+'__'+n,eltern,o,dirR(v,u));B.N.append(q)
     return dirR(v,u)
 def kennleuchte(p,M,o,b=62.):
@@ -138,12 +142,12 @@ def blinker_an(B,name,ort,aussen,vorn,L=62.,h=15.,eltern=None):
 def strahler(b=64.,h=52.,t=46.,n=2,m='schwarz'):
     """kleiner LED-Strahler: +y = Licht. Alugehaeuse mit Kuehlrippen, Linsen, Buegel mit zwei Schrauben"""
     A=np.stack([(1,0,0),(0,0,1),(0,-1,0)],1).astype(float);o=fillet([(-b/2+9,-h/2),(b/2-9,-h/2),(b/2,-h/2+9),(b/2,h/2-9),(b/2-9,h/2),(-b/2+9,h/2),(-b/2,h/2-9),(-b/2,-h/2+9)],2.5,30,True);p=P((ext(o,-t*.5,0,1.6,[inset(ccw(o),4.2)],k=2).xf(A),m,None))
-    p.add(cap(inset(ccw(o),4.2),-t*.5+9,False).xf(A),'schwarz')
+    p.add(cap(inset(ccw(o),4.2),-max(t*.5-20.6,.4),False).xf(A),'schwarz')      # Boden hinter den Reflektoren, sonst verdeckt er die Leuchten
     for i in range(6):p.add(ext(rrect(b-8,2.2,.9),0,t*.42,.5,k=1).xf(A,(0,0,-h/2+7+i*(h-14)/5)),m)
     p.add(ext(rrect(b-10,h-10,5),0,4,.6,k=1).xf(A),m);nx=n;x0=[(i-(nx-1)/2)*((b-14)/nx) for i in range(nx)];r=min((b-14)/nx/2-1.,h/2-7)
     for x in x0:
         for z in((0,) if h<60 else(-h/4+1,h/4-1)):
-            rr_=min(r,h/2-7 if h<60 else h/4-3);p.add(rev([(3.4,-t*.5+11+rr_*.9-16),(rr_*.62,-t*.5+rr_*.9),(rr_,-t*.5+rr_*.9+8)],22).flip().xf(aim((0,1,0)),(x,t*.5-rr_*1.8+3-(0),z)) if False else rev([(2.2,0),(rr_*.5,3),(rr_*.86,9),(rr_,14)],22).xf(aim((0,1,0)),(x,t*.5-20,z)),'spiegel');p.add(rev([(0,2.6),(2.4,2.2),(3.6,.6),(3.6,0)][::-1],14).xf(aim((0,1,0)),(x,t*.5-19,z)),'licht_vorn')
+            rr_=min(r,h/2-7 if h<60 else h/4-3);p.add(rev([(3.4,-t*.5+11+rr_*.9-16),(rr_*.62,-t*.5+rr_*.9),(rr_,-t*.5+rr_*.9+8)],22).flip().xf(aim((0,1,0)),(x,t*.5-rr_*1.8+3-(0),z)) if False else rev([(2.2,0),(rr_*.5,3),(rr_*.86,9),(rr_,14)][::-1],22).xf(aim((0,1,0)),(x,max(t*.5-20,.6),z)),'spiegel');p.add(rev([(0,2.6),(2.4,2.2),(3.6,.6),(3.6,0)][::-1],14).xf(aim((0,1,0)),(x,max(t*.5-19,1.6),z)),'licht_vorn')
     p.add(cap(inset(ccw(o),4.),t*.5-3.2,True).xf(np.stack([(1,0,0),(0,0,1),(0,1,0)],1).astype(float)),'glas') if False else p.add(cap(inset(ccw(o),4.),-(t*.5-3.2),False).xf(A),'glas')
     q=band([(-b/2-3,-4,2),(-b/2-3,-6,-h/2-9),(b/2+3,-6,-h/2-9),(b/2+3,-4,2)],14,2.4,(0,1,0),6);p.add(q,m)
     for sg in(-1,1):p+=bolt(5,typ='inbus').xf(aim((sg,0,0)),(sg*(b/2+4),-4,0))

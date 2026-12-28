@@ -1,9 +1,16 @@
-0.2.3.3
+0.2.4
+Neu in 0.2.4 (28.12.2026):
+- Alle Tuning-Teile sind für jedes Moped einzeln nach echten Teilen aus Tuning-Shops neu gebaut: Auspuffe, Bremsen, Felgen, Lenker, Lampen, Verkleidungen, Akkus und vieles mehr.
+- 73 neue Teile, zum Beispiel sechs Auspuffe für die Ninja, Schmiederäder und ein Farbdisplay für die E Ride, neue Felgen für die Simson und ein Koffer für die Jetforce.
+- Die Teile sitzen jetzt richtig am Moped. Kennzeichen, Blinker und Lampen verdecken sich nicht mehr, nichts schwebt und nichts steckt ineinander.
+- Beim Auspacken liegen die Hände richtig am Teil, und nichts ragt mehr durch den Karton.
+- In der Werkstatt geht jeder Klick schneller, und das Spiel braucht weniger Platz für die Teile.
+- Alle in eurer Runde brauchen diese Version.
 Neu in 0.2.3.3 (28.12.2026):
 - Admin Abuse: Der Admin kann jetzt eine Show für alle starten, mit großem Countdown. Dann regnet es Geld, es gibt Pakete mit seltenen Teilen, Feuerwerk, bunten Himmel, verrücktes Wetter und viel Quatsch.
 - Mitspieler können dabei als Rakete starten, als Ballon schweben, im Käfig landen, winzig oder riesig werden oder auf einmal verkehrt herum lenken. Kaputt geht davon nichts.
-- Das Admin-Panel öffnet mit F8, aber nur mit dem Admin-Code. Der Admin kann Freunden für eine Runde Rechte geben.
-- Maxi: Du kannst das Helfen jederzeit abbrechen. Mert fährt um Hindernisse herum, und während des Rennens kommen euch keine Autos mehr in den Weg.
+- Das Admin-Panel öffnet mit F8, aber nur mit dem Admin-Code. Der Admin kann Freunden für eine Runde Rechte geben. Im Pausenmenü steht es unter „Admin“.
+- Maxi: Du kannst das Helfen jederzeit abbrechen. Mert fährt um Hindernisse herum. Das Rennen startet erst, wenn die Straße wirklich frei ist, und es kommen euch keine Autos mehr in den Weg.
 - Fabians Hund läuft schöner an der Leine, und Najib lehnt richtig am Tisch.
 - Alle in eurer Runde brauchen diese Version.
 Neu in 0.2.3.2 (28.12.2026):

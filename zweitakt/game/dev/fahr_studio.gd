@@ -1,7 +1,7 @@
 extends SceneTree
 ## Bilder von der echten Fahrt: Moped mit Fahrer auf einer Strasse, drei Kameras. Kleine Buehne, ohne die Stadt.
 ##   tools/run.sh 960x600 --fixed-fps 60 --script res://dev/fahr_studio.gd -- --bike=jet --start --kmh=45 --bilder=vorn34,seite,lenker,helm,stand --out=/pfad/
-## --start = Startausstattung statt Serie · --lage=0.3 lenkt vorher ein · stand = angehalten, Fuss am Boden
+## --t=slot:id,slot:id = Teile dazu · --start = Startausstattung statt Serie · --lage=0.3 lenkt vorher ein · stand = angehalten, Fuss am Boden
 const M := preload("res://dev/moped_studio.gd")
 func _initialize() -> void: _los.call_deferred()
 func _los() -> void:
@@ -9,6 +9,7 @@ func _los() -> void:
 	var a := {}; for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	var g := root.get_node("Game"); g.state = g.new_state(); g.settings = g.default_settings(); g.in_menu = false; load("res://scripts/core/input_setup.gd").setup(); root.msaa_3d = Viewport.MSAA_4X
 	var id := str(a.get("bike", "s51")); var out := str(a.get("out", "/tmp/fahrt_")); var c: Dictionary = g.start_config(id) if a.has("start") else g.stock_config(id); c.kennzeichen = {text = "ZT 022", farbe = "blau"}
+	for q: String in str(a.get("t", "")).split(",", false): c.parts[q.get_slice(":", 0)] = q.get_slice(":", 1)      # --t=lenker:len_tief,fussrasten:fus_renn
 	if a.has("start") and id == "ninja": c.kennzeichen = {text = "PF ZT 125", farbe = "schwarz"}
 	g.state.bikes[id] = c; g.state.current = id
 	var w := Node3D.new(); root.add_child(w); var env := Environment.new(); var sky := Sky.new(); var sm := ShaderMaterial.new(); sm.shader = Shader.new(); sm.shader.code = M.HIMMEL; sm.set_shader_parameter("k", 1.0); sky.sky_material = sm; env.sky = sky; env.background_mode = Environment.BG_COLOR; env.background_color = Color(.52, .60, .68)

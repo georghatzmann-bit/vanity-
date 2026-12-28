@@ -109,7 +109,7 @@ VIEWS={'r':dict(ref=(1,.65,-1000,1150),w=1268,h=760),'l':dict(ref=(-1,.65,-1000,
 'cockpit':dict(cam=(-.05,-.62,1.42),look=(0,.30,.92),lens=38),'tank':dict(cam=(.95,.75,1.25),look=(0,.02,.74),lens=50),'heck':dict(cam=(.7,-1.75,.95),look=(0,-.75,.55),lens=52),'heckl':dict(cam=(-.75,-1.7,.75),look=(0,-.78,.5),lens=52),'vorn':dict(cam=(.25,2.6,.85),look=(0,.3,.55),lens=60),'abgas':dict(cam=(1.75,.35,.55),look=(.1,-.28,.33),lens=46),'abgasl':dict(cam=(-1.7,.3,.5),look=(-.1,-.28,.33),lens=46)}
 def schatten(N,rays=72):
     """Verschattung: Grundteile mit Serienausstattung, jede Variante fuer sich, Raeder einzeln (sie drehen sich)"""
-    base=stockset(N);wheels=[n for n in N if n.surf and any(k in n.name for k in('wheel_','felgen','reifen','__rv'))];B=[n for n in base if n not in wheels];bake_ao(B,B,rays=rays)
+    base=stockset(N);wheels=[n for n in N if n.surf and any(k in n.name for k in('wheel_','felgen','reifen','__rv','__rh','kettenrad__'))];B=[n for n in base if n not in wheels];bake_ao(B,B,rays=rays)
     for sl in sorted({n.name.split('__')[0] for n in N if '__' in n.name}):
         for va in sorted({n.name.split('__')[1] for n in N if n.name.startswith(sl+'__')}):
             T=[n for n in N if n.surf and n.name.split('__')[:2]==[sl,va] and n not in wheels and 'AO' not in n.surf[0]]

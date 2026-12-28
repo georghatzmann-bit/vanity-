@@ -18,6 +18,12 @@ const ERSATZ := {anb_kennzeichen = ["light_tail", Vector3(0, -.230, -.069), fals
 	anb_verkleidung_rahmen = ["light_head", Vector3(0, -.046, .173), false], anb_bug = ["wheel_f", Vector3(0, -.080, .565), false], anb_spoiler = ["light_tail", Vector3(0, .076, -.176), false], anb_buegel = ["wheel_f", Vector3(0, .060, .545), false],
 	anb_deko = ["light_tail", Vector3(0, .104, -.012), false], anb_extra = ["light_tail", Vector3(0, .108, -.088), false], anb_spiegel_l = ["light_head", Vector3(-.233, .143, .226), true], anb_tacho = ["speedo", Vector3.ZERO, true]}
 const NOTFALL := {light_tail = Vector3(0, .564, 1.014), light_head = Vector3(0, .842, -.46), wheel_r = Vector3(0, .27, .605), wheel_f = Vector3(0, .27, -.605), ik_foot_l = Vector3(-.138, .259, .123), ik_foot_r = Vector3(.138, .259, .123), speedo = Vector3(.074, .978, -.331)}
+## Rauchglas: Leuchten und Blinker mit dunklem Glas. Ein neues dunkles Teil MUSS hier stehen, sonst leuchtet sein Glas bei Tag in der Farbe der Lampe
+const RAUCH: Array[String] = ["rue_rauch", "bli_rauch", "jt_bli_rauch", "jt_rue_led", "ni_rue_dunkel"]
+## Antenne auf dem Gepaeck: Nullpunkt = Oberflaeche + 5,5 mm, aussen auf einer waagrechten Stelle des Deckels (gemessen am Netz). Ohne diese Teile steht sie auf dem Halter ihres Modells (Marke anb_deko__dek_antenne), an der Jetforce auf dem Heckblech.
+const ANT := {s51 = {gep_koffer = Vector3(.088, 1.105, 1.0), gep_box = Vector3(.15, 1.2255, 1.05)}, schwalbe = {gep_koffer = Vector3(.05, 1.1025, .955), gep_box = Vector3(.15, 1.1995, 1.05)}, star = {gep_koffer = Vector3(.05, 1.0535, .955), gep_box = Vector3(.15, 1.1505, 1.05)},
+	habicht = {gep_koffer = Vector3(.06, 1.0535, .967), gep_box = Vector3(.15, 1.1505, 1.05)}, sr50 = {gep_koffer = Vector3(.05, 1.1385, .955), gep_box = Vector3(.15, 1.2355, 1.05)}, beta = {gep_koffer = Vector3(.074, 1.2735, .818), gep_box = Vector3(.15, 1.4025, .95)},
+	eride = {gep_koffer = Vector3(.08, 1.2155, .863), gep_box = Vector3(.15, 1.3065, .95), er_gep_heck = Vector3(0, .9555, .842)}, jet = {"" = Vector3(0, .910, .70), jt_gep_koffer = Vector3(.076, 1.2405, .904)}, ninja = {koffer = Vector3(.116, 1.2845, .92), lieferbox = Vector3(.15, 1.4125, 1.0)}}
 const FARBE := {blau = Color(.030, .115, .42), gruen = Color(.015, .27, .13), schwarz = Color(.025, .025, .03)}
 const ZEICHEN := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-."
 ## Laufweiten je Versalhoehe (Ausgabe von blender/moped_teile_tex.py glyphen)
@@ -25,7 +31,8 @@ const BREITE := [.592, .424, .575, .578, .618, .588, .579, .552, .594, .579, .70
 ## Design: Rechenart im Shader, Maske, Vorgabefarben, Weiterlaufen ueber die Oberseite, gilt auch fuer Schutzbleche
 const DESIGN := {streifen = [1, "streifen", "#f2ead8", "#ef8a1d", .35, false], doppelstreifen = [2, "", "#f4f2ec", "#d8b25a", 0.0, true], flammen = [8, "flammen", "#ffc21a", "#d42a0a", .50, false], blitz = [1, "blitz", "#ffd21f", "#16161a", .35, false],
 	karo = [3, "karo", "#f2f1ec", "#131316", 0.0, false], camo = [4, "camo", "#6d6a45", "#2f3a26", 0.0, false], rallye = [1, "rallye", "#f2efe6", "#1f5fae", .30, false], rost = [5, "", "#b9b08f", "#6b3a1c", 0.0, true],
-	neon = [6, "neon", "#17e6ff", "#ff2bd0", .35, false], carbon = [7, "streifen", "#d9b04a", "#b32018", .35, false], heimsheim = [1, "heimsheim", "#f4efe2", "#e2a52c", .20, false]}
+	neon = [6, "neon", "#17e6ff", "#ff2bd0", .35, false], carbon = [7, "streifen", "#d9b04a", "#b32018", .35, false], heimsheim = [1, "heimsheim", "#f4efe2", "#e2a52c", .20, false],
+	jt_renn = [1, "jt_renn", "#c4121a", "#141417", .30, false]}   # Jetforce: rote Folie, schwarze Nadelstreifen
 static var _res := {}
 static var _flaechen := {}                                              ## je Moped einmal vermessen: Lackkasten, Platz fuer die Startnummer
 
@@ -59,9 +66,11 @@ func setup(visual: Node3D, cfg: Dictionary) -> void:
 	var k: Dictionary = cfg.get("kennzeichen", {}) if cfg.get("kennzeichen") is Dictionary else {}
 	_schild = {text = str(k.get("text", "071 ZWT")), farbe = str(k.get("farbe", "blau")), art = str(k.get("art", ""))}
 	var va := {}; for s: String in SLOTS: va[s] = _variante(s)
-	va.lenker = v.varianten.get("lenker", ""); va.schein = v.varianten.get("scheinwerfer", ""); va.gr = _art() == "gross"; va.leer = _schild.text == ""; va.d = v.varianten.get("daempfer", "")
+	va.lenker = v.varianten.get("lenker", ""); va.schein = v.varianten.get("scheinwerfer", ""); va.gr = _art() == "gross"; va.leer = _schild.text == ""; va.d = v.varianten.get("daempfer", ""); va.kot = v.varianten.get("kotfluegel", "")          # der Kennzeichenhalter sitzt am kurzen Blech tiefer
 	var sig := str(va)
 	if sig != _sig: _abbauen(); _sig = sig; _anbauen(va)
+	else:
+		for n: Variant in _aus: if is_instance_valid(n): (n as Node3D).visible = false      # bike_visual hat die Serienteile gerade wieder eingeblendet: was der Bausatz ersetzt, bleibt weg
 	schild(_schild.text, _schild.farbe, _schild.art)
 	var dn := "ohne"; var teile_: Dictionary = cfg.get("parts", {}) if cfg.get("parts") is Dictionary else {}
 	if v.has_method("_variante"): dn = str(v._variante("design", teile_.get("design", "")))
@@ -71,8 +80,8 @@ func _variante(slot: String) -> String:
 	var q := str(v.varianten.get(slot, "stock")); return "ohne" if q == "stock" and slot in ["verkleidung", "spoiler", "buegel", "deko", "extra"] else q
 
 func _abbauen() -> void:
-	for s: String in _slot: for n: Node3D in _slot[s]: if is_instance_valid(n): n.queue_free()
-	for n: Variant in _aus: if is_instance_valid(n): (n as Node3D).visible = true
+	for s: String in _slot: for n: Variant in _slot[s]: if is_instance_valid(n): (n as Node).queue_free()
+	for n: Variant in _aus: if is_instance_valid(n) and not String((n as Node).name).contains("__"): (n as Node3D).visible = true      # alles mit Platz (slot__variante) hat bike_visual schon richtig gestellt
 	_slot.clear(); _kn.clear(); _aus.clear(); _rute.clear(); _zyl.clear(); _platte = null; _flicker = null; _sig = ""; _kette = PackedVector3Array()
 
 static func _lade(p: String) -> Resource:
@@ -84,7 +93,8 @@ func _anbauen(va: Dictionary) -> void:
 	var ps := _lade(ORT + "teile.glb") as PackedScene; if ps == null: return
 	var quelle := ps.instantiate(); for n: Node in quelle.find_children("*", "Node3D", true, false): _kn[String(n.name)] = n
 	var kasten: bool = va.gepaeck in ["koffer", "lieferbox"]; var hoch := Vector3.ZERO                     # Extras wandern auf den Kofferdeckel
-	if kasten and _kn.has("gepaeck__" + va.gepaeck + "__oben"): hoch = _ort("anb_gepaeck") + (_kn["gepaeck__" + va.gepaeck + "__oben"] as Node3D).position
+	var dk := "gepaeck__%s__oben" % va.gepaeck; if v.kn.has(dk): kasten = true; hoch = _ruhe(v.kn[dk] as Node3D).origin      # eigenes Koffermodell bringt seinen Deckel mit
+	elif kasten and _kn.has(dk): hoch = _ort("anb_gepaeck") + (_kn[dk] as Node3D).position
 	_kennzeichen(va)
 	if va.ruecklicht != "stock": _nimm("ruecklicht", "ruecklicht__" + va.ruecklicht, "anb_ruecklicht")
 	if va.blinker in ["mini", "lauflicht"]:
@@ -93,6 +103,11 @@ func _anbauen(va: Dictionary) -> void:
 		if va.blinker == "lauflicht":
 			for n: Node3D in _slot.get("blinker", []):
 				var mi := n as MeshInstance3D; if mi: var i := 1 if _ruhe(mi).origin.x > 0.0 else 0; mi.set_meta("lauf_i", i); mi.set_surface_override_material(_flaeche(mi, "lauf"), _mat(["lauf_l", "lauf_r"][i]))
+	for n: String in v.kn:                                                                                  # Lauflicht als eigenes Modell: Flaeche "lauf" haengt an unserer Zeituhr
+		var lm := v.kn[n] as MeshInstance3D; if lm == null or not n.begins_with("blinker__" + str(va.blinker) + "__") or lm.mesh == null: continue
+		for f in lm.mesh.get_surface_count():
+			if lm.mesh.surface_get_material(f) == null or String(lm.mesh.surface_get_material(f).resource_name) != "lauf": continue
+			var i := 1 if n.ends_with("r") else 0; lm.set_meta("lauf_i", i); lm.set_surface_override_material(f, _mat(["lauf_l", "lauf_r"][i]))
 	if not va.gepaeck in ["stock", "ohne"]: _nimm("gepaeck", "gepaeck__" + va.gepaeck, "anb_gepaeck")
 	match va.verkleidung:
 		"windschild", "cockpit": _nimm("verkleidung", "verkleidung__" + va.verkleidung, "anb_verkleidung")
@@ -131,17 +146,20 @@ func _leuchte(mi: MeshInstance3D) -> void:
 			var g := b - a; var q := (a + b) * .5; var r := maxf(minf(g.x, g.y) * .5, .012); if absf(g.z) > maxf(g.x, .03): r = g.y * .5
 			_res[key] = [Vector3(q.x, q.y, q.z), r, g]
 		var o: Array = _res[key]; var hinten := m.resource_name == "licht_hinten"; var na := String(mi.name); var w := float(o[1])
-		if na.contains("__led"): w = -1.0
+		if na.contains("__led") or na.contains("_rue_led"): w = -1.0
 		elif na.begins_with("gepaeck"): w = 0.0
 		elif na.contains("verkleidung"): w = -2.0
 		var ort: Vector3 = o[0]; ort.z += (o[2] as Vector3).z * .5 * (-1.0 if hinten or na.contains("__h") else 1.0); mi.set_instance_shader_parameter("birne", Vector4(ort.x, ort.y, ort.z, w))
 		var e := mi.get_parent(); var x := mi.position.x; if e != _modell and e is Node3D and not v.kn.has(na): x = _ruhe(mi).origin.x
+		if RAUCH.any(func(r: String) -> bool: return na.contains("__" + r)): mi.set_instance_shader_parameter("rauch", 1.0)
 		if not hinten: mi.set_instance_shader_parameter("seite", 0.0 if na.contains("verkleidung") else signf(x))
 
 func _kennzeichen(va: Dictionary) -> void:
 	var art := str(va.kennzeichen); if art == "ohne": return
-	var zub: Node3D = v.kn.get("kennzeichen__%s__%s" % [art, "schild_gross" if va.gr else "schild"])    # Halter aus dem Zubehoer (bike_zubehoer.gd): nur das Blech kommt von hier
-	if zub == null: zub = v.kn.get("kennzeichen__%s__schild" % art)
+	var am := "traeger_" if _am_traeger(art) else ""
+	var zub: Node3D = v.kn.get("kennzeichen__%s__%s%s" % [art, am, "schild_gross" if va.gr else "schild"])    # Halter aus dem Zubehoer (bike_zubehoer.gd): nur das Blech kommt von hier
+	if zub == null: zub = v.kn.get("kennzeichen__%s__%sschild" % [art, am])
+	_nur_passend(art, bool(va.gr))
 	if zub:
 		var z: Node3D = _kn.get("schild__gross" if va.gr else "schild__klein")
 		if z and not va.leer: _platte = z.duplicate() as MeshInstance3D; zub.add_child(_platte); _platte.transform = Transform3D(); _stoffe(_platte); (_slot.get_or_add("kennzeichen", []) as Array).append(_platte)
@@ -153,13 +171,37 @@ func _kennzeichen(va: Dictionary) -> void:
 			for i in mi.mesh.get_surface_count():
 				var m := mi.mesh.surface_get_material(i); if m and m.resource_name == "schild": mi.set_surface_override_material(i, _mat("schild")); _platte = null; return
 	if eigen: _verdecke(eigen)
-	var k := "kennzeichen__" + art; var h := _nimm("kennzeichen", k, {seitlich = "anb_kennzeichen_seite", stock = "anb_kennzeichen"}.get(art, "anb_ruecklicht"))
+	var k := "kennzeichen__" + art; var h := _nimm("kennzeichen", k, {seitlich = "anb_kennzeichen_seite", stock = "anb_kennzeichen"}.get(art, "anb_ruecklicht"), 0.0, Vector3(0, -.046, .008) if art == "stock" and str(v.bike) in ["s51", "s50", "s51e"] and not v.kn.has("anb_kennzeichen__" + str(v.varianten.get("kotfluegel", "")).trim_prefix("kot_")) else Vector3.ZERO)      # Simson: sonst steckt die obere Zeile des Schilds im Ruecklicht. Kurzes Blech und Enduroblech haben eine eigene, tiefere Marke, dort endet auch der Ausleger
 	if h == null: return
 	var gross: bool = va.gr; var ort := h.get_node_or_null(NodePath(k + ("__schild_gross" if gross else "__schild"))) as Node3D
 	var p: Node3D = _kn.get("schild__gross" if gross else "schild__klein")
-	if ort and p and not va.leer: _platte = p.duplicate() as MeshInstance3D; ort.add_child(_platte); _platte.transform = Transform3D(); _stoffe(_platte)
+	if ort and p and not va.leer: _platte = p.duplicate() as MeshInstance3D; ort.add_child(_platte); _platte.transform = _platte_lage(ort); _stoffe(_platte)
+
+## Haengt links ein Seitentraeger, ist neben dem Reifen kein Platz fuers Schild. Seitliche Halter bringen dafuer ein zweites Blech mit (Netz __traeger, Marken __traeger_schild und __traeger_schild_gross), das hinten am Traegerrohr klemmt
+const SEITENTRAEGER := ["gep_seite", "gep_seitenkoffer"]
+func _am_traeger(art: String) -> bool: return str(v.varianten.get("gepaeck", "")) in SEITENTRAEGER and v.kn.has("kennzeichen__%s__traeger" % art)
+
+## Zubehoerhalter: Rinne und Schildleuchte gibt es je Schildgroesse, __nurklein und __nurgross. Gezeigt wird, was zum Blech passt
+func _nur_passend(art: String, gross: bool) -> void:
+	var zeigen := [["__nurklein", not gross], ["__nurgross", gross]]; var am := _am_traeger(art)
+	if v.kn.has("kennzeichen__%s__traeger" % art): zeigen = [["", not am], ["__traeger", am]]
+	for p: Array in zeigen:
+		var n := v.kn.get("kennzeichen__%s%s" % [art, p[0]]) as Node3D; if n == null: continue
+		if p[1] and not _weg.get("kennzeichen", false): _aus.erase(n); n.visible = true
+		else: _verdecke(n)
+
+## Simson: am Serienhalter rueckt das grosse Schild in seiner Ebene tiefer, sonst steckt "ZT" im Ruecklicht (Lampe ab 517 mm, Schild dann bis 512 mm)
+func _platte_lage(ort: Node3D) -> Transform3D:
+	if String(ort.name) != "kennzeichen__stock__schild_gross" or v == null or not str(v.bike) in ["s51", "s50", "s51e"]: return Transform3D()
+	var b := ort.transform.basis; var hoch := b.y.normalized(); if absf(hoch.y) < .7: hoch = b.z.normalized()
+	return Transform3D(Basis(), b.inverse() * (hoch * -.053 * signf(hoch.y)))
 
 func _tacho(art: String) -> void:
+	if not (load("res://scripts/bike/bike_zubehoer.gd") as GDScript).eintrag(str(v.bike), "tacho", art).is_empty():      # eigenes Modell: Display, Zifferblatt und Schaltblitz bekommen ihre Stoffe von hier
+		for n: String in v.kn:
+			var mi := v.kn[n] as MeshInstance3D; if mi == null or n != "tacho__" + art and not n.begins_with("tacho__" + art + "__"): continue
+			for i in mi.mesh.get_surface_count(): var q := mi.mesh.surface_get_material(i); if q and q.resource_name in ["display", "zifferblatt", "blitz"]: mi.set_surface_override_material(i, _mat(q.resource_name))
+		return
 	var s: Node3D = v.kn.get("speedo"); var eltern := s.get_parent() as Node3D if s else _eltern(true); var t := _ruhe_lokal(s) if s else Transform3D(Basis(), _im_eltern(eltern, _ort("anb_tacho")))
 	if art == "digital":
 		t.origin.x = 0.0; _haenge("tacho", "tacho__digital", eltern, t); if v.kn.has("speedo_nadel"): _verdecke(v.kn.speedo_nadel)
@@ -174,6 +216,13 @@ func _deko(art: String, hoch: Vector3) -> void:
 		var a := w.get_node_or_null("deko__wuerfel__a") as Node3D; if a == null: return
 		var b := a.duplicate() as Node3D; b.name = "deko__wuerfel__b"; w.add_child(b); b.position = Vector3(.012, 0, .006); b.rotation.y = 1.1; b.set_meta("drall", 1.1); return
 	var d := Vector3.ZERO; if hoch != Vector3.ZERO: d = hoch - _ort("anb_deko") + Vector3(.16, 0, .15)
+	if art in ["antenne", "dek_antenne"]:                                      # steht immer auf etwas, das wirklich da ist: Deckel, sonst Halter
+		var halter: Node3D = v.kn.get("deko__dek_antenne"); var marke: Node3D = v.kn.get("anb_deko__dek_antenne")
+		var orte: Dictionary = ANT.get("s51" if str(v.bike) in ["s50", "s51e"] else str(v.bike), {}); var oben: Variant = orte.get(str(v.varianten.get("gepaeck", "")))
+		if oben == null: oben = _ruhe(marke).origin if marke else orte.get("")
+		elif halter: _verdecke(halter)
+		if oben != null: d = oben - _ort("anb_deko")
+		art = "antenne"
 	var f := _nimm("deko", "deko__" + art, "anb_deko", 0.0, d); if f == null: return
 	var l: float = {antenne = .90, fahne = 1.14, fuchsschwanz = .565}.get(art, .9)
 	_rute[art] = {p = Vector2.ZERO, w = Vector2.ZERO, q = Vector2.ZERO, u = Vector2.ZERO, l = l, wuchs = 0.0}
@@ -186,6 +235,8 @@ func _extra(art: String, kasten: bool, hoch: Vector3, va: Dictionary) -> void:
 	if art in ["ohne", "nitro", "rakete", "stock"]: return
 	if va.gepaeck == "ohne" and art in ["duese", "sprung"]: for n: String in v.kn: if n.begins_with("gepaeck__stock"): (v.kn[n] as Node3D).visible = true     # braucht den Traeger
 	match art:
+		"ext_turbo", "ext_turbo2":                                                # eigenes Modell am Kruemmer: heisse Seite glueht, Laufrad dreht
+			var lader := v.kn.get("extra__" + art) as MeshInstance3D; if lader: lader.material_overlay = _mat("glut")
 		"turbo":
 			var t := _nimm("extra", "extra__turbo", "anb_buegel"); if t is MeshInstance3D: (t as MeshInstance3D).material_overlay = _mat("glut")
 		"duese":
@@ -302,6 +353,7 @@ func verlust(slot: String, weg := true) -> void:
 		var k: Node3D = v.kn[n]
 		if weg: _verdecke(k)
 		elif _aus.has(k): _aus.erase(k); k.visible = true
+	if slot == "kennzeichen" and not weg: _nur_passend(str(v.varianten.get("kennzeichen", "")), _art() == "gross")
 
 # ---------------------------------------------------------------- Kennzeichen
 func _art() -> String:
@@ -312,11 +364,12 @@ func _art() -> String:
 func schild(text: String, farbe: String = "blau", art: String = "") -> void:
 	var war := _art(); var leer := _platte == null; _schild = {text = text.strip_edges().to_upper(), farbe = farbe, art = art}; var a := _art()
 	if v and _platte and (a != war or text == ""):                          # andere Groesse: Blech tauschen
-		var ort := _platte.get_parent(); var h := ort.get_parent(); var n := String(ort.name).trim_suffix("_gross") + ("_gross" if a == "gross" else ""); _platte.queue_free(); _platte = null
+		var ort := _platte.get_parent(); var h := ort.get_parent(); var n := String(ort.name).trim_suffix("_gross") + ("_gross" if a == "gross" else ""); var liste: Array = _slot.get("kennzeichen", []); var drin := liste.has(_platte); liste.erase(_platte); _platte.queue_free(); _platte = null; _sig = ""; _nur_passend(str(v.varianten.get("kennzeichen", "")), a == "gross")
 		var ps := _lade(ORT + "teile.glb") as PackedScene; var z := h.get_node_or_null(n) as Node3D
 		if ps and z and text != "":
 			var q := ps.instantiate(); var p := q.find_child("schild__gross" if a == "gross" else "schild__klein", true, false) as MeshInstance3D
-			if p: _platte = p.duplicate() as MeshInstance3D; z.add_child(_platte); _platte.transform = Transform3D(); _stoffe(_platte)
+			if p: _platte = p.duplicate() as MeshInstance3D; z.add_child(_platte); _platte.transform = _platte_lage(z); _stoffe(_platte)
+			if p and drin: liste.append(_platte)                            # sonst stolpert _abbauen beim naechsten Umbau ueber das alte Blech
 			q.free()
 	elif leer and v == null: return
 	var m := _mat("schild") as ShaderMaterial; var gr := a == "gross"; var f: Color = FARBE.get(farbe, Color.from_string(farbe, FARBE.blau)); if gr: f = Color(.03, .03, .035)
@@ -365,7 +418,7 @@ func design(name_: String, werte: Dictionary = {}) -> void:
 		m.set_shader_parameter("dsg_rost", _bild("teile_rost") if d[0] == 5 else null); m.set_shader_parameter("dsg_f1", _farbe(werte.get("farbe", d[2]), d[2])); m.set_shader_parameter("dsg_f2", _farbe(werte.get("farbe2", d[3]), d[3]))
 		m.set_shader_parameter("dsg_glanz", Vector2(float(werte.get("glanz", .42)), float(werte.get("glanz2", .42)))); m.set_shader_parameter("dsg_rolle", d[4]); m.set_shader_parameter("dsg_spiegel", Vector4(88, 128, 178, 38) if name_ == "heimsheim" else Vector4())
 	if name_ == "heimsheim": (ma[0] as ShaderMaterial).set_shader_parameter("dekor_an", 0.0)
-	elif (ma[0] as ShaderMaterial).get_shader_parameter("dekor") != null: (ma[0] as ShaderMaterial).set_shader_parameter("dekor_an", 1.0)
+	elif (ma[0] as ShaderMaterial).get_shader_parameter("dekor") != null and (name_ == "eigen" and not (v.has_method("_plastiksatz") and not v._plastiksatz().is_empty()) or not str(v.get("bike")) in ["beta", "ninja"]): (ma[0] as ShaderMaterial).set_shader_parameter("dekor_an", 1.0)
 
 func _einrichten() -> void:
 	var mess := _vermessen(false)
@@ -425,7 +478,7 @@ func update_state(st: Variant, dt: float) -> void:
 	for k: String in _rute: _rute_schwingen(k, _rute[k], lv, dt, float(st.rpm) if bool(st.engine_on) else 0.0)
 	if _slot.has("deko") and str(v.varianten.get("deko", "")) == "wuerfel": _wuerfel_schwingen(kraft, lv, dt)
 	_blinken(st, fahrt, dt)
-	if _slot.has("tacho"): _tachos(st, dt)
+	if _slot.has("tacho") or mats.has("zifferblatt") or mats.has("display"): _tachos(st, dt)
 	if not _zyl.is_empty(): _zyl_stellen()
 	_antrieb(st, r, dt)
 
@@ -487,9 +540,8 @@ func _blinken(st: Variant, fahrt: float, dt: float) -> void:
 	if v.mats.has("blinker"):
 		var m := v.mats.blinker as ShaderMaterial; m.set_shader_parameter("an_l", _faden[0]); m.set_shader_parameter("an_r", _faden[1])
 	if not mats.has("lauf"): return
-	for n: Node3D in _slot.get("blinker", []):
-		var mi := n as MeshInstance3D; if mi == null or not mi.has_meta("lauf_i"): continue
-		var i := int(mi.get_meta("lauf_i")); var q := ["lauf_l", "lauf_r"][i] as String; var m := _mat(q) as ShaderMaterial
+	for i in 2:
+		var m := _mat(["lauf_l", "lauf_r"][i]) as ShaderMaterial
 		m.set_shader_parameter("fuellung", clampf(_lauf / .36, 0.0, 1.0)); m.set_shader_parameter("an", 1.0 if hell and (warn or (_lauf_s > 0) == (i == 1)) else 0.0); m.set_shader_parameter("tag", .5 if v.get("_licht") != null and float(v._licht) > .1 and not aktiv else .10)
 
 var _dz_alt := Vector3(-1, -1, -1)
@@ -501,15 +553,18 @@ func _tachos(st: Variant, dt: float) -> void:
 		(mats.zifferblatt as ShaderMaterial).set_shader_parameter("an", .55 if bool(st.headlight) else 0.0)
 		if mats.has("blitz"): (mats.blitz as ShaderMaterial).set_shader_parameter("an", 1.0 if heiss else 0.0)
 		_zeiger = lerpf(_zeiger, float(st.rpm) if bool(st.engine_on) else 0.0, 1.0 - exp(-dt * 16.0))
+		var eigen := "tacho__%s__nadel_n" % v.varianten.get("tacho", "stock"); if v.kn.has(eigen): v._dreh(eigen, Vector3.UP, deg_to_rad(135.0 - 270.0 * clampf((_zeiger + sin(_t * 47.0) * 25.0) / 12000.0, 0.0, 1.02)))
 		for n: Node3D in _slot.get("tacho", []): var z := n.get_node_or_null("tacho__drehzahl__nadel") as Node3D; if z: z.basis = Basis(Vector3.UP, deg_to_rad(135.0 - 270.0 * clampf((_zeiger + sin(_t * 47.0) * 25.0) / 12000.0, 0.0, 1.02)))
 
 func _antrieb(st: Variant, r: Node, dt: float) -> void:
-	var art := str(v.varianten.get("extra", "")); if not art in ["turbo", "duese"]: return
+	var art := str(v.varianten.get("extra", "")); var eigen := v.kn.get("extra__" + art + "__rad") as Node3D if art in ["ext_turbo", "ext_turbo2"] else null
+	if not art in ["turbo", "duese"] and eigen == null: return
 	var an := bool(st.engine_on); var rel := clampf(float(st.rpm) / maxf(1.0, float(st.rpm_max)), 0.0, 1.1); var last := float(st.load)
-	if art == "turbo":
+	if art == "turbo" or eigen:
 		var druck := float(r.get("boost")) if r and r.get("boost") != null else rel * last; var zw := (18.0 + rel * 60.0 + druck * 160.0) if an else 0.0
 		_rad_w = lerpf(_rad_w, zw, 1.0 - exp(-dt * (2.4 if zw > _rad_w else .8))); _rad = fmod(_rad + _rad_w * dt, TAU); _glut = lerpf(_glut, clampf(rel * last * 1.1 + druck * .25, 0.0, 1.0) if an else 0.0, 1.0 - exp(-dt * (.55 if last > .5 else .28)))
 		for n: Node3D in _slot.get("extra", []): var z := n.get_node_or_null("extra__turbo__rad") as Node3D; if z: z.rotation.x = _rad
+		if eigen: eigen.rotation.x = _rad
 		(_mat("glut") as ShaderMaterial).set_shader_parameter("kraft", _glut)
 	else:
 		var sch := float(r.get("duese")) if r and r.get("duese") != null else float(st.nitro); _schub = lerpf(_schub, sch, 1.0 - exp(-dt * 9.0)); _tri_w = lerpf(_tri_w, (22.0 if an else 0.0) + sch * 210.0, 1.0 - exp(-dt * 1.4)); _tri = fmod(_tri + _tri_w * dt, TAU); _glut = lerpf(_glut, _schub, 1.0 - exp(-dt * 1.1))

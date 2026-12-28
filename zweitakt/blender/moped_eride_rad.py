@@ -2,7 +2,7 @@
 """Raeder, Bremsscheiben, Kettenrad und Kette des E Ride Pro SR (80/100-19 vorn auf 1.40x19, 100/90-18 hinten auf 1.85x18).
 Lokal wie in moped_lib: Achse = z, rechts = +z. onx(p,A) legt das Rad ins Fahrzeug.
   reifen(art,seite)  gelaende (Serie, grobe Stollen) | strasse | slick      felge(seite)  Felge, 36 gerade Speichen, Nippel, Ventil
-  nabe(seite)        Nabe mit 9 Kloetzen je Seite, Scheibe links, hinten Kettenrad rechts      kette(...)  428er Kette im Fahrzeug"""
+  nabe(seite)        Nabe mit 9 Kloetzen je Seite (Scheibe und Kettenrad sind eigene Knoten)      kette(...)  428er Kette im Fahrzeug"""
 from moped_bau import *
 from shapely.geometry import Polygon,Point,LineString,box
 from shapely.ops import unary_union
@@ -20,9 +20,13 @@ def _lauf(s):
         r,w=np.interp(q,d,c[:,0]),np.interp(q,d,c[:,1]);t=V3([np.interp(q+1,d,c[:,0])-np.interp(max(q-1,0),d,c[:,0]),np.interp(q+1,d,c[:,1])-np.interp(max(q-1,0),d,c[:,1])]);t=t/np.linalg.norm(t);return r,w,V3([t[1],-t[0]])
     return f
 def _acht(a,b,e):return V3([(a-e,-b),(a,-b+e),(a,b-e),(a-e,b),(-a+e,b),(-a,b-e),(-a,-b+e),(-a+e,-b)])   # Rechteck mit gebrochenen Ecken
-def _stollen(a,b,h,mulde=0.,schraeg=0.,fuss=2.4):
+def _stollen(a,b,h,mulde=0.,schraeg=0.,fuss=2.4,knapp=False):
     """ein Profilblock: u = Umfang, v = quer, w = Hoehe. mulde = Tiefe des Rechtecks obendrauf"""
     R=[(_acht(a+fuss,b+fuss*.8,2.6),-3.),(_acht(a+.5,b+.4,2.2),h*.45),(_acht(a,b,1.8),h-.9),(_acht(a-.9,b-.9,1.5),h)]
+    if knapp:R=[R[0],R[2],R[3]] if h>3 else [R[0],(_acht(a-.6,b-.6,1.6),h)]
+    if knapp and mulde:                                                                    # Mulde mit vier statt acht Ecken
+        Q=np.stack([np.c_[q[:,0]+schraeg*z,q[:,1],np.full(8,z)] for q,z in R],1);m=lambda x,y:V3([(-x,-y),(x,-y),(x,y),(-x,y)]);o,u=m(a*.55,b*.48),m(a*.50,b*.42)
+        return clean(join([grid(Q,True,False),cap(R[-1][0],h,True,[o]),grid(np.stack([np.c_[o,np.full(4,h)],np.c_[u,np.full(4,h-mulde)]],1),True,False),cap(u,h-mulde,True)]))
     if mulde:R+=[(_acht(a*.56,b*.50,.9),h),(_acht(a*.50,b*.42,.8),h-mulde)]
     Q=np.stack([np.c_[q[:,0]+schraeg*z,q[:,1],np.full(8,z)] for q,z in R],1);return clean(join([grid(Q,True,False),cap(R[-1][0]+[schraeg*R[-1][1],0],R[-1][1],True)]))
 @cached
@@ -30,12 +34,13 @@ def reifen(kind='gelaende',s=VO):
     """gelaende: 32 Teilungen, Bloecke im Wechsel (Mitte + Schulter | Zwischenreihe), Gummihaerchen, echte Flankenschrift"""
     f=_lauf(s);k=RA[s]-KARK[s][-1][0];p=P();half=V3(KARK[s],float);b=1. if s==VO else 1.07
     if kind!='gelaende':half=half+np.where((half[:,1:]<34*b)&(half[:,:1]>half[:,0].max()-24),1.,0)*np.c_[np.interp(half[:,1],[0,34*b],[k-.2,3]),np.zeros(len(half))]
-    c=spline(half,17);c=fillet(c,0);q=np.concatenate([c,(c*[1,-1])[-2::-1]])
+    kn=s not in(VO,HI);seg=-80 if kn else -104                                             # Zubehoersaetze (v17, h17, v21) sparsamer (Stand 2, Stollen knapp): 80 statt 104 Ecken weichen 0,2 mm vom Kreis ab
+    c=spline(half,13 if kn else 17);c=fillet(c,0);q=np.concatenate([c,(c*[1,-1])[-2::-1]])
     # Zierrippen auf der Flanke
-    g=rev(q[::-1],-104);r=np.hypot(g.V[:,0],g.V[:,1]);p.add(g,'reifen')
+    g=rev(q[::-1],seg);r=np.hypot(g.V[:,0],g.V[:,1]);p.add(g,'reifen')
     r0=FEL[s]['RF'];fl=spline(V3(KARK[s],float),80);wfl=lambda r:np.interp(r,fl[:55,0],fl[:55,1])
     for rr in(r0+8,r0+11.5,r0+36*(1 if s==VO else .95)):
-        for sg in(1,-1):p.add((lambda w:rev([(rr-1.1,w-.4),(rr,w+.75),(rr+1.1,w-.2)][::-1],-104))(wfl(rr)).xf(S=(1,1,sg)),'reifen')
+        for sg in(1,-1):p.add((lambda w:rev([(rr-1.1,w-.4),(rr,w+.75),(rr+1.1,w-.2)][::-1],seg))(wfl(rr)).xf(S=(1,1,sg)),'reifen')
     N=32;h=k;gs=[]
     if kind=='gelaende':
         #        Bogenlaenge q, halbe Laenge Umfang, halbe Breite, Phase, Mulde
@@ -44,11 +49,11 @@ def reifen(kind='gelaende',s=VO):
             for q_,a,bb,ph,mu in R:
                 for sg in(1,-1):
                     r,w,n=f(q_);th=2*math.pi*(i+ph+(.06*sg if ph else 0))/N;hh=h*(1.0 if q_<30*b else .92);nr=V3([n[0]*math.cos(th),n[0]*math.sin(th),n[1]*sg]);u=V3([-math.sin(th),math.cos(th),0]);v=np.cross(nr,u)
-                    gs.append(_stollen(a,bb,hh,mu).xf(np.stack([u,v,nr],1),V3([r*math.cos(th),r*math.sin(th),w*sg])))
+                    gs.append(_stollen(a,bb,hh,mu,knapp=kn).xf(np.stack([u,v,nr],1),V3([r*math.cos(th),r*math.sin(th),w*sg])))
         # Stuetzrippe am Schulterblock (laeuft die Flanke hinunter)
         for i in range(N):
             for sg in(1,-1):
-                r,w,n=f(58*b);th=2*math.pi*i/N;nr=V3([n[0]*math.cos(th),n[0]*math.sin(th),n[1]*sg]);u=V3([-math.sin(th),math.cos(th),0]);gs.append(_stollen(6.6,9.*b,2.1).xf(np.stack([u,np.cross(nr,u),nr],1),V3([r*math.cos(th),r*math.sin(th),w*sg])))
+                r,w,n=f(58*b);th=2*math.pi*i/N;nr=V3([n[0]*math.cos(th),n[0]*math.sin(th),n[1]*sg]);u=V3([-math.sin(th),math.cos(th),0]);gs.append(_stollen(6.6,9.*b,2.1,knapp=kn).xf(np.stack([u,np.cross(nr,u),nr],1),V3([r*math.cos(th),r*math.sin(th),w*sg])))
         p.add(join(gs),'reifen');rng=np.random.default_rng(7);ha=[]
         for i in range(N):                                                             # Gummihaerchen neuer Reifen
             for sg in(1,-1):
@@ -59,7 +64,7 @@ def reifen(kind='gelaende',s=VO):
         for i in range(44):
             for q_,a,bb,ph in((8*b,17,5.6*b,0),(22*b,15,5.4*b,.5),(35*b,12,5.0*b,.1)):
                 for sg in(1,-1):
-                    r,w,n=f(q_);th=2*math.pi*(i+ph)/44;nr=V3([n[0]*math.cos(th),n[0]*math.sin(th),n[1]*sg]);u=V3([-math.sin(th),math.cos(th),0]);gs.append(_stollen(a,bb,np.interp(q_,[0,36*b],[k,k*.5]),0,.25*sg,.8).xf(np.stack([u,np.cross(nr,u),nr],1),V3([r*math.cos(th),r*math.sin(th),w*sg])))
+                    r,w,n=f(q_);th=2*math.pi*(i+ph)/44;nr=V3([n[0]*math.cos(th),n[0]*math.sin(th),n[1]*sg]);u=V3([-math.sin(th),math.cos(th),0]);gs.append(_stollen(a,bb,np.interp(q_,[0,36*b],[k,k*.5]),0,.25*sg,.8,knapp=kn).xf(np.stack([u,np.cross(nr,u),nr],1),V3([r*math.cos(th),r*math.sin(th),w*sg])))
         p.add(join(gs),'reifen')
     t={'gelaende':'80/100-19' if s==VO else '100/90-18','strasse':'STRASSE','slick':'RACE'}[kind];r1=r0+22.
     for sg in(1,-1):
@@ -103,11 +108,11 @@ def nabe(s=VO):
     # Scheibenflansch links mit 6 Lappen
     zs=SX[s];g=Point(0,0).buffer(29,quad_segs=8)
     for k in range(6):g=g.union(LineString([(0,0),(35*math.cos(rad(60*k+15)),35*math.sin(rad(60*k+15)))]).buffer(7.5,quad_segs=5))
-    p.add(ext(rundum(g,0,4,3),zs+1.2,zs+9.,1.,k=1),'kasten');p+=scheibe(s)
+    p.add(ext(rundum(g,0,4,3),zs+1.2,zs+9.,1.,k=1),'kasten')
     if s==HI:
         g=Point(0,0).buffer(30,quad_segs=8)
         for k in range(5):g=g.union(LineString([(0,0),(38*math.cos(rad(72*k+90)),38*math.sin(rad(72*k+90)))]).buffer(9,quad_segs=5))
-        p.add(ext(rundum(g,0,5,3),46,59.4,1.2,k=1),'kasten');p+=kettenrad()
+        p.add(ext(rundum(g,0,5,3),46,59.4,1.2,k=1),'kasten')
     return p
 def _anlauf(V):return np.clip((np.hypot(V[:,0],V[:,1])-100)/9,0,1)*.38                    # Rand leicht braeunlich
 @cached
@@ -172,5 +177,5 @@ def ritzel(B,r2,x=KX,z=14):
         for t,r in((-.5,r2-4.2),(-.26,r2-2.6),(-.10,r2+3.4),(.10,r2+3.4),(.26,r2-2.6)):a=s*(i+t);pt.append((r*math.cos(a),r*math.sin(a)))
     p=P();p.add(ext(V3(pt),-3.2,3.2,.6,k=1),'stahl');p.add(lathe([(17,3),(17,6.4),(12,8.6),(0,8.6)],20,.6),'bruenier');return onx(p,V3(B)+[x,0,0])
 def raeder(B,seite,eltern,A):
-    B.node(f'felgen__stock__{seite}',eltern,lambda:onx(felge(seite),A),A)
+    B.node(f'felgen__stock__{seite}',eltern,lambda:onx(felge(seite)+nabe(seite),A),A)
     for v in('gelaende','strasse','slick'):B.node(f'reifen__{v}__{seite}',eltern,lambda v=v:onx(reifen(v,seite),A),A)

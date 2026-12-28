@@ -276,6 +276,7 @@ func _process(dt: float) -> void:
 		var z := _ziel; _ziel = null; if is_instance_valid(z) and z.is_visible_in_tree(): z.grab_focus(); _sichtbar.call_deferred(z)
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task): _gerechnet()
 	if _rtask >= 0 and WorkerThreadPool.is_task_completed(_rtask): _rat_da()
+	if raum and offen != "": raum.vorladen(_bike(), offen)
 	if _vt > 0.0: _vt -= dt; if _vt <= 0.0: _vorschau_zeigen()
 	if _lauf >= 0.0: _lauf_schritt(dt)
 	if _pflegt >= 0.0: _pflege_schritt(dt)
@@ -911,7 +912,7 @@ func _serienlack() -> void:
 	klicks += 1; if not _kann(): return
 	if not eco.bezahle(60, "Lack wie ab Werk", "lack"): _melde("Dir fehlt Geld.", "ui_fehler"); return
 	var c: Dictionary = Game.state.bikes[moped]; c.colors = U.bike_daten(moped).colors.duplicate(true); _vor.clear(); _geaendert(); _raum_neu(); _seite(seite, "werk"); _melde("Lack wie ab Werk.", "spraydose")
-func _designfarbe(k: String) -> String: var d: Variant = _cfg_vor().get("design"); return str(d.get(k, "") if d is Dictionary and str(d.get(k, "")) != "" else {farbe = "#f0f0ec", farbe2 = "#141414"}[k])
+func _designfarbe(k: String) -> String: var d: Variant = _cfg_vor().get("design"); return str(d.get(k, "") if d is Dictionary and str(d.get(k, "")) != "" else (preload("res://scripts/bike/bike_visual.gd").DESIGN_AB_WERK.get(_drin("design"), ["#f0f0ec", "#141414"]) as Array)[0 if k == "farbe" else 1])
 func _muster_farben() -> void:
 	_kopf_links("Farben vom Muster", U.name_von(_drin("design")) + "."); for q: Array in [["farbe", "Farbe 1"], ["farbe2", "Farbe 2"]]: var z := _wahl(Zeile.new(q[1], "", Stil.geld(PREIS_DESIGN), 30, 56), "m:" + q[0], _muster_farbe.bind(q[0], q[1])); z.farbe = Color(_designfarbe(q[0]))
 func _muster_farbe(k: String, t: String) -> void:

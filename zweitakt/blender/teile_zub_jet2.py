@@ -59,12 +59,4 @@ def _(B):
         q=scheibe(134.,0,16,5.,[(127,32,2.6,0.),(119,32,2.6,5.6),(111,32,2.6,0.)],5.2,ring=99.,m='edelstahl',stern=(8,34,12,7.),nr=100.,mast='gefraest');ansatz(q,0,3.5,5,47,'titan');B.an('wheel_f',ans_rad(q,JF+[XV,0,0]),'__rv')
         q=scheibe(104.,0,14,4.5,[(97,28,2.5,0.),(89,28,2.5,6.4)],4.4,ring=76.,m='edelstahl',stern=(7,28,11,6.),nr=77.,mast='gefraest');B.an('wheel_r',ans_rad(q,JR+[XH,0,0]),'__rh')
     satz(B,116.,90.,3,'rot','rot','6 KOLBEN',s,win=187.)
-# ---------------------------------------------------------------- Federbeine
-@teil('daempfer','jt_dae_gas','jet',farbe=['#e0600a',.35,.35],farben=dict(jt_dae_gas_rot=['#b01216',.35,.35],jt_dae_gas_blau=['#1445b8',.35,.35]))
-def _(B):
-    """Sport-Federbein: mattschwarzer Koerper, orange Federteller und Einstellring, schwarze Feder"""
-    federbein(B,'frame','swingarm',None,None,None,dict(unten=36.,rk=14.5,kopf=60.,gew=70.),'schwarz','rot','schwarz',augen=(12.5,20.),n=5.5,draht=7.,Rf=20.5)
-@teil('daempfer','jt_dae_renn','jet',farbe=['#c79a3c',.85,.28],farben=dict(jt_dae_renn_rot=['#b01216',.8,.28]))
-def _(B):
-    """voellig uebertrieben: Gasdruck-Federbein mit Ausgleichsbehaelter, goldener Koerper, weisse Feder"""
-    federbein(B,'frame','swingarm',None,None,None,dict(unten=36.,rk=15.5,kopf=64.,gew=70.),'gefraest','rot','dekorw',behaelter=(78.,(0,44.,14.),15.5),augen=(12.5,20.),n=6.5,draht=6.4,Rf=21.)
+# Federbeine: teile_zub_jx.py

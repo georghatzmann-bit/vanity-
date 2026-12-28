@@ -24,7 +24,7 @@ const FASSUNG := 6                         ## Stand der Einstellungsdatei; aelte
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if FileAccess.file_exists("res://data/parts.json"): catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/parts.json")); Motorsatz.erweitere(catalog)
+	if FileAccess.file_exists("res://data/parts.json"): catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/parts.json")); Motorsatz.erweitere(catalog); _nummern()
 	settings = _einstellungen()
 	state = _heile(_lade_stand())
 	if state.is_empty(): leer()
@@ -197,7 +197,13 @@ func add_money(d: int) -> void:
 func pay(cost: int) -> bool:
 	if int(state.money) < cost: return false
 	add_money(-cost); return true
+## Teil zur id. _platz = Platz in catalog.parts, einmal beim Laden gebaut (danach nur gelesen, auch aus Nebenfaeden); steht dort etwas anderes (Pruefungen haengen Teile an), wird gesucht
+var _platz := {}
+func _nummern() -> void:
+	var l: Array = catalog.get("parts", []); _platz.clear()
+	for i in l.size(): if not _platz.has(l[i].id): _platz[l[i].id] = i
 func part(id: String) -> Dictionary:
+	var l: Array = catalog.get("parts", []); var i: int = _platz.get(id, -1); if i >= 0 and i < l.size() and l[i].id == id: return l[i]
 	for p in catalog.get("parts", []): if p.id == id: return p
 	return {}
 

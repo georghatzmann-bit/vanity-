@@ -68,7 +68,7 @@ func baue(a: String, m := Vector3.ZERO) -> void:
 	for i in 17: var x := -g2 * .40 + g2 * .80 * i / 16.0; var l := _flaeche(Vector2(g2 * (.012 + .020 * float((i * 7) % 3) * .5), k * .26), "tinte"); l.position = Vector3(x, .0007, k * .24); sch.add_child(l)
 	for s: float in [1.0, -1.0]: var t := Node3D.new(); t.transform = Transform3D(Basis(Vector3(s, 0, 0), Vector3(0, 0, s), Vector3(0, -1, 0)), Vector3(masse.x * .24 * s, hy * .46, s * (h.z + .0035))); add_child(t); _text(t, "TEILE", Vector3.ZERO, minf(hy * .24, .055), true)
 	# Papier: ein grosser Bausch liegt auf dem Teil, darunter Fuellung
-	var fu := _bausch(Vector2(masse.x * .94, masse.z * .92), hy * .16, _saat); fu.position.y = hy * .30; add_child(fu); _papier = _bausch(Vector2(minf(masse.x * .86, .42), minf(masse.z * .86, .34)), minf(hy * .20, .035), _saat + 20); _papier.position.y = hy * .76; add_child(_papier); _papier.visible = false
+	var fu := _bausch(Vector2(masse.x * .94, masse.z * .92), hy * .16, _saat); fu.position.y = hy * .30; add_child(fu); _papier = _bausch(Vector2(minf(masse.x * .86, .42), minf(masse.z * .86, .34)), minf(hy * .20, .035), _saat + 20); _papier.position.y = minf(hy * .76, hy - .006 - _papier.get_aabb().end.y); add_child(_papier); _papier.visible = false          # knapp unter den inneren Klappen: es ist da, sobald man hineinsieht
 func _text(e: Node3D, t: String, p: Vector3, hoch: float, liegt: bool) -> void:
 	var l := Label3D.new(); l.text = t; l.font = load("res://scripts/ui/stil.gd").satz(); l.font_size = 96; l.pixel_size = hoch / 72.0; l.modulate = Color(.07, .07, .075); l.outline_size = 0; l.shaded = true; l.double_sided = false; l.position = p; l.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
 	if liegt: l.rotation.x = -PI / 2
@@ -87,7 +87,7 @@ static func _bausch(g: Vector2, hoch: float, saat: int) -> MeshInstance3D:
 func schnitt(u: float, rueck := false) -> void: _naht.visible = u > .01; _naht.scale.x = maxf(u, .001) * (masse.x + .002); _naht.position.x = (masse.x * .5 - masse.x * .5 * u) * (1.0 if rueck else -1.0)
 func aussen(i: int) -> Vector3: return (global_basis * ([Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT][i] as Vector3)).normalized()
 func klappe(i: int, x: float) -> void:
-	w[i] = x; _kl[i].rotation = [Vector3(-x, 0, 0), Vector3(x, 0, 0), Vector3(0, 0, x), Vector3(0, 0, -x)][i]; if i > 1 and x > .05: _papier.visible = true
+	w[i] = x; _kl[i].rotation = [Vector3(-x, 0, 0), Vector3(x, 0, 0), Vector3(0, 0, x), Vector3(0, 0, -x)][i]; if x > .05 and _papier != null: _papier.visible = true
 func kante(i: int, u: float) -> Vector3:
 	var h := masse * .5; var ti := minf(h.x, h.z) * .92; return _kl[i].global_transform * ([Vector3(u * h.x, 0, h.z), Vector3(u * h.x, 0, -h.z), Vector3(ti, 0, u * h.z), Vector3(-ti, 0, u * h.z)][i] as Vector3)
 ## Richtung vom Gelenk zur freien Kante und Oberseite der Klappe (Welt)

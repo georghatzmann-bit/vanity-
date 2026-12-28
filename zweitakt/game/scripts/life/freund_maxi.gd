@@ -264,7 +264,7 @@ var _hl := 0.0; var _hr := 0.0; var _haelt := {}
 func _halten(k: float, dt: float, rechts := 1.0) -> void:
 	var g: RefCounted = figur.g; var x := X(); var ge: String = figur._ge; _hl = move_toward(_hl, 0.0 if ge in ["jubel", "schimpfen", "angst", "lachen"] else k, dt * 2.8); _hr = move_toward(_hr, k * rechts if ge in ["", "lachen"] else 0.0, dt * 2.8)
 	if _hl > .02:
-		var st: Node3D = n.visual.marker("ik_hand_l"); var gl: Vector3 = st.global_position if st else x * Vector3(-.236, 1.036, -.173); _haelt.l = true; var gb := x.basis * Basis(Vector3.UP, -float(fahrer.st.steer))
+		var st: Node3D = n.visual.marker("ik_hand_l"); var gl: Vector3 = st.global_position if st else x * Vector3(-.236, 1.036, -.173); _haelt.l = true; var gb := x.basis * Basis(Vector3.UP, -float(n.visual._bis_anschlag(float(fahrer.st.steer))))
 		g.greif.l = {x = Gang.griff("l", gl + gb * Vector3(-.012, .010, 0), gb * Vector3(.10, -.45, -.88), gb * Vector3(0, -.9, .35)), k = smoothstep(0.0, 1.0, _hl), f = "lenker", pol = Vector3(-.8, -.45, .4)}
 	elif _haelt.has("l"): g.greif.erase("l"); _haelt.erase("l")
 	if _hr > .02: _haelt.r = true; g.greif.r = {x = Gang.griff("r", x * Vector3(-.050, .826, .235), x.basis * Vector3(.35, -.06, -.93), x.basis * Vector3(0, -1, 0)), k = smoothstep(0.0, 1.0, _hr), f = "offen", pol = Vector3(.7, -.5, .4)}

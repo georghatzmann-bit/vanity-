@@ -199,10 +199,10 @@ def tube(pts,r,n=16,fil=0,caps='flat',step=12,bev=.6,sp=0,exakt=False):
     pp=V3([q[0] for q in A]+list(p)+[q[0] for q in B]);rr=V3([q[1] for q in A]+list(R)+[q[1] for q in B]);ix=[0]*len(A)+list(range(len(p)))+[len(p)-1]*len(B)
     Q=pp[:,None]+(X[ix][:,None]*C+Y[ix][:,None]*S)*rr[:,None,None]
     U=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(pp,axis=0),axis=1)+np.abs(np.diff(rr))*.5)])/TILE;W=np.arange(n+1)/n*2*np.pi*R.max()/TILE;return grid(Q,False,True,(U,W))
-def ext(outline,h0,h1,bev=1.0,holes=(),k=1,bot=True,bevb=None):
-    """2D-Kontur extrudieren, Kanten oben/unten gerundet"""
-    o=ccw(outline);H=[ccw(h) for h in holes];bb=bev if bevb is None else bevb;gs=[]
-    def ring(d):return inset(o,d),[inset(h,-d) for h in H]
+def ext(outline,h0,h1,bev=1.0,holes=(),k=1,bot=True,bevb=None,glatt=()):
+    """2D-Kontur extrudieren, Kanten oben/unten gerundet. glatt = Loecher ohne Fase (viele kleine Bohrungen: ein Drittel der Dreiecke)"""
+    o=ccw(outline);H=[ccw(h) for h in holes];Hg=[ccw(h) for h in glatt];bb=bev if bevb is None else bevb;gs=[]
+    def ring(d):return inset(o,d),[inset(h,-d) for h in H]+Hg
     lv=[]
     if bot:
         for j in range(k+1):t=j/k*math.pi/2;lv.append((bb*(1-math.sin(t)),h0+bb*(1-math.cos(t))))
@@ -215,6 +215,7 @@ def ext(outline,h0,h1,bev=1.0,holes=(),k=1,bot=True,bevb=None):
     R=[ring(d) for d,_ in lv]
     for c in range(1+len(H)):
         rows=[r[0] if c==0 else r[1][c-1] for r in R];Q=np.stack([np.concatenate([q,np.full((len(q),1),h)],1) for q,(_,h) in zip(rows,lv)],1);g=grid(Q,True,False);gs.append(g if c==0 else g.flip())
+    for h in Hg:gs.append(grid(np.stack([np.c_[h,np.full(len(h),lv[0][1])],np.c_[h,np.full(len(h),lv[-1][1])]],1),True,False).flip())
     if bot:gs.append(cap(R[0][0],lv[0][1],False,R[0][1]))
     gs.append(cap(R[-1][0],lv[-1][1],True,R[-1][1]));return clean(join(gs))
 def cover(outline,prof,dome=0,bottom=False):

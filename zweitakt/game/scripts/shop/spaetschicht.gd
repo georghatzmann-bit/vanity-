@@ -211,7 +211,7 @@ func _buehne_stellen() -> void:
 const PFUETZEN: Array[Vector4] = [Vector4(-1.62, -5.05, .13, .2), Vector4(1.66, -7.55, .10, 1.4), Vector4(-3.25, -4.45, .16, 2.3), Vector4(-5.55, -6.6, .09, 3.1), Vector4(.42, -3.35, .07, 4.7), Vector4(-1.05, -9.75, .15, 5.2), Vector4(1.72, -9.12, .11, 6.6), Vector4(4.25, -6.15, .12, 7.9), Vector4(-.35, -10.62, .12, 8.8), Vector4(-5.35, -10.9, .08, 9.7), Vector4(2.55, -7.45, .08, 10.3), Vector4(-2.45, -2.75, .06, 11.8), Vector4(3.30, -4.90, .07, 12.4), Vector4(-4.1, -8.3, .10, 13.9)]
 const AUSLAGE := [["auspuff__sport", -4.50, 2.40], ["auspuff__titan", -3.20, 2.40], ["auspuff__resonanz", -4.50, 2.05], ["auspuff__flammen", -3.20, 2.05], ["auspuff__hoch", -4.50, 1.70], ["auspuff__stock", -3.20, 1.70]]
 const TISCH := [["zylinder__60", -4.62], ["zylinder__70", -4.36], ["zylinder__90", -4.08], ["zylinder__125", -3.78], ["vergaser__28", -3.55]]
-const PROJEKT := ["frame", "steer", "gabel__sport__o", "gabel__sport__u", "swingarm", "lenker__enduro", "daempfer__sport__u", "daempfer__sport__f", "felgen__stock__h", "reifen__gelaende__h", "wheel_r"]
+const PROJEKT := ["frame", "steer", "gabel__sport__o", "gabel__sport__u", "swingarm", "schwinge__stock", "kettenkasten_serie", "gabelbruecke__stock", "nabe__stock__h", "lenker__enduro", "daempfer__sport__u", "daempfer__sport__f", "felgen__stock__h", "reifen__gelaende__h", "wheel_r"]
 func _teilmat() -> Material:
 	var v: Variant = Game.player.get("visual") if is_instance_valid(Game.player) else null
 	if v is Node3D and v.get("mats") is Dictionary and v.mats.get("teil") is Material: return (v.mats.teil as Material).duplicate()
@@ -230,7 +230,7 @@ func _bauteile() -> void:
 		if not K.has(w[0]): continue
 		var bb: AABB = K[w[0]].get_aabb(); var b := Basis(Vector3.UP, -PI * .5) * Basis(Vector3.RIGHT, .16); haeng.call(w[0], Transform3D(b, Vector3(w[1], w[2], -12.0 + .10) - b * bb.get_center()))
 	for w: Array in TISCH:
-		if K.has(w[0]): var bb: AABB = K[w[0]].get_aabb(); var b := Basis(Vector3.UP, float(w[1]) * 5.0); haeng.call(w[0], Transform3D(b, Vector3(w[1], .78 + bb.size.y * .5, -11.68) - b * bb.get_center()))
+		if K.has(w[0]): var bb: AABB = K[w[0]].get_aabb(); var b := Basis(Vector3.UP, float(w[1]) * 5.0); for n: String in [w[0], w[0] + "__k"]: haeng.call(n, Transform3D(b, Vector3(w[1], .78 + bb.size.y * .5, -11.68) - b * bb.get_center()))
 	var pro := Transform3D(Basis(Vector3.UP, PI * .5) * Basis(Vector3.BACK, -.02), Vector3(.02, .0, -11.52))
 	for n: String in PROJEKT:
 		if not K.has(n): continue
@@ -238,7 +238,7 @@ func _bauteile() -> void:
 		while k != q: t = k.transform * t; k = k.get_parent() as Node3D
 		haeng.call(n, pro * t)
 	if K.has("felgen__stock__v") and K.has("reifen__gelaende__v"): # Vorderrad lehnt an der Wand
-		for n: String in ["felgen__stock__v", "reifen__gelaende__v", "wheel_f"]: haeng.call(n, Transform3D(Basis(Vector3.UP, PI * .5) * Basis(Vector3.BACK, .26), Vector3(1.42, .272, -11.80)))
+		for n: String in ["felgen__stock__v", "reifen__gelaende__v", "nabe__stock__v"]: haeng.call(n, Transform3D(Basis(Vector3.UP, PI * .5) * Basis(Vector3.BACK, .26), Vector3(1.42, .272, -11.80)))
 	q.free()
 
 func _einrichten() -> void:

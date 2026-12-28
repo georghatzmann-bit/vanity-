@@ -48,12 +48,13 @@ def scheibe(R,innen,wellen=0,tiefe=5.,loecher=(),dick=4.,arme=None,ring=None,m='
         if wellen:f=(a*wellen/(2*np.pi)+.5)%1.;q=ring-tiefe*.6*(.5+.5*np.cos(2*np.pi*f))
         H.append(np.stack([q*np.cos(a),q*np.sin(a)],1))
     elif innen:H.append(circle(innen,48))
+    G_=[];viel=sum(q[1] for q in loecher)>50                                               # viele kleine Bohrungen: ohne Fase, 8 Ecken
     for rr_,k,rl,v in loecher:
-        for i in range(k):H.append(circle(rl,9 if rl<4 else 14,pol(rr_,360./k*i+v)))
+        for i in range(k):(G_ if viel and rl<4 else H).append(circle(rl,(8 if viel else 9) if rl<4 else 14,pol(rr_,360./k*i+v)))
     for r0,r1,k,b,s,v in schn:
         for i in range(k):
             w=360./k*i+v;H.append(ccw(V3(LineString([pol(r0,w),pol(r1,w+s)]).buffer(b/2,quad_segs=4).exterior.coords)[:-1]))
-    p=P((ext(o,-dick/2,dick/2,.5,H,k=1),m,dict(b=None,abrieb=.35)))
+    p=P((ext(o,-dick/2,dick/2,.5,H,k=1,glatt=G_),m,dict(b=None,abrieb=.35)))
     if stern:
         k,ri,b,dz=stern;S=[Point(0,0).buffer(ri+13,quad_segs=20)]
         for i in range(k):S.append(LineString([pol(ri,360./k*i),pol(nr,360./k*i)]).buffer(b/2,quad_segs=6))
@@ -113,5 +114,5 @@ def federbein(B,slotname,unten_eltern,oben,unten,feder,masse,ob='schwarz',farbe=
     u=P();u.add(tube([b-V3([w,0,0]),b+V3([w,0,0])],r,22),ob);u.add(tube([b-V3([w+1,0,0]),b+V3([w+1,0,0])],r*.62,18),'gummi');u.add(tube([b-V3([w+1.6,0,0]),b+V3([w+1.6,0,0])],r*.4,14),'stahl')
     u.add(q([(0,masse['kopf']-6),(6.2,masse['kopf']-6),(6.2,fu-14)],22),'chrom');u.add(q([(6,fu-15),(15,fu-14),(16.5,fu-10),(16.5,fu),(R_-1,fu+.2),(R_,fu+1.5),(R_,fu+8),(R_-2,fu+9.5),(19,fu+10.5),(18.4,L-r-6),(12,L-r+3),(0,L-r+4)],36),ob)
     u.add(q([(18.6,fu+13),(20.8,fu+14),(20.8,fu+19),(18.6,fu+20)],36),farbe)                                                                                          # Zugstufe
-    f=P();c0,c1=a+d*(zf+draht*.5),a+d*(fu-draht*.5);f.add(spring(c0,c1,Rf,draht*.5,n,20,8),fmat)
+    f=P();c0,c1=a+d*(zf+draht*.5),a+d*(fu-draht*.5);f.add(spring(c0,c1,Rf,draht*.5,n,6,16),fmat)
     nm=B.pre;B.an(slotname,o,o=ko.o,R=ko.R);B.unter(nm,u,nm+'__u',ku.o,ku.R);B.unter(nm,f,nm+'__f',kf.o,kf.R)

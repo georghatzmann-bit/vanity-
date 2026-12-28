@@ -1440,7 +1440,7 @@ func _lernen(dt: float) -> void:
 		if _hopser == 3: _hinweis("hopser", 2, "Mehr geht in Serie nicht", "Ein größerer Zylinder und eine kürzere Übersetzung halten das Vorderrad länger oben.")
 	if st.wheelie:
 		_lern_t = 0.0; var s: Variant = _game("state")
-		if st.wheelie_art == "kupplung" and _front_t > 1.0 and _kann != "kupplung" and s is Dictionary and crash.mine(self):
+		if st.wheelie_art == "kupplung" and _front_t > 0.7 and _kann != "kupplung" and s is Dictionary and crash.mine(self):
 			_kann = "kupplung"
 			if not s.get("lern") is Dictionary: s.lern = {}
 			s.lern.kupplung = 3

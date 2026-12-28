@@ -46,9 +46,10 @@ static func finde(v: Node3D, slot: String, seite: float, hinten := false) -> Dic
 			if w < best - .01: best = w; gut = [n]
 			elif absf(w - best) < .01 and slot in ["bremsen", "gabel"]: gut.append(n)
 		l = gut
+	if slot == "armaturen" and l.size() > 1: var uns := l.filter(func(n: Node3D) -> bool: var x := _box(v, [n]).get_center().x; return absf(x) > .035 and signf(x) == seite); if not uns.is_empty(): l = uns          # links und rechts sind zwei Teile: sonst haelt er beide, 70 cm auseinander, mit nichts dazwischen
 	if l.is_empty(): return {}
 	var bx := _box(v, l); if bx.size.length() < .01: return {}
-	var ha := int(seite) if slot in ["daempfer", "fussrasten", "spiegel"] and absf(bx.get_center().x) < .04 and bx.size.x > .20 else 0
+	var ha := int(seite) if slot in ["daempfer", "fussrasten", "spiegel", "armaturen"] and absf(bx.get_center().x) < .04 and bx.size.x > .20 else 0
 	if ha != 0: bx = AABB(Vector3(0 if ha > 0 else bx.position.x, bx.position.y, bx.position.z), Vector3(bx.end.x if ha > 0 else -bx.position.x, bx.size.y, bx.size.z))
 	if slot in ["auspuff", "endtopf"] and l.size() == 1 and bx.size.y > .30: var kn := _ohne_haken(v, l[0]); if kn.size() > 1: bx = kn[1]; return {knoten = l, mitte = bx.get_center(), box = bx, halb = 0, ersetzt = kn[0]}
 	return {knoten = l, mitte = bx.get_center(), box = bx, halb = ha}

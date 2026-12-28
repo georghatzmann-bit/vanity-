@@ -46,6 +46,19 @@ def reifen_beta(sei,kind='strasse',n=64):
                 q=V3([(x+P_*.62,sg*T*.20),(x+P_*.80,sg*T*.42)]);L.append(LineString(q).buffer(1.5,quad_segs=2))
                 q=V3([(x+P_*.20,sg*T*.70),(x+P_*.42,sg*T*.92)]);L.append(LineString(q).buffer(1.3,quad_segs=2))
         z=[(i*P_/4,(4.2 if i%2 else -4.2)) for i in range(-1,6)];L.append(LineString(z).buffer(1.7,join_style=2,cap_style=2));rl=unary_union(L).intersection(F).simplify(.12)
+    if kind=='sport':                                                                # weicher Sportreifen: glatte Mitte und glatte Schulter, je Seite ein langer Bogen mit Haken
+        L=[]
+        for sg,v in((1,0.),(-1,P_/2)):
+            for j in(-1,0,1):
+                x=v+j*P_;q=spline([(x+2,sg*T*.10),(x+P_*.10,sg*T*.26),(x+P_*.40,sg*T*.44),(x+P_*.86,sg*T*.60)],7);dq=np.gradient(q,axis=0);nn=np.stack([-dq[:,1],dq[:,0]],1);nn/=np.linalg.norm(nn,axis=1,keepdims=True);b=np.interp(np.linspace(0,1,7),[0,.25,.7,1],[1.,3.0,2.4,.6])[:,None];L.append(Polygon(np.concatenate([q+nn*b,(q-nn*b)[::-1]])).buffer(0))
+        rl=unary_union(L).intersection(F).simplify(.12)
+    if kind=='regen':                                                                # Regenreifen: Rille in der Mitte, viele breite Pfeilrillen bis zur Schulter
+        L=[box(-9,-2.6,P_+9,2.6)]
+        for sg in(1,-1):
+            L.append(box(-9,min(sg*T*.40-2.,sg*T*.40+2.),P_+9,max(sg*T*.40-2.,sg*T*.40+2.)))
+            for j in(-2,-1,0,1,2,3):
+                x=j*P_/2;q=spline([(x,sg*2.),(x+P_*.12,sg*T*.30),(x+P_*.34,sg*T*.62),(x+P_*.60,sg*T*.97)],5);L.append(LineString(q).buffer(2.3,cap_style=2))
+        rl=unary_union(L).intersection(F).simplify(.12)
     oben=_zellen(F.difference(rl),xs,ys);gs=[Geo(_lauf(R,rc,oben.V[:,0],oben.V[:,1],0.),oben.T)]
     if not rl.is_empty:
         u=_zellen(rl,xs,ys);gs.append(Geo(_lauf(R,rc,u.V[:,0],u.V[:,1],-d),u.T))
@@ -64,7 +77,7 @@ def reifen_beta(sei,kind='strasse',n=64):
         g=text_geo(txt,FX,size,h,.8,0,True,seg=2);x,y,z=g.V.T;a=a0-x/rr;r=rr+y;return Geo(np.stack([r*np.cos(a if sg>0 else -a),r*np.sin(a if sg>0 else -a),sg*(w(r)+z-.1)],1),g.T,g.UV)
     for sg in(1,-1):
         for j in range(1):
-            for t,s,a0 in((('SPORT MOTARD' if kind!='slick' else 'RACE SLICK'),12.,math.pi/2+j*math.pi),(k['txt'],6.6,-math.pi/2)):p.add(ring(t,s,a0,254.,sg),'reifen',1.0 if kind=='slick' else .30)
+            for t,s,a0 in(({'slick':'RACE SLICK','sport':'SOFT RACE','regen':'RAIN'}.get(kind,'SPORT MOTARD'),12.,math.pi/2+j*math.pi),(k['txt'],6.6,-math.pi/2)):p.add(ring(t,s,a0,254.,sg),'reifen',1.0 if kind=='slick' else .30)
     return p
 def _nach_aussen(g):
     q=g.V[g.T];f=np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0]);c=q.mean(1);r=np.linalg.norm(c[:,:2],axis=1);z=V3([0,0,1.]);m=np.stack([c[:,0]/r*245,c[:,1]/r*245,c[:,2]*0],1);return np.sum(f*(c-m))>0

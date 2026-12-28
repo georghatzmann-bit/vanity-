@@ -137,10 +137,18 @@ def ruecklicht():
     for x in(-30,30):p.add(rev([(4,0),(4,17)],10).xf(t=TL+[x,8,4]),'schraube')
     return p
 def kennzeichenarm():
-    """Blechstreifen vom unteren Kotfluegel zum Halter: nur zu sehen, wenn der Serien-Kennzeichenhalter montiert ist"""
-    c=fillet([(0,-790,888),(0,-812,868),(0,-842,759),(0,-876,756)],[0,16,10,0],8);T=np.gradient(c,axis=0);T/=np.linalg.norm(T,axis=1,keepdims=True);v=np.linspace(-1,1,5);Q=V3([np.c_[v*24,np.full(5,k[1]),np.full(5,k[2])] for k in c]);p=P();p.add(schale(Q if _hoch(Q)>0 else Q[::-1],3.),'plastik');k=ext(V3([(-24,0),(24,0),(24,10),(-24,10)]),0,2,.5,k=1)
-    for x in(-14,14):p+=bolt(6,11,3,typ='inbus').xf(aim((0,.5,-.86)),(x,-798,880-3.))
+    """gekanteter 3-mm-Blechstreifen: flach unter dem inneren Kotfluegel (zwei Schrauben), vor dem Ruecklicht hinunter, schraeg nach hinten und flach auf die Rueckseite des Kennzeichenhalters (zwei Schrauben); nur zu sehen, wenn der Serienhalter montiert ist"""
+    c=fillet([(0,-756,882.),(0,-802,890.4),(0,-816,862),(0,-887.6,838),(0,-891.4,800)],[0,8,12,9,0],8);p=P();p.add(sweep(c,V3([(-1.5,-22),(1.5,-22),(1.5,22),(-1.5,22)]),up=V3([1.,0,0])),'plastik')
+    for x in(-12,12):p+=bolt(6,11,3,typ='inbus').xf(aim((0,.18,-.98)),(x,-771,883.2));p+=bolt(6,11,3,typ='inbus').xf(aim((0,1,.1)),(x,-888.5,813))
     return p
+KEN_O=V3([0,-896.,802.]);KEN_A=math.radians(5.4);KEN_V=V3([0,math.cos(KEN_A),-math.sin(KEN_A)]);KEN_U=V3([0,math.sin(KEN_A),math.cos(KEN_A)])
+def kennzeichenhalter():
+    """Serienhalter: Grundplatte mit Langloechern hinter dem Schild (Schildmitte KEN_O), unten eine Lasche mit rotem Rueckstrahler; haengt am gekanteten Blech unter dem Kotfluegel"""
+    M=np.stack([V3([1.,0,0]),KEN_V,KEN_U],1);R=np.stack([(1,0,0),(0,0,1),(0,-1,0)],1).astype(float);w=lambda x,y,z:KEN_O+M@V3([x,y,z]);p=P()
+    H=[V3([(x+a,z+b) for a,b in((-9,-2.4),(9,-2.4),(11,0),(9,2.4),(-9,2.4),(-11,0))]) for x in(-32,32) for z in(-43,43)]
+    p.add(ext(rrect(108,128,9),0,2.5,.6,H,k=1).xf(M@R,w(0,3.5,0)),'schwarz')
+    p.add(ext(rrect(46,30,4),0,2.5,.6,k=1).xf(M@R,w(0,3.5,-72)),'schwarz');p.add(ext(rrect(72,19,5),0,5.4,1.2,k=2).xf(M@R,w(0,1.,-79)),'schwarz');p.add(ext(rrect(66,14,3.5),0,2.2,1.,k=2).xf(M@R,w(0,-4.2,-79)),'licht_hinten')
+    return p+kennzeichenarm()
 def kabel_rahmen():
     """hintere Bremsleitung, Kabelbuendel links um den Lenkkopf und zwei dicke Motorkabel; alles beginnt im Rahmen, nichts kreuzt die Lenkung"""
     p=P();p.add(tube(spline([V3([-30,290,800]),V3([-33,287,762]),V3([-50,266,702]),V3([-64,232,628]),V3([-65,208,510]),V3([-62,182,420])],30),2.6,8),'kabel')

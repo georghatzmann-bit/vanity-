@@ -51,11 +51,13 @@ func _lehnen(dt: float) -> void:
 		n += 1; sn += clampf(d.x + (.02 if s == "l" else -.02), -.6, .6) * clampf((d.length() - .40) * 3.0, 0.0, 1.0); dr += atan2(-z.x, -minf(z.z, -.10))
 	var zl := 0.0 if n == 0 else lehn + (_fehlt * 3.0 if _fehlt > 0.0 else clampf(_fehlt + .05, -.3, 0.0) * 2.0)
 	zl -= clampf(_eng - .015, 0.0, .10) * 9.0 * (1.0 - clampf(_fehlt * 20.0, 0.0, 1.0))          # ein Arm klemmt am Bauch: aufrichten, solange beide Haende trotzdem hinkommen
-	lehn = _weich(lehn, clampf(zl, -.04, 1.22), dt, 11.0 if n > 0 else 5.0); neig = _weich(neig, clampf(sn / maxf(n, 1) * .75, -.30, .30) if n > 0 else 0.0, dt, 6.0); dreh = _weich(dreh, clampf(dr / maxf(n, 1) * .80, -.95, .95) if n > 0 else 0.0, dt, 7.0)
-	var ri := 0.0; var rn := 0.0          # gebeugt wird dorthin, wo die Hand gerade ist; das naechste Ziel dreht ihn erst, wenn er sich wieder aufrichtet. Eine Hand, die nur auf dem Knie liegt (ruht), zaehlt kaum
+	if _schwenk > .35: zl = maxf(minf(zl, zl * (1.0 - .70 * smoothstep(.35, 1.1, _schwenk))), lehn + clampf(_hart + .035, -.3, .3) * 3.0)          # dreht er sich zu etwas ganz anderem hin, richtet er sich dabei auf, statt gebueckt mit dem Kopf am Moped entlangzufegen
+	lehn = _weich(lehn, clampf(zl, -.04, 1.22), dt, 11.0 if n > 0 else 5.0); neig = _weich(neig, clampf(sn / maxf(n, 1) * .75, -.30, .30) + _dseite * .34 if n > 0 else 0.0, dt, 6.0); dreh = _weich(dreh, clampf(dr / maxf(n, 1) * .80, -.95, .95) if n > 0 else 0.0, dt, 7.0)
+	var ri := 0.0; var rn := 0.0; var rf := 0.0          # gebeugt wird dorthin, wo die Hand gerade ist; das naechste Ziel dreht ihn erst, wenn er sich wieder aufrichtet. Eine Hand, die nur auf dem Knie liegt (ruht), zaehlt kaum
 	for s: String in greif:
 		var q: Dictionary = greif[s]; if not q.has("x"): continue
-		var z: Vector3 = lage().affine_inverse() * (q.x if float(q.k) > .4 else q.get("fern", q.x) as Transform3D).origin; var gw := .06 if q.get("ruht", false) else 1.0; ri += atan2(-z.x, -minf(z.z, -.16)) * gw; rn += gw
+		var z: Vector3 = lage().affine_inverse() * (q.x if float(q.k) > .4 else q.get("fern", q.x) as Transform3D).origin; var gw := .06 if q.get("ruht", false) else 1.0; ri += atan2(-z.x, -minf(z.z, -.16)) * gw; rn += gw; var zf: Vector3 = lage().affine_inverse() * (q.get("fern", q.x) as Transform3D).origin; rf += atan2(-zf.x, -minf(zf.z, -.16)) * gw
+	_schwenk = absf(clampf(rf / rn, -1.1, 1.1) - wohin) if rn > .5 and kopf_nah.is_valid() else 0.0
 	wohin = _weich(wohin, clampf(ri / maxf(rn, .1), -1.1, 1.1) * lerpf(1.0, .55, clampf(lehn * 1.2, 0.0, 1.0) * (1.0 - kk)) if rn > 0.0 else 0.0, dt, 5.0)
 	if absf(lehn) + absf(neig) + absf(dreh) + absf(stemm) > .001:
 		var vk := .46 * lerpf(1.0, .45, absf(sin(wohin))); _becken(lehn * vk, dreh * .22, wohin)
@@ -68,11 +70,11 @@ func _lehnen(dt: float) -> void:
 	_fehlt = _weg()
 ## Wie viel weiter als bequem es von der Schulter bis zum weitesten Ziel ist (jetzt, mit der Haltung dieses Bildes). Negativ: er darf sich aufrichten
 func _weg() -> float:
-	var m := -.3; var inv := lage().affine_inverse()
+	var m := -.3; var inv := lage().affine_inverse(); _hart = -.3
 	for s: String in greif:
 		var q: Dictionary = greif[s]; if not q.has("x"): continue
-		var sch: Vector3 = r.P[r.bi["upperarm_" + s]]; var lg: Vector2 = r.laenge["upperarm_" + s]; var arm := (lg.x + lg.y) * ARM; m = maxf(m, _gelenk(inv * (q.get("fern", q.x) as Transform3D)).distance_to(sch) - arm)
-		if float(q.k) > .5: m = maxf(m, _gelenk(inv * (q.x as Transform3D)).distance_to(sch) - arm)
+		var sch: Vector3 = r.P[r.bi["upperarm_" + s]]; var lg: Vector2 = r.laenge["upperarm_" + s]; var arm := (lg.x + lg.y) * lerpf(reich, .965, _druck); m = maxf(m, _gelenk(inv * (q.get("fern", q.x) as Transform3D)).distance_to(sch) - arm)
+		if float(q.k) > .5: var ab := _gelenk(inv * (q.x as Transform3D)).distance_to(sch); m = maxf(m, ab - arm); _hart = maxf(_hart, ab - lg.x - lg.y)
 	return m
 ## Hand zum Ziel, aber mit einem heilen Handgelenk: der Ellbogen geht dahin, wo der Unterarm die Hand verlaengert, und was dann noch zu weit knickt, dreht die Hand um ihre eigene Mitte. Sie bleibt also genau am Teil
 const KNICK := 1.05
@@ -105,17 +107,21 @@ var _aus := {l = 0.0, r = 0.0}; var _war := {l = 0.0, r = 0.0}; var _eng := 0.0
 ## Der Kopf weicht einem grossen Teil aus (Rad, Gabel): er neigt ihn zur Seite oder zurueck, statt mit dem Gesicht hindurchzugehen
 var kopf_nah := Callable(); var _kv := Vector2.ZERO          ## kopf_nah: (Kopfmitte in Welt) -> Punkte des Teils in der Naehe (Welt)
 const KOPF := .135
+var reich := ARM; var _schwenk := 0.0; var _hart := -.3; var _druck := 0.0; var _dseite := 0.0          ## reicht das Neigen nicht: wie sehr das Teil noch am Kopf ist (0 bis 1), nach welcher Seite er weg will. Dann streckt er die Arme weiter und lehnt sich zur Seite, siehe _lehnen
 func _kopf_frei(dt: float) -> void:
 	if not kopf_nah.is_valid(): return
-	var hi: int = r.bi["head"]; var ni: int = r.bi["neck_01"]; var N: Vector3 = r.P[ni]; var v: Vector3 = (r.P[hi] as Vector3) - N; v += v.normalized() * .07; var lg := lage(); var pk: PackedVector3Array = kopf_nah.call(lg * (N + v)); var best := Vector2.ZERO
+	var hi: int = r.bi["head"]; var ni: int = r.bi["neck_01"]; var N: Vector3 = r.P[ni]; var v: Vector3 = (r.P[hi] as Vector3) - N; v += v.normalized() * .07; var lg := lage(); var pk: PackedVector3Array = kopf_nah.call(lg * (N + v)); var best := Vector2.ZERO; var rest := 0.0; var weg := 0.0
 	if pk.size() > 0:
 		var iv := lg.affine_inverse(); var bw := INF
 		for i in pk.size(): pk[i] = iv * pk[i]
 		for i in 25:
 			var k := Vector2.ZERO if i == 0 else Vector2.from_angle(((i - 1) % 8) * PI / 4.0) * (.22 * (1 + (i - 1) / 8)); var m := N + (v if i == 0 else v.rotated(Vector3(k.x, 0, k.y).normalized(), k.length())); var b := 9.0
-			for p in pk: b = minf(b, m.distance_squared_to(p))
+			var bp := m
+			for p in pk:
+				var bq := m.distance_squared_to(p); if bq < b: b = bq; bp = p
 			var ko := maxf(0.0, KOPF - sqrt(b)) * 40.0 + k.length() * .8 + k.distance_to(_kv) * .5
-			if ko < bw: bw = ko; best = k
+			if ko < bw: bw = ko; best = k; rest = clampf((KOPF - sqrt(b)) * 12.0, 0.0, 1.0); weg = (m - bp).normalized().x
+	_druck = _weich(_druck, rest, dt, 9.0); _dseite = _weich(_dseite, weg * rest, dt, 7.0)
 	_kv = _kv.lerp(best, 1.0 - exp(-9.0 * dt)); if _kv.length() < .004: return
 	var q := Quaternion(Vector3(_kv.x, 0, _kv.y).normalized(), _kv.length()); var qn: Quaternion = q * (r.R[ni] as Quaternion); var qh: Quaternion = q * (r.R[hi] as Quaternion); r.P[hi] = N + q * ((r.P[hi] as Vector3) - N); r._setz(ni, qn); r._setz(hi, qh)
 var hindernis := Callable()          ## (a, b in Welt) -> wie tief (m) der Unterarm durch etwas Festes geht (Kartonwand), 0 = frei

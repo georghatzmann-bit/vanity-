@@ -279,7 +279,10 @@ def unterfahrschutz():
             if not z.is_empty and z.geom_type=='Polygon' and z.area>35:Lo.append(V3(z.buffer(-1.8,quad_segs=2).buffer(1.8,quad_segs=2).simplify(.1).exterior.coords)[:-1])
     z=g.buffer(-4.6).intersection(box(-50,0,2,400)).buffer(-1.8).buffer(1.8,quad_segs=3).simplify(.1);Lo+=[V3(t.exterior.coords)[:-1] for t in(z.geoms if hasattr(z,'geoms') else [z]) if t.area>60];q=P();q.add(yz(ext(V3(g.simplify(.05).exterior.coords)[:-1],-3.2,3.2,1.1,Lo,k=1),U_B),'plastik')
     q+=inbus(6,118,424,86.2,11);q+=inbus(6,-59,270,86.2,10);p+=q.both()
-    # oranges Motorkabel hinter dem Fachwerk
+    return p
+def motorkabel():
+    """oranges Motorkabel hinter dem Fachwerk des Unterfahrschutzes"""
+    p=P()
     for x,m in((30,'zeiger'),(10,'zeiger'),(-12,'kabel')):p.add(tube([(x,152,432),(x+4,112,402),(x+8,80,364),(x+4,44,350)],6.2,10,fil=26),m)
     return p
 # ---------------------------------------------------------------- Steuergeraet
@@ -339,10 +342,6 @@ def schwinge():
     for g,x0,x1 in((K,-80,50.5),(K.intersection(box(-400,463.5,0,600)),49,80)):                                     # rechts nur die obere Haelfte: frei fuer die Kette; vorn rund: frei fuer den Riemenkasten
         o=V3(g.simplify(.15).exterior.coords)[:-1];p.add(ext(o,x0,x1,1.4,k=1).xf(V3([[0,0,1.],[1,0,0],[0,1,0]])),'lack')
     w=P();w.add(naht_([(80,-213,477.5),(80,-262,494),(80,-296,489)],6),'lack');p+=w.both()
-    # Umlenkung: gefraeste Bruecke auf der Schwinge, zwei Schrauben je Seite
-    U=fillet([(-190,482),(-214,474),(-338,520),(-342,536),(-322,540),(-220,502)],[6,6,6,8,10,10],20,True);u=P();u.add(yz(ext(U,-6,6,1.6,k=1),73),'lack');u+=inbus(8,-229,492,79,15);u+=inbus(8,-312,524,79,15);u.add(ext(rrect(16,11,3),0,34,1.2,k=1).xf(aim((0,-.33,-.94),(1,0,0)),(73,-318,522)),'lack');p+=u.both()
-    p.add(ext(fillet([(-300,520),(-336,533),(-330,540),(-302,529)],2,24,True),-68,68,1.2,k=1).xf(V3([[0,0,1.],[1,0,0],[0,1,0]])),'lack')
-    p.add(ext(fillet([(-256,502),(-262,540),(-280,543),(-292,528),(-290,506)],[4,10,10,8,4],24,True),-22,22,1.5,[V3(Point(-272,530).buffer(6.,quad_segs=4).exterior.coords)[:-1]],k=1).xf(V3([[0,0,1.],[1,0,0],[0,1,0]])),'bruenier')
     # Spritzschutz, unterer Teil: auf der Umlenkung verschraubt, laeuft beim Einfedern vor dem oberen Teil hoch
     p.add(lappen([(-257,635),(-280,607),(-298,576),(-304,552),(-305,533)],[37,38,38,37,35],[1,1,.8,.3,0]),'gummi');e=unit(V3([0,-36.,13.5]));m=V3([0,-e[2],e[1]])*-1.;R=np.stack([V3([-1.,0,0]),e,m],1);c=V3([0,-316,534.4])+m*0.
     p.add(ext(rrect(70,24,2),0,2.4,.6,k=1).xf(R,c),'gummi');p.add(ext(rrect(64,13,1.5),2.4,4.4,.6,k=1).xf(R,c),'bruenier')
@@ -350,7 +349,12 @@ def schwinge():
     # Kettenschutz-Finne (rechts), Kettenfuehrung
     Fi=[(-674,478),(-388,491),(-372,489),(-376,480),(-492,424),(-506,434),(-560,446),(-650,463)];p.add(yz(platte(fillet(Fi,[1,3,2,3,4,6,20,10],20,True),-1.6,1.6,.9,1,(),30.,True),80.5),'plastik')
     p.add(yz(ext(fillet([(-376,484),(-492,428),(-496,436),(-384,491)],2,24,True),0,3.4,1.,k=1),82),'plastik');s=P();s+=inbus(5,-404,476,85.4,9);s+=inbus(5,-470,444,85.4,9);p+=s
-    p.add(ext(rrect(60,26,5),52,74,2,[rrect(48,12,3)],k=1).xf(V3([[0,0,1.],[.98,.2,0],[-.2,.98,0]]).T.T,(0,-520,352)),'plastik') if 0 else None
+    return p
+def umlenkung():
+    """gefraeste Bruecke auf der Schwinge, zwei Schrauben je Seite; darin sitzt das untere Auge des Federbeins"""
+    p=P();U=fillet([(-190,482),(-214,474),(-338,520),(-342,536),(-322,540),(-220,502)],[6,6,6,8,10,10],20,True);u=P();u.add(yz(ext(U,-6,6,1.6,k=1),73),'lack');u+=inbus(8,-229,492,79,15);u+=inbus(8,-312,524,79,15);u.add(ext(rrect(16,11,3),0,34,1.2,k=1).xf(aim((0,-.33,-.94),(1,0,0)),(73,-318,522)),'lack');p+=u.both()
+    p.add(ext(fillet([(-300,520),(-336,533),(-330,540),(-302,529)],2,24,True),-68,68,1.2,k=1).xf(V3([[0,0,1.],[1,0,0],[0,1,0]])),'lack')
+    p.add(ext(fillet([(-256,502),(-262,540),(-280,543),(-292,528),(-290,506)],[4,10,10,8,4],24,True),-22,22,1.5,[V3(Point(-272,530).buffer(6.,quad_segs=4).exterior.coords)[:-1]],k=1).xf(V3([[0,0,1.],[1,0,0],[0,1,0]])),'bruenier')
     return p
 # ---------------------------------------------------------------- Bremszange hinten, Rasten, Staender
 @cached

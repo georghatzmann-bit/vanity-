@@ -13,6 +13,7 @@ sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from moped_bau import *
 import moped_kit as K
+import teile_gleich,teile_leicht
 from moped_teile_lib import platte as blech,band,buchse,schraube,netz,normalen,schale,spiegel,naht,ring,haut,uvrect,sstep,YZ,HINT,VORN
 HIER=os.path.dirname(os.path.abspath(__file__));MOP=os.path.join(HIER,'../game/assets/models/mopeds/');ZIEL=os.path.join(MOP,'zub/')
 CACHE=os.environ.get('ZUB_CACHE','/tmp/zub_cache');os.makedirs(CACHE,exist_ok=True)
@@ -54,8 +55,9 @@ def serie(M,ohne=(),v={}):
 # ---------------------------------------------------------------- Teile sammeln
 TEILE={}
 def teil(slot,id_,mopeds,**k):
-    """k: aus = Namensanfaenge der Serienknoten, die zusaetzlich verschwinden · farbe = Vorgabe fuer 'elox' · farben = {id: farbe} weitere Teil-ids mit demselben Netz"""
-    def d(f):TEILE[id_]=dict(slot=slot,id=id_,mopeds=[mopeds] if isinstance(mopeds,str) else list(mopeds),f=f,k=k);return f
+    """k: aus = Namensanfaenge der Serienknoten, die zusaetzlich verschwinden · farbe = Vorgabe fuer 'elox' · farben = {id: farbe} weitere Teil-ids mit demselben Netz
+    bau = Kuerzel des Teams: dieselbe id an ANDEREN Mopeds, von einem anderen Team gebaut. Schluessel ist dann id@bau, Dateien heissen <id>_<bau>_<moped>.glb, in der Tafel werden die Mopeds zusammengelegt"""
+    def d(f):TEILE[id_+('@'+k['bau'] if k.get('bau') else '')]=dict(slot=slot,id=id_,mopeds=[mopeds] if isinstance(mopeds,str) else list(mopeds),f=f,k=k);return f
     return d
 class Teil:
     """Stuecke eines Teils an einem Moped"""
@@ -65,9 +67,10 @@ class Teil:
     def _kette(s,n):
         while n and n not in s.ph:s.ph.add(n);n=s.M[n].parent
     def an(s,eltern,p,zusatz='',o=None,R=None,ang=38,name=None):
-        s._kette(eltern);n=Node(name or s.pre+zusatz,eltern,s.M[eltern].o if o is None else o,s.M[eltern].R if R is None else R,ang);n.add(p);s.N.append(n);return n
+        s._kette(eltern);n=Node(name or s.pre+zusatz,eltern,s.M[eltern].o if o is None else o,s.M[eltern].R if R is None else R,ang);n.add(s.dunkel(p));s.N.append(n);return n
+    def dunkel(s,p):return p.re(schwarz='kasten') if s.bike=='ninja' else p                   # Ninja: 'schwarz' ist dort die Rahmenfarbe (im Spiel gruen), Anbauteile nehmen den schwarzen Stoff 'kasten'
     def unter(s,eltern_name,p,name,o,R=None,ang=38):
-        n=Node(name,eltern_name,o,np.eye(3) if R is None else R,ang);n.add(p);s.N.append(n);return n
+        n=Node(name,eltern_name,o,np.eye(3) if R is None else R,ang);n.add(s.dunkel(p));s.N.append(n);return n
     def mk(s,name,eltern,pos,d=(0,1,0),u=(0,0,1),eigen=True):
         s._kette(eltern);n=Node(name+('__'+s.t['id'] if eigen else ''),eltern,pos,dirR(d,u));s.N.append(n);return n
     def fertig(s):
@@ -76,20 +79,24 @@ class Teil:
     @property
     def tris(s):return sum(n.tris for n in s.N)
 def bauen(id_,bike=None):
+    K._drall[0]=11                                                                         # Schraubenkoepfe an jedem Moped gleich verdreht, sonst gleicht kein Netz dem anderen (teile_gleich.py)
     t=TEILE[id_];b=bike or t['mopeds'][0];x=Teil(t,b);t['f'](x);return x.fertig()
 DURCH=('glas','plexi','scheibe','netz')
 def verschatten(x,rays=56):
     t=x.t;base=serie(x.M,(t['slot'],)+tuple(t['k'].get('ohne',())));rad=lambda n:any(k in (n.name+'/'+str(n.parent)) for k in('wheel_','felgen','reifen','__rv','__rh'))
     def dicht(n):y=Node(n.name);y.surf=[d for d in n.surf if d['mat'] not in DURCH];return y
+    # was dieses Teil ausblendet ("aus"), wirft keinen Schatten; Reifen je Profil (<name>__v__slick) nur mit sich selbst, sonst zeichnen sich die Stollen auf dem Slick ab
+    aus=tuple(t['k'].get('aus',()));base=[n for n in base if not(aus and n.name.startswith(aus))];pro=lambda n:n.name.split('__')[-1] if n.name.endswith(('__gelaende','__strasse','__slick')) else ''
     T=[n for n in x.N if n.surf]
     for g in(True,False):
-        l=[n for n in T if rad(n)==g]
-        if l:bake_ao(l,[dicht(n) for n in [q for q in base if rad(q)==g]+l],rays=rays)
+        for r in sorted({pro(n) for n in T}):
+            l=[n for n in T if rad(n)==g and pro(n)==r]
+            if l:bake_ao(l,[dicht(n) for n in [q for q in base if rad(q)==g and not(r and q.name.startswith('reifen__'))]+l+([n for n in T if rad(n)==g and not pro(n)] if r else [])],rays=rays)
 def schreiben(x,datei=None):
     os.makedirs(ZIEL,exist_ok=True);P_=[]
     for n in sorted(x.ph,key=lambda q:(0 if x.M[q].parent is None else 1 if x.M[x.M[q].parent].parent is None else 2 if x.M[x.M[x.M[q].parent].parent].parent is None else 3)):
         m=x.M[n];P_.append(Node(n,m.parent,m.o,m.R))
-    p=ZIEL+(datei or x.t['id'])+'.glb';write_glb(p+'.neu',P_+x.N,{k:v+(None,) for k,v in MATS.items()});os.replace(p+'.neu',p);return os.path.getsize(p)
+    p=ZIEL+(datei or x.t['id'])+'.glb';write_glb(p+'.neu',P_+x.N,{k:v+(None,) for k,v in MATS.items()});os.replace(p+'.neu',p);teile_leicht.leicht(p);teile_gleich.importregel(p);return os.path.getsize(p)
 # ---------------------------------------------------------------- Ansichten
 def bild(x,out,sicht,w=1000,h=720,ss=2,rays=10,v={},allein=False,farbe=None):
     """Schnellbild am Moped. sicht = {name:(cam,look,lens)} in Metern (Fahrzeugkoordinaten x rechts, y vorn, z oben)"""

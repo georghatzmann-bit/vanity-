@@ -84,7 +84,9 @@ def reifen_ninja(sei,kind='strasse',ver=10):
         for sg,v in((1,0.),(-1,P_/2)):
             for j in(-1,0,1):
                 x=v+j*P_;s=lambda *q:[(x+a*P_,sg*b*T) for a,b in q]
-                L.append(_rille(s((.0,.20),(.32,.235),(.66,.42),(1.05,.93)),[.5,1.9,2.2,2.0,1.6],6));L.append(_rille(s((.43,.70),(.66,.96)),[.6,1.9,1.5],3))
+                if kind=='sport':L.append(_rille(s((-.10,.07),(.22,.10),(.62,.27),(.98,.62)),[.5,2.4,3.,2.8,.7],8));L.append(_rille(s((.40,.44),(.58,.56),(.70,.71)),[.5,2.3,.6],4))      # Sportreifen: grosse Boegen, Schulter glatt
+                elif kind=='weich':L.append(_rille(s((.06,.08),(.34,.16),(.60,.36)),[.5,3.2,3.4,.6],5));L.append(_rille(s((.52,.27),(.80,.36),(.92,.50)),[.5,2.8,.6],4))                     # weicher Sportreifen: zwei kurze Blitze in der Mitte, sonst fast glatt
+                else:L.append(_rille(s((.0,.20),(.32,.235),(.66,.42),(1.05,.93)),[.5,1.9,2.2,2.0,1.6],6));L.append(_rille(s((.43,.70),(.66,.96)),[.6,1.9,1.5],3))
     rl=unary_union(L).intersection(F).simplify(.3) if L else Polygon()
     oben=_zellen(F.difference(rl),xs,ys);gs=[Geo(_lauf(R,rc,oben.V[:,0],oben.V[:,1],0.),oben.T)]
     if not rl.is_empty:
@@ -102,7 +104,7 @@ def reifen_ninja(sei,kind='strasse',ver=10):
     def ring(txt,size,a0,rr,sg,h=.6):
         g=text_geo(txt,FX,size,h,.8,0,True,seg=2);x,y,z=g.V.T;a=a0-x/rr;r=rr+y;return Geo(np.stack([r*np.cos(a if sg>0 else -a),r*np.sin(a if sg>0 else -a),sg*(w(r)+z-.1)],1),g.T,g.UV)
     for sg in(1,-1):
-        for t,s,a0 in((('STREET',11.,math.pi/2),(k['txt'],6.4,-math.pi/2)) if kind!='slick' else (('RACE SLICK',11.,math.pi/2),)):p.add(ring(t,s,a0,242.8,sg),'reifen',1.0 if kind=='slick' else .30)
+        for t,s,a0 in(((dict(sport='SPORT',weich='SPORT SOFT').get(kind,'STREET'),11.,math.pi/2),(k['txt'],6.4,-math.pi/2)) if kind!='slick' else (('RACE SLICK',11.,math.pi/2),)):p.add(ring(t,s,a0,242.8,sg),'reifen',1.0 if kind=='slick' else .30)
     return p
 # ================================================================ Gussräder: fünf Speichen, jede gabelt sich zum Y
 @cached

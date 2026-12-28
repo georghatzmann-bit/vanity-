@@ -19,7 +19,8 @@ const RESERVE := 1.3                                                        ## s
 ## Zwei Gruende: Querstrebe des Enduro-Lenkers vor dem Blatt (S51 Enduro, S51) oder das Auge steckt in der Jacke, sobald der Fahrer sich nach vorn legt (alle anderen). Nachmessen mit dev/tacho_sicht.gd --lenker=alle --haltung=alle
 const BLICK := {s51e__stock = Vector3(0, -.08, -.06), s51__enduro = Vector3(0, -.08, -.09), eride__stock = Vector3(0, -.04, -.11), beta__stock = Vector3(0, -.06, -.07), ninja__stock = Vector3(0, -.03, -.05), s51__stummel = Vector3(0, 0, -.07), s51e__stummel = Vector3(0, 0, -.07), s50__stummel = Vector3(0, 0, -.06),
 	jet__stock = Vector3(0, -.045, -.115), sr50__stock = Vector3(0, -.06, -.02), sr50__enduro = Vector3(0, -.06, -.02), sr50__stummel = Vector3(0, -.05, -.08),
-	beta__bt_len_cross = Vector3(0, -.06, -.09), eride__er_len_70 = Vector3(0, -.05, -.14), jet__jt_len_nackt = Vector3(0, -.045, -.125), jet__jt_len_carbon = Vector3(0, -.045, -.125), s51e__enduro = Vector3(0, -.08, -.09)}
+	beta__bt_len_cross = Vector3(0, -.06, -.09), eride__er_len_70 = Vector3(0, -.05, -.14), eride__er_len_hoch = Vector3(0, -.04, -.11), jet__jt_len_nackt = Vector3(0, -.045, -.125), jet__jt_len_carbon = Vector3(0, -.045, -.125), s51e__enduro = Vector3(0, -.08, -.09),
+	s51__len_enduro = Vector3(0, -.08, -.09), s51__len_polster = Vector3(0, -.08, -.09), s51__len_strebe = Vector3(0, -.08, -.09), s51e__len_strebe = Vector3(0, -.08, -.09), s51__len_stummel = Vector3(0, 0, -.07), s51e__len_stummel = Vector3(0, 0, -.07), s50__len_stummel = Vector3(0, 0, -.06), s51e__len_evo = Vector3(0, -.08, -.06), s51e__len_tief = Vector3(0, 0, -.07), s51__len_tief = Vector3(0, 0, -.07), s50__len_tief = Vector3(0, 0, -.06)}
 const TAKT := 1.0 / 15.0                                                    ## so oft wechselt eine Ziffer hoechstens
 static var _merk := {}                                                      ## Hoechsttempo je Aufbau (die Rechnung dauert)
 
@@ -74,6 +75,7 @@ func update(st: Variant, dt: float) -> void:
 	_t += dt; _seit += dt; var f := faktor(); var fahrt := tempo(st); var rad := fahrt if art in ["beta", "ninja"] else radtempo(st, fahrt); km += fahrt * dt * .001
 	if not DISPLAY.has(art) and v.kn.has("speedo_nadel"):
 		var x := rad * f; _zeiger = lerpf(_zeiger, x + (sin(_t * 31.0) * .30 + sin(_t * 17.0) * .25) * clampf(x * .05, 0.0, 1.0), 1.0 - exp(-dt * 13.0)); v._dreh("speedo_nadel", Vector3.UP, deg_to_rad(winkel(_zeiger)))
+		var eigen := "tacho__%s__nadel_v" % v.varianten.get("tacho", "stock"); if v.kn.has(eigen): v._dreh(eigen, Vector3.UP, deg_to_rad(winkel(_zeiger)))      # Uhr aus dem Zubehoer
 	if absf(fahrt * f - zahl) > 2.0: _seit = 9.0                             # grosser Sprung: sofort zeigen
 	var nah := true; var ka := v.get_viewport().get_camera_3d() if v.is_inside_tree() else null; if ka: nah = ka.global_position.distance_squared_to(v.global_position) < 500.0
 	if nah and art == "eride": _leistung(st, dt)

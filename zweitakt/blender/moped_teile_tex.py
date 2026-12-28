@@ -168,6 +168,16 @@ def flammen():
     B=_zungen([(-172,34,16),(-86,6,8),(-326,-44,30),(-128,-76,10),(-232,-108,-16),(-72,-130,9),(-352,-184,34),(-120,-214,10),(-236,-236,-10)],-20,-420,30)
     P=Polygon(A).buffer(0).union(Polygon(B).buffer(0)).buffer(-1.2).buffer(1.2);Q=P.buffer(-8,join_style=1).buffer(-4).buffer(4);R=P.buffer(5.4,join_style=1).difference(P.buffer(2.6))
     X,Y=achsen();V=np.where(Y>16,(X-(-40))/300.,(X-(-300))/280.);dsg('flammen',Bild().geo(P).m(),Bild().geo(Q).m(),Bild().geo(R).m(),np.clip(V,0,1)*np.ones_like(Y))
+def jt_renn():
+    """Jetforce: Schwung von der Nase ueber die Flanke in die Trittbrettkante, Keil im Heck, dazu Nadelstreifen (Farbe 1 breit, Farbe 2 schmal)"""
+    from shapely.geometry import Polygon,LineString
+    o=np.concatenate([[(790,134)],bez((680,128),(470,116),(372,20),(356,-110)),bez((356,-110),(346,-206),(270,-262),(150,-262))[1:],bez((150,-262),(60,-262),(-40,-246),(-160,-216))[1:]])
+    u=np.concatenate([[(790,82)],bez((680,64),(540,40),(446,-40),(420,-130)),bez((420,-130),(392,-236),(300,-300),(150,-300))[1:],bez((150,-300),(60,-300),(-40,-292),(-160,-262))[1:]])
+    A=Polygon(np.r_[o,u[::-1]]).buffer(0);h=Polygon(np.r_[bez((-100,92),(-250,108),(-420,176),(-700,350)),bez((-700,272),(-430,120),(-330,72),(-100,72))]).buffer(0)
+    l=LineString(o);n=l.offset_curve(13).buffer(5,cap_style=2).union(l.offset_curve(25).buffer(2.5,cap_style=2)) if l.offset_curve(13).distance(A)>9 else l.offset_curve(-13).buffer(5,cap_style=2).union(l.offset_curve(-25).buffer(2.5,cap_style=2))
+    k=LineString(bez((-100,92),(-250,108),(-420,176),(-700,350)));m=[k.offset_curve(q).buffer(b,cap_style=2) for s in(1,-1) for q,b in((13*s,5),(25*s,2.5)) if k.offset_curve(13*s).distance(h)>9]
+    from shapely.affinity import scale;q_=lambda G:scale(G,.6282,.6282,origin=(0,0))                          # im Spiel hat der Lackkasten der Jetforce den Massstab 0,55 (gezeichnet mit 0,8755)
+    r=Bild().geo(q_(A)).geo(q_(h));g=Bild().geo(q_(n));[g.geo(q_(q)) for q in m];dsg('jt_renn',r.m(),g.m())
 def blitz():
     """grosser Blitz von vorn oben nach hinten unten, mit Schlagschatten"""
     from shapely.geometry import Polygon
@@ -222,6 +232,6 @@ def heimsheim():
     q=Bild()
     for hx in(-322,-306,-284,-272,-250,-234,-38,-24,-2,10,34,50,76,90,116,132,156,170):q.poly([(hx,y0+12),(hx+5.5,y0+12),(hx+5.5,y0+20),(hx,y0+20)])
     dsg('heimsheim',r.m(),F&~q.m())
-ALLE=dict(glyphen=glyphen,schild=schild_druck,druck=druck,fahne=fahne,zifferblatt=zifferblatt,haar=haar,rost=rost,streifen=streifen,flammen=flammen,blitz=blitz,karo=karo,camo=camo,rallye=rallye,neon=neon,heimsheim=heimsheim)
+ALLE=dict(jt_renn=jt_renn,glyphen=glyphen,schild=schild_druck,druck=druck,fahne=fahne,zifferblatt=zifferblatt,haar=haar,rost=rost,streifen=streifen,flammen=flammen,blitz=blitz,karo=karo,camo=camo,rallye=rallye,neon=neon,heimsheim=heimsheim)
 if __name__=='__main__':
     for n in (sys.argv[1:] or ALLE):ALLE[n]()

@@ -85,7 +85,10 @@ func _geholt() -> void:
 ## Sind Modell und Bilder dieses Teils schon im Speicher? Wenn nicht, holt sie ein Nebenfaden. true = jetzt umbauen, es ruckelt nicht (frueher bis 390 ms, weil im Hauptfaden geladen wurde)
 static var _teile_da := {}
 func bereit(id: String, slot: String, teil: String) -> bool:
-	var gut := true
+	var gut := true; var wie := str(Game.part(teil).get("groesse_von", teil))
+	for n: String in BV.Zub.braucht(visual, id, slot, wie):
+		if not _hinten(): BV.Zub._szene(n)
+		elif not BV.Zub.da(n): gut = false
 	for p: String in _dateien(id, slot, teil):
 		if _teile_da.has(p): continue
 		if not _hinten(): _teile_da[p] = load(p); continue
@@ -95,8 +98,19 @@ func bereit(id: String, slot: String, teil: String) -> bool:
 			ResourceLoader.THREAD_LOAD_FAILED: _teile_da[p] = null
 			_: gut = false; if ResourceLoader.load_threaded_request(p) != OK: _teile_da[p] = null
 	return gut
+## Dieser Platz ist jetzt offen (Liste in der Werkstatt oder im Laden): seine Teile schon einmal holen, dann ist auch der erste Klick sofort da
+var _platz := ""
+func vorladen(id: String, slot: String) -> void:
+	if _platz == id + "/" + slot: return
+	_platz = id + "/" + slot; if _hinten(): BV.Zub.vorladen(visual, id, slot)
+## Teile an den eigenen Mopeds: die braucht gleich das Moped draussen
+static func _eigene() -> Array[String]:
+	var o: Array[String] = []; var l: Dictionary = Game.state.get("bikes", {})
+	for m: String in l:
+		var p: Dictionary = (l[m] as Dictionary).get("parts", {}); for s: String in p: var e: Dictionary = BV.Zub.eintrag(m, s, str(p[s])); if e.has("netz"): o.append(BV.Zub.netz(m, e))
+	return o
 static func _dateien(id: String, slot: String, teil: String) -> Array:
-	var o := []; var e: Dictionary = BV.Zub.eintrag(id, slot, teil); if e.has("netz"): o.append(BV.Zub.ORT + BV.Zub.netz(id, e) + ".glb")
+	var o := []
 	if slot == "design": var v := str(Game.part(teil).get("visual", "")); for p: String in [BV.ORT + "tex/design_%s_%s.png" % [id, v], BV.ORT + "tex/design_%s.png" % v]: if ResourceLoader.exists(p): o.append(p); break
 	return o.filter(func(p: String) -> bool: return ResourceLoader.exists(p))
 func farben(c: Dictionary) -> void:
@@ -109,6 +123,7 @@ func blick(n: String) -> void:
 func eingabe(an: bool) -> void: if schau: schau.eingabe = an
 func _process(dt: float) -> void:
 	if not _offen: return
+	BV.Zub.takt()
 	if _kommt:
 		var bis := Time.get_ticks_msec() + 7; while Time.get_ticks_msec() < bis and is_instance_valid(spaet) and not spaet.geladen(): spaet._raum_laden(); if spaet._raum == null: break
 		if not is_instance_valid(spaet) or spaet.geladen(): _kommt = false; if is_instance_valid(spaet): spaet.open(); _halter.global_transform = spaet.platz()
@@ -136,6 +151,7 @@ func zu() -> void:
 	if is_instance_valid(_alt_kamera): _alt_kamera.make_current()
 	if is_instance_valid(_alt_spiel) and _alt_spiel is Camera3D: Game.camera = _alt_spiel
 	elif is_instance_valid(_alt_kamera): Game.camera = _alt_kamera
+	BV.Zub.freigeben(_eigene()); _teile_da.clear()
 	visible = false; queue_free()
 func _exit_tree() -> void: if _offen: zu()
 

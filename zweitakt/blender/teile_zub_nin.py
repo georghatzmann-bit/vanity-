@@ -8,7 +8,7 @@ def stoffe(B,n):return {d['mat'] for d in B.M[n].surf}
 HNV=lambda r:np.interp(r,[0,50,110,165,190,209],[21,20.5,17,15.5,22,34.]);HNH=lambda r:np.interp(r,[0,50,110,165,190,209],[24,23.,19,17.5,29,43.])
 def rad17(B,bett,stern):
     for s,o,f,H,name in(('v',NF,35.6,HNV,'wheel_f'),('h',NR,44.6,HNH,'wheel_r')):p=P((felgenbett(f,220.),bett,None));stern(p,H,s,f);p+=ventil(60 if s=='v' else 200,191);B.an(name,ans_rad(p,o),'__'+s)
-@teil('felgen','ni_fel_alu','ninja',farbe=['#8d9196',.9,.3],farben=dict(ni_fel_alu_gold=['#c08a2a',.85,.3]))
+@teil('felgen','ni_fel_alu','ninja',farbe=['#8d9196',.9,.3],farben=dict(ni_fel_alu_gold=['#c08a2a',.85,.3]),aus=['felgenstreifen'])
 def _(B):
     """leichte Gussraeder: fuenf Y-Speichen, Horn glanzgedreht"""
     def y(i):return [(0,-15),(70,-13),(110,-20),(190,-46),(214,-52),(214,-34),(190,-29),(128,-5),(122,0),(128,5),(190,29),(214,34),(214,52),(190,46),(110,20),(70,13),(0,15)]
@@ -16,7 +16,7 @@ def _(B):
         A,F=speichen(5,46,189,0,0,y,rk=6.,nabe=48.,ring=196.,innen=18.);d,fl=guss(A,F,H,2.2,getrennt=True);p.add(d,'rot',None);p.add(fl,'rot',None)
         for g in(1,-1):p.add(rev([(207.,f+5.6),(208.9,f+7.05),(215.9,f+7.75),(218.3,f+7.2)],100).xf(M_s(g)),'gefraest')
     rad17(B,'rot',st)
-@teil('felgen','ni_fel_schmiede','ninja',farbe=['#c79a3c',.85,.27],farben=dict(ni_fel_schmiede_schwarz=['#101011',.3,.3]))
+@teil('felgen','ni_fel_schmiede','ninja',farbe=['#c79a3c',.85,.27],farben=dict(ni_fel_schmiede_schwarz=['#101011',.3,.3]),aus=['felgenstreifen'])
 def _(B):
     """Schmiederad: zehn duenne Speichen, gefraeste Taschen, Nabe mit Titanschrauben"""
     def d(i):return [(0,-9),(52,-8.5),(120,-6.5),(186,-9),(214,-19),(214,19),(186,9),(120,6.5),(52,8.5),(0,9)]
@@ -27,7 +27,7 @@ def _(B):
             for i in range(10):p+=bolt(5,typ='inbus',washer=False).re(schraube='titan').xf(M_s(g),V3([*pol(34,36*i+18),g*(h+2)]))
             p.add(rev([(207.,f+5.6),(208.9,f+7.05),(215.9,f+7.75),(218.3,f+7.2)],100).xf(M_s(g)),'gefraest')
     rad17(B,'rot',st)
-@teil('felgen','ni_fel_carbon','ninja')
+@teil('felgen','ni_fel_carbon','ninja',aus=['felgenstreifen'])
 def _(B):
     """voellig uebertrieben: Carbonrad mit fuenf breiten, geschwungenen Speichen, gefraeste Nabe"""
     def fl(i):
@@ -39,7 +39,7 @@ def _(B):
             for i in range(10):p+=bolt(6,typ='inbus',washer=False).re(schraube='titan').xf(M_s(g),V3([*pol(43,36*i+18),g*(h+2.4)]))
     rad17(B,'carbon',st)
 for id_,f in dict(ni_fel_streifen=['#3fbf1c',0.,.4],ni_fel_reflex=['#f2f2ee',0.,.18]).items():
-    @teil('felgen',id_,'ninja',farbe=f,mit=['felgen__stock__v','felgen__stock__h'])
+    @teil('felgen',id_,'ninja',farbe=f,aus=['felgenstreifen'],mit=['felgen__stock__v','felgen__stock__h'])
     def _(B,reflex='reflex' in id_):
         """Aufkleber am Felgenhorn, beide Seiten: durchgehend oder in Stuecken"""
         for s,o,f,name in(('v',NF,43.4,'wheel_f'),('h',NR,52.4,'wheel_r')):
@@ -52,27 +52,32 @@ for id_,f in dict(ni_fel_streifen=['#3fbf1c',0.,.4],ni_fel_reflex=['#f2f2ee',0.,
 SX=57.
 def hinten_scheibe(B,R=110.,m='edelstahl'):
     q=scheibe(R,34.,11,5.,[(R-9,22,2.6,0.),(R-17,22,2.6,8.2)],4.4,m=m,schn=[(56,66,5,22,0,0)]);ansatz(q,0,2.6,5,44);B.an('wheel_r',ans_rad(q,NR+[76.,0,0]),'__rh')
-@teil('bremsen','ni_bre_wave','ninja',farbe=['#101011',.4,.35],mit=['bremsen__stock__v'])
+@teil('bremsen','ni_bre_wave','ninja',farbe=['#101011',.4,.35],mit=['bremsen__stock__v','bremsen__stock__h'])
 def _(B):
     q=scheibe(145.,0,12,6.5,[(136,24,2.9,0.),(127,24,2.9,7.5)],4.6,ring=106.,m='edelstahl',stern=(5,33,14,6.),nr=107.,schn=[(112,119,24,5.,5.,2.)]);ansatz(q,0,3,5,46);B.an('wheel_f',ans_rad(q,NF+[SX,0,0]),'__rv');hinten_scheibe(B)
-@teil('bremsen','ni_bre_radial','ninja',farbe=['#b08a3a',.8,.32],farben=dict(ni_bre_radial_rot=['#a80f12',.55,.30]),mit=['bremsen__stock__rv','bremsen__stock__rh'])
+def geflecht():
+    """Stahlgeflecht genau auf dem beweglichen Ende der Serienleitung (die bleibt immer am Tauchrohr)"""
+    return P((tube(spline([(92,528,492),(90,522,456),(86,520,420),(80,528,392),(70,540,372)],22),4.7,12),'edelstahl',None))
+@teil('bremsen','ni_bre_radial','ninja',farbe=['#b08a3a',.8,.32],farben=dict(ni_bre_radial_rot=['#a80f12',.55,.30]),mit=['bremsen__stock__rv','bremsen__stock__rh','bremsen__stock__h'])
 def _(B):
     B.an('fork_lower',ans_rad(zange(117.,152.,'rot',2,1,None),NF+[SX,0,0]),'__v')
-    p=P((tube(fillet([(SX+34,548,372),(SX+42,540,430),(SX+30,560,560),(70,520,640)],30,14),3.4,12),'edelstahl',None));B.an('fork_lower',p,'__l')
-@teil('bremsen','ni_bre_doppel','ninja',farbe=['#b08a3a',.8,.32],farben=dict(ni_bre_doppel_rot=['#a80f12',.55,.30]))
+    B.an('fork_lower',geflecht(),'__l')
+@teil('bremsen','ni_bre_doppel','ninja',farbe=['#b08a3a',.8,.32],farben=dict(ni_bre_doppel_rot=['#a80f12',.55,.30]),mit=['bremsen__stock__h'])
 def _(B):
     """zwei schwimmende 300er Scheiben mit gefraestem Stern, zwei radiale Vierkolbensaettel, Stahlflexleitungen"""
     q=P();z=P()
     for g in(1,-1):
         s=scheibe(150.,0,0,0.,[(142,30,2.6,0.),(133.5,30,2.6,4.),(125,30,2.6,8.)],5.,ring=110.,m='edelstahl',stern=(8,33,12,6.4),nr=111.,mast='gefraest');ansatz(s,0,3.2,5,46,'titan');q+=ans_rad(s,NF+[g*SX,0,0]);z+=ans_rad(zange(121.,152.,'rot',2,g,None),NF+[g*SX,0,0])
-        z.add(tube(fillet([(g*(SX+34),545,374),(g*(SX+42),536,430),(g*(SX+28),556,560),(g*64,520,640)],30,14),3.4,12),'edelstahl')
-    q.add(tube([(-SX+2,665,285),(-20,665,285)],34,40),'schwarz');B.an('wheel_f',q,'__rv');B.an('fork_lower',z,'__v');hinten_scheibe(B)
+    q.add(rev([(20,-4),(50,-4),(51,-3),(51,3),(50,4),(20,4)],48).xf(AX,(-SX+6.4,665,285)),'gefraest');z+=geflecht()
+    v=spline([(92,528,492),(86,507,528),(58,494,546),(30,494,560),(0,494,564),(-30,494,560),(-58,494,546),(-86,507,528),(-91,520,470),(-87,521,424),(-80,528,392),(-70,540,372)],60)      # Querleitung ueber das Schutzblech zum linken Sattel
+    z.add(tube(v,3.6,12),'edelstahl');z.add(rev([(9,-4),(9,4)],14).xf(AX,(-76,540,370)),'edelstahl');z+=bolt(10).xf(aim((-1,0,0)),(-80,540,370))
+    B.an('wheel_f',q,'__rv');B.an('fork_lower',z,'__v');hinten_scheibe(B)
 # ---------------------------------------------------------------- Gabel
 def gd(z):return 471.2+(705.5-z)*.40555/.91407
 @teil('gabel','ni_gab_usd','ninja',farbe=['#c08a24',.9,.26],farben=dict(ni_gab_usd_schwarz=['#111112',.5,.3],ni_gab_usd_rot=['#a01013',.7,.28]))
 def _(B):
     """Upside-Down: dicke goldene Rohre oben, Chromrohre unten, gefraeste Fuesse mit Radialaufnahme"""
-    p,q,M,d=gabel_usd(B,(-88,88),(gd(285),285),(gd(872),872),(gd(505),505),R=25.5,r=18.8)
+    p,q,M,d=gabel_usd(B,(-88,88),(gd(285),285),(gd(872),872),(gd(530),530),R=25.5,r=18.8)
     for g in(1,-1):
         a=V3([g*88,gd(285),285]);q.add(rev(fillet([(0,-30),(17,-30),(22,-24),(24,-8),(24,30),(21.4,48),(21.4,58),(18.6,61)],[0,3,5,6,8,3,1,1],14),40).xf(M,a),'schwarz');q.add(tube([(g*66,665,285),(g*112,665,285)],19,36),'schwarz');q.add(tube([(g*111,665,285),(g*114,665,285)],13,30),'gefraest')
         o=fillet([(652,262),(664,268),(650,352),(612,392),(584,386),(566,352),(576,330),(604,318)],[8,8,10,10,8,8,8,12],20,True);q.add(ext(ccw(o),-6,6,1.6,[circle(9,20,(620,350))],k=2).xf(YZ,(g*82,0,0)),'schwarz')
@@ -87,9 +92,9 @@ def _(B):
         for i in range(8):p.add(ext(rrect(1.6,8,.6),0,1.,.2,k=1).xf(np.stack([(-math.sin(i*.785),math.cos(i*.785),0),(0,0,1),(math.cos(i*.785),math.sin(i*.785),0)],1),(0,0,13)).xf(aim((0,0,1)),(math.cos(i*.785)*9.6,math.sin(i*.785)*9.6,0)).xf(M,a),'schwarz')
     B.an('steer',p)
 @teil('daempfer','ni_dae_sport','ninja',farbe=['#b01216',.55,.3])
-def _(B):federbein(B,'frame','swingarm',None,None,None,dict(unten=36.,rk=16.,kopf=62.,gew=76.),'schwarz','rot','rot',augen=(12.,20.),n=6.,draht=8.6,Rf=26.)
+def _(B):federbein(B,'frame','swingarm',None,None,None,dict(unten=36.,rk=16.,kopf=62.,gew=76.),'schwarz','rot','rot',augen=(12.,12.4),n=6.,draht=8.6,Rf=26.)
 @teil('daempfer','ni_dae_renn','ninja',farbe=['#c79a3c',.85,.28])
-def _(B):federbein(B,'frame','swingarm',None,None,None,dict(unten=36.,rk=17.,kopf=66.,gew=76.),'gefraest','rot','dekorw',behaelter=(84.,(-10.,50.,-6.),17.5),augen=(12.,20.),n=6.5,draht=8.4,Rf=26.)
+def _(B):federbein(B,'frame','swingarm',None,None,None,dict(unten=36.,rk=17.,kopf=66.,gew=76.),'gefraest','rot','dekorw',behaelter=(84.,(-10.,50.,-6.),17.5),augen=(12.,12.4),n=6.5,draht=8.4,Rf=26.)
 # ---------------------------------------------------------------- Auspuff
 @teil('kruemmer','ni_krm_renn','ninja')
 def _(B):
@@ -156,7 +161,7 @@ def _(B):hoecker(B,{'sitz':'gummi'},'gummi')
 @teil('ruecklicht','ni_rue_dunkel','ninja')
 def _(B):
     """Rauchglas ueber dem ganzen Licht, die Blinker sitzen aussen im selben Glas"""
-    p=kopie(B,'ruecklicht__stock',teilen=lambda C,m:np.where((np.abs(C[:,0])>40)&(C[:,2]>915),'blinker',m));p+=kopie(B,'ruecklicht__stock',{'licht_hinten':'scheibe'},dick=1.3);B.an('frame',p)
+    p=kopie(B,'ruecklicht__stock',teilen=lambda C,m:np.where((np.abs(C[:,0])>40)&(C[:,2]>915),'blinker',m));p+=kopie(B,'ruecklicht__stock',{'licht_hinten':'scheibe'},dick=.35);B.an('frame',p)
 @teil('scheinwerfer','ni_lic_hell','ninja')
 def _(B):
     p=kopie(B,'scheinwerfer__stock');D=dreiecke(B,'scheinwerfer__stock')
@@ -195,7 +200,6 @@ def _(B):
     for h,w,m in((.30,3.,'gummi'),(.62,2.2,'schwarz'),(.66,2.2,'schwarz')):k=1.085 if h>.4 else 1.075;q=lage(k,h);p.add(tube(np.r_[q,q[:1]],w,8),m)
     o=rrect(116,150,14);O=lambda q,h:np.stack([q[:,0],q[:,1]+66,oben(q[:,0],q[:,1]+66)+h],1);g=cap(ccw(o),0,True);p.add(Geo(O(g.V[:,:2],3.6),g.T),'glas');q=O(ccw(o),3.4);p.add(tube(np.r_[q,q[:1]],2.2,8),'gummi')
     p.add(band([(-34,172,1046),(-34,184,1062),(34,184,1062),(34,172,1046)],18,3.4,(0,1,.2),12),'schwarz')
-    for g in(1,-1):p.add(tube([(g*92,66-30,960),(g*94,66+40,968)],3.4,10),'dekorw')
     B.an('frame',p)
 # ---------------------------------------------------------------- Lenker, Rasten, Schutz
 def stummel(B,m,hoch):

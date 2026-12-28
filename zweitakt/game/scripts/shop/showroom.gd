@@ -239,7 +239,7 @@ func _wandteile(v: Node3D) -> Dictionary:
 	for r in WAND.size():
 		var S: Array[Dictionary] = []; var breit := 0.0
 		for nm: String in WAND[r]:
-			var ks: Array = kn.keys().filter(func(k: String) -> bool: return k == nm or k.begins_with(nm + "__") and nm.begins_with("daempfer")); var T := []; var bb := AABB()
+			var ks: Array = kn.keys().filter(func(k: String) -> bool: return k == nm or k.begins_with(nm + "__") and (nm.begins_with("daempfer") or nm.begins_with("zylinder"))); var T := []; var bb := AABB()
 			for k: String in ks:
 				var mi := kn[k] as MeshInstance3D; if mi == null: continue
 				var g: Transform3D = v.global_transform.affine_inverse() * mi.global_transform; bb = g * mi.get_aabb() if T.is_empty() else bb.merge(g * mi.get_aabb())

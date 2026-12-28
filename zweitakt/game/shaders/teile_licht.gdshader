@@ -11,6 +11,7 @@ uniform float nur_lr = 0.0;                              // 1 = Blinker: an gilt
 uniform float kraft = 6.0;
 uniform float tag = 0.0;
 instance uniform vec4 birne = vec4(0.0, 0.0, 0.0, -2.0);  // Ort der Birne im Teil (m), Spiegelradius; -1 = Dioden, 0 = nur Rueckstrahler, -2 = ohne Angabe
+instance uniform float rauch = 0.0;                      // 1 = Rauchglas: dunkel, solange das Licht aus ist
 instance uniform float seite = 0.0;                      // -1 links, 1 rechts, 0 = nach Lage im Teil
 varying vec3 ort;
 varying float links;
@@ -40,8 +41,9 @@ void fragment() {
 	float innen = mix(0.62, 1.0, mix(ndv, tief, 0.5));                                      // Streulicht im Topf hellt die Scheibe auf
 	ALBEDO = farbe * innen * mix(0.72, 1.05, pyr * fern) * mix(0.45, 1.0, ao);
 	// Rueckstrahler: leuchtet satt, wenn man von vorn draufschaut
+	ALBEDO = mix(ALBEDO, vec3(0.016, 0.015, 0.017) + ALBEDO * 0.025, rauch);
 	NORMAL_MAP = vec3(0.5 - pr * 0.20 * fern, 1.0);
 	ROUGHNESS = 0.20; SPECULAR = 0.45; CLEARCOAT = 1.0; CLEARCOAT_ROUGHNESS = 0.035;
-	EMISSION = farbe * (0.025 + tag * 0.12) + glut * strom * kraft * mix(0.6, 1.0, ao);
-	BACKLIGHT = farbe * 0.45; AO = ao;
+	EMISSION = farbe * (0.025 + tag * 0.12) * (1.0 - 0.97 * rauch) + glut * strom * kraft * mix(0.6, 1.0, ao) * (1.0 - 0.35 * rauch);
+	BACKLIGHT = farbe * 0.45 * (1.0 - 0.97 * rauch); AO = ao;
 }

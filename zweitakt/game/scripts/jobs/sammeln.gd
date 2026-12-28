@@ -121,7 +121,9 @@ static func modell(knoten: String) -> Node3D:
 		var s: PackedScene = load("res://assets/models/mopeds/s51.glb"); if s: _teile.szene = s.instantiate()
 	var w: Node = _teile.get("szene"); var q: Node3D = w.find_child(knoten, true, false) if w else null; if q == null and w: q = w.find_child("auspuff__stock", true, false)
 	if q == null: return aus
-	var k: Node3D = q.duplicate(0); k.transform = Transform3D(); k.visible = true; var F: GDScript = load("res://scripts/jobs/fracht.gd"); var box := AABB(); var erst := true; var ms := k.find_children("*", "MeshInstance3D", true, false); if k is MeshInstance3D: ms.append(k)
+	var k: Node3D = q.duplicate(0); k.transform = Transform3D(); k.visible = true; var ko: Node3D = w.find_child(knoten + "__k", true, false)   # Zylinder: der Kopf ist ein eigenes Stück
+	if ko: ko = ko.duplicate(0); ko.visible = true; k.add_child(ko)
+	var F: GDScript = load("res://scripts/jobs/fracht.gd"); var box := AABB(); var erst := true; var ms := k.find_children("*", "MeshInstance3D", true, false); if k is MeshInstance3D: ms.append(k)
 	for m: MeshInstance3D in ms:
 		var x := Transform3D(); var u: Node = m; while u != k: x = (u as Node3D).transform * x; u = u.get_parent()
 		var b := x * m.mesh.get_aabb(); box = b if erst else box.merge(b); erst = false; m.visible = true; m.visibility_range_end = 130.0
