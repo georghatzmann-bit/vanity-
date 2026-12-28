@@ -9,6 +9,7 @@ extends Node3D
 ##      Wer erst spaeter ins Bild kommt oder ein neues Modell bekommt, sieht trotzdem richtig aus. Bei Mitspielern sagt ihre Bewegung, ob gerade die Rakete brennt oder der Schirm offen ist.
 ## Nichts davon zaehlt als Unfall, macht etwas kaputt oder geht in den Spielstand.
 const Modelle := preload("res://scripts/fx/admin_modelle.gd")
+const Raeume := preload("res://scripts/shop/raeume.gd")
 const KOERPER := ["rakete", "ballon", "kaefig"]
 const DAUERND := ["rakete", "ballon", "kaefig", "verkehrt", "winzig", "riesig", "dickkopf", "turbo", "mond"]
 const NAMEN := {rakete = "Rakete", ballon = "Ballon", kaefig = "Käfig", umwerfen = "Umwerfen", hierher = "Herholen", sterne = "Polizei"}
@@ -77,7 +78,7 @@ func _nicht() -> String:
 	if f and (not (f.halt as Array).is_empty() or int(f.zustand) == int(f.Z.SITZT)): return "haelt"
 	if not _griff and bool(b.geparkt) and not lauf: return "geparkt"
 	var po := _sys("police"); if po and int(po.phase) == int(po.Ph.KONTROLLE): return "kontrolle"
-	var m := get_tree().get_first_node_in_group("mcd"); if m and m.has_method("innen") and lauf and bool(m.innen(f.global_position)): return "innen"
+	if lauf and Raeume.bei(f.global_position) != null: return "innen"
 	var s := get_tree().get_first_node_in_group("spaetschicht"); if s and (bool(s.get("_haelt")) or s.has_method("drin") and bool(s.drin())): return "werkstatt"
 	return ""
 func _geht(id: String) -> bool:

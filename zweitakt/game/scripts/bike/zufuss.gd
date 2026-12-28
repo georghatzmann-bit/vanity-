@@ -21,6 +21,7 @@ const Gang := preload("res://scripts/bike/zufuss_gang.gd")
 const Zustand := preload("res://scripts/bike/bike_state.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 const Tanken := preload("res://scripts/bike/tanken.gd")
+const Raeume := preload("res://scripts/shop/raeume.gd")
 const Sitz := preload("res://scripts/bike/zufuss_sitz.gd")
 const Verwahrt := preload("res://scripts/law/verwahrung.gd")          ## Moped steht bei der Polizei (Game.state.verwahrt)
 const BRINGEN := 15                                       ## ein anderes eigenes Moped aus der Garage herbringen lassen (Euro)
@@ -689,9 +690,9 @@ func _vom_tisch() -> void:
 func _mcd() -> Node: return get_tree().get_first_node_in_group("mcd") if is_inside_tree() else null
 ## F gehoert gerade dem Laden: Saeule, Stuhl, Tablett, Rueckgabe
 func _laden_f() -> bool: return _f_geber() != null
-## Wem F gerade gehoert: dem Schnellrestaurant oder einem Freund (life/freunde.gd). Beide haben f_meins(), hinweis(), druck()
+## Wem F gerade gehoert: einem Raum (shop/raeume.gd: McDonald's, Garage, Laden) oder einem Freund (life/freunde.gd). Beide haben f_meins(), hinweis(), druck()
 func _f_geber() -> Node:
-	var m := _mcd(); if m != null and bool(m.f_meins()): return m
+	var m: Node = Raeume.f_geber(global_position) if is_inside_tree() else null; if m != null: return m
 	var fr := _freunde(); return fr if fr != null and bool(fr.f_meins()) else null
 func _freunde() -> Node: return get_tree().get_first_node_in_group("kumpels") if is_inside_tree() else null
 

@@ -11,15 +11,15 @@ extends Node3D
 ##   saeule(nr)  {nr, ort, gier, steh, schirm Node3D (+Z zum Gast), schirm_gr, halter, karte, bon, code: Node3D}
 ##   rueckgabe(nr) {nr, art, steh, gier, ablage Transform3D, klappe Vector3} · kueche() {start, ausgabe Transform3D, weg} · orte (die rohe Datei, lokal)
 ## STUEHLE: stuhl(nr) -> Transform3D (Ruhelage) · stuhl_jetzt(nr) · stuhl_setze(nr, x) · stuhl_sperrt(nr, bool) Kollision an/aus
-## LADEN: ab 150 m im Hintergrund, in Haeppchen; geladen() -> bool, Signal bereit. Bis dahin bleibt die Tuer zu. raum: Node3D, Ursprung = lokaler Nullpunkt auf dem Fussboden, x = lokal x, z = -lokal y.
+## LADEN: ab 60 bis 150 m (shop/raeume.gd) im Hintergrund, in Haeppchen; geladen() -> bool, Signal bereit. Bis dahin bleibt die Tuer zu. raum: Node3D, Ursprung = lokaler Nullpunkt auf dem Fussboden, x = lokal x, z = -lokal y.
 ## F: f_meins() innen gehoert F gerade dem Laden · hinweis() {} | {taste, text} · druck() einmal F
 const Faeden := preload("res://scripts/core/faeden.gd")
+const Raeume := preload("res://scripts/shop/raeume.gd")
 signal zustand(neu: int)
 signal bereit
 enum B {DRAUSSEN, DRIN, SAEULE, HAT_NUMMER, SITZT, WARTET, ESSEN_DA, TRAEGT}
 const DATEN := "res://data/mcd_plaetze.json"
 const MODELL := "res://assets/models/mcd/mcd_innen.glb"
-const LADEN := 150.0; const WEG := 260.0
 const TEILE := {netz = "res://scripts/net/mcd_netz.gd", tuer = "res://scripts/shop/mcd_tuer.gd", klang = "res://scripts/shop/mcd_klang.gd", besuch = "res://scripts/shop/mcd_besuch.gd", wege = "res://scripts/shop/mcd_wege.gd", bedienung = "res://scripts/shop/mcd_bedienung.gd", gaeste = "res://scripts/shop/mcd_gaeste.gd"}
 const SAEULE := "res://scripts/ui/mcd_saeule.gd"
 const START := [0.00037, 0.67908, 0.17542, 0.99084]          ## Startbild im Atlas (blender/wz_mcd_bilder.json), bis die Saeule ihr eigenes hat
@@ -33,7 +33,7 @@ var netz: Node; var wege: Variant; var bedienung: Node; var gaeste: Node; var sa
 var tuer: Node3D; var klang: Node; var besuch: Node
 var _platz_t := {}; var _stuehle: Array = []; var _knoten := {}; var _fertig := false
 
-func _init() -> void: name = "mcd"; add_to_group("mcd"); process_mode = Node.PROCESS_MODE_PAUSABLE; _daten()
+func _init() -> void: name = "mcd"; add_to_group("mcd"); add_to_group("raum"); process_mode = Node.PROCESS_MODE_PAUSABLE; _daten()
 func _daten() -> void:
 	orte = JSON.parse_string(FileAccess.get_file_as_string(DATEN)); var u: Array = orte.ursprung; var a := Vector2(orte.achse_x[0], orte.achse_x[1])
 	form = Transform3D(Basis(Vector3.UP, a.angle()), Vector3(u[0], float(u[1]) + float(orte.boden), u[2]))
@@ -273,9 +273,9 @@ func _process(dt: float) -> void:
 	var c := cam.global_position; var d := _abstand(lokal(c)); _suche_t -= dt
 	if _suche_t <= 0.0: _suche_t = .5; _suche_haus(); if raum and not _st.is_empty(): _helligkeit()
 	if raum == null:
-		if selbst and d < LADEN: _sofort = false; _anfangen()
+		if selbst and Raeume.darf_laden(self, c): _sofort = false; _anfangen()
 		return
-	if d > WEG and selbst and not _besetzt(): _abbauen(); return
+	if selbst and Raeume.muss_weg(self, c): _abbauen(); return
 	if not _schritte.is_empty():
 		var t := Time.get_ticks_usec(); var gut: Variant = (_schritte[0] as Callable).call(); if gut != false: _schritte.pop_front()
 		_laenge = maxf(_laenge, (Time.get_ticks_usec() - t) * .001); return
@@ -349,6 +349,13 @@ func _stuhl_bau(ab: int) -> void:            # je zwoelf Stueck; -1 = alle
 		raum.add_child(k); _stuehle.append({x = Transform3D(), k = k, form = c}); stuhl_setze(i + 1, stuhl(i + 1))
 
 # ================================================================ F: alles in mcd_besuch.gd
+## Fuer shop/raeume.gd
+func raum_id() -> String: return "mcd"
+func raum_name() -> String: return "im McDonald's"
+func klangart() -> String: return "gastraum"
+func abstand(o: Vector3) -> float: return _abstand(lokal(o))
+func belegt() -> bool: return raum != null
+func besetzt() -> bool: return _besetzt()
 func f_meins() -> bool: return besuch != null and besuch.f_meins()
 func hinweis() -> Dictionary: return besuch.hinweis() if besuch else {}
 func druck() -> bool: return besuch != null and besuch.druck()

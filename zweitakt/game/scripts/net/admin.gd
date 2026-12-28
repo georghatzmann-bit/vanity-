@@ -16,6 +16,7 @@ const Paket := preload("res://scripts/net/paket.gd")
 const Liste := preload("res://scripts/net/admin_liste.gd")
 const Schloss := preload("res://scripts/net/admin_schloss.gd")
 const Code := preload("res://scripts/net/code.gd")
+const Raeume := preload("res://scripts/shop/raeume.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 const WIRKUNG := {spieler = "res://scripts/fx/admin_spieler.gd", show = "res://scripts/fx/admin_show.gd"}
 const JE_S := 8                              ## so viele Befehle je Sekunde und Person
@@ -358,7 +359,7 @@ func hindernis() -> String:
 	if not _da(): return "Du bist noch nicht unterwegs."
 	var p: Node3D = Game.player; var f: Variant = Game.fuss; var s := get_tree().get_first_node_in_group("spaetschicht")
 	if s and s.get("zustand") is int and s.get("_haelt"): return "Du bist gerade in der Werkstatt."
-	var m := get_tree().get_first_node_in_group("mcd"); if m and m.has_method("innen") and Game.zu_fuss() and m.innen(Game.ich().global_position): return "Du bist gerade im McDonald's."
+	var m: Node = Raeume.bei(Game.ich().global_position) if Game.zu_fuss() else null; if m: return "Du bist gerade %s." % m.raum_name()
 	if p.get("drive") is Dictionary and not p.drive.is_empty() or p.freeze: return "Das geht gerade nicht."
 	if is_instance_valid(f) and (str(f.get("sperre")) != "" or f.get("halt") is Dictionary and not f.halt.is_empty()): return "Das geht gerade nicht."
 	return ""

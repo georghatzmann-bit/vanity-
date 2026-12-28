@@ -5,6 +5,7 @@ extends Node
 ## Von aussen: ruhig, naeher als beim Fahren, ueber die rechte Schulter. Taste Kamera (kurz): durch die eigenen Augen und zurueck.
 ## Sie haengt an einer weichen Feder: beim Losrennen laeuft er ihr ein Stueck voraus, beim Anhalten holt sie auf. Schritte und Spruenge wackeln nicht mit.
 ## Maus und rechter Stick drehen frei. Ohne Maus dreht sie sich beim Laufen langsam von selbst hinter die Figur.
+const Raeume := preload("res://scripts/shop/raeume.gd")
 const ABST := 2.75; const HOCH := 1.48; const SCHULTER := .40
 const RAUM_AB := 2.0                      ## Abstand in einem Raum
 const ESS_AB := 1.12                      ## beim Bissen und kurz danach: Mund und Tablett im Bild
@@ -87,7 +88,7 @@ func bild(rig: Node, dt: float) -> bool:
 func _sitzend(f: Node3D, dt: float) -> void:
 	_raum_t -= dt
 	if _raum_t <= 0.0:
-		_raum_t = .2; var m := get_tree().get_first_node_in_group("mcd"); _innen = m != null and m.innen(f.global_position)
+		_raum_t = .2; _innen = Raeume.bei(f.global_position) != null
 		var durch: Array[RID] = []; for g: Node in get_tree().get_nodes_in_group("kamera_durch"): durch.append(g.get_rid())
 		_q.exclude = durch          # Glasfluegel neben der Tuer
 	_nah = lerpf(_nah, 1.0 if _innen else 0.0, 1.0 - exp(-dt * 2.2)); var s: Node = f.sitz; var am: bool = f.zustand == f.Z.SITZT and s != null and s.phase in ["setzt", "sitzt"] and s.p.has("tisch_ort")
