@@ -83,7 +83,9 @@ def sitz(b, x, z, y=.30, breite=.50, lehne=.60, mat=8, kopf=True, neig=22):
         with b.an(T(0, .10, .02, rx=neig)):
             b.kasten((-breite / 2 * .96, 0, -.02), (breite / 2 * .96, lehne, .12), mat, .055)
             if kopf: b.kasten((-.13, lehne + .03, .01), (.13, lehne + .21, .10), mat, .04); b.rohr([(-.05, lehne - .02, .055), (-.05, lehne + .06, .055)], .006, 4, 5); b.rohr([(.05, lehne - .02, .055), (.05, lehne + .06, .055)], .006, 4, 5)
+LENKER = []                                    # Mitte des zuletzt gebauten Lenkrads (autos.py schreibt sie als 'lenkrad' in autos.json, dort greift der Fahrer hin)
 def lenkrad(b, x, y, z, r=.185, neig=24):
+    LENKER.append((x, y, z))
     with b.an(T(x, y, z, rx=-neig)):
         w = np.linspace(0, 2 * np.pi, 21); P = np.stack([r * np.cos(w), r * np.sin(w), 0 * w], 1); a = np.linspace(0, 2 * np.pi, 7)[:-1]; S = [[p + unit(p) * math.cos(q) * .014 + np.array([0, 0, 1]) * math.sin(q) * .014 for q in a] for p in P]; b.loft(S, 9, deckel=False, glatt=60)
         b.kasten((-.075, -.06, -.02), (.075, .055, .018), 9, .018); [b.kasten(*q, 9, .006) for q in (((-r, -.018, -.008), (-.06, .018, .008)), ((.06, -.018, -.008), (r, .018, .008)), ((-.018, -r, -.008), (.018, -.05, .008)))]

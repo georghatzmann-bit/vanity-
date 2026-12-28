@@ -17,7 +17,7 @@ class Boden extends RefCounted:
 	func _y(_x: float, _z: float) -> float: return y
 
 var id := ""; var s: Node3D
-var _arbeitet := false; var _halt := false; var _zeit := 0.0; var _phase := ""; var _stat := 0; var _ist := {}; var _eigen := false; var _punkt := Vector3.ZERO; var _reich := 0.0; var _wartet := 0.0; var _ph_r := 0.0; var _zug := false; var _blick_t := 0.0; var _schaut_spieler := false; var _sek := 4.0; var _slot := ""
+var _arbeitet := false; var _halt_an := false; var _zeit := 0.0; var _phase := ""; var _stat := 0; var _ist := {}; var _eigen := false; var _punkt := Vector3.ZERO; var _reich := 0.0; var _wartet := 0.0; var _ph_r := 0.0; var _zug := false; var _blick_t := 0.0; var _schaut_spieler := false; var _sek := 4.0; var _slot := ""
 var _ratsche: Node3D; var _becher: Node3D
 static var _netz: AStarGrid2D; static var _netz_x := -28          ## bis zu dieser Spalte gelesen
 
@@ -96,7 +96,7 @@ func _tu(m: String) -> void:
 # ================================================================ Aufträge
 func arbeitet() -> bool: return _arbeitet
 func platz_machen(an: bool) -> void:
-	_halt = an; if not an: return
+	_halt_an = an; if not an: return
 	if _arbeitet: _arbeitet = false; fertig.emit()
 	if _phase != "platz" or not weg_frei(): _heim(0)
 func weg_frei() -> bool: var p := _r(ort()); return not (absf(p.x) < .95 and p.y > -5.4) and p.distance_to(Vector2(0, -6.3)) > 1.5
@@ -118,7 +118,7 @@ func _logik(dt: float) -> void:
 	_zeit -= dt; _blick_t -= dt; if _blick_t <= 0.0: _schaut_spieler = not _schaut_spieler and modus in ["stehen", "sitzen"] or _phase == "platz" and not _schaut_spieler and randf() < .35; _blick_t = randf_range(2.0, 4.5)
 	match _phase:
 		"platz":
-			if _zeit <= 0.0 and not _halt: # Platz wechseln
+			if _zeit <= 0.0 and not _halt_an: # Platz wechseln
 				var n := randi() % (K[id] as Array).size()
 				if n == _stat: _zeit = randf_range(8.0, 20.0)
 				else: _heim(n)

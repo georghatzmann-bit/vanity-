@@ -23,6 +23,8 @@ const PRESETS := {
 ## Sparschritte der Automatik auf "niedrig" (sky.gd karg()): was sich gegenueber PRESETS.niedrig aendert
 const KARG := [{}, {l1 = 18.0, l2 = 36.0, sch1 = 18.0, busch = 80.0, gras = 0.0, fern = 800.0}, {l1 = 13.0, l2 = 28.0, sch1 = 0.0, busch = 60.0, gras = 0.0, fern = 600.0}, {l1 = 9.0, l2 = 20.0, sch1 = 0.0, busch = 45.0, gras = 0.0, fern = 420.0}]
 const Himmel := preload("res://scripts/world/sky.gd")
+## Wechsel der Baumstufen: so weit vor und hinter der Grenze werden beide Netze ineinander gestreut (Anteil der Grenze). Vorher 12 und 10 %: bei 60 km/h eine Viertelsekunde, das sah man als Sprung. "niedrig" spart sich das
+const WECHSEL := {niedrig = [1.0, 1.12, 1.0, 1.10, 1.0, 1.10], mittel = [.86, 1.20, .90, 1.14, .92, 1.12], hoch = [.76, 1.30, .84, 1.20, .88, 1.18], ultra = [.76, 1.30, .84, 1.20, .88, 1.18]}
 const RAND := 10.0                     ## Reserve um die Stufen, damit zwischen zwei Aufbauten nichts fehlt
 var preset := "hoch"
 var anker: Node3D = null
@@ -141,7 +143,8 @@ func _fernfeld() -> void:
 ## Stufen neu zusammenstellen (laeuft im Hintergrund). Stufe -> [von, bis, Einzelpruefung]
 func _stufen() -> Dictionary:
 	var l0: float = P.l0; var l1: float = P.l1; var l2: float = P.l2
-	return {"0": [0.0, l0 * 1.12, true], "1": [l0 * 0.92, l1 * 1.10, false], "2": [l1 * 0.92, l2 * 1.10, false], "s0": [0.0, P.sch0 * 1.12, true], "s1": [P.sch0 * 0.92 if P.sch0 > 0.0 else 0.0, P.sch1, false]}
+	var W: Array = WECHSEL[preset]
+	return {"0": [0.0, l0 * W[1], true], "1": [l0 * minf(W[0], 0.92), l1 * W[3], false], "2": [l1 * minf(W[2], 0.92), l2 * W[5], false], "s0": [0.0, P.sch0 * 1.12, true], "s1": [P.sch0 * 0.92 if P.sch0 > 0.0 else 0.0, P.sch1, false]}
 
 func _sammeln(p: Vector3) -> void:
 	var st := _stufen(); var bf := 0.6; var out := {}; var na := _arten.size(); var rmax := 0.0
@@ -249,16 +252,16 @@ func sparen() -> void:
 	if preset != "niedrig": return
 	P = _werte(); if ok: _preset_setzen(); _pos = Vector3.INF
 func _preset_setzen() -> void:
-	var l0: float = P.l0; var l1: float = P.l1; var l2: float = P.l2; var sh: Shader = load("res://shaders/veg_baum_spar.gdshader" if preset == "niedrig" else "res://shaders/veg_baum.gdshader")
+	var l0: float = P.l0; var l1: float = P.l1; var l2: float = P.l2; var W: Array = WECHSEL[preset]; var sh: Shader = load("res://shaders/veg_baum_spar.gdshader" if preset == "niedrig" else "res://shaders/veg_baum.gdshader")
 	for m: ShaderMaterial in _mats.values(): if m.shader != sh: m.shader = sh
 	for s in [["", 1.0], ["b", 0.6]]:
 		var f: float = s[1]; var z: String = s[0]
-		_mats["0" + z].set_shader_parameter("lod", Vector4(-2, -1, l0 * f, l0 * 1.12 * f)); _mats["1" + z].set_shader_parameter("lod", Vector4(l0 * f, l0 * 1.12 * f, l1 * f, l1 * 1.10 * f) if l0 > 0.0 else Vector4(-2, -1, l1 * f, l1 * 1.10 * f))
-		_mats["2" + z].set_shader_parameter("lod", Vector4(l1 * f, l1 * 1.10 * f, l2 * f, l2 * 1.10 * f) if _hat_fern else Vector4(l1 * f, l1 * 1.10 * f, l2 * 1.05, l2 * 1.1))
-		if l1 <= 0.0: _mats["2" + z].set_shader_parameter("lod", Vector4(-2, -1, l2 * f, l2 * 1.10 * f))
+		_mats["0" + z].set_shader_parameter("lod", Vector4(-2, -1, l0 * W[0] * f, l0 * W[1] * f)); _mats["1" + z].set_shader_parameter("lod", Vector4(l0 * W[0] * f, l0 * W[1] * f, l1 * W[2] * f, l1 * W[3] * f) if l0 > 0.0 else Vector4(-2, -1, l1 * W[2] * f, l1 * W[3] * f))
+		_mats["2" + z].set_shader_parameter("lod", Vector4(l1 * W[2] * f, l1 * W[3] * f, l2 * W[4] * f, l2 * W[5] * f) if _hat_fern else Vector4(l1 * W[2] * f, l1 * W[3] * f, l2 * 1.05, l2 * 1.1))
+		if l1 <= 0.0: _mats["2" + z].set_shader_parameter("lod", Vector4(-2, -1, l2 * W[4] * f, l2 * W[5] * f))
 		_mats["s0" + z].set_shader_parameter("lod", Vector4(-2, -1, P.sch0 * f, P.sch0 * f + 1.0)); _mats["s1" + z].set_shader_parameter("lod", Vector4(P.sch0 * f, P.sch0 * f + 1.0, P.sch1 * f * 0.92, P.sch1 * f) if P.sch0 > 0.0 else Vector4(-2, -1, P.sch1 * f * 0.92, P.sch1 * f))
 	if _hat_fern:
-		_fern_mat.set_shader_parameter("nah", Vector2(l2, l2 * 1.10)); _fern_mat_b.set_shader_parameter("nah", Vector2(l2, l2 * 1.10) * 0.6); _fern_mat_b.set_shader_parameter("weit", Vector2(P.busch * 0.8, P.busch))
+		_fern_mat.set_shader_parameter("nah", Vector2(l2 * W[4], l2 * W[5])); _fern_mat_b.set_shader_parameter("nah", Vector2(l2 * W[4], l2 * W[5]) * 0.6); _fern_mat_b.set_shader_parameter("weit", Vector2(P.busch * 0.8, P.busch))
 		for t in range(192, 384): if _fern[t]: _fern[t].visibility_range_end = P.busch + 190.0
 		var fw: float = P.get("fern", 0.0); _fern_mat.set_shader_parameter("weit", Vector2(fw * .85, fw) if fw > 0.0 else Vector2(90000, 90001)); for t in 192: if _fern[t]: _fern[t].visibility_range_end = fw + 190.0 if fw > 0.0 else 0.0
 		var fs: Shader = load("res://shaders/veg_fern_spar.gdshader" if preset == "niedrig" else "res://shaders/veg_fern.gdshader"); for m: ShaderMaterial in [_fern_mat, _fern_mat_b]: if m.shader != fs: m.shader = fs

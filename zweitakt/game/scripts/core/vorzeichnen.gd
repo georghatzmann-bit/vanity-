@@ -48,7 +48,9 @@ func _lichter() -> void:
 	var l: Array[Node3D] = []; for i in 4: var x: Light3D = OmniLight3D.new() if i < 2 else SpotLight3D.new(); x.shadow_enabled = i % 2 == 0; x.light_energy = .01; x.set("omni_range" if i < 2 else "spot_range", 3.0); l.append(x)
 	if str(Game.settings.preset) != "niedrig" or Startklar.auto(): var r := ReflectionProbe.new(); r.size = Vector3.ONE * 2.0; r.update_mode = ReflectionProbe.UPDATE_ONCE; r.cull_mask = 0; l.append(r)
 	var c := get_viewport().get_camera_3d(); for x in l: add_child(x); if c: x.global_position = c.global_position - c.global_basis.z * 1.5
-	for k in 8: await get_tree().process_frame
+	for k in 8:
+		if _himmel and int(_himmel._p.ssr) > 0: _himmel.env.ssr_enabled = true          # Spiegelung der nassen Strasse: sonst haengt es beim ersten Regen (sky.gd schaltet sie im Trockenen gleich wieder aus)
+		await get_tree().process_frame
 	for x in l: x.queue_free()
 
 func _dateien() -> Array:

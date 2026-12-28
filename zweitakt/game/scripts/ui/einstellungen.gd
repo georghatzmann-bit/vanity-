@@ -134,7 +134,7 @@ func _zeige(i: int) -> void:
 func _kamera() -> void:
 	load("res://scripts/camera/camera_rig.gd").vorgaben_heben()
 	var grad := func(v: float) -> String: return "%d°" % roundi(v)
-	_wahl("kamera_abstand", "Abstand", "Wie weit die Kamera hinter dir fährt.", [["nah", "Nah"], ["normal", "Normal"], ["weit", "Weit"]]); _regl("fov", "Sichtfeld", "Größer = du siehst mehr vom Rand und es wirkt schneller.", 55, 100, 1, grad); _regl("shake", "Kamerawackeln", "Wie stark Stürze und harte Schläge das Bild schütteln.", 0, 1, .05)
+	_wahl("kamera_abstand", "Abstand", "Wie weit die Kamera hinter dir fährt.", [["nah", "Nah"], ["normal", "Normal"], ["weit", "Weit"]]); _regl("fov", "Sichtfeld", "Größer = du siehst mehr vom Rand und es wirkt schneller.", 55, 100, 1, grad); _regl("shake", "Kamerawackeln", "Wie stark die Straße, harte Schläge und Stürze das Bild bewegen. 0 = ganz ruhig.", 0, 1, .05)
 	_regl("kamera_mitlegen", "Mitlegen in Kurven", "Wie stark sich das Bild mit in die Kurve legt. 0 = immer gerade.", 0, 1, .05); _regl("kamera_empf", "Maus beim Umsehen", "Wie schnell der Blick deiner Maus oder dem rechten Stick folgt.", .3, 2.5, .1)
 	# Seltenes bleibt zu, bis man es braucht
 	_mehr("Welche Ansichten es gibt, Blick vom Lenker, Stuntkamera.")

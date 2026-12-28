@@ -38,6 +38,12 @@ void fragment() {
 		if (m == 3 || m == 5 || m == 6) d = 0.05 + 0.40 * dreck * n;
 		a = mix(a, m == 3 ? vec3(0.045, 0.042, 0.038) : vec3(0.150, 0.138, 0.120), d); r = mix(r, 0.88, d); me *= 1.0 - d; cc *= 1.0 - d;
 	}
+	// Jeder Wagen anders gepflegt: etwa jeder vierte hat Staub auf Dach, Hauben und Heck, etwa jeder dritte matteren, etwas ausgeblichenen Lack. Regen waescht den Staub weg.
+	if (lack) {
+		float alt_ = smoothstep(0.62, 0.95, fract(zuf * 13.7)); r += 0.16 * alt_; a = mix(a, vec3(dot(a, vec3(0.30, 0.59, 0.11))) * 1.06, 0.22 * alt_); cc *= 1.0 - 0.30 * alt_;
+		float st = smoothstep(0.70, 0.95, fract(zuf * 5.3)) * (1.0 - wetness);
+		if (st > 0.01) { float lieg = max(smoothstep(0.35, 0.95, wn.y), 0.75 * smoothstep(0.55, 0.95, wn.z) * smoothstep(1.25, 0.70, ort.y)); float d = st * lieg * (0.16 + 0.26 * a_rausch(ort * vec3(3.5, 9.0, 2.2) + zuf * 31.0)); a = mix(a, vec3(0.200, 0.180, 0.150), d); r = mix(r, 0.80, d * 1.6); cc *= 1.0 - d; }
+	}
 	if (m != 8 && m != 9 && m != 20) { r = mix(r, min(r, 0.22), wetness * 0.6); if (m == 2 || m == 3 || m == 10 || m == 34) a *= 1.0 - 0.35 * wetness; }
 	// Tuer- und Haubenfugen: Abstand zur Fugenmitte steht in COLOR.g (blender/autos.py). Dunkler 5-mm-Spalt mit runden Blechkanten. Wird er duenner als ein Bildpunkt, bleibt die Linie
 	// einen Bildpunkt breit und wird blasser, statt gestrichelt zu flimmern. Ab 22 m blendet sie aus (die Stufe ab 34 m hat keine).

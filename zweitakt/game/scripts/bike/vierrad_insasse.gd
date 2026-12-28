@@ -7,7 +7,7 @@ const LEHNE := -.24                       ## so weit lehnt er zurueck (rad)
 const UM := 1.15                          ## so weit geht eine Hand mit dem Lenkrad mit, dann fasst sie um (rad)
 const UM_S := .24
 var platz := "fahrer"
-var _lr := 0.0; var _g := {l = 0.0, r = 0.0}; var _um := {l = 1.0, r = 1.0}; var _um_von := {l = 0.0, r = 0.0}; var _um_zu := {l = 0.0, r = 0.0}; var _ruh := 0.0; var _hb := 0.0; var _hu := 0.0; var _gas_f := 0.0; var _br_f := 0.0; var _rand := {}
+var _lr := 0.0; var _g := {l = 0.0, r = 0.0}; var _um := {l = 1.0, r = 1.0}; var _um_von := {l = 0.0, r = 0.0}; var _um_zu := {l = 0.0, r = 0.0}; var _ruh_h := 0.0; var _hb := 0.0; var _hu := 0.0; var _gas_f := 0.0; var _br_f := 0.0; var _rand := {}
 
 func setup(k: String, vis: Node3D) -> void:
 	if auf_ab == null: auf_ab = EinAus.new(self); auf_ab.seite = -1.0 if platz == "fahrer" else 1.0
@@ -54,11 +54,11 @@ func _rand_lesen() -> bool:
 func _lenkrad(st: RefCounted, dt: float) -> void:
 	if not _rand_lesen(): _haende_knie(); return
 	var w: Variant = st.get("lenkrad"); _lr = float(w) if w != null else 0.0; var X := _marke("lenkrad"); X.basis = X.basis.orthonormalized() * Basis(Vector3.BACK, _lr); var achse := X.basis.z
-	_ruh = _ruh + dt if absf(_lr) < .25 else 0.0
+	_ruh_h = _ruh_h + dt if absf(_lr) < .25 else 0.0
 	for s: String in ["l", "r"]:
 		var o := "r" if s == "l" else "l"; var w0: float = _rand[s][0]; var a := wrapf(float(_g[s]) - _lr - w0, -PI * 3.0, PI * 3.0)
 		if _um[s] >= 1.0:
-			var weit := absf(a) > UM or _ruh > .5 and absf(a) > .22
+			var weit := absf(a) > UM or _ruh_h > .5 and absf(a) > .22
 			if weit and (_um[o] >= 1.0 or absf(a) > UM + .5): _um[s] = 0.0; _um_von[s] = clampf(a, -UM - .6, UM + .6); _um_zu[s] = 0.0 if absf(_lr) < .25 else -signf(a) * .50
 	for s: String in ["l", "r"]:
 		var sg := -1.0 if s == "l" else 1.0; var w0: float = _rand[s][0]; var rad: float = _rand[s][1]; var a: float; var heb := 0.0

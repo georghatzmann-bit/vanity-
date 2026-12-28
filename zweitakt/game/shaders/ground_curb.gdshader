@@ -3,7 +3,8 @@ render_mode diffuse_burley, specular_schlick_ggx, cull_back;
 // Bordsteine (COLOR.r = 0, UV.x laufende Meter) und Betonwaende/Bruecke (COLOR.r = 1, triplanar)
 #include "ground_common.gdshaderinc"
 varying vec3 wp; varying vec3 wn;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; }
+void vertex() { if (COLOR.r < .5) VERTEX.y += .010;      // Bord 1 cm ueber dem Pflaster, vorher stachen Pflastersteine durch die Oberseite
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; }
 void fragment() {
 	vec3 n = normalize(wn), w = abs(n); w = pow(w, vec3(4.0)); w /= w.x + w.y + w.z; float len = length(VERTEX); float sc = layer_mean[15].a;
 	vec4 a = texture(tex_a, vec3(wp.zy / sc, 15.0)) * w.x + texture(tex_a, vec3(wp.xz / sc, 15.0)) * w.y + texture(tex_a, vec3(wp.xy / sc, 15.0)) * w.z;

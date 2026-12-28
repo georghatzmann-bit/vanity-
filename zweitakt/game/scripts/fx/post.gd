@@ -1,6 +1,6 @@
 extends Node
 ## NACHBEARBEITUNG. Zwei Rechenschritte im HDR-Bild (CompositorEffect) + Linse als letzte Ebene unter der Oberflaeche.
-##   1) Luft: ziehende Wolkenschatten bis 4 km, Talnebel als Integral entlang des Sehstrahls (Sonnenseite leuchtet)
+##   1) Luft: ziehende Wolkenschatten bis 4 km, Dunst der Ferne in den Farben des Himmels dahinter (sky.gd FERNE), Talnebel als Integral entlang des Sehstrahls (Sonnenseite leuchtet)
 ##   2) Bewegungsunschaerfe aus Tiefe + Bewegungsvektoren, das eigene Moped bleibt scharf (Game.settings.motion_blur)
 ##   3) Linse (shaders/post_linse.gdshader): Schaerfen, Randabdunklung, Korn, Regentropfen, bei Nitro radiale Unschaerfe + Farbsaum
 ##
@@ -12,7 +12,7 @@ layout(rgba16f, set = 0, binding = 0) uniform image2D bild;
 layout(set = 0, binding = 1) uniform sampler2D tiefe;
 layout(set = 0, binding = 2) uniform sampler2D wetter;
 layout(set = 0, binding = 3) uniform sampler3D wolken;
-layout(set = 0, binding = 4, std140) uniform U { mat4 inv; mat4 kam; vec4 sonne; vec4 wolke; vec4 zug; vec4 tal; vec4 farbe; vec4 licht; vec4 himmel; } u;
+layout(set = 0, binding = 4, std140) uniform U { mat4 inv; mat4 kam; vec4 sonne; vec4 wolke; vec4 zug; vec4 tal; vec4 farbe; vec4 licht; vec4 himmel; vec4 fern; vec4 hz0; vec4 hz1; vec4 hz2; } u;
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 float schatten(vec3 w) {
 	if (u.sonne.y < .02) return 1.0; vec2 q = w.xz * .001 + u.zug.xy; float b = u.wolke.x; vec2 m = textureLod(wetter, q / 36.0, 0.0).rg; float t = (m.r - 1.0 + b) / max(b, .3) - pow(.08 / max(m.g, .05), 1.7); if (t < -.60) return 1.0;      // gleiche Formel wie shaders/sky_wolken form()
@@ -24,6 +24,10 @@ void main() {
 	if (any(isnan(c.rgb)) || any(isinf(c.rgb))) { vec4 k = vec4(0.0); for (int i = 0; i < 4; i++) { vec4 q = imageLoad(bild, clamp(g + ivec2(i < 2 ? i * 4 - 2 : 0, i < 2 ? 0 : i * 4 - 10), ivec2(0), s - 1)); if (!any(isnan(q)) && !any(isinf(q))) k += vec4(q.rgb, 1.0); } c = vec4(k.a > 0.0 ? k.rgb / k.a : vec3(0.0), 1.0); }      // ein fehlerhafter Bildpunkt wuerde sonst im Glanz zum weissen Fleck
 	if (z > 0.0 && u.wolke.z > .001) {      // Verhaeltnis zum Licht am Ort der Kamera (dort dimmt schon die Sonne selbst)
 		float h = schatten(cam + d * L), k = u.wolke.w; float f = (k + h) / (k + u.zug.w); f = mix(1.0, f, u.wolke.z * smoothstep(12.0, 60.0, L) * exp(-L / 9000.0)); c.rgb *= f;
+	}
+	if (z > 0.0 && u.fern.w > 0.0) {      // Ferne: blaues und graues Licht der Luft dazwischen, je Farbe verschieden stark, Farbe wie der Himmel dahinter. Nach oben duenner
+		float a = clamp(d.y * L / 420.0, -2.0, 4.0), q = abs(a) < 1e-3 ? 1.0 : (1.0 - exp(-a)) / a; vec3 t = exp(-u.fern.rgb * max(L - u.fern.w, 0.0) * q);
+		float cs = dot(normalize(d.xz + 1e-5), normalize(u.sonne.xz + 1e-5)); vec3 h = mix(u.hz1.rgb, cs > 0.0 ? u.hz0.rgb : u.hz2.rgb, cs * cs); c.rgb = c.rgb * t + h * (1.0 - t);
 	}
 	if (u.tal.x > 1e-6) {
 		float y0 = cam.y - u.tal.y, H = u.tal.z; float a = clamp(d.y * L / H, -40.0, 40.0); float q = abs(a) < 1e-3 ? 1.0 : (1.0 - exp(-a)) / a; float od = u.tal.x * exp(-max(y0, -H * 2.0) / H) * L * q; od = min(od, u.tal.w);
@@ -93,7 +97,8 @@ class Luft extends Rechner:
 		if w.is_empty() or not _baue(LUFT): return
 		var b := rda.get_render_scene_buffers() as RenderSceneBuffersRD; var s := rda.get_render_scene_data(); if b == null or b.get_view_count() > 1: return
 		var o := PackedFloat32Array(); pm(o, s.get_cam_projection().inverse()); var k := s.get_cam_transform(); pm(o, Projection(k)); var so: Vector3 = w.sonne; var f: Vector3 = w.farbe; var l: Vector3 = w.licht; var h: Vector3 = w.himmel; var kk := minf(1.0 / maxf(so.y, .11), 9.0) * (float(w.basis) + .08 * float(w.dicke) - .4)
-		p4(o, so.x, so.y, so.z, 0); p4(o, w.bed, w.dichte, w.stark, w.anteil); p4(o, zug.x + so.x * kk, zug.y + so.z * kk, (float(w.basis) + .08 * float(w.dicke)) / 3.4, zug.w); p4(o, w.tal, w.tal_y, w.tal_h, w.tal_max); p4(o, f.x, f.y, f.z, 0); p4(o, l.x, l.y, l.z, 0); p4(o, h.x, h.y, h.z, 0); _uni(o)
+		p4(o, so.x, so.y, so.z, 0); p4(o, w.bed, w.dichte, w.stark, w.anteil); p4(o, zug.x + so.x * kk, zug.y + so.z * kk, (float(w.basis) + .08 * float(w.dicke)) / 3.4, zug.w); p4(o, w.tal, w.tal_y, w.tal_h, w.tal_max); p4(o, f.x, f.y, f.z, 0); p4(o, l.x, l.y, l.z, 0); p4(o, h.x, h.y, h.z, 0); var fe: Vector3 = w.fern; p4(o, fe.x, fe.y, fe.z, w.ab); for v: Vector3 in w.hz: p4(o, v.x, v.y, v.z, 0)
+		_uni(o)
 		if not t_wetter.is_valid() or not rd.texture_is_valid(t_wetter): return
 		var R := RenderingDevice; var set_ := UniformSetCacheRD.get_cache(sh, 0, [_u(R.UNIFORM_TYPE_IMAGE, 0, [b.get_color_layer(0)]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, [smp, b.get_depth_layer(0)]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, [rep, t_wetter]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 3, [rep, t_wolken]), _u(R.UNIFORM_TYPE_UNIFORM_BUFFER, 4, [ubo])]); _lauf(pipe, set_, b.get_internal_size())
 

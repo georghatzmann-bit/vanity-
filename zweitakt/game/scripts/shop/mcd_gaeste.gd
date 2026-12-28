@@ -9,7 +9,7 @@ const Leute := preload("res://scripts/life/leute.gd")
 const Wege := preload("res://scripts/shop/mcd_wege.gd")
 const TABLETT := "res://scripts/shop/mcd_tablett.gd"
 const NAMEN := ["jeans", "pulli", "opa", "latzhose", "anzug", "shirt", "studentin", "buero", "oma", "kundin", "parka"]
-const FARBEN := [Color(1, 1, 1), Color(.78, .86, 1.0), Color(1.0, .86, .74), Color(.80, .95, .80), Color(.62, .64, .70), Color(1.0, .78, .78)]
+const KLEIDER := 6                             ## so viele Farbmischungen je Person (Leute.Figur.anziehen)
 const TEMPO := {opa = .92, oma = .86, anzug = 1.32, jeans = 1.24}
 const TAG := [[6, 1, 0], [11, 3, 1], [14, 6, 2], [17, 4, 1], [21, 6, 2], [25, 3, 1]]          ## bis Stunde, sitzend, stehend oder gehend
 ## Gehwege draussen, von der Tuer weg gezaehlt, [hinaus, herein]: man geht rechts aneinander vorbei. Frei von Pollern, Radbuegeln, Muelleimern und Pfeilern (am Modell 3613 nachgemessen)
@@ -102,7 +102,7 @@ func soll() -> Vector2i:
 # ================================================================ Wer kommt und geht (nur Gastgeber)
 func _neu(art := "") -> Gast:
 	var frei := NAMEN.filter(func(n: String) -> bool: return not liste.any(func(g: Gast) -> bool: return g.art == n)); if frei.is_empty(): return null
-	_nr = _nr % 250 + 1; var g := Gast.new(); g.nr = _nr; g.art = art if art != "" and art in frei else frei[_rng.randi() % frei.size()]; g.farbe = _rng.randi() % FARBEN.size(); g.gr = _rng.randf_range(.97, 1.03); g.tempo = float(TEMPO.get(g.art, 1.15)) * _rng.randf_range(.94, 1.06); g.lauf = Wege.Lauf.new(); liste.append(g); return g
+	_nr = _nr % 250 + 1; var g := Gast.new(); g.nr = _nr; g.art = art if art != "" and art in frei else frei[_rng.randi() % frei.size()]; g.farbe = _rng.randi() % KLEIDER; g.gr = _rng.randf_range(.97, 1.03); g.tempo = float(TEMPO.get(g.art, 1.15)) * _rng.randf_range(.94, 1.06); g.lauf = Wege.Lauf.new(); liste.append(g); return g
 func _leeren() -> void: for g: Gast in liste.duplicate(): _fort(g)
 func _fort(g: Gast) -> void:
 	if g.platz > 0: mcd.netz.gast_platz(g.platz, false); _frei_ab[g.platz] = _uhr + 20.0; var s: Dictionary = _sitze[g.platz]; if s.stuhl > 0 and g.fest: _stuhl(s, s.ruhe)
@@ -206,7 +206,7 @@ func _rueckgabe() -> Dictionary: var a: Array = mcd.orte.rueckgabe[0].ablage; re
 # ================================================================ Figur und Sachen
 func _figur(g: Gast) -> void:
 	g.fig = Leute.bringe_gast(g.art, self); if g.fig == null: return
-	g.fig.groesse = 1.0; g.fig.stoff(FARBEN[g.farbe]); g.fig.eile = 1.0 / g.gr; _stell(g); g.fig.spiel(g.clip, .01); if g.fest: _decken(g)
+	g.fig.groesse = 1.0; g.fig.anziehen(g.farbe * 17 + 3); g.fig.eile = 1.0 / g.gr; _stell(g); g.fig.spiel(g.clip, .01); if g.fest: _decken(g)
 func _spiel(g: Gast, n: String, ueber := .25, tempo := 1.0, rueck := false) -> void: g.clip = n; g.dauer = float(D.get(n, 1.0)) / tempo; g.t = 0.0; if g.fig: g.fig.spiel(n, ueber, tempo, rueck)
 func _stell(g: Gast) -> void: if g.fig: g.fig.position = zu(g.o, g.h); g.fig.rotation.y = dreh(g.r)
 func _stuhl(s: Dictionary, o: Vector2, leise := false) -> void:
@@ -559,7 +559,7 @@ func vom_netz(a: Array) -> void:
 		var j := _pruef(x[12]); if j.is_empty(): continue
 		if g == null:
 			if liste.size() >= 12: continue
-			g = Gast.new(); g.nr = n; g.fern = true; g.art = NAMEN[clampi(int(x[1]), 0, NAMEN.size() - 1)]; g.farbe = clampi(int(x[2]), 0, FARBEN.size() - 1); g.lauf = Wege.Lauf.new(); g.tempo = float(TEMPO.get(g.art, 1.15)); g.o = Vector2(clampf(x[6], -30, 46), clampf(x[7], -30, 40)); g.zaehl = -1; g.vorrat = {burger = clampi(int(x[8]), 0, 5), pommes = clampi(int(x[9]), 0, 6), becher = clampi(int(x[10]), 0, 5)}; g.tab_an = int(x[11]) == 1; liste.append(g)
+			g = Gast.new(); g.nr = n; g.fern = true; g.art = NAMEN[clampi(int(x[1]), 0, NAMEN.size() - 1)]; g.farbe = clampi(int(x[2]), 0, KLEIDER - 1); g.lauf = Wege.Lauf.new(); g.tempo = float(TEMPO.get(g.art, 1.15)); g.o = Vector2(clampf(x[6], -30, 46), clampf(x[7], -30, 40)); g.zaehl = -1; g.vorrat = {burger = clampi(int(x[8]), 0, 5), pommes = clampi(int(x[9]), 0, 6), becher = clampi(int(x[10]), 0, 5)}; g.tab_an = int(x[11]) == 1; liste.append(g)
 		g.fern = true; g.platz = clampi(int(x[4]), 0, _sitze.size())
 		if g.zaehl != int(x[3]):
 			g.zaehl = int(x[3]); g.plan = [j] if g.jetzt.is_empty() and g.plan.is_empty() or j[0] == "sitz" else g.plan.slice(-3) + [j]; if g.jetzt and (g.jetzt[0] in ["sitz", "steh", "tipp"] or g.plan.size() > 3): g.jetzt = []

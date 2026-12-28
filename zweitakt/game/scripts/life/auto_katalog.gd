@@ -51,6 +51,8 @@ static func material(art: String, viele_: bool) -> ShaderMaterial:
 	return _mat[k]
 
 static func modell(name: String) -> Dictionary: return _laden(name, false)
+## Grafikstufe: auf "niedrig" bleiben die Scheiben dunkel (dahinter sitzt nur die einfache Puppe)
+static func guete(stufe: String) -> void: for v in [false, true]: material("auto_glas", v).set_shader_parameter("klar", 0.0 if stufe == "niedrig" else 1.0)
 static func viele(name: String) -> Dictionary: return _laden(name, true)
 static func _laden(name: String, mm: bool) -> Dictionary:
 	var c := _viele if mm else _einzeln

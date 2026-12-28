@@ -23,7 +23,7 @@ class Fuss extends RefCounted:
 	var luecke := false; var auto: RefCounted = null; var spr_v := Vector2.ZERO; var spr_b := Vector2.ZERO; var partner: Fuss = null; var jogger := false; var bild := 0.0
 	# Ueberqueren
 	var quert := false; var qa := Vector2.ZERO; var qb := Vector2.ZERO; var ql := 0.0; var qs := 0.0; var qz: Array = []; var qart := STELLE; var qamp := -1; var qhalt := false; var qzur := false; var qmuss := false; var naechste := 0.0; var geduld := 0.0
-	var aussen := 0.0; var quer_z := .3; var achtung := 0.0; var schaut := Vector2.INF; var stil := .3; var mit: Fuss = null; var vor: Fuss = null; var bank := -1; var gerufen := false; var bitte := false
+	var aussen := 0.0; var quer_z := .3; var achtung := 0.0; var schaut := Vector2.INF; var stil := .3; var mit: Fuss = null; var vor: Fuss = null; var bank := -1; var gerufen := false; var bitte := false; var um := 0.0; var um_t := 0.0; var kopf_v := 0.0
 var leben: Node = null
 var leute: Array[Fuss] = []
 var statistik := {gesetzt = 0, spruenge = 0, zu_nah = 0, quer = 0, gewartet = 0, zurueck = 0}
@@ -46,6 +46,7 @@ var _osm: Array = []; var _rot := {}; var _baenke: Array = []; var _bank_da := {
 func setup(l: Node) -> void:
 	leben = l; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; _rng.randomize()
 	if not Leute.da(): return
+	Events.graphics_changed.connect(Leute.guete); Leute.guete(str(Game.settings.get("preset", "hoch")))
 	_namen = Leute.namen(); bilder = l.bilder; _pw.resize(l.netz.gang.size()); _ps.resize(l.netz.gang.size()); var nr := 0
 	for w: Array in l.netz.wege:
 		var a := 0.0; var g0 := int(w[0])
@@ -288,7 +289,7 @@ func _setzen(kam: Vector3, blick: Vector3) -> void:
 	var platz := _platz(p, hs) if z < .13 or z >= .36 and z < .46 else 0.0
 	if z < .13 and zu_zweit and au != 0.0 and platz > .4:                                         # stehen beisammen und reden, an der Hausseite
 		var g := _neu(w, s, ri); var mi := p + hs * (platz - .1); f.partner = g; g.partner = f; f.st = STEHEN; g.st = STEHEN; f.t = _rng.randf_range(25, 90); g.t = f.t; var e: Vector2 = o[1]
-		f.p = _p3(mi - e * .55); g.p = _p3(mi + e * .55); f.gier = atan2(-e.x, -e.y); g.gier = atan2(e.x, e.y); f.gier_z = f.gier; g.gier_z = g.gier; f.f.clip("reden", .01); g.f.clip("reden" if _rng.randf() < .5 else "stehen", .01); g.f.t = _rng.randf()
+		f.p = _p3(mi - e * .55); g.p = _p3(mi + e * .55); f.gier = atan2(-e.x, -e.y); g.gier = atan2(e.x, e.y); f.gier_z = f.gier; g.gier_z = g.gier; f.f.clip("reden", .01); g.f.clip("zuhoeren" if g.f.p.clips.has("zuhoeren") else "reden", .01); g.f.eile = f.f.eile; f.f.t = _rng.randf(); g.f.t = f.f.t          # beide aus derselben Aufnahme: einer redet, der andere reagiert im selben Moment
 	elif z < .36 and zu_zweit:                                                                  # gehen zu zweit nebeneinander
 		var g := _neu(w, s, ri); g.vor = f; f.mit = g; f.v = minf(f.v, g.v) * .94; g.v = f.v; g.p = _p3(p + hs * .62)
 	elif z >= .36 and z < .46 and platz >= 0.0: f.st = STEHEN; f.t = _rng.randf_range(10, 40); f.f.clip("handy", .01); f.p = _p3(p + hs * platz); f.gier = atan2(hs.x, hs.y) + _rng.randf_range(-.7, .7); f.gier_z = f.gier
@@ -333,9 +334,9 @@ func _neu(w: int, s: float, ri: int) -> Fuss:
 	if l.is_empty(): f.f = Leute.bringe(n, self)
 	else: f.f = l.pop_back(); f.f.visible = true
 	if f.f == null: return null
-	var o := _ort(w, s); f.weg = w; f.s = s; f.l = _lang[w]; f.ri = ri; f.v = _rng.randf_range(1.05, 1.5) * (.72 if n in ["opa", "oma"] else 1.0); f.stil = _rng.randf_range(.1, .55); f.quer_z = f.stil; f.aussen = _hausseite(w); f.naechste = _rng.randf_range(4.0, 25.0)
+	var o := _ort(w, s); f.weg = w; f.s = s; f.l = _lang[w]; f.ri = ri; var ga: Dictionary = f.f.p.clips.get("gehen", {}); f.v = float(ga.v) * _rng.randf_range(.90, 1.08) if ga.has("v") else _rng.randf_range(1.05, 1.5) * (.72 if n in ["opa", "oma"] else 1.0); f.stil = _rng.randf_range(.1, .55); f.quer_z = f.stil; f.aussen = _hausseite(w); f.naechste = _rng.randf_range(4.0, 25.0)
 	var r: Vector2 = o[1] * ri; f.seite = f.quer_z * _vz(f); f.seite_z = f.seite; f.p = _p3((o[0] as Vector2) + _re(r) * f.seite); f.y_z = f.p.y; f.gier = atan2(-r.x, -r.y); f.gier_z = f.gier; f.f.clip("gehen", .01); f.f.t = _rng.randf(); f.pruef = _rng.randf() * .2
-	f.f.stoff([Color(1, 1, 1), Color(.82, .86, .95), Color(1, .93, .84), Color(.78, .78, .8), Color(.92, 1, .92), Color(.95, .84, .82), Color(.7, .74, .72)].pick_random()); f.f.groesse = _rng.randf_range(.95, 1.045); f.f.eile = _rng.randf_range(.9, 1.12); f.f.sieh(0.0); leute.append(f); statistik.gesetzt += 1; return f
+	f.f.anziehen(_rng.randi()); f.f.groesse = _rng.randf_range(.95, 1.045); f.f.eile = _rng.randf_range(.93, 1.08); f.f.sieh(0.0); leute.append(f); statistik.gesetzt += 1; return f
 ## Vorzeichen: quer_z zaehlt zur Hausseite hin, seite zaehlt rechts der Gehrichtung
 func _vz(f: Fuss) -> float: return f.aussen * f.ri if f.aussen != 0.0 else 1.0
 func _weg(f: Fuss) -> void:
@@ -441,7 +442,9 @@ func _denken(f: Fuss) -> void:
 		return
 	if f.st != SPRUNG and f.st != SITZEN and not (f.quert and f.st == GEHEN):
 		var a := _gefahr(f)
-		if a != Vector2.ZERO and not (f.st == SCHIMPFEN and f.t > 1.2): _springen(f, a); return
+		if a != Vector2.ZERO:
+			var nochmal: bool = f.st == SCHIMPFEN and f.t > 1.2                                  # eben erst zurueckgetreten: nur dann nochmal, wenn es wirklich eng wird
+			if not nochmal or _knapp_vorbei(p): _springen(f, a, nochmal); return
 	if f.st == SPRUNG or f.st == SITZEN: return
 	if f.quert and f.st == GEHEN: _quere_denken(f); f.fahrbahn = f.qs > .3 and f.qs < f.ql - .3; return
 	var gp := f.sp_i if f.sp_w == f.weg else int(leben.netz.wege[f.weg][0]); var ab: float = _spurab[gp]; var laengs := ab < 90.0
@@ -606,7 +609,11 @@ func _daneben(x: Vector2, g: Vector2, v: Vector2, l: Array) -> PackedFloat32Arra
 	if l: o.append((x - (l[0] as Vector2)).dot(l[1]))
 	return o
 ## Einen Schritt weg, aber nur, wenn er auf JEDER moeglichen Bahn des Fahrzeugs hilft: nie quer davor, nie naeher an die Fahrbahn, nie in eine Wand. Sonst bleibt man stehen.
-func _springen(f: Fuss, a: Vector2) -> void:
+## Kommt das Fahrzeug aus _wer in der naechsten Sekunde naeher als 0,8 m vorbei?
+func _knapp_vorbei(p: Vector2) -> bool:
+	var v: Vector2 = _wer[1]; var sp := v.length(); if sp < 1.5: return false
+	var e: Vector2 = p - (_wer[0] as Vector2); var d := v / sp; var vor := e.dot(d); return vor > -.4 and vor < sp + .9 and absf(e.dot(Vector2(-d.y, d.x))) < .8
+func _springen(f: Fuss, a: Vector2, nochmal := false) -> void:
 	var p := Vector2(f.p.x, f.p.z); var g: Vector2 = _wer[0]; var v: Vector2 = _wer[1]; var ich := a
 	if v.length_squared() < .1 or p.distance_squared_to(g) > 1600.0: v = -a.orthogonal(); g = p - v * 9.0
 	var d := v.normalized(); _trennen(f)
@@ -625,8 +632,8 @@ func _springen(f: Fuss, a: Vector2) -> void:
 			var spur := _abstand(q); if spur < 2.1 and spur < spur0 + .05: continue                       # Richtung Fahrbahn: nein
 			bw = wert; best = q
 	f.quert = false; f.st = SPRUNG; f.t = 0.0; f.spr_v = p; f.spr_b = best; f.gier_z = atan2(-(g - p).x, -(g - p).y); f.tempo = 0.0; f.fahrbahn = _strasse(p, 1.6); statistik.spruenge += 1; f.y_z = _boden(best, f.p.y + 1.0)
-	f.f.clip("gehen" if best != p else "stehen", .12); f.gerufen = false
-	if leben.police and leben.police.has_method("melden"): leben.police.melden("fussgaenger", "Fußgänger erschreckt", 2)
+	f.f.clip("gehen" if best != p else "stehen", .12); f.gerufen = nochmal
+	if not nochmal and leben.police and leben.police.has_method("melden"): leben.police.melden("fussgaenger", "Fußgänger erschreckt", 2)
 
 func _bewegen(f: Fuss, dt: float) -> void:
 	var p := Vector2(f.p.x, f.p.z); var dreh := 5.0; var neu := p; var takt := 1.0; var luecke := false
@@ -652,7 +659,7 @@ func _bewegen(f: Fuss, dt: float) -> void:
 					elif f.ri > 0 and f.s >= _klar[f.weg + n] or f.ri < 0 and f.s <= _klar[f.weg]: _weiter(f, neu)
 					elif _vor_strasse(f, vs): pass
 					elif f.naechste <= 0.0 and not steht and not f.jogger: _hinueber(f, vs)
-					elif not f.jogger and f.mit == null and f.aussen != 0.0 and not steht and _rng.randf() < dt * .006 and _spurab[f.sp_i] > 1.9: f.st = STEHEN; f.t = _rng.randf_range(5, 16); f.f.clip("handy" if _rng.randf() < .7 else "stehen", .35)
+					elif not f.jogger and f.mit == null and f.aussen != 0.0 and not steht and _rng.randf() < dt * .006 and _spurab[f.sp_i] > 1.9: f.st = STEHEN; f.t = _rng.randf_range(5, 16); f.f.clip("handy" if _rng.randf() < .7 else "stehen", .45)
 				if luecke: r = (neu + _re(r) * f.seite - p).normalized(); f.gier_z = atan2(-r.x, -r.y); neu = p + r * f.tempo * dt
 				else:
 					if f.st == GEHEN and not f.quert: neu += _re(r) * f.seite
@@ -661,7 +668,7 @@ func _bewegen(f: Fuss, dt: float) -> void:
 				if f.jogger and f.f.c != "rennen" and not f.quert: f.f.clip("rennen")
 			STEHEN:
 				f.tempo = 0.0; f.t -= dt
-				if f.partner == null and f.f.c == "reden": f.f.clip("stehen", .4)
+				if f.partner == null and f.f.c in ["reden", "zuhoeren"]: f.f.clip("stehen", .5)
 				if f.t <= 0.0:
 					f.st = GEHEN; f.f.clip("gehen", .35); _aufschliessen(f)
 					if f.partner: f.partner.partner = null; f.partner = null
@@ -714,7 +721,10 @@ func _kopf(f: Fuss, dt: float) -> void:
 	var w := 0.0
 	if f.st == WARTEN and f.quert: w = sin(f.geduld * 2.1) * 1.05
 	elif f.schaut != Vector2.INF: var e := f.schaut - Vector2(f.p.x, f.p.z); var x := angle_difference(f.gier, atan2(-e.x, -e.y)); w = clampf(x, -1.1, 1.1) if absf(x) < 2.3 else 0.0
-	f.f.sieh(lerpf(f.f.blick, w, minf(1.0, dt * 4.5)))
+	elif f.st == GEHEN and not f.jogger:                                                          # unterwegs schaut man sich ab und zu um
+		f.um_t -= dt; if f.um_t <= 0.0: f.um = _rng.randf_range(-.65, .65) if f.um == 0.0 and _rng.randf() < .5 else 0.0; f.um_t = _rng.randf_range(1.2, 3.0) if f.um != 0.0 else _rng.randf_range(3.0, 9.0)
+		w = f.um
+	f.kopf_v = lerpf(f.kopf_v, clampf((w - f.f.blick) * 4.5, -3.2, 3.2), minf(1.0, dt * 8.0)); f.f.sieh(f.f.blick + f.kopf_v * dt)          # laeuft weich an und weich aus
 
 ## An einem Uebergang vorbeigekommen? Manche wollen hinueber
 func _hinueber(f: Fuss, vorher: float) -> void:

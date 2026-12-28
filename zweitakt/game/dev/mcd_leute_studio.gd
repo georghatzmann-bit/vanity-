@@ -13,7 +13,7 @@ func _run() -> void:
 	for r in str(a.get("reihen", "pulli:sitzen_essen:6:60")).split(";"):
 		var q := r.split(":"); var n := int(q[2]) if q.size() > 2 else 6; var ab := float(a.get("ab", 1.15)); var l: Array = []; var v0 := float(q[4]) if q.size() > 4 else 0.0; var v1 := float(q[5]) if q.size() > 5 else 1.0
 		for i in n:
-			var halt := Node3D.new(); w.add_child(halt); halt.position = Vector3((i - (n - 1) * .5) * ab, 0, 0); halt.rotation.y = deg_to_rad(float(q[3]) if q.size() > 3 else 60.0); l.append(halt); var f: Node3D = L.bringe_gast(q[0], halt); var cl := q[1]; var sitzt := cl.begins_with("sitzen") or cl == "setzen" or cl == "aufstehen" or cl == "ranruecken"
+			var halt := Node3D.new(); w.add_child(halt); halt.position = Vector3((i - (n - 1) * .5) * ab, 0, 0); halt.rotation.y = deg_to_rad(float(q[3]) if q.size() > 3 else 60.0); l.append(halt); var f: Node3D = L.bringe_gast(q[0], halt); f.anziehen(nr * 17 + 3); var cl := q[1]; var sitzt := cl.begins_with("sitzen") or cl == "setzen" or cl == "aufstehen" or cl == "ranruecken"
 			var weit := .42 if cl in ["setzen", "aufstehen"] else 0.0
 			if sitzt and a.get("tisch", "1") == "1": _tisch(halt, weit)
 			for d: String in f.p.spur.get(cl, {}): f.ding(d, _ding(d))

@@ -591,7 +591,12 @@ func _aufsitzen() -> void:
 	r.auf_ab.seite = _sd; r.auf_ab.boden_y = _seit_y(_ziel, _sd); r.auf_ab.merke(_ziel); gang.aus(); zustand = Z.STEIGT_AUF; _t = 0.0; r.aufsteigen(_dauer(true))
 func _drauf() -> void:
 	if auto and not moped_liegt: var x := b.global_transform; aufs_moped(); b._clear_motion(); b._tele = false; b.global_transform = x; drauf.emit(); return          # steht mit allen vier Raedern: bleibt genau so
-	var y := _ziel.basis.get_euler().y; var o := _ziel.origin; aufs_moped(); b.teleport(o - Vector3.UP * .01, y); drauf.emit()
+	var y := _ziel.basis.get_euler().y; var o := _ziel.origin; var z := _ziel; aufs_moped(); b.teleport(o - Vector3.UP * .01, y)
+	if (b._tele_x.origin as Vector3).distance_to(o) < .05 and (b._tele_x.basis as Basis).get_rotation_quaternion().angle_to(z.basis.get_rotation_quaternion()) < .06: _setze_moped(z)          # es steht schon richtig da, eingefedert: sonst huepft es mit ihm 1,5 cm hoch
+	_antreten(); drauf.emit()
+## Er sitzt: erst der Tritt auf den Kickstarter, dann laeuft der Motor. Wer schon Gas gibt, faehrt sofort los, Roller mit Anlasser und E-Moped auch
+func _antreten() -> void:
+	if r and r.has_method("_tritt_da") and r._tritt_da() and b.motor.get("aus") == false and b.motor.get("vario") != true and float(b.get("_gas")) < .2 and b.drive.get("gas", 0.0) < .2 and not Input.is_action_pressed(&"gas"): b.motor.aus = true; b._still_t = .4; b._kick_t = .50
 ## Sofort wieder auf dem Moped, egal was gerade war
 func aufs_moped() -> void:
 	if zustand == Z.FAHREN: return

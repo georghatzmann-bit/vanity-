@@ -109,8 +109,11 @@ var raeder: Array[Rad] = []; var _ich := Rad.new(); var _raster := {}; var _hupe
 var _bu := PackedFloat32Array(); var _bp := PackedVector2Array(); var _br := PackedVector2Array(); var _bz := 0; var _b_wer := -1; var _b_t := -1.0; var _b_weit := 0.0
 var _z := 0.0; var _zmin := -4.1; var _zmax := .9; var _dran := false; var _haelt := false; var _folge := false
 
+func _guete(stufe: String) -> void: Fz.Leute.guete(stufe); Kat.guete(stufe)
 func setup(n: Netz) -> void:
 	netz = n; if not gerichtet: nz.richten(n)
+	if not Events.graphics_changed.is_connected(_guete): Events.graphics_changed.connect(_guete)
+	_guete(str(Game.settings.get("preset", "hoch")))
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; _rng.randomize()
 	var z := netz.teile.size(); _ist_bahn.resize(z); _bu.resize(48); _bp.resize(48); _br.resize(48); auf.resize(z); kommt.resize(z); _gibt.resize(z); _zip.resize(z); _amp_s.resize(z); _amp_i.resize(z)
 	for i in z:
@@ -1087,9 +1090,13 @@ func _stellen(w: Wagen, dt: float, sofort := false) -> void:
 		x.h = (kupp - x.q).normalized(); x.q = kupp - x.h * x.achse; var yk := w.p.y - f.y * x.vorn; var ya := _auf(w, -x.vorn - x.achse).y; var ff := Vector3(x.h.x, (yk - ya) / x.achse, x.h.y).normalized(); var rr := Vector3(-x.h.y, 0, x.h.x); x.xf = Transform3D(Basis(rr, rr.cross(ff).normalized(), -ff).orthonormalized(), Vector3(kupp.x, yk, kupp.y))
 	if w.nah and dt > 0.0:
 		# Federung: nicken beim Bremsen (Nase nach unten = minus; bis 0.2.1 war es verkehrt herum), neigen in Kurven, nachschwingen nach einem Stoss
-		var gier := alt.angle_to(h2) / dt; w.gier += (gier - w.gier) * minf(1.0, dt * 8.0); var sn := w.a_ist * .0085 * (1.0 if w.v > .1 else .3); var sr := clampf(w.gier * w.v * .0075, -.06, .06); var schw := .75 if w.art in ["zugmaschine", "bus"] else 1.0
+		var gier := alt.angle_to(h2) / dt; w.gier += (gier - w.gier) * minf(1.0, dt * 8.0); var sn := .042 * tanh(w.a_ist * .20) * (1.0 if w.v > .1 else .3); var sr := clampf(w.gier * w.v * .0075, -.06, .06); var schw := .75 if w.art in ["zugmaschine", "bus"] else 1.0
 		w.fs = Vector3(sn, sr, schw); w.lenk = lerpf(w.lenk, clampf(h2.angle_to(netz.richtung(w.teil(), minf(w.s + w.rs, netz.l[w.teil()]))) * 1.7 + w.gier * w.rs * 1.2 / maxf(w.v, 2.0), -.6, .6), minf(1.0, dt * 8.0))
 ## Federung und Lenkung in jedem gezeichneten Bild (vorher nur im Takt des Wagens: das sah man als kleine Rucke)
+## Aufbau auf den Federn: Nicken und Neigen, dazu das leichte Wippen auf Strassenwellen (haengt am gefahrenen Weg, also ruhig im Stand)
+func _wippen(w: Wagen) -> Transform3D:
+	var k := minf(w.v / 9.0, 1.0); var s := w.p.x * .8 + w.p.z * .6 + w.nr * 3.7
+	return Transform3D(Basis(Vector3.RIGHT, w.nick + k * .0022 * sin(s * 1.15)) * Basis(Vector3.BACK, w.roll + k * .0030 * sin(s * .71 + 1.3)), Vector3(0, k * (.0050 * sin(s * .93) + .0022 * sin(s * 2.3)), 0))
 func _federn(w: Wagen, dt: float) -> void:
 	var z := w.fs
 	w.nick_v += ((z.x - w.nick) * 62.0 - w.nick_v * 8.5) * dt * z.z; w.nick += w.nick_v * dt; w.roll_v += ((z.y - w.roll) * 55.0 - w.roll_v * 7.0) * dt * z.z; w.roll += w.roll_v * dt
@@ -1234,7 +1241,7 @@ func _zeichnen(dt: float) -> void:
 			var neu := w.nah == null
 			if neu: _nah_holen(w)
 			var gerollt := 0.0 if neu else (x.origin - w.nah.position).dot(-x.basis.z)                  # so weit, wie das Bild wirklich weiterrueckt: die Raeder rutschen nie
-			_federn(w, dt); w.nah.transform = x; w.nah.bits = w.bits; w.nah.koerper.transform = Transform3D(Basis(Vector3.RIGHT, w.nick) * Basis(Vector3.BACK, w.roll), Vector3.ZERO); w.nah.rollen(gerollt if absf(gerollt) < 4.0 else 0.0, w.lenk_b)
+			_federn(w, dt); w.nah.transform = x; w.nah.bits = w.bits; w.nah.koerper.transform = _wippen(w); w.nah.rollen(gerollt if absf(gerollt) < 4.0 else 0.0, w.lenk_b)
 			if neu: w.nah.versetzt()
 			if w.ferne: w.ferne.visible = false
 		else:

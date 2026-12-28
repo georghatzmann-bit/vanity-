@@ -33,7 +33,7 @@ void fragment() {
 		vec3 am = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(1e-3)), 0.0, 1.0)); vec3 w = -am * schaerfe * .5; c = clamp((c + (a + b + e + f) * w) / (1.0 + 4.0 * w), mn * .92, mx * 1.05);
 	}
 	c += glanz * vec3(.55, .6, .65) * (1.0 - .6 * nacht); c *= 1.0 - deck * .10;
-	c *= 1.0 - (.20 + .10 * tempo + .22 * schock) * smoothstep(.10, 1.05, r2 * 1.15);
+	c *= 1.0 - (.12 + .10 * tempo + .22 * schock) * smoothstep(.10, 1.05, r2 * 1.15);
 	float l = dot(c, vec3(.3, .6, .1)); float n = h12(FRAGCOORD.xy + fract(TIME * 7.13) * vec2(313.0, 171.0)) + h12(FRAGCOORD.xy * 1.31 + fract(TIME * 3.7) * 97.0) - 1.0; c += n * mix(.016, .006, l) * (1.0 + .6 * nacht);
 	COLOR = vec4(c, 1.0);
 }

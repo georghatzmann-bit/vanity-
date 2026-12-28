@@ -25,10 +25,13 @@ void fragment() {
 	// Schmutzfahne ueber dem Boden und Laeufer
 	float s = b.z * senk * (1.0 - innen) * smoothstep(1.5, 0.0, COLOR.a - r.g * 1.1 + .25) * step(-.6, COLOR.a);
 	alb = mix(alb, alb * vec3(.50, .46, .40), clamp(s, 0.0, 1.0)); rau = mix(rau, .92, s * .6);
+	// Regenfahnen an der Wand und Algenschleier an der Nordseite, beide nur, wo die Flaeche ueberhaupt Schmutz bekommt (pb.z)
+	float lf = texture(rausch, vec2(q.x * .42, q.y * .03)).r; float alt = clamp(b.z, 0.0, 1.0) * senk * (1.0 - innen);
+	alb *= 1.0 - .20 * alt * smoothstep(.50, .78, lf); alb = mix(alb, alb * vec3(.78, .84, .72), .45 * alt * smoothstep(.55, .95, -mn.z) * smoothstep(.40, .70, r.b));
 	// Naesse
 	float w = wetness * (1.0 - innen); float pf = smoothstep(.52, .72, r.r * .4 + r.b * .75) * oben * smoothstep(.985, .999, mn.y);
 	float nass = w * mix(.45, 1.0, oben); alb *= mix(1.0, .58, nass * smoothstep(.25, .7, rau) * (1.0 - a.z)); rau = mix(rau, mix(.32, .05, pf), nass * .9);
 	vec2 nn = (n.ag * 2.0 - 1.0) * a.w * (1.0 - .85 * w * pf); NORMAL_MAP = vec3(nn * .5 + .5, sqrt(max(0.0, 1.0 - dot(nn, nn))) * .5 + .5);
 	ALBEDO = alb; ROUGHNESS = rau; METALLIC = a.z; SPECULAR = .5; AO = n.b; AO_LIGHT_AFFECT = .25;
-	EMISSION = COLOR.rgb * t * mix(e.x, e.y, night);
+	EMISSION = COLOR.rgb * t * mix(e.x, e.y * mix(1.0, mix(.22, .62, pow(clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5)), step(5.0, e.y)), night);          // Milchglas der Platzleuchten (leucht_nacht): Mitte hell, Rand dunkler statt einer flachen weissen Scheibe
 }

@@ -47,8 +47,8 @@ var _ok := false
 
 func build(_w: Node) -> void:
 	if not ResourceLoader.exists(DIR + "fields.res"): push_warning("Boden nicht gebacken: tools/bake_all.sh ausfuehren"); return
-	_load_fields(); _materials()
-	Events.graphics_changed.connect(_preset); _p = PRESETS.get(preset, PRESETS.hoch); add_to_group("spart")
+	var se = Game.get("settings"); if se is Dictionary and PRESETS.has(se.get("preset", "")): preset = se.preset      # wie nature.gd: sonst laedt auch die niedrige Stufe erst einmal so viele Kacheln wie hoch
+	_p = PRESETS.get(preset, PRESETS.hoch); _load_fields(); _materials(); Events.graphics_changed.connect(_preset); add_to_group("spart")
 	var i := 0
 	for m: ArrayMesh in load(DIR + "mid.res").get_meta("netze"): _mid.append(_mesh(m, _far_mat, false)); i += 1
 	for m: ArrayMesh in load(DIR + "far.res").get_meta("netze"): _far.append(_mesh(m, _far_mat, false))
