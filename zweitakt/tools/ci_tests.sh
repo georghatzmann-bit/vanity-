@@ -49,6 +49,7 @@ test_rennen|400|--fixed-fps 60|
 test_polizei_szene|600|--fixed-fps 60|--fall=lang,kurz,fest,wache,flucht,nochmal,karte,beifahrer,halten,sturz,fuss,stelle
 test_einbaufilm|300||
 test_faeden|120||
+test_raeume|60||
 test_sozius|300|--fixed-fps 60|--teil=platz,faelle --moped=s51
 test_sitz|400|--fixed-fps 60|--teil=plaetze,abbruch,weg,tragen,speichern,tasten --plaetze=1-32'
 # Alle nebeneinander: jeder Pruefstand laeuft als eigener Aufruf dieses Skripts, immer N auf einmal. So kommt ein neuer Eintrag in der Liste von selbst mit dran
