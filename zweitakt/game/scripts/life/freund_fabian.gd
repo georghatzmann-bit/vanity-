@@ -23,7 +23,7 @@ var figur: Node3D = null; var hund: Node3D = null; var leine: Node3D = null; var
 var _faden := -1; var _platz: Node3D; var _stufe := 0; var _haende := {}; var _meine: RefCounted = null          ## Haltungen: Spielernummer -> streicheln.gd
 var _weg := PackedVector2Array(); var _ws := 0.0; var _wv := 0.0; var _spur := PackedVector2Array(); var _seit := 0.0; var _art := ""
 var _schreck := 0.0; var _nerv := 0.0; var _ruhe := 0.0; var _fern := 0.0; var _bis_halt := 30.0; var _pause := 0.0; var _runden := 0.0; var _dauer := 0.0; var _sende := 0.0; var _wort := {}; var _eigen_t := 300.0; var _eigen_tag := -1; var _erste := true
-var _hilft := false; var _sagt_t := 0.0; var _ninja: Node = null; var _ninja_t := 0.0; var _schritt := {}; var _an := false; var _steh_t := 0.0; var _winsel := 3.0; var _text := ["", ""]; var _hin_t := 0.0; var _hin := []; var _druck_t := 0.0; var _ruf := 6.0; var _wer_half := 0; var _boden_t := 0.0; var _gruss_t := 0.0
+var _hilft := false; var _sagt_t := 0.0; var _ninja: Node = null; var _ninja_t := 0.0; var _schritt := {}; var _an := false; var _steh_t := 0.0; var _winsel := 3.0; var _zg := 0.0; var _text := ["", ""]; var _hin_t := 0.0; var _hin := []; var _druck_t := 0.0; var _ruf := 6.0; var _wer_half := 0; var _boden_t := 0.0; var _gruss_t := 0.0
 var _uhr := 0.0; var _wink_t := 0.0; var _auto_o := Vector2.INF; var zufall := RandomNumberGenerator.new()
 
 func bereit() -> void:
@@ -158,7 +158,9 @@ func takt(dt: float) -> void:
 	t += dt; _uhr += dt; _schreck = move_toward(_schreck, 0.0, dt * .12); _ruhe = maxf(0.0, _ruhe - dt)
 	if kern.fuehrt(): _denke(dt)
 	_bewege(dt); _saetze_takt(dt)
-	if geladen: _zeige(dt)
+	if not geladen: _zg = 0.0; return
+	_zg += dt; if _stufe >= 5 and lage == "runde" and h == "leine" and _zg < .049 and kern._ich_ort().distance_squared_to(ort()) > 5600.0: return          # weiter als 75 m weg: Koerper, Hund und Leine 20-mal je Sekunde statt in jedem Bild
+	var z := _zg; _zg = 0.0; _zeige(z)
 func _denke(dt: float) -> void:
 	_sende -= dt; if _sende <= 0.0 and kern.netz.online() and lage != "pause": _sende = .4 if h in ["rennt", "heim"] else 1.0; kern.netz.alle({w = wer, z = zustand()})
 	var na: Dictionary = kern.naechster(ort()); var st: float = kern.stunde()

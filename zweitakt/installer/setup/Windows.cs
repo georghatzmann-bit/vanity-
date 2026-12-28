@@ -56,6 +56,46 @@ namespace ZweitaktSetup
             return fund;
         }
 
+        // ------------------------------------------------------------ Was steckt im PC?
+
+        [StructLayout(LayoutKind.Sequential)] struct Speicherlage { public uint Laenge, Last; public ulong Ganz, Frei, AuslGanz, AuslFrei, VirtGanz, VirtFrei, VirtMehr; }
+        [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref Speicherlage s);
+        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Locate_DevNodeW(out uint knoten, string geraet, uint wie);
+        const string Anzeige = "{4d36e968-e325-11ce-bfc1-08002be10318}";
+        PcDaten pc; DateTime pcUm;
+        /// <summary>Aus der Registrierung: Dort steht der echte Speicher der Karte (qwMemorySize), auch über 4 GB. Karten, die nicht mehr im PC stecken, stehen dort weiter, darum zählt nur, was Windows gerade findet.</summary>
+        public PcDaten Pc()
+        {
+            if (pc != null && (DateTime.Now - pcUm).TotalMinutes < 2) return pc; var d = new PcDaten();
+            try { var s = new Speicherlage { Laenge = (uint)Marshal.SizeOf(typeof(Speicherlage)) }; if (GlobalMemoryStatusEx(ref s)) { d.Speicher = (long)s.Ganz; d.SpeicherFrei = (long)s.Frei; } } catch (Exception) { }
+            try
+            {
+                using (var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                {
+                    var da = new HashSet<string>(StringComparer.OrdinalIgnoreCase); try { Vorhandene(hklm, da); } catch (Exception e) { Protokoll("Karten suchen: " + e.Message); }
+                    var alle = new List<KeyValuePair<string, Karte>>();
+                    using (var k = hklm.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\" + Anzeige)) if (k != null) foreach (var n in k.GetSubKeyNames().Where(x => x.Length == 4 && x.All(char.IsDigit)))
+                        try
+                        {
+                            using (var u = k.OpenSubKey(n)) { if (u == null) continue; Func<string, string> t = x => (u.GetValue(x) as string ?? "").Trim(); var a = new Karte { Name = t("DriverDesc"), Treiber = t("DriverVersion"), Datum = t("DriverDate"), Anbieter = t("ProviderName"), Speicher = Karte.Zahl(u.GetValue("HardwareInformation.qwMemorySize")) }; if (a.Speicher == 0) a.Speicher = Karte.Zahl(u.GetValue("HardwareInformation.MemorySize")); if (a.Name.Length > 0) alle.Add(new KeyValuePair<string, Karte>(Anzeige + "\\" + n, a)); }
+                        }
+                        catch (Exception) { /* einzelne Schlüssel sind nur für Administratoren */ }
+                    var echt = alle.Where(x => da.Contains(x.Key)).ToList(); d.Karten = (echt.Count > 0 ? echt : alle).Select(x => x.Value).ToList();
+                }
+            }
+            catch (Exception e) { Protokoll("Karten lesen: " + e.Message); }
+            pc = d; pcUm = DateTime.Now; return d;
+        }
+        static void Vorhandene(RegistryKey hklm, HashSet<string> da)
+        {
+            using (var pci = hklm.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\PCI")) if (pci != null) foreach (var g in pci.GetSubKeyNames()) using (var k = pci.OpenSubKey(g)) if (k != null) foreach (var i in k.GetSubKeyNames())
+                try { using (var u = k.OpenSubKey(i)) { var t = u == null ? null : u.GetValue("Driver") as string; uint x; if (t != null && t.StartsWith(Anzeige, StringComparison.OrdinalIgnoreCase) && CM_Locate_DevNodeW(out x, "PCI\\" + g + "\\" + i, 0) == 0) da.Add(t); } } catch (Exception) { }
+        }
+
+        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint was, IntPtr w, IntPtr l, uint wie, uint ms, out IntPtr antwort);
+        /// <summary>Antwortet das Fenster des Programms noch? null = es hat keins.</summary>
+        public static bool? Antwortet(Process p) { try { p.Refresh(); var h = p.MainWindowHandle; if (h == IntPtr.Zero) return null; IntPtr a; return SendMessageTimeout(h, 0, IntPtr.Zero, IntPtr.Zero, 2, 900, out a) != IntPtr.Zero; } catch (Exception) { return null; } }
+
         // ------------------------------------------------------------ Wo könnte ein Spiel liegen?
 
         public bool Beschreibbar(string ordner) { return Einrichter.SchreibProbe(ordner); }

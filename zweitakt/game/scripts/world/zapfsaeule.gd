@@ -28,12 +28,12 @@ class Stelle:
 ## Schlauch: Punkte mit Schwerkraft und fester Laenge, haengt zwischen Auslass und Pistole, liegt auf dem Boden, geht um Fahrer und Moped herum
 class Seil extends MeshInstance3D:
 	const N := 26; const R := .0135; const SEITEN := 7
-	var p := PackedVector3Array(); var alt := PackedVector3Array(); var a := Vector3.ZERO; var ende := Transform3D.IDENTITY; var boden := 0.0; var insel := {}; var laenge := 2.6; var koerper: Array = []; var moped := Transform3D.IDENTITY; var hat_moped := false; var _am := ArrayMesh.new(); var ruht := false
+	var p := PackedVector3Array(); var alt := PackedVector3Array(); var a := Vector3.ZERO; var ende := Transform3D.IDENTITY; var boden := 0.0; var insel := {}; var laenge := 2.6; var koerper: Array = []; var moped := Transform3D.IDENTITY; var hat_moped := false; var _am := ArrayMesh.new(); var ruht := false; var wach := 0.0          ## ruht: haengt still und kostet nichts. wach: so lange haengt die Pistole schon wieder im Halter
 	func start() -> void:
 		p.resize(N); var e := ende * ENDE
 		for i in N: var u := float(i) / (N - 1); p[i] = a.lerp(e, u) - Vector3.UP * sin(PI * u) * .55
 		alt = p.duplicate(); mesh = _am; laenge = weite(); for i in 240: rechne(1.0 / 60.0)
-		male()
+		male(); ruht = true
 	func weite() -> float: return clampf(a.distance_to(ende * ENDE) * 1.16 + .55, 2.35, 5.2)
 	func rechne(dt: float) -> void:
 		dt = minf(dt, .034); laenge = move_toward(laenge, weite(), dt * 2.2); var l := laenge / (N - 1); var e := ende * ENDE; var ez := ende.basis.z.normalized(); var g := 9.81 * dt * dt
@@ -102,8 +102,11 @@ func naechste(p: Vector3, nur_frei := true) -> int:
 		var l := s.x.affine_inverse() * p; if l.z < .95 or l.z > 3.7 or absf(l.x) > 2.7 or absf(l.y) > 1.5 or nur_frei and not s.frei: continue
 		var w := absf(l.x - .3) + l.z * .8; if w < best: best = w; gut = s.nr
 	return gut
+## Gerechnet wird nur ein Schlauch, dessen Pistole jemand in der Hand hat, und noch 3 s danach. Von selbst zur Ruhe (_still) kam die Rechnung nie: Alle 16 liefen immer und ueberall mit (0.2.4: ueber die Haelfte der Skriptzeit je Bild)
 func _process(dt: float) -> void:
-	for s in stellen: if not s.frei or not s.seil.ruht: s.seil.ende = s.pistole.global_transform; s.seil.rechne(dt); s.seil.male(); s.seil.ruht = s.frei and _still(s.seil)
+	for s in stellen:
+		if s.frei and s.seil.ruht: continue
+		s.seil.wach = s.seil.wach + dt if s.frei else 0.0; s.seil.ende = s.pistole.global_transform; s.seil.rechne(dt); s.seil.male(); s.seil.ruht = s.frei and (s.seil.wach > 3.0 or _still(s.seil))
 func _still(q: Seil) -> bool:
 	if absf(q.laenge - q.weite()) > .01: return false
 	for i in Seil.N: if q.p[i].distance_squared_to(q.alt[i]) > 4e-7: return false

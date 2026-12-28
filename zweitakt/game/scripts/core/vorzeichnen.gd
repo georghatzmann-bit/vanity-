@@ -13,7 +13,6 @@ var _n := 0; var _kiste: Node3D; var _weg: Array = []; var _himmel: Node3D; var 
 
 func laufen() -> void:
 	_t = Time.get_ticks_msec(); name = "Vorzeichnen"; process_priority = 1000; process_mode = Node.PROCESS_MODE_ALWAYS; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; var ab := Startklar.shader(); var lang := 0
-	if Startklar.knapp(): var kl: int = await load("res://scripts/core/bilder_klein.gd").halbieren(get_tree()); print("[Grafik] Wenig Grafikspeicher: %d Bilder halb so groß, %d ms" % [kl, Time.get_ticks_msec() - _t])
 	_kiste = Node3D.new(); add_child(_kiste); _welt = Game.world; _himmel = get_tree().get_first_node_in_group("himmel"); await get_tree().process_frame
 	for f: String in _dateien(): _halte[f] = load(f)                     # vor dem Stufenwechsel: sonst wirft Godot den Himmel der einen Stufe weg, sobald die naechste dran ist
 	_n += 1; await _stufen(); _n += 1; await _lichter(); var zahl := 0
@@ -24,7 +23,7 @@ func laufen() -> void:
 	for i in 3: await get_tree().process_frame; _raus(false)
 	_raus(true); fertig = true; print("[Grafik] Vorgezeichnet: %d Dinge in %d ms (längstes %d ms), %d Shader neu, %d gehalten" % [zahl, Time.get_ticks_msec() - _t, lang, Startklar.shader() - ab, _halte.size()]); queue_free()
 
-func _schritt() -> int: return _n + load("res://scripts/core/bilder_klein.gd").klein.size()
+func _schritt() -> int: return _n
 ## Nur wenn etwas haengt: aufraeumen und den Himmel auf seine richtige Stufe zuruecksetzen
 func abbrechen() -> void:
 	_raus(true); if is_instance_valid(_himmel): _himmel.preset = str(Game.settings.preset); _himmel.umstellen()

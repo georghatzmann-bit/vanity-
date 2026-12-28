@@ -20,6 +20,9 @@ const TAG := [[0.0, .04], [4.5, .04], [5.5, .22], [6.5, .62], [7.5, .90], [9.0, 
 const REGLER := [[0.0, 0.0], [.35, .4], [.7, 1.0], [1.0, 2.4]]      ## Reglerstellung -> Vielfaches der Vorgabe (ganz oben rund 31 Wagen: gut die Haelfte von frueher)
 const R_NAH := 34.0
 const R_MITTE := 125.0
+const Himmel := preload("res://scripts/world/sky.gd")
+const KARG := [[20.0, 55.0], [16.0, 42.0], [13.0, 32.0], [10.0, 22.0]]          ## "niedrig" je Sparschritt der Automatik (sky.gd karg()): ab hier das einfache und das ganz einfache Bild. Nur fuers Auge, die Autos fahren gleich
+var _rn := R_NAH; var _rm := R_MITTE
 const R_WEG := 460.0
 const R_WEG_SICHT := 820.0                     ## wen man noch sieht, der bleibt bis hierhin
 const R_SETZ := 90.0                           ## naeher wird nie ein Wagen eingesetzt oder weggenommen
@@ -1220,11 +1223,13 @@ func _setzen(l: PackedInt32Array) -> bool:
 # ================================================================ Darstellung
 ## Jeder Wagen hat sein eigenes Bild: nah das volle Modell aus dem Vorrat, weiter weg einen Knoten mit einfacherem Netz. Vorher lagen alle fernen Wagen
 ## durchnummeriert in Sammelbildern; rueckte einer auf, hielten FSR und Bewegungsunschaerfe zwei fremde Wagen fuer denselben und verwischten sie.
+func grafik(p: String) -> void:
+	var k: Array = KARG[clampi(Himmel.karg(), 0, KARG.size() - 1)] if p == "niedrig" else [R_NAH, R_MITTE]; _rn = k[0]; _rm = k[1]
 func _zeichnen(dt: float) -> void:
 	var t := _t - _dtp * (1.0 - Engine.get_physics_interpolation_fraction())                       # derselbe Augenblick, in dem auch das Moped gezeichnet wird
 	for w in wagen:
 		var x := w.pose(t); var ab := x.origin.distance_to(kamera)
-		if ab < R_NAH + (4.0 if w.nah else 0.0):
+		if ab < _rn + (4.0 if w.nah else 0.0):
 			var neu := w.nah == null
 			if neu: _nah_holen(w)
 			var gerollt := 0.0 if neu else (x.origin - w.nah.position).dot(-x.basis.z)                  # so weit, wie das Bild wirklich weiterrueckt: die Raeder rutschen nie
@@ -1236,7 +1241,7 @@ func _zeichnen(dt: float) -> void:
 			w.ferne = _fern(w, w, w.art, x, ab)
 		if w.anh:
 			var y := w.anh; var xy := w.pose_anh(t); var dx := xy.origin.distance_to(kamera)
-			if dx < R_NAH + (8.0 if y.nah else 4.0):
+			if dx < _rn + (8.0 if y.nah else 4.0):
 				var neu := y.nah == null
 				if neu: y.nah = _pool_holen(y.art); y.nah.umfaerben(w.farbe, w.kz, w.zufall)
 				y.nah.transform = xy; y.nah.bits = w.bits; y.nah.rollen(w.v * dt, 0.0)
@@ -1259,7 +1264,7 @@ func _fern(q: RefCounted, w: Wagen, art: String, x: Transform3D, ab: float) -> M
 		else: f = _fpool.pop_back()
 		q.stufe = -1; q.fbits = -1
 	if not f.visible: f.visible = true; neu = true
-	var k := 0 if ab < R_MITTE + (4.0 if q.stufe == 0 else 0.0) else 1
+	var k := 0 if ab < _rm + (4.0 if q.stufe == 0 else 0.0) else 1
 	if k != q.stufe:
 		var m := Kat.modell(art); q.stufe = k; f.mesh = m.get("k2" if k else "k1", m.get("k1")); f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if k else GeometryInstance3D.SHADOW_CASTING_SETTING_ON; neu = true
 	f.transform = x

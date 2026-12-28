@@ -17,11 +17,13 @@ const TS := 128.0
 const NAMES: PackedStringArray = ["grass", "asphalt", "cobble", "concrete", "gravel", "dirt"]
 const ARTEN: PackedStringArray = ["grass", "asphalt", "cobble", "concrete", "gravel", "dirt", "forest"]
 const PRESETS := {
-	niedrig = {near = 170.0, mid = 560.0, dn = 30.0, df = 110.0, par = false},
+	niedrig = {near = 120.0, mid = 340.0, dn = 22.0, df = 75.0, par = false},
 	mittel = {near = 230.0, mid = 760.0, dn = 45.0, df = 170.0, par = true},
 	hoch = {near = 320.0, mid = 1000.0, dn = 60.0, df = 235.0, par = true},
 	ultra = {near = 430.0, mid = 1400.0, dn = 85.0, df = 320.0, par = true},
 }
+const Himmel := preload("res://scripts/world/sky.gd")
+const KARG := [{}, {near = 110.0, mid = 320.0}, {near = 95.0, mid = 280.0, dn = 16.0, df = 55.0}, {near = 80.0, mid = 240.0, dn = 10.0, df = 40.0}]          ## Sparschritte der Automatik auf "niedrig" (sky.gd karg())
 var preset := "hoch"
 var _p: Dictionary = PRESETS.hoch
 var _mats: Array[ShaderMaterial] = []
@@ -46,7 +48,7 @@ var _ok := false
 func build(_w: Node) -> void:
 	if not ResourceLoader.exists(DIR + "fields.res"): push_warning("Boden nicht gebacken: tools/bake_all.sh ausfuehren"); return
 	_load_fields(); _materials()
-	Events.graphics_changed.connect(_preset); _p = PRESETS.get(preset, PRESETS.hoch)
+	Events.graphics_changed.connect(_preset); _p = PRESETS.get(preset, PRESETS.hoch); add_to_group("spart")
 	var i := 0
 	for m: ArrayMesh in load(DIR + "mid.res").get_meta("netze"): _mid.append(_mesh(m, _far_mat, false)); i += 1
 	for m: ArrayMesh in load(DIR + "far.res").get_meta("netze"): _far.append(_mesh(m, _far_mat, false))
@@ -91,10 +93,14 @@ func _soft() -> void:
 	for k in ["cracks", "atlas_a", "atlas_n", "ctrl", "nrm"]: _tex[k] = ImageTexture.create_from_image(half.call((_tex[k] as Texture2D).get_image()))
 
 func _apply_preset() -> void:
+	for i in 2: _mats[i].shader = load("res://shaders/ground_%s%s.gdshader" % [["terrain", "road"][i], "_spar" if preset == "niedrig" else ""])          # auf "niedrig" die schlanke Fassung, gleiche Parameter
 	for m in _mats: m.set_shader_parameter("detail_near", _p.dn); m.set_shader_parameter("detail_far", _p.df); m.set_shader_parameter("parallax", _p.par)
 func _preset(n: String) -> void:
 	preset = n; _p = PRESETS.get(n, PRESETS.hoch)
+	if n == "niedrig": _p = _p.merged(KARG[clampi(Himmel.karg(), 0, KARG.size() - 1)], true)
 	if _ok: _apply_preset(); _last = Vector2.INF
+
+func sparen() -> void: if preset == "niedrig": _preset(preset)
 
 func _surf_mats(n: MeshInstance3D) -> void:
 	for i in n.mesh.get_surface_count(): n.set_surface_override_material(i, _mats[int((n.mesh as ArrayMesh).surface_get_name(i))])

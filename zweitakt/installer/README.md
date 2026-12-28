@@ -1,6 +1,6 @@
 # Launcher für ZWEITAKT: HEIMSHEIM
 
-Eine kleine EXE (rund 2 MB) für Windows 10 und 11. Sie lädt das Spiel, hält es aktuell, repariert, verschiebt und entfernt es und startet es. Adminrechte braucht sie nicht. Beim Installieren legt sie sich selbst in den Zielordner, die Symbole auf dem Desktop und im Startmenü öffnen sie.
+Eine kleine EXE (unter 3 MB) für Windows 10 und 11. Sie lädt das Spiel, hält es aktuell, repariert, verschiebt und entfernt es und startet es. Adminrechte braucht sie nicht. Beim Installieren legt sie sich selbst in den Zielordner, die Symbole auf dem Desktop und im Startmenü öffnen sie.
 
 ## Bauen (Linux oder Git-Bash)
 
@@ -41,6 +41,21 @@ Nie `latest`: im selben Projekt liegen andere Programme, die sich darüber aktua
 
 Ab Werk aktualisiert sich das Spiel von selbst: ein paar Sekunden steht eine Leiste da, „Später“ hält es an. Gezählt wird nur, solange die Leiste zu sehen ist (`LeisteZuSehen`), also nicht beim Startfilm und nicht auf anderen Seiten. Klappt ein Update, das niemand angeklickt hat, nicht, springt keine Fehlermeldung auf, der Grund steht auf der Startseite. „Bericht kopieren“ (`Bericht.cs`) legt alles Wichtige für die Fehlersuche in die Zwischenablage, ohne Benutzernamen, PC-Namen und Ordner.
 
+## Wenn das Spiel gleich wieder ausgeht
+
+Der Launcher bleibt unsichtbar da, bis das Spiel eine Minute im Menü ist (`Aufpasser.cs`). Das Spiel schreibt dafür `startbericht.json` neben die Spielstände (`game/scripts/core/startklar.gd`, `ort`): wie weit es kam, mit welcher Grafik, warum es nicht ging. Geht es vorher aus, kommt der Launcher zurück, sagt in einem Satz, was er anders macht, und nimmt beim nächsten Klick den nächsten Weg (`Startweg.cs`, dort steht auch die Liste der Ursachen):
+
+| Weg | Was anders ist |
+|---|---|
+| `normal` | wie immer. Godot weicht dabei schon selbst von Vulkan auf Direct3D 12 aus, wenn Vulkan gar nicht geht |
+| `sicher` | übersetzte Shader weg, einfache Grafik, kleineres Bild, im Fenster, ohne Overlays (`VK_LOADER_LAYERS_DISABLE`) |
+| `d3d12` | einfache Grafik im Fenster, dazu `--rendering-driver d3d12` |
+| `einfach` | einfache Grafik im Fenster, dazu `--rendering-method mobile`: verlangt viel weniger von Karte und Treiber und sieht fast gleich aus. OpenGL gibt es nicht als Weg, damit wird der Boden weiß |
+
+Danach geht es wieder vorne los, mit dem Hinweis auf den Treiber. Der Weg, der bis ins Menü kam, bleibt, bis es einen neuen Treiber oder eine neue Spielversion gibt. Langes Laden zählt nie als Fehler. Hat der Spieler das Spiel beim Laden selbst abgewürgt (Rückgabe 1, Grafik war schon da), bleibt der Weg beim ersten Mal gleich und die übersetzten Shader bleiben liegen: Es geht dort weiter. Steht das Fenster beim Laden länger als 3 Sekunden, zeigt der Launcher daneben „Es geht weiter“ (`Begleiter.cs`).
+
+Schalter für das Spiel, nach `--`: `--launcher=PFAD --weg=NAME [--frisch] [--grafikspeicher=MB]`. Grafikkarte, Treiber und Speicher liest `Windows.cs` (`Pc`) aus der Registrierung. Die letzten 12 Starts stehen in `starts.json` in der Ablage des Launchers und im kopierten Bericht.
+
 Die Oberfläche kennt nur `Zustand.cs`: ein Zustand mit fertigen Sätzen, ein großer Knopf, eine Handvoll Befehle. Die Regeln dahinter stehen dort und werden in `test/` geprüft.
 
 ## So werden Updates klein
@@ -51,7 +66,7 @@ Die Oberfläche kennt nur `Zustand.cs`: ein Zustand mit fertigen Sätzen, ein gr
 
 `ZWEITAKT-Launcher.exe`, `.zweitakt.json` (Beleg), `spiel/` (das Spiel, dazu `.fassung.json` und `.verzeichnis.gz`). Während des Ladens zusätzlich `spiel.neu/`, `.laden.json`, `.laden.gz`. Eigene Dateien im Spielordner und die Spielstände unter `%APPDATA%\Godot\app_userdata` rührt ein Update nicht an. Eine Installation der Version 0.1 (Spiel direkt im Ordner) räumt der Launcher beim ersten Update um.
 
-Eigene Ablage des Launchers: `%LOCALAPPDATA%\ZWEITAKT-Launcher` (Ton, automatisch aktualisieren, zuletzt gesehene Version, letzte `manifest.json`, Protokoll, `neu/` für den neuen Launcher).
+Eigene Ablage des Launchers: `%LOCALAPPDATA%\ZWEITAKT-Launcher` (Ton, automatisch aktualisieren, zuletzt gesehene Version, letzte `manifest.json`, Protokoll, `starts.json` mit den letzten Starts, `neu/` für den neuen Launcher).
 
 Die Einstellungen im Launcher schreiben in die `einstellungen.json` des Spiels, nur bei geschlossenem Spiel und immer nur den einen Wert. Unbekannte Einträge bleiben Zeichen für Zeichen stehen. Die Werte der Grafikstufen stehen in `setup/Einstellungen.cs` und müssen zu `STUFEN.skala` in `game/scripts/world/sky.gd` passen.
 

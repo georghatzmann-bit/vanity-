@@ -29,14 +29,14 @@ const NW := 128; const WM := 1024                 ## Kantenlaenge Wolkenrauschen
 ## Grundsatz: SDFGI, SSIL und SSR nur in "ultra". GESCHAETZT (nicht gemessen, keine veroeffentlichten Werte gefunden): zusammen 7 bis 10 ms auf einer RTX 3060 Ti bei 2560 x 1440,
 ## "hoch" hat fuer das ganze Bild nur 11. Echte Werte liefert die Zeile [Leistung] im Protokoll des Spielers.
 const STUFEN := {
-	niedrig = {skala = .67, aa = 1, fsr = true, schatten = 2048, weite = 80.0, teile = 2, weich = 2, halb = 0.0, ao = 0, ssil = false, ssr = false, gi = 0, vol = Vector2i.ZERO, vol_weit = 0.0, wolken = 28.0, bild = 1024, kacheln = 8, fein = 1, strahl = 128, glanz = true, lod = 2.8, blur = 0, luft = true, regen = .45, atlas = 1024, aniso = 1},
+	niedrig = {skala = .67, aa = 1, fsr = true, schatten = 2048, weite = 42.0, teile = 1, weich = 2, halb = 0.0, ao = 0, ssil = false, ssr = false, gi = 0, vol = Vector2i.ZERO, vol_weit = 0.0, wolken = 20.0, bild = 1024, kacheln = 10, fein = 1, strahl = 128, glanz = true, lod = 4.0, blur = 0, luft = true, regen = .45, atlas = 1024, aniso = 1},
 	mittel = {skala = .77, aa = 4, fsr = false, schatten = 4096, weite = 110.0, teile = 2, weich = 2, halb = 0.0, ao = 1, ssil = false, ssr = false, gi = 0, vol = Vector2i.ZERO, vol_weit = 0.0, wolken = 36.0, bild = 1536, kacheln = 9, fein = 1, strahl = 128, glanz = true, lod = 2.0, blur = 5, luft = true, regen = .7, atlas = 2048, aniso = 2},
 	hoch = {skala = .8, aa = 4, fsr = false, schatten = 4096, weite = 150.0, teile = 2, weich = 2, halb = 0.0, ao = 2, ssil = false, ssr = false, gi = 0, vol = Vector2i(64, 48), vol_weit = 120.0, wolken = 46.0, bild = 1536, kacheln = 8, fein = 2, strahl = 256, glanz = true, lod = 1.4, blur = 7, luft = true, regen = 1.0, atlas = 4096, aniso = 3},
 	ultra = {skala = 1.0, aa = 4, fsr = false, schatten = 8192, weite = 260.0, teile = 4, weich = 4, halb = .53, ao = 3, ssil = true, ssr = true, gi = 2, vol = Vector2i(96, 64), vol_weit = 200.0, wolken = 72.0, bild = 2048, kacheln = 8, fein = 3, strahl = 256, glanz = true, lod = .8, blur = 12, luft = true, regen = 1.0, atlas = 4096, aniso = 4},
 }
 ## Einzelne teure Dinge, die die Automatik der Reihe nach weglaesst, bevor sie eine ganze Stufe tiefer geht (core/regler.gd spar). Was am wenigsten auffaellt, zuerst.
 const SPAREN := {
-	niedrig = [{weite = 50.0, lod = 4.0, glanz = false}],
+	niedrig = [{weite = 32.0, schatten = 1024, lod = 5.0, glanz = false}, {weite = 24.0, lod = 6.0, luft = false, wolken = 14.0, kacheln = 12}, {weite = 15.0, lod = 8.0, linse = false}],          # dazu kuerzen Natur, Haeuser, Kleinkram und Boden ihre Weiten: karg()
 	mittel = [{blur = 0}, {weite = 75.0, lod = 2.8}, {ao = 0, wolken = 28.0}],
 	hoch = [{vol = Vector2i.ZERO}, {weite = 105.0, lod = 2.0}, {ao = 1, blur = 0}, {wolken = 32.0, kacheln = 9, strahl = 128, aniso = 2}],
 	ultra = [],
@@ -155,6 +155,16 @@ static func viewport_anwenden(vp: Viewport, n := "", faktor := 1.0) -> void:
 func _on_preset(n: String) -> void:
 	if Startklar.nur_welt: return
 	preset = n if STUFEN.has(n) else "hoch"; umstellen()
+## Wie viele Sparschritte gerade auf "niedrig" gelten (0 = keiner). Die Stadt liest das (nature, props, buildings, ground, landmarks, parkend: Gruppe "spart", Funktion sparen())
+static func karg() -> int: return Startklar.spar if bool(Game.settings.get("stufe_auto", false)) and str(Game.settings.get("preset", "")) == "niedrig" else 0
+var _karg := 0
+var _spar_nr := 0
+## Die Stadt zieht nach: ein Teil je Bild, damit das Umstellen selbst nicht haengt
+func _stadt_sparen() -> void:
+	_spar_nr += 1; var nr := _spar_nr
+	for n in get_tree().get_nodes_in_group("spart"):
+		if nr != _spar_nr or not is_inside_tree(): return
+		if is_instance_valid(n): n.call("sparen"); await get_tree().process_frame
 ## Setzt nur, was sich wirklich aendert: Die Automatik ruft das mitten in der Fahrt, da darf nichts haengen
 func umstellen() -> void:
 	var alt := _p; _p = werte(preset); var R := RenderingServer; var neu := not _gesetzt; _gesetzt = true
@@ -167,7 +177,7 @@ func umstellen() -> void:
 	_schattenfilter(int(_p.weich))
 	if anders.call(["weite", "teile", "halb"]):
 		for l: DirectionalLight3D in [sonne, mond]:
-			var w: float = _p.weite; l.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _p.teile == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			var w: float = _p.weite; l.directional_shadow_mode = {1: DirectionalLight3D.SHADOW_ORTHOGONAL, 4: DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS}.get(int(_p.teile), DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
 			l.directional_shadow_max_distance = w; l.directional_shadow_split_1 = (8.5 / w) if _p.teile == 4 else (20.0 / w); l.directional_shadow_split_2 = 26.0 / w; l.directional_shadow_split_3 = 78.0 / w
 			l.directional_shadow_blend_splits = _p.aa != 1; l.light_angular_distance = _p.halb; l.shadow_blur = 1.0 if _p.halb > 0.0 else 1.25
 	if anders.call(["ao", "ssil"]):
@@ -182,6 +192,7 @@ func umstellen() -> void:
 	if post: post.stufe(_p)
 	if wfx: wfx.stufe(_p)
 	_last = -1.0; _lutkey.x = -9.0
+	if karg() != _karg: _karg = karg(); _stadt_sparen()
 ## ACHTUNG: Schon der Aufruf (auch mit demselben Wert) laesst Godot 4.7 ALLE uebersetzten Shader wegwerfen, danach haengt jedes Ding beim ersten Auftauchen. Darum nur, wenn sich
 ## der Wert aendert. niedrig, mittel und hoch haben denselben; nur wer "ultra" von Hand waehlt, wechselt ihn, dann wird alles noch einmal vorgezeichnet.
 static var _filter := -1
@@ -341,6 +352,7 @@ func _belichtung() -> void:
 	env.tonemap_exposure = 1.0
 
 func _farben() -> void:
+	if Startklar.mobil(): env.tonemap_exposure = lerpf(1.28, .92, nacht)          # "mobile" kann nicht selbst belichten: fester Wert, am McDonalds bei Tag und Nacht verglichen
 	var gold := clampf(1.0 - absf(hoehe - 5.0) / 11.0, 0.0, 1.0) * (1.0 - nacht) * (1.0 - float(_w.grau)); var g := Vector4(0, gold, nacht, float(_w.grau) * (1.0 - nacht)); g.x = maxf(0.0, 1.0 - g.y - g.z - g.w); if _innen > .5: g = Vector4(1, 0, 0, 0)
 	g = (g * 8.0).round() / 8.0; if g == _lutkey or _lb.is_empty(): return
 	_lutkey = g; if _lut.has(g): env.adjustment_color_correction = _lut[g]; return

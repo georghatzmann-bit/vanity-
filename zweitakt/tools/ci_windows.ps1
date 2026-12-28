@@ -62,6 +62,8 @@ $p = Start-Process $Launcher "`"/quelle=$Paket`" `"/protokoll=$Ergebnis\launcher
 Pruefe 'Launcher oeffnet sich und laeuft' ($lebt -and $text -match 'Fenster da nach (\d+) ms' -and $text -notmatch 'Absturz|Fehler:'); if ($text -match 'Fenster da nach (\d+) ms') { Write-Host "  Fenster nach $($Matches[1]) ms"; if ([int]$Matches[1] -gt 1500) { Hinweis "Der Launcher brauchte $($Matches[1]) ms bis zum Fenster (Baurechner ohne Grafikkarte)" } }
 }
 
+# Wie weit kam das Spiel zuletzt? Das liest auch der Launcher (installer/setup/Startweg.cs)
+$Stand = "$env:APPDATA\Godot\app_userdata"; function Startbericht { $d = Get-ChildItem $Stand -Recurse -Filter startbericht.json -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($d) { Get-Content -LiteralPath $d.FullName -Raw | ConvertFrom-Json } else { $null } }
 # Startet das installierte Spiel und wartet. Liefert Protokoll, Rueckgabewert und ob es abgebrochen werden musste
 function Spielen([string]$name, [string]$schalter, [string]$eigene, [int]$sekunden, [string]$bis = '', [string]$bisBild = '') {      # $bis: bis diese Zeile im Protokoll steht, $bisBild: bis dieses Bild da ist
     $log = "$Ergebnis\spiel_$name.txt"; $z = "$schalter --log-file `"$log`""; if ($eigene) { $z += " -- $eigene" }; $uhr = [Diagnostics.Stopwatch]::StartNew(); $p = Start-Process $Exe $z -PassThru -WorkingDirectory $Spiel; $null = $p.Handle; $spitze = 0; $foto = 0
@@ -118,6 +120,17 @@ if ($Teil -ne 'bild') {
 Write-Host '== Start wie beim Spieler, aber ohne Grafikkarte: muss verstaendlich Bescheid sagen'
 $r = Spielen 'ohne_grafikkarte' '' '' 90 '(?m)^Start angehalten'
 if ($r.text -match '(?m)^Start angehalten: (\w+)') { Pruefe "Spiel sagt Bescheid ($($Matches[1])), statt zu ruckeln" $true } else { Hinweis 'Die Seite "Windows benutzt deine Grafikkarte nicht" kam nicht, das Spiel hat einfach angefangen zu laden (startklar.gd, hindernis)' }
+
+Write-Host '== Startwege des Launchers: jeder Weg muss beim Spiel ankommen, und das Spiel muss dem Launcher sagen, wie weit es kam'
+# Hier gibt es keine Grafikkarte. Gewertet wird darum nur, dass das Spiel jeden Weg versteht, einen Bericht schreibt und nicht abstuerzt
+foreach ($w in @(@('normal', ''), @('sicher', ''), @('d3d12', '--rendering-driver d3d12'), @('einfach', '--rendering-method mobile'))) {
+    Get-ChildItem $Stand -Recurse -Include startbericht.json, lauf.json -ErrorAction SilentlyContinue | Remove-Item -Force; $env:VK_LOADER_LAYERS_DISABLE = $(if ($w[0] -eq 'sicher') { '~implicit~' } else { $null })
+    $r = Spielen "weg_$($w[0])" $w[1] "--launcher --weg=$($w[0]) --frisch --grafikspeicher=2048" 90 '(?m)^Start angehalten'; $env:VK_LOADER_LAYERS_DISABLE = $null; $b = Startbericht
+    if ($r.text -notmatch '(?m)^Startweg: ') { Hinweis "Weg $($w[0]): Godot fand hier gar keine Grafik (Rueckgabe $($r.code)), bis zum Spiel kam es nicht"; continue }
+    Pruefe "Weg $($w[0]): kommt beim Spiel an" ($r.text -match "(?m)^Startweg: $($w[0]), erster Versuch"); Pruefe "Weg $($w[0]): Startbericht da ($($b.ort), $($b.grafik), $($b.grund))" ($b -and $b.weg -eq $w[0] -and $b.ort); Pruefe "Weg $($w[0]): nicht abgestuerzt, keine Skriptfehler" (($r.abbruch -or $r.code -eq 0) -and $r.skript -eq 0)
+    if ($w[0] -eq 'd3d12' -and $b -and $b.grafik -ne 'd3d12') { Hinweis "Direct3D 12 ging auf diesem Rechner nicht, das Spiel lief ueber $($b.grafik)" }
+    Pruefe "Weg $($w[0]): Grafikspeicher kommt an" ($r.text -match 'Grafikkarte: .*2048 MB')
+}
 
 Write-Host '== Entfernen'
 Pruefe 'entfernt (Code 0)' ((Launcher $Launcher '/uninstall /still' "$Ergebnis\entfernen.txt") -eq 0); for ($i = 0; $i -lt 60 -and (Test-Path $Ziel); $i++) { Start-Sleep -Milliseconds 500 }

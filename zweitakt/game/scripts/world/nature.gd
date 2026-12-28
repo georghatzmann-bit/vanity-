@@ -15,11 +15,14 @@ const NCZ := 128
 const ZELLE := 32.0
 const GRAS_EBENE := 1 << 12            ## Halme und Blumen: eigene Ebene, damit bike/moped_sonde.gd sie nicht mit aufnimmt
 const PRESETS := {
-	niedrig = {l0 = 16.0, l1 = 48.0, l2 = 80.0, sch0 = 0.0, sch1 = 45.0, busch = 180.0, gras = 0.28, gn = 7.0, gm = 24.0, gf = 48.0, blumen = 14.0, haube = 1200.0},
+	niedrig = {l0 = 0.0, l1 = 25.0, l2 = 48.0, sch0 = 0.0, sch1 = 30.0, busch = 110.0, gras = 0.20, gn = 5.0, gm = 15.0, gf = 0.0, blumen = 0.0, haube = 1200.0, fern = 1100.0},          # 0.2.4.1: Laub war hier das Teuerste im ganzen Bild (vier Fuenftel)
 	mittel = {l0 = 25.0, l1 = 75.0, l2 = 115.0, sch0 = 22.0, sch1 = 80.0, busch = 300.0, gras = 0.5, gn = 9.0, gm = 28.0, gf = 70.0, blumen = 22.0, haube = 2000.0},
 	hoch = {l0 = 32.0, l1 = 92.0, l2 = 155.0, sch0 = 24.0, sch1 = 100.0, busch = 450.0, gras = 0.80, gn = 10.0, gm = 36.0, gf = 95.0, blumen = 30.0, haube = 3500.0},
 	ultra = {l0 = 46.0, l1 = 140.0, l2 = 210.0, sch0 = 36.0, sch1 = 140.0, busch = 700.0, gras = 1.05, gn = 12.0, gm = 42.0, gf = 120.0, blumen = 40.0, haube = 6000.0},
 }
+## Sparschritte der Automatik auf "niedrig" (sky.gd karg()): was sich gegenueber PRESETS.niedrig aendert
+const KARG := [{}, {l1 = 18.0, l2 = 36.0, sch1 = 18.0, busch = 80.0, gras = 0.0, fern = 800.0}, {l1 = 13.0, l2 = 28.0, sch1 = 0.0, busch = 60.0, gras = 0.0, fern = 600.0}, {l1 = 9.0, l2 = 20.0, sch1 = 0.0, busch = 45.0, gras = 0.0, fern = 420.0}]
+const Himmel := preload("res://scripts/world/sky.gd")
 const RAND := 10.0                     ## Reserve um die Stufen, damit zwischen zwei Aufbauten nichts fehlt
 var preset := "hoch"
 var anker: Node3D = null
@@ -71,14 +74,14 @@ func build(_w: Node = null) -> void:
 	if not ResourceLoader.exists(ART + "blatt_farbe.res") or not FileAccess.file_exists(BAK + "nah.bin"): push_warning("Natur nicht gebacken: tools/bake_all.sh ausfuehren"); return
 	_wind_sichern()
 	var s = Game.get("settings"); if s is Dictionary and PRESETS.has(s.get("preset", "")): preset = s.preset
-	P = PRESETS[preset]
+	P = _werte(); add_to_group("spart")
 	_daten(); await get_tree().process_frame
 	_materialien(); await get_tree().process_frame
 	_fernfeld(); await get_tree().process_frame
 	_flur(); await get_tree().process_frame
 	_alle_mats.assign(_mats.values()); _alle_mats.append_array(_flur_mats)
 	if _hat_fern: _alle_mats.append(_fern_mat); _alle_mats.append(_fern_mat_b)
-	_preset_setzen(); Events.graphics_changed.connect(_preset); ok = true
+	_preset_setzen(); Events.graphics_changed.connect(_preset); ok = true; add_to_group("bilder")
 	var c := get_viewport().get_camera_3d()
 	if c: stream(c.global_position); sofort()
 
@@ -87,7 +90,7 @@ func _wind_sichern() -> void:
 		if not ProjectSettings.has_setting("shader_globals/" + g[0]): RenderingServer.global_shader_parameter_add(g[0], g[1], g[2])
 
 func _feldtextur(n: String) -> Texture2DArray:
-	var b: Array[Image] = []; b.assign(load(ART + n).get_meta("bilder")); var t := Texture2DArray.new(); t.create_from_images(b); return t
+	return preload("res://scripts/core/bilder_lader.gd").feld(ART + n)
 
 func _daten() -> void:
 	_arten = JSON.parse_string(FileAccess.get_file_as_string(ART + "arten.json"))
@@ -236,25 +239,36 @@ func _anker() -> Node3D:
 # ---------------------------------------------------------------- Qualität
 func _preset(n: String) -> void:
 	if not PRESETS.has(n) or n == preset: return
-	preset = n; P = PRESETS[n]
+	preset = n; P = _werte()
 	if ok: _preset_setzen(); _pos = Vector3.INF
+func _werte() -> Dictionary:
+	var p: Dictionary = PRESETS[preset].duplicate(); if preset == "niedrig": p.merge(KARG[clampi(Himmel.karg(), 0, KARG.size() - 1)], true)
+	return p
+## Die Automatik hat auf "niedrig" einen Sparschritt mehr oder weniger (Gruppe "spart", gerufen von sky.gd)
+func sparen() -> void:
+	if preset != "niedrig": return
+	P = _werte(); if ok: _preset_setzen(); _pos = Vector3.INF
 func _preset_setzen() -> void:
-	var l0: float = P.l0; var l1: float = P.l1; var l2: float = P.l2
+	var l0: float = P.l0; var l1: float = P.l1; var l2: float = P.l2; var sh: Shader = load("res://shaders/veg_baum_spar.gdshader" if preset == "niedrig" else "res://shaders/veg_baum.gdshader")
+	for m: ShaderMaterial in _mats.values(): if m.shader != sh: m.shader = sh
 	for s in [["", 1.0], ["b", 0.6]]:
 		var f: float = s[1]; var z: String = s[0]
-		_mats["0" + z].set_shader_parameter("lod", Vector4(-2, -1, l0 * f, l0 * 1.12 * f)); _mats["1" + z].set_shader_parameter("lod", Vector4(l0 * f, l0 * 1.12 * f, l1 * f, l1 * 1.10 * f))
+		_mats["0" + z].set_shader_parameter("lod", Vector4(-2, -1, l0 * f, l0 * 1.12 * f)); _mats["1" + z].set_shader_parameter("lod", Vector4(l0 * f, l0 * 1.12 * f, l1 * f, l1 * 1.10 * f) if l0 > 0.0 else Vector4(-2, -1, l1 * f, l1 * 1.10 * f))
 		_mats["2" + z].set_shader_parameter("lod", Vector4(l1 * f, l1 * 1.10 * f, l2 * f, l2 * 1.10 * f) if _hat_fern else Vector4(l1 * f, l1 * 1.10 * f, l2 * 1.05, l2 * 1.1))
+		if l1 <= 0.0: _mats["2" + z].set_shader_parameter("lod", Vector4(-2, -1, l2 * f, l2 * 1.10 * f))
 		_mats["s0" + z].set_shader_parameter("lod", Vector4(-2, -1, P.sch0 * f, P.sch0 * f + 1.0)); _mats["s1" + z].set_shader_parameter("lod", Vector4(P.sch0 * f, P.sch0 * f + 1.0, P.sch1 * f * 0.92, P.sch1 * f) if P.sch0 > 0.0 else Vector4(-2, -1, P.sch1 * f * 0.92, P.sch1 * f))
 	if _hat_fern:
 		_fern_mat.set_shader_parameter("nah", Vector2(l2, l2 * 1.10)); _fern_mat_b.set_shader_parameter("nah", Vector2(l2, l2 * 1.10) * 0.6); _fern_mat_b.set_shader_parameter("weit", Vector2(P.busch * 0.8, P.busch))
 		for t in range(192, 384): if _fern[t]: _fern[t].visibility_range_end = P.busch + 190.0
+		var fw: float = P.get("fern", 0.0); _fern_mat.set_shader_parameter("weit", Vector2(fw * .85, fw) if fw > 0.0 else Vector2(90000, 90001)); for t in 192: if _fern[t]: _fern[t].visibility_range_end = fw + 190.0 if fw > 0.0 else 0.0
+		var fs: Shader = load("res://shaders/veg_fern_spar.gdshader" if preset == "niedrig" else "res://shaders/veg_fern.gdshader"); for m: ShaderMaterial in [_fern_mat, _fern_mat_b]: if m.shader != fs: m.shader = fs
 	_gras_bauen()
 	for h in _hauben: h.visibility_range_end = P.haube
 
 # ---------------------------------------------------------------- Gras, Blumen, Felder
 func _flur() -> void:
 	var tint: Texture2D = load("res://baked/ground/tint.dds") if ResourceLoader.exists("res://baked/ground/tint.dds") else _ersatzton()
-	var g := {karte = load(BAK + "karte.res"), hoehe = load(BAK + "hoehe.res"), tint_tex = tint}
+	var g := {karte = load(_karte()), hoehe = load(BAK + "hoehe.res"), tint_tex = tint}
 	for s in ["gras", "gras", "gras", "blume", "feld", "gras"]:
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/veg_%s.gdshader" % s)
 		for k in g: m.set_shader_parameter(k, g[k])
@@ -266,6 +280,12 @@ func _flur() -> void:
 			if not ResourceLoader.exists(hd): continue
 			var n := MeshInstance3D.new(); n.mesh = load(hd); n.material_override = _feld_mat; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; n.extra_cull_margin = 2.0; add_child(n); _hauben.append(n)
 	for i in 12: _spur.append(Vector4(0, 0, 0.6, 0)); _spur_t.append(-99.0)
+## Bewuchskarte: auf Karten mit wenig Speicher die mit 2 m statt 1 m je Bildpunkt (12 statt 48 MB). bilder_neu() ruft core/bilder_lader.gd nach einem Stufenwechsel
+func _karte() -> String: var L: GDScript = load("res://scripts/core/bilder_lader.gd"); return BAK + ("karte_klein.res" if (L.klasse >= 2 or L.klasse == 1 and L.karte_gb <= 4) and ResourceLoader.exists(BAK + "karte_klein.res") else "karte.res")
+func bilder_neu() -> void:
+	var p := _karte(); if _flur_mats.is_empty() or (_flur_mats[0].get_shader_parameter("karte") as Texture2D).resource_path == p: return
+	ResourceLoader.load_threaded_request(p); while ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: await get_tree().process_frame
+	var t := ResourceLoader.load_threaded_get(p) as Texture2D; if t: for m: ShaderMaterial in _flur_mats: m.set_shader_parameter("karte", t)
 func _ersatzton() -> Texture2D:
 	var i := Image.create(4, 4, false, Image.FORMAT_RGB8); i.fill(Color(0.33, 0.38, 0.22)); return ImageTexture.create_from_image(i)
 
@@ -310,15 +330,16 @@ func _blumenfeld(gr: float, n: int) -> ArrayMesh:
 
 func _gras_bauen() -> void:
 	for r in _ringe: for n in r.frei + r.da.values(): n.queue_free()
-	_ringe.clear(); var g: float = P.gras; var gn: float = P.gn; var gm: float = P.gm; var gf: float = P.gf
+	_ringe.clear(); var g: float = P.gras; var gn: float = P.gn; var gm: float = P.gm; var gf: float = P.gf; _feld_mat.set_shader_parameter("nah", Vector2(gm * 0.6, gf * 0.7) if gf > 0.0 else Vector2(8.0, 16.0)); _blumen_mat.set_shader_parameter("weit", Vector2(P.blumen * 0.75, P.blumen))
+	if g <= 0.0: return          # Sparschritt auf "niedrig": nur noch der Boden selbst
 	_ring(4.0, int(6800 * g), [0.0, 0.40, 0.75, 1.0], 0.0, gn, _gras_mats[0], Vector4(-2, -1, gn * 0.72, gn), 1.0)
 	var gk := lerpf(gn, gm, 0.30)                                       # ab hier ist die Biegung eines Halms kleiner als ein Bildpunkt: ein Dreieck statt drei
 	_ring(8.0, int(7600 * g), [0.0, 0.55, 1.0], gn * 0.62, gk, _gras_mats[1], Vector4(gn * 0.66, gn * 0.95, gk * 0.84, gk), 1.6)
 	_ring(8.0, int(6400 * g), [0.0, 1.0], gk * 0.80, gm, _gras_mats[3], Vector4(gk * 0.82, gk * 0.98, gm * 0.72, gm), 2.9)      # breiter, damit ein Dreieck so viel Boden deckt wie vorher drei
-	_ring(16.0, int(4600 * g), [0.0, 1.0], gm * 0.62, gf, _gras_mats[2], Vector4(gm * 0.66, gm * 0.95, gf * 0.55, gf), 3.5)      # weit hinten reicht ein Dreieck je Halm
+	if gf > gm: _ring(16.0, int(4600 * g), [0.0, 1.0], gm * 0.62, gf, _gras_mats[2], Vector4(gm * 0.66, gm * 0.95, gf * 0.55, gf), 3.5)      # weit hinten reicht ein Dreieck je Halm
+	if P.blumen <= 0.0: return
 	var b := {gr = 8.0, von = -99.0, bis = P.blumen + 2.0, netz = _blumenfeld(8.0, int(240 * minf(g + 0.2, 1.4))), mat = _blumen_mat, da = {}, frei = [], z = Vector2i(99999, 0), maske = 3}
-	_blumen_mat.set_shader_parameter("weit", Vector2(P.blumen * 0.75, P.blumen)); _ringe.append(b)
-	_feld_mat.set_shader_parameter("nah", Vector2(gm * 0.6, gf * 0.7))
+	_ringe.append(b)
 func _ring(gr: float, n: int, seg: PackedFloat32Array, von: float, bis: float, mat: ShaderMaterial, r: Vector4, breit: float) -> void:
 	mat.set_shader_parameter("ring", r); mat.set_shader_parameter("feld", gr); mat.set_shader_parameter("breit", breit); mat.set_shader_parameter("abstand", gr / sqrt(float(n)))
 	_ringe.append({gr = gr, von = von, bis = bis, netz = _halme(gr, n, seg), licht = _halme(gr, n, seg, 0.42), mat = mat, da = {}, frei = [], z = Vector2i(99999, 0), maske = 7 if gr < 16.0 else 3})

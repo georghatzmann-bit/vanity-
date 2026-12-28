@@ -1,4 +1,10 @@
-0.2.4
+0.2.4.1
+Neu in 0.2.4.1 (28.12.2026):
+- Geht das Spiel bei dir gleich wieder aus? Dann probiert der Launcher jetzt von selbst andere Arten zu starten und merkt sich, welche bei dir klappt.
+- Beim ersten Start richtet die Grafikkarte alles ein. Das dauert auf manchen PCs ein paar Minuten. Jetzt siehst du, wie weit es ist, und der Launcher sagt Bescheid, falls das Fenster kurz stehen bleibt.
+- „Bericht kopieren“ im Launcher nennt jetzt auch deine Grafikkarte, den Treiber und wie die letzten Starts liefen. So finden wir schneller, woran es liegt.
+- Das Spiel braucht auf allen PCs weniger Leistung. Auf schwachen PCs stellt es sich selbst einfacher ein und läuft lieber gleichmäßig mit 30 bis 40 Bildern, statt zu ruckeln.
+- Wer noch 0.2.4 hat, kann trotzdem mit euch fahren.
 Neu in 0.2.4 (28.12.2026):
 - Alle Tuning-Teile sind für jedes Moped einzeln nach echten Teilen aus Tuning-Shops neu gebaut: Auspuffe, Bremsen, Felgen, Lenker, Lampen, Verkleidungen, Akkus und vieles mehr.
 - 73 neue Teile, zum Beispiel sechs Auspuffe für die Ninja, Schmiederäder und ein Farbdisplay für die E Ride, neue Felgen für die Simson und ein Koffer für die Jetforce.

@@ -633,7 +633,7 @@ def karte(which):
     rg=lambda a:np.clip(a*255+.5,0,255).astype(np.uint8);K=np.dstack([np.clip(128+hart*32,0,255).astype(np.uint8),kl*16,rg(di),rg(hv)])
     # Halme stehen auf dem Bodennetz, nicht auf dem Hoehenraster (tools/gras_hoehe.py)
     import gras_hoehe;f1=S+'/boden/fields.npz';q=np.load(f1) if os.path.exists(f1) else {};gh=q['G'].astype(np.float32) if 'G' in q else gras_hoehe.grashoehe(S+'/boden',D['hoehe']);gh=D['hoehe'] if gh is None else gh;print('Grashoehe aus','Bodennetz' if gh is not D['hoehe'] else 'Hoehenraster')
-    T=np.clip(gh+20,0,200)/200*65535;gb=lambda a,f:raw(f,a.tobytes());jobs=[dict(kind='roh',file=gb(K,'karte'),w=W,h=H,fmt='rgba8',out='res://baked/natur/karte.res'),dict(kind='roh',file=gb(T.astype(np.uint16),'hoehe'),w=W,h=H,fmt='r16',out='res://baked/natur/hoehe.res')]
+    T=np.clip(gh+20,0,200)/200*65535;gb=lambda a,f:raw(f,a.tobytes());jobs=[dict(kind='roh',file=gb(K,'karte'),w=W,h=H,fmt='rgba8',out='res://baked/natur/karte.res'),dict(kind='roh',file=gb(kleine_karte(K),'karte_klein'),w=W//2,h=H//2,fmt='rgba8',out='res://baked/natur/karte_klein.res'),dict(kind='roh',file=gb(T.astype(np.uint16),'hoehe'),w=W,h=H,fmt='r16',out='res://baked/natur/hoehe.res')]
     # 4-m-Belegung fuer die CPU: Bit0 Gras/Wiese, Bit1 Feldfrucht mit Halmen, Bit2 Wald, Bit3 dichter Bestand (volles Halmnetz)
     b=lambda m:cv2.resize(m.astype(np.uint8),(W//4,H//4),interpolation=cv2.INTER_AREA) if False else m.reshape(H//4,4,W//4,4).any((1,3)).astype(np.uint8);hd=(di>.08)&(hart>-.2);Z=b(hd&np.isin(kl,(1,2,11)))|b(hd&np.isin(kl,(4,5,6,7,8,10)))<<1|b(hd&(kl==3))<<2|b((di>.40)&(hart>-.2)&(kl!=3)&(kl!=0)&(kl!=9))<<3;open(BAKED+'/belegung.bin','wb').write(Z.tobytes());print('Belegung Gras %.2f Feld %.2f Wald %.2f'%tuple(((Z>>i)&1).mean() for i in range(3)))
     pal=np.array([[40,40,40],[120,200,80],[70,140,50],[60,50,30],[230,190,80],[240,215,130],[250,230,20],[30,90,40],[200,180,130],[120,80,50],[110,170,70],[150,190,90]],np.uint8);v=pal[kl];v[hart<0]=[150,150,160];cv2.imwrite(TMP+'/klassen.jpg',cv2.resize(v,(W*3//8,H*3//8),interpolation=cv2.INTER_AREA)[:,:,::-1])
@@ -641,6 +641,12 @@ def karte(which):
     for f in os.listdir(BAKED):      # alte Kacheln, die es nicht mehr gibt
         if f.startswith('haube_') and f not in neu:os.remove(BAKED+'/'+f)
     godot(jobs+J)
+
+def kleine_karte(K):
+    """2 m je Bildpunkt fuer Karten mit wenig Speicher: Abstand und Dichte gemittelt, Klasse und Hoehe vom dichtesten der vier"""
+    h,w=K.shape[:2];b=K.reshape(h//2,2,w//2,2,4).transpose(0,2,1,3,4).reshape(h//2,w//2,4,4);q=np.take_along_axis(b,b[...,2].argmax(2)[...,None,None],2)[:,:,0].copy()
+    for k in(0,2):q[...,k]=b[...,k].mean(2)+.5
+    return np.ascontiguousarray(q)
 
 if __name__=='__main__':
     a=sys.argv[1:]

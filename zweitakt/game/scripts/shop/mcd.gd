@@ -252,7 +252,7 @@ var _haus: Node3D; var _fern: Array[Node3D] = []; var _an := false; var _voll :=
 func _aussen() -> void:          # Fern-Glas des Hauses bleibt zu, bis der Raum steht
 	if _haus == null or not is_instance_valid(_haus): return
 	for f in _fern: if is_instance_valid(f): (f as GeometryInstance3D).visibility_range_begin = FERN * _weite() if _fertig else 0.0
-func _weite() -> float: return {"niedrig": .6, "mittel": .8, "hoch": 1.0, "ultra": 1.3}.get(str(Game.settings.get("preset", "hoch")), 1.0) if Game.settings else 1.0
+func _weite() -> float: return {"niedrig": .5, "mittel": .8, "hoch": 1.0, "ultra": 1.3}.get(str(Game.settings.get("preset", "hoch")), 1.0) if Game.settings else 1.0
 func _suche_haus() -> void:
 	if _haus and is_instance_valid(_haus) or Game.world == null or not is_instance_valid(Game.world) or not Game.world.get("sys") is Dictionary: return
 	var L: Node = Game.world.sys.get("landmarks"); if L: haus_ist(L.get_node_or_null("wz_3613"))

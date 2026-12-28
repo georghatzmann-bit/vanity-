@@ -20,6 +20,9 @@
     <Compile Include="..\setup\Erneuerung.cs" Link="Erneuerung.cs" />
     <Compile Include="..\setup\Bericht.cs" Link="Bericht.cs" />
     <Compile Include="..\setup\Zustand.cs" Link="Zustand.cs" />
+    <Compile Include="..\setup\Aufpasser.cs" Link="Aufpasser.cs" />
+    <Compile Include="..\setup\Startweg.cs" Link="Startweg.cs" />
+    <Compile Include="..\setup\Karte.cs" Link="Karte.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

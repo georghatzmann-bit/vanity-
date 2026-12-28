@@ -43,7 +43,9 @@ const TABELLE: Array[Dictionary] = [
 ]
 const DIR := "res://assets/models/wahrzeichen/"
 const SH := "res://shaders/wz_%s.gdshader"
-const STUFE := {niedrig = .6, mittel = .85, hoch = 1.0, ultra = 1.5}
+const Himmel := preload("res://scripts/world/sky.gd")
+const KARG := [.45, .38, .32, .26]          ## "niedrig" je Sparschritt der Automatik (sky.gd karg())
+const STUFE := {niedrig = .45, mittel = .85, hoch = 1.0, ultra = 1.5}
 var quelle := DIR                    ## Ordner der Modelle; dev/orte_studio.gd nimmt damit frisch gebaute .glb ohne Import
 var orte := {}                      ## id -> {id, name, pos, radius, xform, zone}
 var mats := {}
@@ -67,7 +69,7 @@ func build(_world: Node3D) -> void:
 		for id: String in m.get("spots", {}): var q: Array = m.spots[id]; _spot(id, Vector3(q[0], Geo.height(q[0], q[1]), q[1]), Vector3(q[2], 0, q[3]))
 		for id: String in m.zonen:
 			if orte.has(id): orte[id].merge({name = str(m.zonen[id][0]), radius = float(m.zonen[id][1]), zone = true}, true)
-	Events.time_changed.connect(_zeit); Events.graphics_changed.connect(_stufe); _stufe(str(Game.settings.get("preset", "hoch"))); _zeit(15.0)
+	Events.time_changed.connect(_zeit); Events.graphics_changed.connect(_stufe); add_to_group("spart"); _stufe(str(Game.settings.get("preset", "hoch"))); _zeit(15.0)
 
 ## Zeilen, deren Modell da ist und nicht durch ein neueres ("statt") abgeloest wurde
 static func _aktiv() -> Array[Dictionary]:
@@ -160,8 +162,10 @@ func _zeit(h: float) -> void:
 		var e := float(l[1]) * lerpf(float(l[2]), 1.0, n); (l[0] as Light3D).light_energy = e; (l[0] as Light3D).visible = e > .02
 	for r in _innen.values(): (r as ReflectionProbe).ambient_color_energy = lerpf(.7, .5, n)
 
+var _preset := "hoch"
+func sparen() -> void: if _preset == "niedrig": _stufe(_preset)
 func _stufe(p: String) -> void:
-	var f: float = STUFE.get(p, 1.0)
+	_preset = p; var f: float = STUFE.get(p, 1.0) if p != "niedrig" else KARG[clampi(Himmel.karg(), 0, KARG.size() - 1)]
 	for t in _teile:
 		var mi: MeshInstance3D = t[0]
 		match t[1]:

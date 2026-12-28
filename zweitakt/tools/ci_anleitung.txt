@@ -1,14 +1,17 @@
 ZWEITAKT: HEIMSHEIM - Version {version}
 
 SO GEHT ES
-1. Lade "ZWEITAKT-Launcher.exe" herunter. Das ist eine kleine Datei, nur 2 MB.
+1. Lade "ZWEITAKT-Launcher.exe" herunter. Das ist eine kleine Datei, nur 3 MB.
 2. Doppelklick darauf, dann auf "Installieren". Der Launcher holt das Spiel ({laden} GB) und richtet alles ein.
    Du kannst jederzeit Pause machen. Bricht das Internet ab, geht es später dort weiter, wo es aufgehört hat.
 3. Klick auf "Spielen". Ab jetzt startest du das Spiel über das Symbol auf dem Desktop.
    Die heruntergeladene Datei kannst du löschen.
+4. Beim allerersten Start richtet deine Grafikkarte alles ein. Das kann ein paar Minuten dauern, und das Bild bleibt dabei
+   auch mal stehen. Mach das Spiel dann nicht zu. Ab dem zweiten Mal geht es schnell.
 
 UPDATES
-Gibt es eine neue Version, steht im Launcher "Aktualisieren". Er lädt nur, was sich geändert hat.
+Gibt es eine neue Version, holt der Launcher sie von selbst. Passt es gerade nicht, klick auf "Später".
+Er lädt nur, was sich geändert hat.
 Deine Spielstände bleiben. Ohne Internet kannst du trotzdem spielen.
 
 WENN WINDOWS WARNT
@@ -18,24 +21,31 @@ Mach das nur, wenn du die Datei selbst von der GitHub-Seite des Spiels geladen h
 
 DAS BRAUCHST DU
 - Windows 10 oder 11 (64 Bit)
-- eine Grafikkarte, die Vulkan kann (fast alle seit 2016), am besten mit neuem Treiber
+- eine Grafikkarte ab etwa 2014 mit neuem Treiber
 - 8 GB Arbeitsspeicher, besser 16 GB
 - etwa {platz} GB freien Platz
 
 NEU IN DIESER VERSION
 {neu}
 
-WENN ETWAS NICHT KLAPPT
-Im Launcher oben rechts auf die Einstellungen, dann auf "Mehr":
-- "Grafik zurücksetzen" hilft, wenn das Spiel nicht startet oder das Bild spinnt.
-- "Dateien prüfen und reparieren" holt nur, was kaputt ist oder fehlt.
-- "Protokoll öffnen" zeigt, was zuletzt passiert ist. Schick die Datei mit, wenn du einen Fehler meldest.
-Das Protokoll vom Spiel selbst findest du so: Windows-Taste + R drücken, das hier eingeben und Eingabe drücken:
-   %APPDATA%\Godot\app_userdata
-Dort liegt im Ordner des Spiels der Ordner "logs". Nimm die neueste Datei.
+WENN DAS SPIEL NICHT STARTET
+Geht das Spiel gleich wieder aus, geht der Launcher wieder auf. Klick dort auf "Anders starten".
+Er probiert dann der Reihe nach etwas anderes und merkt sich, was bei dir klappt:
+- einfache Grafik in einem Fenster, ohne Overlays von anderen Programmen
+- Direct3D 12 statt Vulkan
+- eine einfachere Art zu zeichnen, die auch ältere Grafikkarten schaffen
+Steht dort "Weiter laden", war das Spiel nur noch nicht fertig. Lass es dann einfach laufen.
+Klappt gar nichts, hol dir zuerst den neuesten Treiber direkt von NVIDIA, AMD oder Intel und starte den PC neu.
+
+WENN ETWAS ANDERES NICHT KLAPPT
+Klick im Launcher links ganz unten auf "Einstellungen":
+- "Grafik zurücksetzen" hilft, wenn das Bild spinnt.
+- "Bericht kopieren" sammelt alles, was wir zum Helfen brauchen: deine Grafikkarte, den Treiber und wie die letzten Starts
+  liefen. Dein Name und deine Ordner stehen nicht drin. Füge ihn mit Strg + V in eine Nachricht ein.
+Unter "Downloads" holt "Prüfen und reparieren" alles neu, was kaputt ist oder fehlt.
 
 ENTFERNEN
-Im Launcher unter "Mehr" auf "Spiel entfernen", oder in den Windows-Einstellungen unter Apps.
+Im Launcher unter "Einstellungen" auf "Spiel entfernen", oder in den Windows-Einstellungen unter Apps.
 Deine Spielstände bleiben, wenn du sie nicht ausdrücklich mitlöschst.
 
 Das Spiel ist ein Fan-Projekt. Markennamen gehören ihren Besitzern, es gibt keine Verbindung zu ihnen.
