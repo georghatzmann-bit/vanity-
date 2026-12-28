@@ -27,10 +27,11 @@ func _run() -> void:
 		var h := ds.intersect_shape(q, 4); p("Platz frei " + id, h.is_empty(), str(h.map(func(x: Dictionary) -> String: return str(x.collider.get_path()))))
 		var r := ds.intersect_ray(PhysicsRayQueryParameters3D.create(t.origin + Vector3(0, 1, 0), t.origin - Vector3(0, 2, 0), 3)); p("Boden unter " + id, not r.is_empty() and absf(r.position.y - t.origin.y) < .25, "%s" % (t.origin.y - r.position.y if r else 99.0))
 	# --- Verkaufsraum
+	if "--alle" in OS.get_cmdline_user_args(): G.state["enthuellt"] = ["fantic", "rieju"]          # nach dem Live-Event stehen alle da
 	var sr: Node3D = load("res://scripts/shop/showroom.gd").new(); w.add_child(sr); sr.build(w); w.sys.showroom = sr; cam.position = lm.spot("haendler").origin + Vector3(0, 2, 0); var fertig := [false]; sr.ready_to_show.connect(func() -> void: fertig[0] = true); sr.open()
 	var t0 := Time.get_ticks_msec()
 	while not fertig[0] and Time.get_ticks_msec() - t0 < 150000: await warte(.1)          # auf einem vollen Rechner dauert das Laden laenger als eine Minute
-	p("Laden steht", fertig[0] and sr.fertig()); var S: Array = sr.slots(); p("alle Mopeds haben ein Podest", S.size() == G.catalog.bikes.size(), "%d von %d" % [S.size(), G.catalog.bikes.size()]); var da := 0
+	p("Laden steht", fertig[0] and sr.fertig()); var S: Array = sr.slots(); p("alle Mopeds haben ein Podest", S.size() == G.catalog.bikes.keys().filter(func(k: String) -> bool: return not G.geheim(k)).size(), "%d von %d" % [S.size(), G.catalog.bikes.size()]); var da := 0
 	for s: Dictionary in S:
 		var c: Transform3D = sr.camera_for(s.id); var z: Vector3 = sr.global_transform * (s.pos as Vector3) if (s.pos as Vector3).length() < 60.0 else s.pos; da += 1 if s.da else 0
 		p("Kamera schaut auf " + s.id, (-c.basis.z).angle_to(z + Vector3(0, .7, 0) - c.origin) < .15 and c.origin.distance_to(z) < 4.2, "%.2f rad %.1f m" % [(-c.basis.z).angle_to(z + Vector3(0, .7, 0) - c.origin), c.origin.distance_to(z)])

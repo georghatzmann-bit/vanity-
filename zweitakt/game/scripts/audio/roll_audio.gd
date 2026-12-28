@@ -12,7 +12,7 @@ const Raum := preload("res://scripts/audio/raum.gd")
 const HUPE := {ente = "hupe_ente", mehrklang = "hupe_mehrklang", lkw = "lkw_hupe", sirene = "hupe_sirene"}      ## Slot "hupe", sonst Serie
 const HUPE_SERIE := {rocks = "auto_hupe", schwalbe = "hupe_schwalbe", star = "hupe_schwalbe", habicht = "hupe_schwalbe"}              ## Hupe im Blechkleid: tiefer
 const HARD := ["asphalt", "concrete", "cobble", "metal"]
-const HUPE_50 := ["beta", "fantic"]                                                                              ## Enduro: helle Schnarre
+const HUPE_50 := ["beta", "fantic", "rieju"]                                                                              ## Enduro: helle Schnarre
 const SCHEIBE_V := ["bre_scheibe", "bre_260", "bre_sr50", "bre_race", "bre_rundum"]; const SCHEIBE_H := ["bre_race", "bre_rundum"]      ## bei den Simson-Mopeds, sonst Trommel. Alle anderen haben ab Werk Scheiben
 const FEIN := {rollen_asphalt = 7, rollen_tempo = 7, rollen_pflaster = 6, rollen_schotter = 6, rollen_gras = 6, rollen_nass = 7, bremse_reibt = 11, bremse_scheibe = 11, reifen_quietschen = 5, reifen_burnout = 6, rutschen_schotter = 6, kette = 7, kette_schnell = 7, kratzen_metall = 6, raste_schleift = 6, scrape = 5, heck_schleift = 5, schieben = 5}      ## Hoechstwert am eigenen Moped in dB ueber dem Grundpegel
 const SIMSON := ["s51", "s50", "schwalbe", "star", "habicht", "sr50"]

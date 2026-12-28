@@ -165,6 +165,8 @@ func _pruefe(id: String, ziel: int, wert: Variant, sek: float, von: int) -> Dict
 	if wann(id, wert) > 0.0: return {grund = "Das geht erst wieder in %d Sekunden." % ceili(wann(id, wert))}
 	if not is_finite(sek): sek = -1.0
 	sek = float(b.sek) if sek < 0.0 or float(b.sek) == 0.0 else clampf(sek, 1.0, 600.0)
+	if id == "countdown": sek = float(wert) + 2.0                    # der Wert ist hier die Dauer
+	if id == "enthuellung": sek = float(b.sek)
 	match id:
 		"hin": if ziel == von: return {grund = "Da bist du schon."}
 		"kick":
@@ -318,7 +320,13 @@ func _show_los(minuten: float, vorlauf: float, l: Variant) -> String:
 	_vorladen(); _gemeldet(); return ""
 func _show_zu() -> void: if not _show.is_empty() and _show.phase != "aus": _show.phase = "aus"; _show.rest = NACH; _show.n = 0.0; _show.was = ""; geaendert.emit()
 ## Zeigt auf jedem Rechner dasselbe. Was drankommt, entscheidet nur, wer fuehrt
+var _ev := 0.0          ## Restzeit vom Live-Event. Laeuft es bis zum Ende, startet danach von selbst der Admin Abuse
+func _nach_event() -> void:
+	var rest := -1.0; for q: Dictionary in _an: if q.id == "enthuellung": rest = float(q.get("rest", 0.0))
+	if rest < 0.0 and _ev > 0.0 and _ev < 1.5 and (_show.is_empty() or _show.phase == "aus"): _show_los(10.0, 8.0, [])
+	_ev = maxf(rest, 0.0)
 func _show_uhr(dt: float) -> void:
+	if fuehrt() and not _wechselt(): _nach_event()
 	if _show.is_empty(): return
 	_show.rest -= dt; _show.n -= dt; var f := fuehrt() and not _wechselt()
 	match _show.phase:
@@ -328,6 +336,7 @@ func _show_uhr(dt: float) -> void:
 		"an":
 			if _show.rest <= 0.0:
 				_show_zu(); if f: _gemeldet()
+			elif f and _show.n <= 0.0 and _an.any(func(q: Dictionary) -> bool: return q.id == "enthuellung"): _show.n = 2.0          # Das Live-Event laeuft: Die Show wartet solange
 			elif f and _show.n <= 0.0:
 				if _show.was != "":
 					var d := _pruefe(_show.was, _show.ziel, _show.wert, float(SHOW_SEK.get(_show.was, -1.0)), 0); if d.has("grund"): _zieh(1.0); return          # geht gerade nicht (Spieler weg): gleich etwas anderes

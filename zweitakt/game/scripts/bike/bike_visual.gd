@@ -14,7 +14,7 @@ const SH := "res://shaders/moped_"
 const SLOTS := ["zylinder", "kopf", "vergaser", "luftfilter", "kruemmer", "auspuff", "reifen", "felgen", "gabel", "daempfer", "bremsen", "lenker", "sitzbank", "scheinwerfer", "spiegel", "kotfluegel", "extra", "unterlicht",
 	"griffe", "fussrasten", "tacho", "ruecklicht", "blinker", "gepaeck", "kennzeichen", "verkleidung", "spoiler", "buegel", "deko", "endtopf", "motor", "controller", "kuehlung", "motordeckel", "faltenbalg", "schwinge", "armaturen", "seitendeckel", "tankdeckel", "staender", "akku", "primaer", "kettenrad", "kette"]   ## fehlt ein Slot im Modell, passiert nichts
 const GRUND := {extra = "ohne", unterlicht = "ohne", reifen = "strasse"}
-const DIGITAL := ["eride", "beta", "ninja", "r125"]                                         ## Display statt Zeigertacho, keine Nadel (Shader und Werte: tacho_moped.gd)
+const DIGITAL := ["eride", "beta", "ninja", "r125", "fantic", "rieju"]                                         ## Display statt Zeigertacho, keine Nadel (Shader und Werte: tacho_moped.gd)
 const Tacho := preload("res://scripts/bike/tacho_moped.gd")
 const Zub := preload("res://scripts/bike/bike_zubehoer.gd")                          ## Zubehoer mit eigenem Modell je Teil (assets/models/mopeds/zub, data/zubehoer_modelle.json)
 ## Ninja: vollverkleidet, Motor und Auspuff sitzen anders als an der Simson
@@ -189,6 +189,8 @@ func _laden(id: String) -> void:
 		for i in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i); var mn := String(m.resource_name) if m else "teil"
 			if mats.has(mn): mi.set_surface_override_material(i, mats[mn])
+	if bike in ["fantic", "rieju"] and kn.has("sitzbank__stock__oben"):          # Bankbezug aus dem Dekorbogen: seidenmatt statt Klarlack
+		var sm := (mats.lack as ShaderMaterial).duplicate() as ShaderMaterial; sm.set_shader_parameter("matt", 1.0); (kn["sitzbank__stock__oben"] as MeshInstance3D).set_surface_override_material(0, sm)
 	for v: String in ["stock", "sport", "offroad"]: _daempfer_messen(v)
 	if kn.has("swing_f") and kn.has("wheel_f"):
 		var sw := kn.swing_f as Node3D; _r_vorn = (kn.wheel_f as Node3D).position
@@ -418,7 +420,7 @@ static func _col(v: Variant, sonst: String) -> Color:
 ## colors: lack, lack2, felge, sitz als "#rrggbb" oder Color; optional finish = "uni"|"metallic"|"perl"|"matt" (ohne Angabe: Silber/Gold automatisch metallic)
 func farben(c: Dictionary) -> void:
 	_farben = c; var satz := _plastiksatz()
-	if bike in ["beta", "ninja", "r125"] and mats.has("lack"): (mats.lack as ShaderMaterial).set_shader_parameter("dekor_an", 1.0 if _dekor == "eigen" and satz.is_empty() else 0.0)   # Dekor des Besitzers nur am Startmoped mit dem Plastik ab Werk
+	if bike in ["beta", "ninja", "r125", "fantic", "rieju"] and mats.has("lack"): (mats.lack as ShaderMaterial).set_shader_parameter("dekor_an", 1.0 if _dekor == "eigen" and satz.is_empty() else 0.0)   # Dekor des Besitzers nur am Startmoped mit dem Plastik ab Werk
 	for k: String in ["lack", "lack2"]:
 		if not mats.has(k): continue
 		var f := _col(c.get(k, "#7a1f1c" if k == "lack" else "#b9bcc0"), "#7a1f1c"); var art := str(c.get("finish", "")) if k == "lack" else ""
@@ -426,7 +428,7 @@ func farben(c: Dictionary) -> void:
 		var m := mats[k] as ShaderMaterial; var grau := f.s < .12 and f.v > .42
 		m.set_shader_parameter("farbe", f); m.set_shader_parameter("glimmer", 1.0 if art in ["metallic", "perl"] or (art == "" and grau and f.v < .93) else 0.0); m.set_shader_parameter("matt", 1.0 if art == "matt" else 0.0)
 		m.set_shader_parameter("perl", .75 if art == "perl" else 0.0); m.set_shader_parameter("perlfarbe", Color.from_hsv(fposmod(f.h + .28, 1.0), minf(1.0, f.s + .25), clampf(f.v, .35, .8)))
-		m.set_shader_parameter("dekor_dunkel", 1.0 if f.get_luminance() > .52 and not bike in ["s51", "s50", "s51e", "habicht"] else 0.0)   # S-Reihe: Folie mit eigenem dunklen Schatten
+		m.set_shader_parameter("dekor_dunkel", 1.0 if f.get_luminance() > .52 and not bike in ["s51", "s50", "s51e", "habicht", "fantic"] else 0.0)   # S-Reihe: Folie mit eigenem dunklen Schatten
 	_felge_faerben()
 
 func _felge_faerben() -> void:

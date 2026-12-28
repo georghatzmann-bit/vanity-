@@ -38,7 +38,7 @@ var _vor_alt := {}                                   ## id -> zuletzt gezeigte V
 var _vor_holt := {}                                  ## Modelldateien, die ein Nebenfaden gerade für die Vorschau liest
 const VOR_MAX := 2
 ## Freie Stellen rechts in der Halle (blender/wz_shop.py kennt sie nicht): seit R125 und Rocks reichen die elf Podeste nicht
-const MEHR := [{p = [14.004, 0.0, -14.14], w = 178.03, g = 0}, {p = [16.002, 0.0, -11.237], w = 178.03, g = 0}]
+const MEHR := [{p = [14.004, 0.0, -14.14], w = 178.03, g = 0}, {p = [16.002, 0.0, -11.237], w = 178.03, g = 0}, {p = [15.05, 0.0, -8.97], w = 178.03, g = 0}, {p = [7.6, 0.0, -12.7], w = -114.0, g = 0}]
 var _fokus := ""
 var probe: Node                                      ## scripts/shop/probefahrt.gd: showroom.probe.start(id)
 var _dreht := {}
@@ -78,7 +78,7 @@ func build(w: Node3D) -> void:
 static func _v(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
 ## Alle Mopeds aus dem Katalog, billigstes zuerst
 static func katalog() -> Array:
-	var ids: Array = (Game.catalog.get("bikes", {}) as Dictionary).keys(); ids.sort_custom(func(a: String, b: String) -> bool:
+	var ids: Array = (Game.catalog.get("bikes", {}) as Dictionary).keys().filter(func(b: String) -> bool: return not Game.geheim(b)); ids.sort_custom(func(a: String, b: String) -> bool:
 		var x := int(Wirt.moped_neu(a)); var y := int(Wirt.moped_neu(b)); return x < y or x == y and a < b)
 	return ids
 func geladen() -> bool: return _da

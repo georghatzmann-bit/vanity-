@@ -59,6 +59,9 @@ func radio(an: bool) -> void:
 func waehle(i: int) -> void: station = clampi(i, 0, STATIONS.size() - 1); Game.settings["radio"] = station; Game.save_settings(); _update_track(true); station_changed.emit(station_name()); get_tree().call_group("zt_ton", "ton_neu")
 ## Solange am Regler gedreht wird, spielt die Musik klar und voll, wie beim Fahren (sonst ist sie in der Pause gedaempft)
 func hoerprobe(sek: float) -> void: _klar = maxi(_klar, Time.get_ticks_msec() + int(sek * 1000.0))
+## Musik vom Admin (Live-Event, Musik fuer alle): Das eigene Radio wird solange stumm und laeuft leise weiter. Jedes Bild neu rufen
+var _fremd := 0; var _fremd_x := 1.0
+func fremd(sek: float) -> void: _fremd = maxi(_fremd, Time.get_ticks_msec() + int(sek * 1000.0)); hoerprobe(sek)
 func stumm_wechseln() -> void:
 	var an := Sfx.stumm("vol_music") or not Game.in_menu and not radio_an(); if an: radio(true)
 	if an and float(Game.settings.get("vol_music", .45)) < .05: Game.settings.vol_music = .45                    # Regler stand auf 0: sonst bliebe es still
@@ -130,11 +133,12 @@ func _process(dt: float) -> void:
 	else: _jagd_t = JAGD_NACH if _stufe >= 2 else maxf(_jagd_t - dt, 0.0)
 	if _laedt != "" and ResourceLoader.load_threaded_get_status(_laedt) != ResourceLoader.THREAD_LOAD_IN_PROGRESS: _anspielen()
 	_update_track(); _played += dt; _schild_lauf(dt); var klar := Time.get_ticks_msec() < _klar
+	_fremd_x = move_toward(_fremd_x, 0.0 if Time.get_ticks_msec() < _fremd else 1.0, dt / .5)
 	for i in 2:
 		if i != _a or _laedt == "": _fade[i] = move_toward(_fade[i], _want[i], dt * _fspeed)
 		if _p[i].playing:
 			if _fade[i] <= .001 and _want[i] == 0.0: _p[i].stop()
-			else: Sfx.pegel(_p[i], linear_to_db(maxf(sin(_fade[i] * PI * .5), .0005)))
+			else: Sfx.pegel(_p[i], linear_to_db(maxf(sin(_fade[i] * PI * .5) * _fremd_x, .0005)))
 	# Intensitaet: im Stand gedaempft im Hintergrund, bei Tempo, Wheelie und Verfolgung offen
 	var x := 1.0
 	if mode == "fahrt" and not current in WERKSTATT and not current in JAGD and is_instance_valid(Game.player):

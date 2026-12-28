@@ -11,6 +11,10 @@ const Z := preload("res://scripts/ui/zeichnen.gd")
 const REIN := .20; const RAUS := .16; const STEHT := 1.9; const OBEN := 104.0
 ## id -> [Titel, Satz, Art, Klang]. Je Wert eigene Texte: id -> {Wert = [...]}. Geld, Volltanken, Herholen und Rechte melden sich selbst (fx/admin_spieler.gd, net/admin.gd) und stehen deshalb nicht hier
 const TEXTE := {
+	farbe = {sw = ["Schwarzweiß!", "Alles grau, wie früher", "papier", ""], film = ["Alter Film!", "Heimsheim wie vor 60 Jahren", "papier", ""], nachtsicht = ["Nachtsicht!", "Grün, aber du siehst alles", "papier", ""], bunt = ["Knallbunt!", "Mehr Farbe geht nicht", "gelb", ""], pixel = ["Pixel!", "Wie auf einem ganz alten Computer", "gelb", ""]},
+	regnet = {baelle = ["Es regnet Bälle!", "Keine Angst, die tun nichts", "gelb", ""], donuts = ["Es regnet Donuts!", "Leider nicht zum Essen", "gelb", ""], enten = ["Es regnet Enten!", "Quietschgelb und überall", "gelb", ""]},
+	ufo = ["Ein Ufo!", "Schau mal nach oben", "gelb", ""], beben = ["Erdbeben!", "Gut festhalten", "papier", ""], licht = ["Scheinwerfer an!", "Alle schauen auf dich", "gelb", ""],
+	eis = ["Eingefroren!", "8 Sekunden im Eisblock", "papier", ""], glatteis = ["Glatteis!", "Vorsichtig lenken und bremsen", "papier", ""], hopser = ["Hopp!", "Einmal hoch in die Luft", "papier", ""], schub = ["Anschub!", "Festhalten", "papier", ""], hupen = ["Hupkonzert!", "Alle auf einmal", "papier", ""],
 	geldregen = ["Geldregen!", "Sammle die Scheine ein", "gelb", "kasse"],
 	geld_mal = {"2": ["Geld x2!", "Alles, was du verdienst, zählt doppelt", "gelb", "kasse"], "5": ["Geld x5!", "Alles, was du verdienst, zählt fünffach", "gelb", "kasse"]},
 	paket = {normal = ["Überraschung!", "Für jeden ein Teil fürs Moped", "gelb", "ui_level"], selten = ["Seltenes Paket!", "Für jeden ein teures Teil", "gelb", "ui_level"], legendaer = ["Legendäres Paket!", "Mehr geht nicht. Schau, was drin ist", "gelb", "ui_level"]},
@@ -32,7 +36,7 @@ const TEXTE := {
 	sterne = {weg = ["Glück gehabt!", "Die Polizei sucht dich nicht mehr", "gelb", "ui_level"]},
 	admin_aus = ["Kein Admin mehr", "Danke fürs Mitmachen", "papier", "stunt"],
 }
-const KURZ := {geld_mal = "Geld", turbo = "Turbo", mond = "Mond", verkehrt = "Verkehrt", winzig = "Winzig", riesig = "Riesig", ballon = "Ballon", kaefig = "Käfig", dickkopf = "Dickkopf"}          ## was als Schild oben mitlaeuft
+const KURZ := {geld_mal = "Geld", turbo = "Turbo", mond = "Mond", eis = "Eingefroren", glatteis = "Glatteis", hopser = "Hopser", schub = "Anschub", licht = "Scheinwerfer", verkehrt = "Verkehrt", winzig = "Winzig", riesig = "Riesig", ballon = "Ballon", kaefig = "Käfig", dickkopf = "Dickkopf"}          ## was als Schild oben mitlaeuft
 const ANDERE := {rakete = "Rakete", umwerfen = "Umgefallen", ballon = "Ballon", verkehrt = "Verkehrt", kaefig = "Käfig", winzig = "Winzig", riesig = "Riesig", dickkopf = "Dickkopf", turbo = "Turbo", mond = "Mond", geld = "Geschenk", sterne = "Polizei"}
 var ui: Node; var a: Node; var band := Band.new(); var streif := Streif.new(); var zahl := Zahl.new()
 var _warte: Array = []; var _ph := ""; var _rest := 0.0; var _such := 0.0; var _st := 0.0; var _warm: Array = []; var _erst := true; var _im := false
@@ -81,7 +85,7 @@ func _da(id: String, d: Dictionary) -> void:
 	if t is Array: ansage(t[0], t[1], t[2], STEHT, t[3])
 ## Rakete, Ballon und Kaefig gehen nicht ueberall (Werkstatt, Restaurant, Kontrolle). Dann sagt fx/admin_spieler.gd warum, und hier kommt nichts
 func _wirkt(id: String) -> bool:
-	if not id in ["rakete", "ballon", "kaefig"] or not a.get("knoten") is Dictionary: return true
+	if not id in ["rakete", "ballon", "kaefig", "eis"] or not a.get("knoten") is Dictionary: return true
 	var k: Variant = a.knoten.get("spieler"); return not is_instance_valid(k) or not "_kid" in k or k._kid == id
 func _nachricht(t: String) -> void:
 	if t.strip_edges() == "": return

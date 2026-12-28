@@ -110,10 +110,13 @@ func _fuss(l, v) -> void:
 			if f % 600 == 0: await process_frame
 		print("Ort ", ort, " Leute ", ps.leute.size())
 	print("Fussgaenger: Spruenge %d, kleinster Abstand %.2f m, unter 0,5 m: %d" % [ps.statistik.spruenge, nah, unter]); print("ms je Bild: Verkehr %.3f  Leute %.3f  Parkend %.3f  hoechstens %.2f" % [zeit / 1000.0 / n, zp / 1000.0 / n, gz / 1000.0 / n, zmax / 1000.0])
-	for b in l.radar.kaesten:                    # Blitzer: einmal mit 30 km/h zu viel vorbei
+	var selten := 0; for q in 2000: selten += int(l.radar.dran(q, 6) >= 0)
+	print("Blitzer steht in %d von 100 Abschnitten" % (selten / 20)); l.radar._uhr = 1e9
+	for nr in l.radar.stellen.size():            # Blitzer: an jeder Stelle einmal aufbauen und mit 30 km/h zu viel vorbei
+		l.radar.stelle_auf(nr); var b: Dictionary = l.radar.kaesten[0]
 		var k: Vector2 = b.pos - b.d * 30.0 + Vector2(-b.d.y, b.d.x) * -4.0; var ve: Vector2 = b.d * (b.limit + 30.0) / 3.6; l.radar._pause = 0.0
 		for f in 120: k += ve * dt; m.st.transform.origin = Vector3(k.x, 0, k.y); m.st.velocity = Vector3(ve.x, 0, ve.y); v._spieler_lesen(dt); l.radar._physics_process(dt)
-	print("Blitzer ausgeloest: ", blitz[0], " von ", l.radar.kaesten.size())
+	print("Blitzer ausgeloest: ", blitz[0], " von ", l.radar.stellen.size())
 class Ampel extends Node:
 	var a: Array; var t := 0.0
 	func signal_state(i: int, _d = null) -> int:      # 0 Rot, 1 Rot-Gelb, 2 Gruen, 3 Gelb (wie props.gd)

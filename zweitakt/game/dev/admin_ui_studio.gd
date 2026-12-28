@@ -17,6 +17,7 @@ func bild(n: String) -> void:
 	i.save_jpg(out + n + ".jpg", .9); print("[1] ", n)
 func pult() -> Control: s = b.ui.oeffne("admin_panel"); await b.warte(.5); return s
 func s_pult() -> void: await pult(); await bild("pult")
+func s_pult2() -> void: load("res://scripts/ui/admin_panel.gd").seite = 1; await pult(); await bild("pult2"); load("res://scripts/ui/admin_panel.gd").seite = 0
 func s_lauf() -> void:
 	await pult(); s.setze_ziel(2); ad.befehl("disco"); ad.befehl("geld_mal", 0, 5); ad.befehl("riesig", 2); ad.befehl("kaefig", 4); ad.befehl("wetter", 0, "gewitter"); await b.warte(.3); s._tasten.rakete.grab_focus(); s._klick(s._tasten.rakete, null); await b.warte(.12); await bild("lauf1"); await b.warte(.8); s._tasten.wetter.grab_focus(); await b.warte(.3); await bild("lauf2")
 func s_fehler() -> void: await pult(); s._tasten.kick.grab_focus(); s._klick(s._tasten.kick, null); ad.grund = "Zu schnell, warte kurz."; s._klick(s._tasten.ballon, null); await b.warte(.3); await bild("fehler")

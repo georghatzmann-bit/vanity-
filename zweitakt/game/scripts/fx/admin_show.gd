@@ -1,5 +1,5 @@
 extends Node
-## ADMIN-SHOW (net/admin.gd legt den Knoten an): geldregen, geld_mal, paket, feuerwerk, boellerregen, disco, wetter, zeit.
+## ADMIN-SHOW (net/admin.gd legt den Knoten an): geldregen, geld_mal, paket, feuerwerk, boellerregen, disco, wetter, zeit, dazu enthuellung (Live-Event) und alles aus admin_extra.gd.
 ##   an(id, d) · aus(id, ziel) · alles_aus() · vorladen() (= vorholen(): Netze, Shader und Klaenge im Hintergrund)       d = {id, ziel, wert, sek, von, same, ort, nach}
 ##   signal paket_offen(info)      info = {stufe, stufe_name, id, name, slot_name, wert, bike, dabei} oder mit geld, wenn er schon alles hat
 ##   geld_faktor() -> 1|2|5 · geld_rest() -> Sekunden
@@ -8,13 +8,13 @@ extends Node
 ## Die Arbeit machen admin_geldregen.gd, admin_paket.gd, admin_feuerwerk.gd, admin_boeller.gd, admin_disco.gd, admin_himmel.gd; hier sind Geld, Spielerliste und Klang.
 signal paket_offen(info: Dictionary)
 const Sfx := preload("res://scripts/audio/sfx.gd"); const Regen := preload("res://scripts/fx/admin_geldregen.gd"); const Paket := preload("res://scripts/fx/admin_paket.gd"); const Himmel := preload("res://scripts/fx/admin_himmel.gd")
-const FEUER := "res://scripts/fx/admin_feuerwerk.gd"; const KNALL := "res://scripts/fx/admin_boeller.gd"; const DISCO := "res://scripts/fx/admin_disco.gd"
-const EURO := {klein = 50, mittel = 150, gross = 500}; const SEK := {geldregen = 30.0, geld_mal = 300.0, feuerwerk = 25.0, boellerregen = 12.0, disco = 40.0, wetter = 180.0, zeit = 180.0}
+const FEUER := "res://scripts/fx/admin_feuerwerk.gd"; const KNALL := "res://scripts/fx/admin_boeller.gd"; const DISCO := "res://scripts/fx/admin_disco.gd"; const ENTH := "res://scripts/fx/admin_enthuellung.gd"; const EXTRA := "res://scripts/fx/admin_extra.gd"; const DAZU := ["farbe", "regnet", "ufo", "beben", "musik", "countdown", "licht"]
+const EURO := {klein = 50, mittel = 150, gross = 500}; const SEK := {geldregen = 30.0, geld_mal = 300.0, feuerwerk = 25.0, boellerregen = 12.0, disco = 40.0, wetter = 180.0, zeit = 180.0, enthuellung = 100.0, farbe = 45.0, regnet = 40.0, ufo = 50.0, beben = 10.0, musik = 90.0, countdown = 12.0, licht = 40.0}
 const VERDIENT := ["tricks", "fahrt", "ziel", "auftrag", "kunden", "tages", "sponsor", "betrieb", "mission", "wette", "rennen", "auftraege", "strecke"]
 const ERSATZ := {normal = 60, selten = 200, legendaer = 1000}          ## wer schon alles hat, bekommt Geld
 var admin: Node                                      ## setzt net/admin.gd
 var eigene_anzeige := true
-var _regen: Node3D; var _paket: Node3D; var _feuer: Node3D; var _knall: Node3D; var _disco: Node3D; var _himmel: Node; var _laeuft := {}; var _mal := 1; var _mal_t := 0.0; var _sp: Array[Dictionary] = []; var _alt := {}; var _toene: Array[int] = []; var _ton_t := 0.0; var _ge := {}; var _merk := 0.0; var _rs := 0; var _zu := 0.0; var _vor := 0
+var _regen: Node3D; var _paket: Node3D; var _feuer: Node3D; var _knall: Node3D; var _disco: Node3D; var _himmel: Node; var _enth: Node3D; var _extra: Node3D; var _laeuft := {}; var _mal := 1; var _mal_t := 0.0; var _sp: Array[Dictionary] = []; var _alt := {}; var _toene: Array[int] = []; var _ton_t := 0.0; var _ge := {}; var _merk := 0.0; var _rs := 0; var _zu := 0.0; var _vor := 0
 static var _bekommen := {}                           ## "g" + same -> schon gezahlte Euro (Geldregen), "p" + same -> true (Paket)
 
 # ---------------------------------------------------------------- Befehle
@@ -34,7 +34,13 @@ func an(id: String, d: Dictionary) -> void:
 		"disco": if not _disco: _disco = _kind(load(DISCO))
 		"wetter": if not _himmel: _himmel = _kind(Himmel)
 		"zeit": if not _himmel: _himmel = _kind(Himmel)
-		_: return
+		"enthuellung":
+			if not _enth: _enth = _kind(load(ENTH))
+			_enth.los(d, sek)
+		_:
+			if not id in DAZU: return
+			if not _extra: _extra = _kind(load(EXTRA))
+			_extra.an(id, d, sek)
 	match id:
 		"boellerregen": _knall.los(same, sek)
 		"disco": _disco.an()
@@ -42,7 +48,7 @@ func an(id: String, d: Dictionary) -> void:
 		"zeit": if Himmel.STUNDE.has(str(d.get("wert", ""))): _himmel.zeit(Himmel.STUNDE[str(d.wert)])
 	if id != "paket": _laeuft[id] = true
 func aus(id: String, _ziel := 0) -> void:
-	_laeuft.erase(id)
+	_laeuft.erase(id); if id in DAZU and _extra: _extra.aus(id, _ziel)
 	match id:
 		"geldregen": if _regen: _regen.halt(); Game.save()
 		"geld_mal": _mal = 1; _mal_t = 0.0; _hoeren(false)
@@ -51,9 +57,10 @@ func aus(id: String, _ziel := 0) -> void:
 		"disco": if _disco: _disco.aus()
 		"wetter": if _himmel: _himmel.wetter_zurueck()
 		"zeit": if _himmel: _himmel.zeit_zurueck()
+		"enthuellung": if _enth: _enth.halt()
 func alles_aus() -> void:
 	var geld := _laeuft.has("geldregen"); _laeuft.clear(); _mal = 1; _mal_t = 0.0; _hoeren(false)
-	for k: Node in [_regen, _paket, _feuer, _knall, _disco, _himmel]: if is_instance_valid(k): k.weg()
+	for k: Node in [_enth, _extra, _regen, _paket, _feuer, _knall, _disco, _himmel]: if is_instance_valid(k): k.weg()
 	for i in _toene: _stumm(i)
 	_toene.clear(); if geld: Game.save()
 func _exit_tree() -> void: alles_aus()
@@ -176,7 +183,7 @@ func _stumm(i: int) -> void: var p: Object = instance_from_id(i); if is_instance
 const KLANG := ["boeller_dick", "boeller_echo", "boeller_klein", "sprung_zisch", "rakete_start", "lunte", "aufprall_schwer", "plastik_bruch", "ui_level", "ui_erfolg", "jubel", "paket", "mcd_papier", "kasse"]
 func vorladen() -> void: vorholen()
 func vorholen() -> void: if _vor == 0: _vor = 1; _shader_holen()
-func _shader_holen() -> void: for f in ["admin_schein", "admin_stern", "admin_wolke", "admin_strahl", "admin_disco", "admin_holz", "admin_kugel"]: ResourceLoader.load_threaded_request("res://shaders/%s.gdshader" % f)
+func _shader_holen() -> void: for f in ["admin_schein", "admin_stern", "admin_wolke", "admin_strahl", "admin_disco", "admin_holz", "admin_kugel", "admin_tuch", "admin_stab", "admin_farbe"]: ResourceLoader.load_threaded_request("res://shaders/%s.gdshader" % f)
 func _vorholen_schritt() -> void:                               # je Bild hoechstens eine Sache, damit nichts hakt
 	_vor += 1; var i := _vor - 10
 	if i < 0: return

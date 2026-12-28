@@ -44,10 +44,10 @@ const M := {
 	p_2000 = {art = "stunt", ort = [560, -1190], ziel = 1000.0, zeit = 600.0, name = "Tricks im Gewerbegebiet", nach = ["p_600"], lohn = [60], text = "1000 Punkte in zehn Minuten. Alle Tricks zählen."},
 	p_mix = {art = "mix", ort = [-385, 940], ziel = 3.0, stufen = [2, 2, 3], zeit = 600.0, name = "Verschiedene Tricks", nach = ["p_600"], lohn = [50], text = "%d verschiedene Tricks in zehn Minuten. Stoppie, Drift, ein kurzer Hopser vorn, knapp vorbei, Flug …"},
 	p_5000 = {art = "stunt", ort = [700, 270], ziel = 1500.0, zeit = 720.0, name = "Tricks auf der Wanne", nach = ["p_2000", "p_mix"], lohn = [150], text = "1500 Punkte in zwölf Minuten. Alle Tricks zählen."},
-	# ---------------------------------------------------------------- Topspeed am Blitzer
-	t_58 = {art = "tempo", ort = [-60, 984], mess = [-249.5, 963.4], dir = [-.996, -.093], ziel = 58.0, teil = .72, zeit = 360.0, name = "Schnell am Blitzer", kap = 1, lohn = [20], text = "Mit %d am Blitzer in der Pforzheimer Straße vorbei."},
-	t_85 = {art = "tempo", ort = [-90, 95], mess = [155.1, -597.9], dir = [.448, -.894], ziel = 85.0, zeit = 240.0, name = "85 am Blitzer", nach = ["t_58"], lohn = [65], text = "Fahr mit 85 am Blitzer in der Mönsheimer Straße vorbei."},
-	t_120 = {art = "tempo", ort = [-96, 120], mess = [155.1, -597.9], dir = [.448, -.894], ziel = 120.0, zeit = 240.0, name = "120 am Blitzer", nach = ["t_85"], lohn = [200], text = "Fahr mit 120 am Blitzer in der Mönsheimer Straße vorbei."},
+	# ---------------------------------------------------------------- Topspeed am Messpunkt
+	t_58 = {art = "tempo", ort = [-60, 984], mess = [-249.5, 963.4], dir = [-.996, -.093], ziel = 58.0, teil = .72, zeit = 360.0, name = "Schnell am Messpunkt", kap = 1, lohn = [20], text = "Mit %d am Messpunkt in der Pforzheimer Straße vorbei."},
+	t_85 = {art = "tempo", ort = [-90, 95], mess = [155.1, -597.9], dir = [.448, -.894], ziel = 85.0, zeit = 240.0, name = "85 am Messpunkt", nach = ["t_58"], lohn = [65], text = "Fahr mit 85 am Messpunkt in der Mönsheimer Straße vorbei."},
+	t_120 = {art = "tempo", ort = [-96, 120], mess = [155.1, -597.9], dir = [.448, -.894], ziel = 120.0, zeit = 240.0, name = "120 am Messpunkt", nach = ["t_85"], lohn = [200], text = "Fahr mit 120 am Messpunkt in der Mönsheimer Straße vorbei."},
 	# ---------------------------------------------------------------- Lieferungen
 	x_sanft = {art = "torte", ort = [-150, 512], nachort = [622, 838], zeit = 360.0, name = "Torte zur Feuerwehr", kap = 3, lohn = [50], text = "Bring die Torte zur Feuerwehr. Fahr ganz normal, nur hinfallen darfst du nicht."},
 	x_pommes = {art = "pommes", ort = [470, -1090], nachort = [15, 985], zeit = 480.0, name = "Heiße Pommes", nach = ["x_sanft"], lohn = [70], text = "Vom McDonald's zum Marktplatz, solange die Pommes warm sind."},

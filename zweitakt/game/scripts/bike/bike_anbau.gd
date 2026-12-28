@@ -173,6 +173,10 @@ func _kennzeichen(va: Dictionary) -> void:
 	if eigen: _verdecke(eigen)
 	var k := "kennzeichen__" + art; var h := _nimm("kennzeichen", k, {seitlich = "anb_kennzeichen_seite", stock = "anb_kennzeichen"}.get(art, "anb_ruecklicht"), 0.0, Vector3(0, -.046, .008) if art == "stock" and str(v.bike) in ["s51", "s50", "s51e"] and not v.kn.has("anb_kennzeichen__" + str(v.varianten.get("kotfluegel", "")).trim_prefix("kot_")) else Vector3.ZERO)      # Simson: sonst steckt die obere Zeile des Schilds im Ruecklicht. Kurzes Blech und Enduroblech haben eine eigene, tiefere Marke, dort endet auch der Ausleger
 	if h == null: return
+	var mk: Node3D = v.kn.get("anb_kennzeichen") if art == "stock" and str(v.get("bike")) in ["fantic", "rieju"] else null     # schraeger Halter am Moped: Das Schild uebernimmt seine Neigung, der allgemeine Halter bleibt unsichtbar
+	if mk:
+		h.transform.basis = h.transform.basis * _ruhe(mk).basis.orthonormalized()
+		if h is MeshInstance3D: (h as MeshInstance3D).layers = 0
 	var gross: bool = va.gr; var ort := h.get_node_or_null(NodePath(k + ("__schild_gross" if gross else "__schild"))) as Node3D
 	var p: Node3D = _kn.get("schild__gross" if gross else "schild__klein")
 	if ort and p and not va.leer: _platte = p.duplicate() as MeshInstance3D; ort.add_child(_platte); _platte.transform = _platte_lage(ort); _stoffe(_platte)
@@ -418,7 +422,7 @@ func design(name_: String, werte: Dictionary = {}) -> void:
 		m.set_shader_parameter("dsg_rost", _bild("teile_rost") if d[0] == 5 else null); m.set_shader_parameter("dsg_f1", _farbe(werte.get("farbe", d[2]), d[2])); m.set_shader_parameter("dsg_f2", _farbe(werte.get("farbe2", d[3]), d[3]))
 		m.set_shader_parameter("dsg_glanz", Vector2(float(werte.get("glanz", .42)), float(werte.get("glanz2", .42)))); m.set_shader_parameter("dsg_rolle", d[4]); m.set_shader_parameter("dsg_spiegel", Vector4(88, 128, 178, 38) if name_ == "heimsheim" else Vector4())
 	if name_ == "heimsheim": (ma[0] as ShaderMaterial).set_shader_parameter("dekor_an", 0.0)
-	elif (ma[0] as ShaderMaterial).get_shader_parameter("dekor") != null and (name_ == "eigen" and not (v.has_method("_plastiksatz") and not v._plastiksatz().is_empty()) or not str(v.get("bike")) in ["beta", "ninja", "r125"]): (ma[0] as ShaderMaterial).set_shader_parameter("dekor_an", 1.0)
+	elif (ma[0] as ShaderMaterial).get_shader_parameter("dekor") != null and (name_ == "eigen" and not (v.has_method("_plastiksatz") and not v._plastiksatz().is_empty()) or not str(v.get("bike")) in ["beta", "ninja", "r125", "fantic", "rieju"]): (ma[0] as ShaderMaterial).set_shader_parameter("dekor_an", 1.0)
 
 func _einrichten() -> void:
 	var mess := _vermessen(false)

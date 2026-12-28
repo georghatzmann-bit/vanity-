@@ -1,4 +1,11 @@
-0.2.5.1
+0.2.6
+Neu in 0.2.6 (28.12.2026):
+- Alle festen Blitzer sind weg. Nur noch selten steht irgendwo ein mobiler Blitzer am Straßenrand, immer nur einer und nicht immer am gleichen Platz.
+- Admin-Panel mit zweiter Seite: 14 neue Befehle. Farbfilter, Ufo, Erdbeben, Glatteis, Einfrieren, Hupkonzert, Musik für alle, und es regnet Bälle, Donuts oder Enten.
+- Der Admin kann alle an einen Treffpunkt holen und einen Countdown starten.
+- Vor dem nächsten Admin Abuse gibt es zuerst ein großes Live-Event, das es noch nie gab. Mehr verraten wir nicht.
+- Wichtig: Zum Zusammenspielen brauchen alle 0.2.6.
+
 Neu in 0.2.5.1 (28.12.2026):
 - Auf der Grafikstufe „Niedrig“ waren unter vielen Fenstern schwarze Dreiecke. Die sind weg.
 - Auf schwachen PCs lädt der McDonald's von innen erst, wenn du nah dran bist. Das spart Grafikspeicher.

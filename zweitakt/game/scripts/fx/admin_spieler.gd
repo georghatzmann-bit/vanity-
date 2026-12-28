@@ -10,14 +10,16 @@ extends Node3D
 ## Nichts davon zaehlt als Unfall, macht etwas kaputt oder geht in den Spielstand.
 const Modelle := preload("res://scripts/fx/admin_modelle.gd")
 const Raeume := preload("res://scripts/shop/raeume.gd")
-const KOERPER := ["rakete", "ballon", "kaefig"]
-const DAUERND := ["rakete", "ballon", "kaefig", "verkehrt", "winzig", "riesig", "dickkopf", "turbo", "mond"]
-const NAMEN := {rakete = "Rakete", ballon = "Ballon", kaefig = "Käfig", umwerfen = "Umwerfen", hierher = "Herholen", sterne = "Polizei"}
+const KOERPER := ["rakete", "ballon", "kaefig", "eis"]
+const DAUERND := ["rakete", "ballon", "kaefig", "verkehrt", "winzig", "riesig", "dickkopf", "turbo", "mond", "eis", "glatteis", "halt"]          ## halt = steht still fuer das Live-Event, ohne Bild
+const NAMEN := {rakete = "Rakete", ballon = "Ballon", kaefig = "Käfig", umwerfen = "Umwerfen", hierher = "Herholen", treffpunkt = "Treffpunkt", eis = "Einfrieren", hopser = "Hopser", schub = "Anschub", sterne = "Polizei"}
 const HOCH := 25.0                    ## m, so hoch geht die Rakete
 const SCHWEBE := 4.0                  ## m, so hoch schwebt der Ballon
 const GROSS := {winzig = .45, riesig = 1.8}
 const KOPF := 1.95
 const MOND := .22                     ## Anteil der Schwerkraft
+const GRIP := .30                     ## Haftung auf Glatteis
+const ORTE := {markt = "marktplatz", mcd = "mcdonalds", esso = "esso"}
 const FEST := 3                       ## Ebenen: Boden und Haeuser
 var _an := {}                         ## "id/ziel" -> d
 var _nr := 0                          ## laufende Nummer, die neueste Sache gewinnt
@@ -39,20 +41,24 @@ func an(id: String, d: Dictionary) -> void:
 	if id in DAUERND: var e := d.duplicate(); e.nr = _nr; _an["%s/%d" % [id, ziel]] = e
 	if not _mich(d): return
 	match id:
-		"rakete", "ballon", "kaefig": if not (bool(d.get("nach", false)) and (id == "rakete" or float(d.get("sek", 9.0)) < 3.0)): _koerper_an(id)
+		"rakete", "ballon", "kaefig", "eis", "halt": if not (bool(d.get("nach", false)) and (id == "rakete" or float(d.get("sek", 9.0)) < 3.0)): _koerper_an(id)
 		"umwerfen": _umwerfen()
 		"verkehrt": pass          # die Ansage macht ui/admin_tafel.gd
 		"volltank": _volltank()
 		"geld": _geld(int(d.get("wert", 0)) if d.get("wert") != null else 0)
 		"sterne": _sterne(str(d.get("wert", "weg")))
 		"hierher": _hierher(d)
+		"treffpunkt": _treffpunkt(str(d.get("wert", "markt")))
+		"hopser": _stoss(Vector3.UP * 6.2, id)
+		"schub": _stoss(Vector3.FORWARD * 13.0, id)
+		"hupen": _hupen(int(d.get("same", 1)))
 func aus(id: String, ziel: int) -> void:
 	_an.erase("%s/%d" % [id, ziel])
 	if _danach == id and not _fuer_mich(id): _danach = ""
 	if _kid == id and not _fuer_mich(id): _koerper_aus()
 ## Alles sofort weg, auch mitten im Flug
 func alles_aus() -> void:
-	_an.clear(); _danach = ""; _stern_t = 0.0; _koerper_sofort(); _turbo(false); _verkehrt(false)
+	_an.clear(); _danach = ""; _stern_t = 0.0; _koerper_sofort(); _turbo(false); _verkehrt(false); _glatt(false)
 	for s: Schau in _schau.values(): s.weg()
 	_schau.clear()
 
@@ -183,7 +189,7 @@ func _koerper_sofort() -> void:
 	_kid = ""; _ph = ""; _sig = 0; _danach = ""; _eile = false
 
 func _koerper_an(id: String) -> void:
-	if _griff and id == "kaefig" and _hoehe() > .6: _danach = id; _koerper_aus(); _eile = true; return          # erst herunter, dann der Kaefig
+	if _griff and id in ["kaefig", "eis", "halt"] and _hoehe() > .6: _danach = id; _koerper_aus(); _eile = true; return          # erst herunter, dann der Kaefig
 	if not _griff:
 		if not _geht(id): return
 		if id != "rakete" and not _greife(): return
@@ -192,7 +198,8 @@ func _koerper_an(id: String) -> void:
 		"rakete":
 			_sig = 1; _ph = "zuendet"; _ton("rakete_start", _wo(), 2.0)
 		"ballon": _sig = 0; _ph = "schwebt"; _pr = 0.0; _ton("sprung_zisch", _wo(), 0.0, .7)
-		"kaefig": _sig = 0; _ph = "bremst"
+		"kaefig", "halt": _sig = 0; _ph = "bremst"
+		"eis": _sig = 0; _ph = "bremst"; _ton("plastik_bruch", _wo(), 0.0, 1.6)
 func _wo() -> Vector3:
 	if _griff: return _p
 	var i: Variant = Game.ich(); return i.global_position if is_instance_valid(i) else Vector3.ZERO
@@ -207,7 +214,7 @@ func _koerper_aus() -> void:
 		"bremst", "steht": _ph = "hebt"; _t = 0.0
 
 func _physics_process(dt: float) -> void:
-	_turbo(_fuer_mich("turbo")); _verkehrt(_fuer_mich("verkehrt")); if _fuer_mich("mond"): _mond(dt)
+	_turbo(_fuer_mich("turbo")); _verkehrt(_fuer_mich("verkehrt")); _glatt(_fuer_mich("glatteis")); if _fuer_mich("mond"): _mond(dt)
 	if _stern_t > 0.0: _stern_warten(dt)
 	if _griff and _verloren(): _gib_auf(); return
 	if _ph == "": return
@@ -315,6 +322,33 @@ func _turbo(an_: bool) -> void:
 		var x: Variant = m.get(k); if x == null: continue
 		if not _tw.has(k) or _tw[k][1] != x: _tw[k] = [x, float(x) * 2.0]; m.set(k, _tw[k][1])
 	if b.waerme.stufe() > 0 and float(b.klemmer) <= 0.0: b.waerme.anteil = .80
+## Glatteis: Die Haftung im Fahrzeug sinkt. Setzt das Spiel sie selbst neu (anderer Reifen), gilt sofort wieder der Anteil davon
+var _gp := {}; var _gb: RigidBody3D
+func _glatt(an_: bool) -> void:
+	var b := _spieler() if an_ else null
+	if _gb != b:
+		if is_instance_valid(_gb): for k: String in _gp: if _gb.p.get(k) == _gp[k][1]: _gb.p[k] = _gp[k][0]
+		_gp = {}; _gb = b
+	if b == null: return
+	for k: String in ["grip", "grip_off"]: if b.p.has(k) and (not _gp.has(k) or _gp[k][1] != b.p[k]): _gp[k] = [b.p[k], float(b.p[k]) * GRIP]; b.p[k] = _gp[k][1]
+## Ein Stoss fuer das Moped, das am Boden rollt: hoch oder nach vorn (im Raum des Mopeds, ohne Neigung)
+func _stoss(v: Vector3, id: String) -> void:
+	if _griff or not _geht(id): return
+	var b := _spieler(); var f := _figur(); if b == null: return
+	var lauf := f != null and int(f.zustand) != int(f.Z.FAHREN)
+	if lauf and v.y > 0.0 and int(f.zustand) == int(f.Z.LAUFEN): f.velocity.y = v.y * .8
+	if not lauf and not bool(b.st.crashed) and not bool(b.geparkt): b.add_impulse(Basis(Vector3.UP, b.global_rotation.y) * v)
+	_ton("sprung_zisch", _wo(), 0.0, .9)
+func _hupen(saat: int) -> void:
+	var r := RandomNumberGenerator.new(); r.seed = saat; var n := _netz(); var o: Array[Vector3] = [_wo()]
+	if n and bool(n.online): for nr: int in n.players: var k: Variant = n.players[nr].get("knoten"); if nr != int(n.ich) and is_instance_valid(k) and k.has_method("ort") and (k.ort() as Vector3).is_finite(): o.append(k.ort())
+	for i in 14: var w := r.randf() * TAU; var p: Vector3 = o[i % o.size()] + Vector3(cos(w), .3, sin(w)) * r.randf_range(3.0, 16.0); get_tree().create_timer(r.randf() * 3.6).timeout.connect(_ton.bind(["hupe_s51", "auto_hupe", "hupe_ente", "hupe_mehrklang"][i % 4], p, 0.0, r.randf_range(.85, 1.2)))
+func _treffpunkt(wo: String) -> void:
+	for q: Array in (load("res://scripts/ui/orte.gd") as GDScript).HAUPT:
+		if q[0] != ORTE.get(wo, "marktplatz"): continue
+		var lm := _sys("landmarks"); var p := Vector2(q[4], q[5]); if q[6] != "" and lm and lm.has_method("ort"): var e: Dictionary = lm.ort(q[6]); if e.has("pos"): p = Vector2(e.pos.x, e.pos.z)
+		if load("res://scripts/ui/orte.gd").has_method("anfahrt"): p = load("res://scripts/ui/orte.gd").anfahrt(p)
+		_hierher({bei = Vector3(p.x, Geo.height(p.x, p.y) if Geo.has_method("height") else 0.0, p.y), von = -2, text = "Alle treffen sich: %s" % q[1]}); return
 func _mond(dt: float) -> void:
 	if _griff: return
 	var b := _spieler(); var f := _figur(); if b == null: return
@@ -385,7 +419,7 @@ func _hierher(d: Dictionary) -> void:
 		if x.origin.is_finite(): f.stelle(x)                                         # sein Moped kommt mit, sonst stuende er ohne da
 		var k := get_tree().get_first_node_in_group("kamera_zufuss"); if k and k.has_method("schnitt"): k.schnitt()
 	else: b.teleport(ziel, g)
-	_f = null; _zu_fuss = false; Events.toast.emit("Herholen", "Der Admin hat dich geholt.", "info")
+	_f = null; _zu_fuss = false; Events.toast.emit("Herholen" if not d.has("text") else "Treffpunkt", str(d.get("text", "Der Admin hat dich geholt.")), "info")
 
 # ================================================================ Was man sieht
 ## Einmal am Anfang: die Netze rechnen, damit beim ersten Mal nichts hakt
@@ -412,10 +446,17 @@ class Schau:
 	var ballon: Node3D; var schirm: Node3D; var rak: Node3D; var kaefig: Node3D; var licht: OmniLight3D
 	var rz := 0; var rt := 0.0; var auf := 0.0; var y0 := 0.0; var y_alt := INF; var vy := 0.0; var tempo := 0.0; var o_alt := Vector3.INF; var rnr := 0; var rauch := 0.0
 	var kz := 0; var kt := 0.0; var ky := 0.0; var kv := 0.0; var ko := Vector3.ZERO; var kg := 0.0; var knr := 0; var kw := 0.0
-	func fertig() -> bool: return absf(gross - 1.0) < .001 and absf(kopf - 1.0) < .001 and ball <= 0.0 and rz == 0 and auf <= 0.0 and kz == 0
+	var eisb: MeshInstance3D; var ek := 0.0
+	func _eis(dt: float, x: Transform3D, an_: bool) -> void:
+		ek = move_toward(ek, 1.0 if an_ else 0.0, dt / (.35 if an_ else .25)); if ek <= 0.0: if is_instance_valid(eisb): eisb.visible = false
+		if ek <= 0.0: return
+		if not is_instance_valid(eisb): eisb = MeshInstance3D.new(); eisb.mesh = Modelle.eis(); eisb.top_level = true; m.add_child(eisb)
+		eisb.visible = true; var e := 1.0 - pow(1.0 - ek, 3.0); eisb.global_transform = Transform3D(Basis(Vector3.UP, x.basis.get_euler().y).scaled(Vector3(.7 + .3 * e, e, .7 + .3 * e)), x.origin - Vector3(0, .06, 0))
+	func fertig() -> bool: return ek <= 0.0 and absf(gross - 1.0) < .001 and absf(kopf - 1.0) < .001 and ball <= 0.0 and rz == 0 and auf <= 0.0 and kz == 0
 	func weg() -> void:
 		gross = 1.0; kopf = 1.0; ball = 0.0; _skaliere()
-		for x: Node3D in [ballon, schirm, rak, kaefig, licht]: if is_instance_valid(x): x.queue_free()
+		for x: Node3D in [ballon, schirm, rak, kaefig, licht, eisb]: if is_instance_valid(x): x.queue_free()
+		ek = 0.0; eisb = null
 		ballon = null; schirm = null; rak = null; kaefig = null; licht = null; rz = 0; auf = 0.0; kz = 0
 
 	func bild(dt: float, w: Dictionary, wer: Array) -> void:
@@ -442,7 +483,7 @@ class Schau:
 			sinkt = 7.0 if bal else maxf(sinkt - dt, 0.0)
 			if not bal and sinkt > 0.0: bal = kid == "" and da and (sinkt > 6.0 or vy < -.25); sinkt = sinkt if bal else 0.0
 		kopf = move_toward(kopf, KOPF if w.has("dickkopf") else 1.0, dt * 1.7); ball = move_toward(ball, 1.0 if bal else 0.0, dt / (1.1 if bal else .7)); _skaliere()
-		_ballon(x, zu_fuss, k); _rakete(dt, x, zu_fuss, kid == "rakete" and da, int(w.get("rakete", 0))); _kaefig(dt, x, kid == "kaefig" and da, int(w.get("kaefig", 0)))
+		_ballon(x, zu_fuss, k); _rakete(dt, x, zu_fuss, kid == "rakete" and da, int(w.get("rakete", 0))); _kaefig(dt, x, kid == "kaefig" and da, int(w.get("kaefig", 0))); _eis(dt, x, kid == "eis" and da)
 		if k: _namen_hoch(k)
 	## Das Namensschild setzt net/mitfahrer.gd in jedem Bild neu. Ueber Ballon, grossem Kopf und Riesen muss es hoeher stehen, ueber dem Winzling tiefer
 	func _namen_hoch(k: Variant) -> void:

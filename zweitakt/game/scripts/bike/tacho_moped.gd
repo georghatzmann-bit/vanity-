@@ -9,9 +9,9 @@ const Dyno := preload("res://scripts/bike/dyno.gd")
 const Motor := preload("res://scripts/bike/engine.gd")
 const Verschleiss := preload("res://scripts/bike/verschleiss.gd")
 const Strom := preload("res://scripts/bike/strom.gd")
-const DISPLAY := {eride = "tft", beta = "lcd", ninja = "lcdn", r125 = "tftr"}
+const DISPLAY := {eride = "tft", beta = "lcd", fantic = "lcd", rieju = "lcd", ninja = "lcdn", r125 = "tftr"}
 const HELL := ["schwalbe"]                                                  ## elfenbeinfarbenes Zifferblatt
-const START_KM := {s51 = 7129.6, s50 = 18344.2, s51e = 5210.8, schwalbe = 23871.4, star = 31406.7, habicht = 27650.3, sr50 = 12093.5, eride = 1742.0, beta = 2310.0, ninja = 3180.0, r125 = 860.0, jet = 14260.0}
+const START_KM := {s51 = 7129.6, s50 = 18344.2, s51e = 5210.8, schwalbe = 23871.4, star = 31406.7, habicht = 27650.3, sr50 = 12093.5, eride = 1742.0, beta = 2310.0, ninja = 3180.0, r125 = 860.0, fantic = 4120.0, rieju = 240.0, jet = 14260.0}
 const SKALEN := [60.0, 80.0, 100.0, 120.0, 140.0, 160.0, 200.0, 260.0, 320.0]
 const MPH := .621371
 const RESERVE := 1.3                                                        ## so viel weiter als das Hoechsttempo auf der Ebene geht das Blatt, damit die Nadel auch bergab nicht am Anschlag steht
@@ -72,7 +72,7 @@ func winkel(x: float) -> float: return 130.0 - 260.0 * clampf(x / ende, 0.0, 1.0
 
 func update(st: Variant, dt: float) -> void:
 	if v == null: return
-	_t += dt; _seit += dt; var f := faktor(); var fahrt := tempo(st); var rad := fahrt if art in ["beta", "ninja", "r125"] else radtempo(st, fahrt); km += fahrt * dt * .001
+	_t += dt; _seit += dt; var f := faktor(); var fahrt := tempo(st); var rad := fahrt if art in ["beta", "ninja", "r125", "fantic", "rieju"] else radtempo(st, fahrt); km += fahrt * dt * .001
 	if not DISPLAY.has(art) and v.kn.has("speedo_nadel"):
 		var x := rad * f; _zeiger = lerpf(_zeiger, x + (sin(_t * 31.0) * .30 + sin(_t * 17.0) * .25) * clampf(x * .05, 0.0, 1.0), 1.0 - exp(-dt * 13.0)); v._dreh("speedo_nadel", Vector3.UP, deg_to_rad(winkel(_zeiger)))
 		var eigen := "tacho__%s__nadel_v" % v.varianten.get("tacho", "stock"); if v.kn.has(eigen): v._dreh(eigen, Vector3.UP, deg_to_rad(winkel(_zeiger)))      # Uhr aus dem Zubehoer

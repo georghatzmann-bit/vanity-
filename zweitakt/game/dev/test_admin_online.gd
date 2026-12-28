@@ -1,7 +1,7 @@
 extends "res://dev/test_ab_online.gd"
 ## ADMIN MIT ZWEI GANZEN SPIELEN: Der Gastgeber ist ein normaler Spieler, der Gast ist Admin und drueckt jeden Befehl einmal auf den anderen und einmal auf alle. Danach muss alles wieder sein wie vorher: fahren, absteigen, aufsteigen.
 ##   cd game && dev/test_admin_online.sh ORDNER [--teil=...] [--nur=...] [--ab=...]          Teile: rechte himmel geschenke koerper zufuss show ende
-const CODE := "PROBE-PROBE-PROBE-PROBE"; const TEILE := ["rechte", "himmel", "geschenke", "koerper", "zufuss", "show", "ende"]
+const CODE := "PROBE-PROBE-PROBE-PROBE"; const TEILE := ["rechte", "himmel", "geschenke", "koerper", "zufuss", "neu", "event", "show", "ende"]
 var Admin: GDScript; var Liste: GDScript; var ad: Node; var _bt := 0; var _da_n := 0; var _raus := false; var andere := ""
 func _run() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else "1"
@@ -38,7 +38,7 @@ func faul() -> String:
 func was_ist() -> String: var f := faul(); return "" if f == "" else f + " · " + lage()
 func _bericht() -> void:
 	if Time.get_ticks_msec() < _bt: return
-	_bt = Time.get_ticks_msec() + 120; var b: Node3D = g.player; var q: Vector3 = g.ich().global_position; var d := {faul = faul(), da = _da_n, geld = g.state.money, tempo = b.st.speed, ort = [q.x, q.y, q.z], hoch = q.y - main.ground_y(q.x, q.z), zustand = g.fuss.zustand, laeuft = ad.laeuft().map(func(e: Dictionary) -> String: return e.id), admin = ad.darf(), show = ad.show_stand(), besitz = str(g.state.get("owned", {})).length()}
+	_bt = Time.get_ticks_msec() + 120; var b: Node3D = g.player; var q: Vector3 = g.ich().global_position; var d := {faul = faul(), da = _da_n, geld = g.state.money, tempo = b.st.speed, ort = [q.x, q.y, q.z], hoch = q.y - main.ground_y(q.x, q.z), zustand = g.fuss.zustand, laeuft = ad.laeuft().map(func(e: Dictionary) -> String: return e.id), admin = ad.darf(), show = ad.show_stand(), besitz = str(g.state.get("owned", {})).length(), neu = g.state.get("enthuellt", []), mopeds = g.state.bikes.keys(), regie = str(load("res://scripts/szene/regie.gd").hole().besitzer())}
 	var fa := FileAccess.open(o + "s_%s.neu" % ich, FileAccess.WRITE); fa.store_string(JSON.stringify(d)); fa.close(); DirAccess.rename_absolute(o + "s_%s.neu" % ich, o + "s_%s.json" % ich)
 func er() -> Dictionary: var x: Variant = JSON.parse_string(FileAccess.get_file_as_string(o + "s_%s.json" % andere)) if FileAccess.file_exists(o + "s_%s.json" % andere) else null; return x if x is Dictionary else {}
 
@@ -105,6 +105,14 @@ func _koerper() -> void:
 func _zufuss() -> void:
 	await lass("runter"); await _ab(); await reihe(["rakete"], -1.0); await reihe(["ballon", "kaefig", "verkehrt", "winzig", "dickkopf", "turbo", "mond"], 5.0); for id: String in nur(["hierher"]): await druecke(id, net.wirt, null)
 	await warte(1.0); await lass("drauf"); await _auf_(); await lass("hin"); await hin()
+func _neu() -> void: await lass("hin"); await _heile(); await reihe(["musik", "licht", "farbe", "regnet", "ufo", "beben", "eis", "hopser", "schub", "glatteis", "hupen", "treffpunkt"], 4.0); ok("Countdown", ad.befehl("countdown", 0, 10) == ""); await warte(13.0); ok("Countdown ist vorbei", ad.laeuft().is_empty(), str(ad.laeuft()))
+## Das Live-Event: beide sehen die Buehne, danach haben beide die zwei Maschinen und fahren weiter
+func _event() -> void:
+	await lass("hin"); await _heile(); ok("vorher geheim", g.geheim("rieju") and g.geheim("fantic") and (er().neu as Array).is_empty()); var regie: Node = load("res://scripts/szene/regie.gd").hole(); var wer0 := str(regie.besitzer())
+	ok("Enthuellung", ad.befehl("enthuellung", 0, "alle") == ""); var t := Time.get_ticks_msec()
+	ok("Kamera auf der Buehne, bei beiden", await bis(func() -> bool: return str(regie.besitzer()) != wer0 and str(er().get("regie", wer0)) != wer0, 30.0), str([str(regie.besitzer()), er().get("regie")]))
+	ok("beide haben beide", await bis(func() -> bool: return g.state.bikes.has("rieju") and g.state.bikes.has("fantic") and "rieju" in er().mopeds and "fantic" in er().mopeds, 100.0), str([g.state.bikes.keys(), er().mopeds]))
+	ok("Ende: alles wie vorher", await bis(func() -> bool: return str(regie.besitzer()) == wer0 and str(er().get("regie")) == wer0 and ad.laeuft().is_empty() and heil() and er().get("faul") == "", 50.0), "%.0f s, ich: %s, Gastgeber: %s" % [(Time.get_ticks_msec() - t) * .001, was_ist(), er().get("faul")]); ok("nicht mehr geheim", not g.geheim("rieju") and g.kaufbar("rieju")); ok("alle vier", ["rocks", "r125"].all(func(q: String) -> bool: return g.state.bikes.has(q) and q in er().mopeds)); ok("danach startet der Admin Abuse von selbst", await bis(func() -> bool: return ad.show_stand().get("phase", "") in ["vorlauf", "an"] and er().get("show", {}).get("phase", "") in ["vorlauf", "an"], 6.0)); ad.show_aus(); await bis(func() -> bool: return ad.show_stand().get("phase", "aus") == "aus", 5.0); await warte(9.0)
 func _show() -> void:
 	ok("Show starten", ad.show_an(1, 3) == ""); ok("Gastgeber sieht den Vorlauf", await bis(func() -> bool: return er().get("show", {}).get("phase") == "vorlauf", 3.0)); var vor := int(er().da); ok("laeuft", await bis(func() -> bool: return er().get("show", {}).get("phase") == "an", 8.0)); await lass("fahren", false); await _fahre(); ok("Show ist zu Ende", await bis(func() -> bool: return ad.show_stand().is_empty() and (er().get("show", {0: 0}) as Dictionary).is_empty(), 90.0), "%d Sachen" % (int(er().da) - vor)); ad.stopp(); await warte(2.0); await lies("erledigt%d" % _auf_n, 30.0); await lass("hin"); await _heile(); ok("danach beide heil", heil() and er().faul == "", "%s / %s" % [er().faul, was_ist()])
 func _ende() -> void:

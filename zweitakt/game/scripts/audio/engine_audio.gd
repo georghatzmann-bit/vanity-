@@ -75,7 +75,7 @@ var _st: Stimmen; var _band := ""; var _saug := 0.0; var _saug_ist := 0.0      #
 static func elektrisch(cfg: Dictionary) -> bool: return str((Motor._catalog().bikes.get(cfg.get("bike", "s51"), {}) as Dictionary).get("antrieb", "")) == "elektro"
 static func viertakt(cfg: Dictionary) -> bool: return str((Motor._catalog().bikes.get(cfg.get("bike", "s51"), {}) as Dictionary).get("antrieb", "")) == "viertakt"
 static func _topf(cfg: Dictionary) -> bool: return float(Motor.klang(cfg).laut) < (2.0 if _viertaktsatz(cfg) == "ninja" else .65)      ## Serienanlage verbaut = leise
-static func _viertaktsatz(cfg: Dictionary) -> String: return "r125" if str(cfg.get("bike", "")) == "r125" else "ninja"
+static func _viertaktsatz(cfg: Dictionary) -> String: return "r125" if str(cfg.get("bike", "")) in ["r125", "rieju"] else "ninja"
 ## Schuss der Ninja: Flamme am Rohr, und neben geparkten Autos geht auch mal eine Alarmanlage an
 func _schuss(x: float) -> void:
 	backfire.emit(x); if x < .75 or not _own: return

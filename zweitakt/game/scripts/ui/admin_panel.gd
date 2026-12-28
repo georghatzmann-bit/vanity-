@@ -10,7 +10,10 @@ const HOCH := 608.0; const RA := 56.0; const FELD := 372.0; const KOPF := 38.0
 ## Gruppe, Spalten, Anteil an der Breite, Befehle in dieser Reihenfolge. "admin" = geben oder nehmen, je nach Spieler. Was hier fehlt, haengt sich an die Gruppe aus der Liste an
 const GRUPPEN := [["Geschenke", 1, 338.0, ["geldregen", "geld_mal", "paket", "geld"]], ["Himmel und Wetter", 1, 396.0, ["wetter", "zeit", "feuerwerk", "boellerregen", "disco"]],
 	["Ärgern", 2, 368.0, ["rakete", "umwerfen", "ballon", "kaefig", "verkehrt", "dickkopf", "winzig", "riesig"]], ["Helfen", 1, 182.0, ["turbo", "mond", "volltank", "sterne"]], ["Runde", 1, 200.0, ["hierher", "hin", "admin", "kick"]]]
-const KURZ := {paket = "Paket", geld = "Geld", admin_an = "Admin geben", admin_aus = "Admin nehmen", sterne = "Polizei"}; const KURZ_WERT := {sterne = ["Weg", "Alle"], geld_mal = ["x2", "x5"]}          ## damit es in die Knoepfe passt
+## Zweite Seite. Umgeschaltet wird mit den zwei Reitern oben am Pult
+const GRUPPEN_2 := [["Live-Event", 1, 500.0, ["enthuellung", "countdown", "treffpunkt", "musik"]], ["Effekte für alle", 1, 520.0, ["farbe", "regnet", "ufo", "beben"]], ["Ärgern", 1, 230.0, ["eis", "glatteis", "hopser", "schub"]], ["Dazu", 1, 230.0, ["licht", "hupen"]]]
+const SEITEN := [["Geschenke, Himmel, Spaß", GRUPPEN], ["Live-Event und Effekte", GRUPPEN_2]]; static var seite := 0
+const KURZ := {paket = "Paket", geld = "Geld", admin_an = "Admin geben", admin_aus = "Admin nehmen", sterne = "Polizei"}; const KURZ_WERT := {sterne = ["Weg", "Alle"], enthuellung = ["Für alle", "Nur zeigen"], treffpunkt = ["Markt", "McD", "Esso"], geld_mal = ["x2", "x5"]}          ## damit es in die Knoepfe passt
 const DAUER := [[5, "5 min"], [10, "10 min"], [15, "15 min"]]; const VORLAUF := [[10, "10 s"], [60, "1 min"], [300, "5 min"]]
 class M:
 	static var k := 1.0                    ## Umrechnung 1920 -> Fenster
@@ -150,9 +153,10 @@ func _neu() -> void:
 	var x0 := maxf(RA * M.k, (size.x - b) * .5 + RA * M.k); var br := minf(b, size.x) - RA * M.k * 2.0; var y := 22.0 * M.k
 	_oben = B.reihe(roundi(10.0 * M.k)); _pult.add_child(_oben); _oben.position = Vector2(x0, y); _oben.size = Vector2(br, 66.0 * M.k); y += 66.0 * M.k + 18.0 * M.k
 	_wer = B.spalte(0); _pult.add_child(_wer); _wer.position = Vector2(x0, y); _wer.size = Vector2(270.0 * M.k, (KOPF + FELD) * M.k)
-	var x := x0 + 306.0 * M.k; var frei := x0 + br - x - 24.0 * M.k * (GRUPPEN.size() - 1); var ges := 0.0; for gr: Array in GRUPPEN: ges += gr[2]
-	var da := []; for gr: Array in GRUPPEN: da.append_array(gr[3])
-	for gr: Array in GRUPPEN:
+	var x := x0 + 306.0 * M.k; var frei := x0 + br - x - 24.0 * M.k * ((SEITEN[seite][1] as Array).size() - 1); var ges := 0.0; for gr: Array in SEITEN[seite][1]: ges += gr[2]
+	var da := []; for se: Array in SEITEN: da.append_array((se[1] as Array).reduce(func(l: Array, gr: Array) -> Array: return l + gr[3], []))
+	_reiter(x0 + br)
+	for gr: Array in SEITEN[seite][1]:
 		var w: float = frei * gr[2] / ges; var l := Stil.label(gr[0], "satz_leise"); l.add_theme_font_size_override("font_size", g(26)); _pult.add_child(l); l.position = Vector2(x, y - 4.0 * M.k); _titel_l.append(l); var ids: Array = (gr[3] as Array).filter(func(q: String) -> bool: return liste.has(q) or q == "admin" and liste.has("admin_an"))
 		for id: String in liste: if not id in da and str(liste[id].get("gruppe", "")) == gr[0] and not id in ["nachricht", "admin_an", "admin_aus"]: ids.append(id)
 		var sp: int = gr[1]; var n := maxi(1, ceili(ids.size() / float(sp))); var luft := 8.0 * M.k
@@ -167,6 +171,11 @@ func _neu() -> void:
 	var u := B.reihe(roundi(22.0 * M.k)); _pult.add_child(u); u.position = Vector2(x0 + 706.0 * M.k, y); u.size = Vector2(br - 706.0 * M.k, 52.0 * M.k); var se := Feld.new("Senden", "tun", 52.0); se.pressed.connect(_senden); se.set_meta("was", "senden"); u.add_child(se); _antwort = Antwort.new(); u.add_child(_antwort); var ta := B.Taste.new("admin", "Schließen", roundf(32.0 * M.k)); ta.size_flags_vertical = SIZE_SHRINK_CENTER; u.add_child(ta)
 	_lauf = HFlowContainer.new(); _lauf.add_theme_constant_override("h_separation", roundi(10.0 * M.k)); _lauf.add_theme_constant_override("v_separation", roundi(8.0 * M.k)); _lauf.mouse_filter = MOUSE_FILTER_IGNORE; _lauf.reverse_fill = false; add_child(_lauf); _lauf.position = Vector2(x0, 0); _lauf.size.x = br
 	_geaendert(); if war != "" and _tasten.has(war): _tasten[war].grab_focus.call_deferred()
+## Die Reiter sitzen auf der Oberkante des Pults, rechts
+func _reiter(rechts: float) -> void:
+	for i in range(SEITEN.size() - 1, -1, -1):
+		var r := Feld.new(SEITEN[i][0], "wahl", 50.0); r.an = i == seite; r.set_meta("was", "seite%d" % i); _pult.add_child(r); var w := r.get_combined_minimum_size(); r.size = w; rechts -= w.x; r.position = Vector2(rechts, -w.y).round(); rechts -= 8.0 * M.k
+		r.pressed.connect(func() -> void: if seite != i: seite = i; Stil.ton("ui_klick"); _neu.call_deferred())
 func _werte(id: String) -> Array:
 	var w: Variant = liste.get(id, {}).get("werte"); if not w is Array: return []
 	var kz: Array = KURZ_WERT.get(id, []); return w if kz.size() != w.size() else range(w.size()).map(func(i: int) -> Array: return [w[i][0], kz[i]])
@@ -258,7 +267,7 @@ func _stand() -> void:
 	var al: Node = _lauf.get_node_or_null("alles")
 	if je.size() > 1 and al == null: var f := Feld.new("Alles stoppen", "rot", 44.0, 25.0); f.name = "alles"; f.pressed.connect(func() -> void: _sag(a.stopp(""), "Alles gestoppt.")); _lauf.add_child(f)
 	elif je.size() < 2 and al: _lauf.remove_child(al); al.queue_free()
-	_lauf.position.y = _pult.position.y - _lauf.get_combined_minimum_size().y - 14.0 * M.k; _lauf.size.y = 0.0
+	_lauf.position.y = _pult.position.y - _lauf.get_combined_minimum_size().y - 64.0 * M.k; _lauf.size.y = 0.0
 	_oben_zeit()
 ## Obere Leiste: Show starten, Auswahl treffen oder laufende Show
 var _zeit_l: Label

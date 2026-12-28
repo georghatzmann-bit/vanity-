@@ -40,6 +40,16 @@ static func _neu() -> SurfaceTool: var s := SurfaceTool.new(); s.begin(Mesh.PRIM
 static func _bild(me: Mesh, n := "netz") -> MeshInstance3D: var x := MeshInstance3D.new(); x.mesh = me; x.name = n; return x
 
 # ---------------------------------------------------------------- Kaefig
+## Eisblock: ein klarer Klotz mit gebrochenen Kanten, innen ein wenig trueb
+static func eis() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 14; var r := RandomNumberGenerator.new(); r.seed = 7; var ring: Array[PackedVector3Array] = []
+	for q: Array in [[.0, 1.0], [.5, 1.02], [1.3, .97], [2.0, .90], [2.18, .74]]:
+		var l := PackedVector3Array(); for i in n: var w := TAU * i / n; var v := Vector2(cos(w), sin(w)); var e := pow(pow(absf(v.x), 5.0) + pow(absf(v.y), 5.0), -.2); l.append(Vector3(v.x * e * .80 * q[1] + r.randf_range(-.04, .04), q[0] + r.randf_range(-.05, .05) * float(q[0] > 0.0), v.y * e * 1.32 * q[1] + r.randf_range(-.05, .05)))
+		ring.append(l)
+	var drei := func(a: Vector3, b: Vector3, c: Vector3) -> void: st.set_normal((c - a).cross(b - a).normalized()); st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
+	for j in ring.size() - 1: for i in n: var k := (i + 1) % n; drei.call(ring[j][i], ring[j][k], ring[j + 1][i]); drei.call(ring[j][k], ring[j + 1][k], ring[j + 1][i])
+	for i in n: drei.call(ring[-1][i], ring[-1][(i + 1) % n], Vector3(.05, 2.24, 0))
+	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(.62, .84, .96, .42); m.roughness = .06; m.metallic_specular = .8; m.rim_enabled = true; m.rim = .8; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.emission_enabled = true; m.emission = Color(.10, .22, .30); m.emission_energy_multiplier = .35; st.set_material(m); return st.commit()
 static func kaefig() -> Node3D:
 	if not _lager.has("kaefig"):
 		var s := _neu(); var a := .9; var l := 1.4; var h := 2.2; s.set_color(Color("#4a4d50"))

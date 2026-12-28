@@ -44,18 +44,27 @@ func _pause_punkt() -> Control:
 	return null
 ## Jeder Befehl per Klick auf sein Wort und, wenn er Werte hat, auf jedes Feld
 func _panel() -> void:
-	await panel(); s.setze_ziel(2); await b.warte(.15); var alle: Dictionary = s.liste; var da := {}; for id: String in s._tasten: da[id] = true
+	await panel(); var alle: Dictionary = s.liste; var da := {}; for q in 2: await blatt(q); for id: String in s._tasten: da[id] = true
+	for q in 2: await blatt(q); s.setze_ziel(2); await b.warte(.15); await _knoepfe(alle)
 	for id: String in alle: ok("Knopf fuer " + id, da.has(id) or id == "nachricht" or id in ["admin_an", "admin_aus"] and da.has("admin"))
+	await blatt(0)
+func _knoepfe(alle: Dictionary) -> void:
 	for id: String in s._tasten:
 		if id == "kick": continue
 		var t: Control = s._tasten[id]; ad.protokoll.clear(); await klick(t.get_global_rect().position + Vector2(t.size.x * .5, minf(t.size.y * .5, 20.0 * s.M.k))); var l := letzter(); var soll := id if id != "admin" else "admin_an"; if id == "admin": ad.gib(2, false)
 		ok("Klick auf " + id, l.size() >= 3 and l[0] == "befehl" and l[1] == soll, l); if l.size() >= 3: ok("Ziel bei " + id, int(l[2]) == (0 if str(alle.get(soll, {}).get("art", "")) == "alle" else 2), l)
 		ok("genau einmal " + id, ad.protokoll.filter(func(q: Array) -> bool: return q[0] == "befehl").size() == 1, ad.protokoll.size())
+## Reiter oben am Pult: wirklich klicken
+func blatt(q: int) -> void:
+	for c: Node in s._pult.get_children(): if str(c.get_meta("was", "")) == "seite%d" % q: await auf(c); break
+	await b.warte(.2); ok("Reiter %d" % q, int(s.get_script().seite) == q and not s._tasten.is_empty())
 func _werte() -> void:
-	await panel(); s.setze_ziel(0); await b.warte(.15)
+	await panel(); await blatt(1); s.setze_ziel(0); await b.warte(.15); await _felder(); await blatt(0); s.setze_ziel(0); await b.warte(.15); await _felder(); await _tasten_()
+func _felder() -> void:
 	for id: String in s._tasten:
 		var t: Control = s._tasten[id]; var fe: Array = t._felder()
 		for i in fe.size(): ad.protokoll.clear(); await klick(t.get_global_transform() * (fe[i] as Rect2).get_center()); var l := letzter(); ok("%s, Feld %d" % [id, i], l.size() > 3 and l[0] == "befehl" and l[1] == id and l[3] == s.liste[id].werte[i][0], l)
+func _tasten_() -> void:
 	var g: Control = s._tasten.geld; g.grab_focus(); g.i = 0; g.maus = -1; await taste(KEY_RIGHT); await taste(KEY_RIGHT); ad.protokoll.clear(); await taste(KEY_ENTER); ok("Pfeiltasten waehlen den Wert, Enter loest aus", letzter().size() > 3 and letzter()[3] == 1000, letzter()); await taste(KEY_RIGHT); ok("am Ende geht es zum Nachbarn weiter", not g.has_focus())
 	ad.grund = "Zu schnell"; await auf(s._tasten.rakete); ok("Nein steht im Knopf", s._tasten.rakete.fehler == "Zu schnell"); ok("Nein steht unten", s._antwort.t == "Zu schnell"); ad.grund = ""
 	ad.protokoll.clear(); await auf(s._tasten.hin); ok("Hin ohne Spieler: Hinweis statt Befehl", ad.protokoll.is_empty() and s._tasten.hin.fehler != "", ad.protokoll)
@@ -116,7 +125,7 @@ func _tafel() -> void:
 		var w: Array = ad.BEFEHLE[id].werte
 		for x: Variant in (w.filter(func(q: Array) -> bool: return t.TEXTE[id] is Array or t.TEXTE[id].has(str(q[0]))).map(func(q: Array) -> Variant: return q[0]) if not w.is_empty() else [null]):
 			t.band.weg(); t._warte.clear(); da(id, 0 if ad.BEFEHLE[id].art != "einer" else ad.ich, x, 9.0); await process_frame; await process_frame; ok("Ansage fuer %s %s" % [id, x], not t.band.d.is_empty() and t.band.d.titel != "" and not "%s" in t.band.d.satz, t.band.d)
-	for id: String in ad.BEFEHLE: ok("Text oder eigene Meldung fuer " + id, t.TEXTE.has(id) or id in ["geld", "volltank", "hierher", "hin", "kick", "admin_an", "nachricht"])
+	for id: String in ad.BEFEHLE: ok("Text oder eigene Meldung fuer " + id, t.TEXTE.has(id) or id in ["geld", "volltank", "hierher", "hin", "kick", "admin_an", "nachricht", "enthuellung", "countdown", "treffpunkt", "musik"])
 	t.band.weg(); da("geld_mal", 0, 5.0); await b.bilder(3); ok("Zahl aus dem Netz (5.0)", "x5" in str(t.band.d.get("titel", "")), t.band.d); t.band.weg(); t._warte.clear(); da("rakete", 2); await b.bilder(3); ok("Fremdes Ziel: nur die kleine Zeile", t.band.d.is_empty() and "Rakete" in t.streif._k.t, t.streif._k.t); da("rakete", 0, null, 9.0, true); await b.bilder(3); ok("Nachzuegler bekommt keine Ansage", t.band.d.is_empty())
 	for i in 9: da("rakete"); da("ballon")
 	ok("Warteschlange bleibt kurz", t._warte.size() <= 3, t._warte.size()); var ms := Time.get_ticks_msec(); while not (t.band.d.is_empty() and t._warte.is_empty()) and Time.get_ticks_msec() - ms < 9000: await process_frame

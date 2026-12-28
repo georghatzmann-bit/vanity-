@@ -118,7 +118,7 @@ func stueck(slot: String, moped: String) -> String:
 	var gross := 0.0; var n := ""; for d: Dictionary in ver().defekte(moped):
 		if d.slot != slot: continue
 		var t := float((load(VER) as GDScript).def(d.id).get("reparatur", {}).get("teil", 0.0)); if t > gross: gross = t; n = str(STUECK.get(d.art_id, ""))
-	if n.begins_with("Schlauch") and moped in ["ninja", "jet", "r125"]: n = "Reifen-Flickzeug"
+	if n.begins_with("Schlauch") and moped in ["ninja", "jet", "r125", "fantic", "rieju"]: n = "Reifen-Flickzeug"
 	return n if n != "" else str((load(VER) as GDScript).slot_name(slot))
 
 # ------------------------------------------------------------------------------------------------ Bestellen
@@ -240,7 +240,7 @@ func _melden() -> void:
 	if l.size() == 1: Events.toast.emit("Dein Paket ist da", "%s%s. %s" % [e.name, " für %s" % kurz(e.moped) if e.moped != "" else "", "Pack es aus." if daheim else "Es liegt in deiner Garage."], "nachricht")
 	else: Events.toast.emit("%d Pakete sind da" % l.size(), "Pack sie aus." if daheim else "Sie liegen in deiner Garage.", "nachricht")
 	_brumm = 2; _brumm_t = 0.0
-static func kurz(m: String) -> String: return str(Game.catalog.get("bikes", {}).get(m, {}).get("name", "dein Moped")).trim_prefix("Simson ").trim_prefix("Peugeot ").trim_prefix("Kawasaki ")
+static func kurz(m: String) -> String: return str(Game.catalog.get("bikes", {}).get(m, {}).get("name", "dein Moped")).trim_prefix("Simson ").trim_prefix("Peugeot ").trim_prefix("Kawasaki ").trim_prefix("Fantic ").trim_prefix("Rieju ")
 ## Das Handy brummt zweimal in der Hosentasche: Ton (falls vorhanden) und Pad
 func _brumme(dt: float) -> void:
 	_brumm_t -= dt; if _brumm_t > 0.0: return

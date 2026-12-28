@@ -64,7 +64,7 @@ static func moped_da(bike: String) -> bool:
 	return game().catalog.get("bikes", {}).has(bike) and (load("res://scripts/bike/fahrzeug.gd").datei(bike) != "" or bike == "s51")
 ## Mopeds fuer Kunden, Wracks, Wetten und Leihauftraege. Die E Ride nicht: Dort dreht sich alles um Vergaser, Zylinder und Auspuff
 static func mopeds() -> Array:
-	var o := []; for b: String in game().catalog.get("bikes", {}): if moped_da(b) and not game().elektrisch(b): o.append(b)
+	var o := []; for b: String in game().catalog.get("bikes", {}): if moped_da(b) and not game().elektrisch(b) and not game().geheim(b): o.append(b)
 	return o
 static func serie(bike: String) -> Dictionary: return game().catalog.get("bikes", {}).get(bike, {}).get("stock", {})
 

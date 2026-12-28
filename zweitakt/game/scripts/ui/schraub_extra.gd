@@ -362,7 +362,7 @@ static func _qualm(z: Node3D) -> CPUParticles3D:
 	return p
 static func _probe_motor(z: Node3D) -> void:
 	if z.id == "eride": _probe_licht(z); return
-	var ks := _kn(z, "kickstarter"); if ks is MeshInstance3D and ks.is_visible_in_tree() and not z.id in ["jet", "ninja", "r125"]: _antreten(z, ks)
+	var ks := _kn(z, "kickstarter"); if ks is MeshInstance3D and ks.is_visible_in_tree() and not z.id in ["jet", "ninja", "r125", "rieju"]: _antreten(z, ks)
 	else: _anlasser(z)
 static func _antreten(z: Node3D, ks: MeshInstance3D) -> void:
 	var v: PackedVector3Array = ks.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var we := 0.0; for q in v: we = maxf(we, q.y * q.y + q.z * q.z)

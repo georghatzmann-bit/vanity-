@@ -88,7 +88,17 @@ func angebot_nehmen(bike := "") -> bool:
 	var ja := bike in angebot(); if ja: _dazustellen(bike)
 	state.angebot_022 = true; state.angebot_025 = true; save(); return ja
 ## Manche Mopeds gibt es beim Haendler nur, wenn man alleine spielt (Katalog: nur_allein)
-func kaufbar(bike: String) -> bool: return runden_regeln.is_empty() or not (catalog.get("bikes", {}).get(bike, {}) as Dictionary).get("nur_allein", false)
+func kaufbar(bike: String) -> bool: return not geheim(bike) and (runden_regeln.is_empty() or not (catalog.get("bikes", {}).get(bike, {}) as Dictionary).get("nur_allein", false))
+## Geheime Mopeds (Katalog: geheim) gibt es erst nach ihrer Enthuellung (fx/admin_enthuellung.gd). Vorher stehen sie in keiner Liste und bei keinem Haendler
+func geheim(bike: String) -> bool: return (catalog.get("bikes", {}).get(bike, {}) as Dictionary).get("geheim", false) == true and not state.get("bikes", {}).has(bike) and not bike in state.get("enthuellt", [])
+## Nach der Enthuellung: ab jetzt beim Haendler, mit schenken steht es gleich in der Garage. Gibt die neuen zurueck
+func enthuelle(liste: Array, schenken: bool) -> Array:
+	var neu := []; var l: Array = state.get("enthuellt", [])
+	for b: String in liste:
+		if not catalog.get("bikes", {}).has(b): continue
+		if not b in l: l.append(b)
+		if schenken and not state.bikes.has(b): _dazustellen(b); neu.append(b)
+	state.enthuellt = l; save(); return neu
 ## So steht das Startmoped da: Serie, dazu die Startteile aus dem Katalog (bikes.x.start.klein)
 func start_config(bike: String) -> Dictionary:
 	var c := stock_config(bike); var t: Variant = catalog.get("bikes", {}).get(bike, {}).get("start", {}); t = t.get("klein", {}).get("parts", {}) if t is Dictionary else {}

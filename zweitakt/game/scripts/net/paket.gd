@@ -4,7 +4,7 @@ extends RefCounted
 ##   extra.com = Schwerpunkt des Mopeds (bike.com), damit das Tempo zum Ort passt
 ##   mit_alten(b, [{vor ms, pos, rot, velocity}]) haengt 1 bis 2 aeltere Stuetzpunkte an (je 19 Byte, gegen Verlust); entpacke liefert sie als alt · gross(n) = gueltige Paketgroesse? · ohne_alte(b)
 ##   text(d) -> Bytes · lies_text(b) -> {} oder Dictionary · name_(t) · satz(t) · cfg(d) -> gueltige Moped-Konfiguration (unbekannte Teile = Serie)
-const PROTO := 13                                 ## hochzaehlen, sobald sich hier etwas aendert (4 = Regeln der Runde, 5 = gemeinsame Streifenwagen, 6 = Stuetzpunkte, Wiederkommen, Gastgeberwechsel, 7 = zu Fuss, neuer Weg zueinander, 8 = zusammen in der Werkstatt, 9 = McDonald's von innen, sitzen und essen, 10 = die Freunde: life/freunde_netz.gd, 11 = Admin und Show: net/admin.gd, 12 = 73 neue Teile im Katalog, 13 = Mitfahren, Drag Race, Nachsuche der Polizei, Yamaha und Rocks)
+const PROTO := 14                                 ## hochzaehlen, sobald sich hier etwas aendert (4 = Regeln der Runde, 5 = gemeinsame Streifenwagen, 6 = Stuetzpunkte, Wiederkommen, Gastgeberwechsel, 7 = zu Fuss, neuer Weg zueinander, 8 = zusammen in der Werkstatt, 9 = McDonald's von innen, sitzen und essen, 10 = die Freunde: life/freunde_netz.gd, 11 = Admin und Show: net/admin.gd, 12 = 73 neue Teile im Katalog, 13 = Mitfahren, Drag Race, Nachsuche der Polizei, Yamaha und Rocks, 14 = Fantic und Rieju, Live-Event und neue Admin-Befehle)
 const T_TEXT := 1
 const T_ZUSTAND := 2
 const T_LEBT := 3                                ## "bin noch da" (2 Byte), bleibt in leitung.gd

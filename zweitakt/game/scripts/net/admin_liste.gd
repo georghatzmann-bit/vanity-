@@ -4,8 +4,17 @@ extends RefCounted
 ##                  knoten = "spieler" (fx/admin_spieler.gd) | "show" (fx/admin_show.gd) | "kern" (net/admin.gd)}
 ##   dazu, wo noetig: text_frei = Zeichen (der Wert ist freier Text) · echt = nur mit Admin-Code, nicht mit geliehenen Rechten · pause = {Wert: Sekunden bis zum naechsten Mal} · feld = Sachen im selben Feld loesen einander ab
 ##   GRUPPEN = Reihenfolge der Ueberschriften im Panel · nach_gruppen() -> [[Gruppe, [id, ...]], ...] · wert(id, x) -> der Wert aus der Liste oder null · wert_name(id, x) -> "Groß"
-const GRUPPEN: Array[String] = ["Geschenke", "Himmel", "Spaß", "Spieler", "Ansage"]
+const GRUPPEN: Array[String] = ["Live-Event", "Geschenke", "Himmel", "Effekte", "Spaß", "Spieler", "Ansage"]
 const BEFEHLE := {
+	enthuellung = {name = "Enthüllung", text = "Das große Live-Event mit vier Maschinen, 98 Sekunden. Danach startet der Admin Abuse von selbst.", art = "alle", werte = [["alle", "Alle bekommen alle vier"], ["zeigen", "Nur zeigen"]], sek = 100.0, gruppe = "Live-Event", show = false, knoten = "show", echt = true, pause = {alle = 20.0, zeigen = 20.0}},
+	countdown = {name = "Countdown", text = "Groß im Bild. Bei null knallt es.", art = "alle", werte = [[10, "10 s"], [30, "30 s"], [60, "1 min"], [300, "5 min"]], sek = 12.0, gruppe = "Live-Event", show = false, knoten = "show"},
+	treffpunkt = {name = "Alle treffen sich", text = "Holt alle an einen Ort.", art = "beide", werte = [["markt", "Marktplatz"], ["mcd", "McDonald's"], ["esso", "Esso"]], sek = 0.0, gruppe = "Live-Event", show = false, knoten = "spieler"},
+	musik = {name = "Musik für alle", text = "Läuft bei allen gleichzeitig.", art = "alle", werte = [["beats", "Beats"], ["elektro", "Elektro"], ["rock", "Rock"], ["jagd", "Action"]], sek = 90.0, gruppe = "Live-Event", show = false, knoten = "show"},
+	licht = {name = "Scheinwerfer", text = "Ein Lichtkegel folgt ihm überall hin.", art = "beide", werte = [], sek = 40.0, gruppe = "Live-Event", show = true, knoten = "show"},
+	farbe = {name = "Farbfilter", text = "So sieht die Welt bei allen aus.", art = "alle", werte = [["sw", "Grau"], ["film", "Film"], ["nachtsicht", "Nachtsicht"], ["bunt", "Bunt"], ["pixel", "Pixel"]], sek = 45.0, gruppe = "Effekte", show = true, knoten = "show"},
+	regnet = {name = "Es regnet", text = "Hüpft überall herum. Tut keinem weh.", art = "alle", werte = [["baelle", "Bälle"], ["donuts", "Donuts"], ["enten", "Enten"]], sek = 40.0, gruppe = "Effekte", show = true, knoten = "show"},
+	ufo = {name = "Ufo", text = "Kreist über dem Ort und leuchtet herunter.", art = "alle", werte = [], sek = 50.0, gruppe = "Effekte", show = true, knoten = "show"},
+	beben = {name = "Erdbeben", text = "Alles wackelt und grummelt.", art = "alle", werte = [], sek = 10.0, gruppe = "Effekte", show = true, knoten = "show"},
 	geldregen = {name = "Geldregen", text = "Scheine fallen vom Himmel. Einsammeln!", art = "alle", werte = [["klein", "50 €"], ["mittel", "150 €"], ["gross", "500 €"]], sek = 30.0, gruppe = "Geschenke", show = true, knoten = "show"},
 	geld_mal = {name = "Mehr Geld", text = "Alles, was man verdient, zählt mehrfach.", art = "alle", werte = [[2, "Doppelt"], [5, "Fünffach"]], sek = 300.0, gruppe = "Geschenke", show = true, knoten = "show"},
 	paket = {name = "Überraschungspaket", text = "Jeder bekommt ein Teil für sein Moped.", art = "alle", werte = [["normal", "Normal"], ["selten", "Selten"], ["legendaer", "Legendär"]], sek = 0.0, gruppe = "Geschenke", show = true, knoten = "show", pause = {legendaer = 60.0}},
@@ -26,6 +35,11 @@ const BEFEHLE := {
 	dickkopf = {name = "Dickkopf", text = "Eine Minute lang ein großer Kopf.", art = "beide", werte = [], sek = 60.0, gruppe = "Spaß", show = true, knoten = "spieler"},
 	turbo = {name = "Turbo", text = "Doppelte Leistung, nichts geht kaputt.", art = "beide", werte = [], sek = 60.0, gruppe = "Spaß", show = true, knoten = "spieler"},
 	mond = {name = "Mond", text = "Sprünge gehen hoch und weit.", art = "beide", werte = [], sek = 40.0, gruppe = "Spaß", show = true, knoten = "spieler"},
+	eis = {name = "Einfrieren", text = "8 Sekunden im Eisblock.", art = "beide", werte = [], sek = 8.0, gruppe = "Spaß", show = true, knoten = "spieler", feld = "koerper"},
+	hopser = {name = "Hopser", text = "Springt aus dem Stand hoch.", art = "beide", werte = [], sek = 0.0, gruppe = "Spaß", show = true, knoten = "spieler"},
+	schub = {name = "Anschub", text = "Ein kräftiger Stoß nach vorn.", art = "beide", werte = [], sek = 0.0, gruppe = "Spaß", show = true, knoten = "spieler"},
+	glatteis = {name = "Glatteis", text = "Die Reifen halten kaum noch.", art = "beide", werte = [], sek = 25.0, gruppe = "Spaß", show = true, knoten = "spieler"},
+	hupen = {name = "Hupkonzert", text = "Bei allen hupt es durcheinander.", art = "alle", werte = [], sek = 0.0, gruppe = "Spaß", show = true, knoten = "spieler"},
 	hierher = {name = "Herholen", text = "Holt ihn neben dich.", art = "beide", werte = [], sek = 0.0, gruppe = "Spieler", show = false, knoten = "spieler"},
 	hin = {name = "Hinspringen", text = "Du springst neben ihn.", art = "einer", werte = [], sek = 0.0, gruppe = "Spieler", show = false, knoten = "kern"},
 	sterne = {name = "Polizei", text = "Sterne weg oder alle Sterne.", art = "beide", werte = [["weg", "0 Sterne"], ["voll", "5 Sterne"]], sek = 0.0, gruppe = "Spieler", show = false, knoten = "spieler"},

@@ -31,7 +31,7 @@ func start(q: Dictionary, p: Node3D) -> void:
 	if d.has("kurs"): _rennen_start(p); return
 	match str(d.art):
 		"torte", "pommes": _hin(Vector2(d.nachort[0], d.nachort[1]), "Feuerwehr" if d.art == "torte" else "Marktplatz")
-		"tempo": _hin(Vector2(d.mess[0], d.mess[1]), "Blitzer"); _tor = {pos = Vector2(d.mess[0], d.mess[1]), dir = Vector2(d.dir[0], d.dir[1]).normalized(), halb = 9.0, art = "tor"}
+		"tempo": _hin(Vector2(d.mess[0], d.mess[1]), "Messpunkt"); _tor = {pos = Vector2(d.mess[0], d.mess[1]), dir = Vector2(d.dir[0], d.dir[1]).normalized(), halb = 9.0, art = "tor"}
 		"versteck": _hin(Vector2(518, -1219), "Spätschicht")
 		"flucht", "wheelie", "kupplung", "stunt", "mix": hud.ueberall = true                                 # geht, wo du magst: kein fester Punkt
 		"ziel_wheelie":
@@ -46,7 +46,7 @@ func _hin(q: Vector2, name_: String) -> void:
 func _rennen_start(p: Node3D) -> void:
 	_s = Kurse.strecke(d.kurs); _med = Kurse.medaillen(d.kurs); _i = Kurse.VORLAUF - 1; t = -VORLAUF_S; var a := Kurse.aufstellung(_s, 0); m.setz_moped(a[0], a[1]); _alt = a[0]
 	if d.art == "rennen":
-		var w: Dictionary = m.moped_werte(); var bikes: Array = Game.catalog.get("bikes", {}).keys(); var k := 1
+		var w: Dictionary = m.moped_werte(); var bikes: Array = Game.catalog.get("bikes", {}).keys().filter(func(q: String) -> bool: return not Game.geheim(q)); var k := 1
 		for e: Array in d.gegner:
 			var g := Gegner.new(); g.name = "Gegner%d" % k; add_child(g); var b: String = bikes[(k * 3 + hash(d.id)) % bikes.size()] if bikes.size() else "s51"; if b in ["harley", "hd"] or not Game.catalog.bikes.has(b): b = "s51"
 			g.setup(_s, {name = e[0], farbe = e[1], faktor = float(e[2]), werte = {ps = w.ps * .92, vmax = w.vmax, masse = w.masse, quer = GEGNER_QUER, brems = GEGNER_BREMS}, cfg = m.gegner_cfg(b, str(e[1]), k), platz = k, seed = hash(str(d.id) + str(e[0])), modell = m.mit_modellen}); gegner.append(g); k += 1
@@ -227,7 +227,7 @@ func _schreib(p: Node3D, neu: bool) -> void:
 			"ziel_wheelie": hud.hinweis = "Beim Zieltor %d m auf dem Hinterrad" % int(d.ziel) + (": %d m" % int(_live) if _live > 0.0 else "")
 			"stunt": hud.hinweis = _trick_text("%d von %d Punkten" % [int(wert), int(d.ziel)], p.st)
 			"mix": hud.hinweis = _trick_text("%d von %d verschiedenen Tricks" % [_arten.size(), int(d.ziel)], p.st)
-			"tempo": hud.hinweis = "Mit %d km/h am Blitzer vorbei" % int(d.ziel)
+			"tempo": hud.hinweis = "Mit %d km/h am Messpunkt vorbei" % int(d.ziel)
 			"torte": hud.hinweis = _torte if _meckern > 0.0 else ("Bring die Torte zur Feuerwehr" if not _spaet else "Etwas spät, aber fahr ruhig hin"); if _fracht < .995: hud.zustand = _fracht; hud.geladen = 1
 			"pommes": hud.waerme = clampf(rest / float(d.zeit), 0.0, 1.0); hud.hinweis = _torte if _meckern > 0.0 else ("Schön heiß. Ab zum Marktplatz" if hud.waerme > .4 else ("Noch warm. Ab zum Marktplatz" if not _spaet else "Lauwarm. Bring sie trotzdem hin"))
 			"flucht": hud.hinweis = "Nicht anhalten! Noch %d Sekunden" % maxi(0, ceili(DURCHHALTEN - t)) if _war_gesucht else _such_text()
