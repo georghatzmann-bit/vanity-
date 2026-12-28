@@ -6,6 +6,7 @@ extends "res://scripts/ui/schirm.gd"
 ##   Werkstatt = nur Teile, die dir gehoeren. Laden = kaufen, nur was heute auf Lager ist (umbau.gd lager). Gekauftes liegt im Regal, der naechste Klick baut es ein.
 ## NICHT RUCKELN: Zeilen sind einzelne gezeichnete Knoepfe (keine Karten), die Tafel wird nie neu gebaut, nur neu beschriftet. Gerechnet wird genau EIN Teil, im Nebenfaden (_rechne). Modelle holt raum3d.gd im Hintergrund, umgebaut wird erst, wenn sie da sind.
 ##   Die Maus waehlt mit einem Klick, nicht beim Drueberfahren: sonst springt die Liste und jedes Teil wuerde geladen. Messen: dev/pruef_garage.gd
+const Faeden := preload("res://scripts/core/faeden.gd")
 const T2 := preload("res://scripts/ui/teil2.gd")
 const Raum := preload("res://scripts/ui/raum3d.gd")
 const U := preload("res://scripts/ui/umbau.gd")
@@ -167,7 +168,7 @@ func zu() -> void:
 static var _rest: Array = []
 static func _aufraeumen() -> void:
 	for t: int in _rest.duplicate():
-		if WorkerThreadPool.is_task_completed(t): WorkerThreadPool.wait_for_task_completion(t); _rest.erase(t)
+		if WorkerThreadPool.is_task_completed(t): Faeden.warte(t); _rest.erase(t)
 func wieder() -> void: _alles_neu()
 func blaettern(d: int) -> void: if not _such.has_focus(): _reiter.blaettern(d)
 func taste(e: InputEvent) -> bool:
@@ -676,7 +677,7 @@ static func _rechne(p: Dictionary) -> void:
 	var hab := func(i: String) -> bool: return p.hab.has(i)
 	var l := U.kette(p.cfg, [p.id], hab); var danach := U.mit(p.cfg, l); p.b = Dyno.stats(danach); p.h = _stat_schl(danach); p.faellt = U.faellt(p.cfg, l); p.rat = U.passt_dazu(p.cfg, p.id, hab) if U.ist_leistung(U.teil(p.id).slot) and U.drin(p.cfg, U.teil(p.id).slot) != p.id else []; p.nicht = U.lohnt_nicht(p.cfg, p.id, p.a, p.b, p.rat, hab)
 func _gerechnet() -> void:
-	WorkerThreadPool.wait_for_task_completion(_task); _task = -1; var p := _paket; _paket = {}; if _fertig.size() > 600: _fertig.clear()
+	Faeden.warte(_task); _task = -1; var p := _paket; _paket = {}; if _fertig.size() > 600: _fertig.clear()
 	_stats[p.h] = p.b; _fertig[p.k] = {b = p.b, rat = p.rat, nicht = p.nicht, faellt = p.faellt}
 	if not _naechst.is_empty(): _paket = _naechst; _naechst = {}; _task = WorkerThreadPool.add_task(_rechne.bind(_paket), true)
 	if p.id == teil and _schl(teil) == p.k: _teil_werte(teil, _fertig[p.k]); _teil_worte(teil, _fertig[p.k])
@@ -712,7 +713,7 @@ func _rat_los(k: int) -> void:
 static func _nebenfaden() -> void: if OS.get_thread_caller_id() != OS.get_main_thread_id(): Thread.set_thread_safety_checks_enabled(false)
 static func _rat_rechne(p: Dictionary) -> void: _nebenfaden(); var se := {bike = p.cfg.bike, parts = Game.catalog.bikes[p.cfg.bike].stock}; p.serie = [_stat_schl(se), Dyno.stats(se)]; p.erg = U.vorschlag(p.cfg, p.hab, U.lager_alles(p.cfg.bike, p.tag, p.weg), p.geld, p.rabatt, p)
 func _rat_da() -> void:
-	WorkerThreadPool.wait_for_task_completion(_rtask); _rtask = -1; var p := _rpaket; _rpaket = {}; if not p.get("aus", false): _raete[p.k] = p.get("erg", {})
+	Faeden.warte(_rtask); _rtask = -1; var p := _rpaket; _rpaket = {}; if not p.get("aus", false): _raete[p.k] = p.get("erg", {})
 	if p.has("serie"): _stats[p.serie[0]] = p.serie[1]
 	if gruppe == "" and suche == "" and seite in ["Werkstatt", "Laden"] and kunde == "" and _finde("rat") != null and _defekte().is_empty() and not _rat.get("weiter", false):
 		var k := _rat_schl(); if _raete.has(k): _rat = _raete[k]; _rat_bauen()

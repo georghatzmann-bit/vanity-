@@ -13,6 +13,7 @@ const WUNSCH := {
 const STUFE := {schneller = 1, wheelie = 3, vollgas = 6}
 ## Ninja: ihre Stufen (level) sind nur nach Preis geordnet, zusammen gab das Unsinn (Vollgas-Kruemmer am 150er). Darum hier feste Listen, gemessen mit Dyno:
 ## 150er 18 PS/118 km/h, 250er mit kurzem Ritzel 39 PS/136 km/h und hebt mit Gas, 450er 62 PS/184 km/h
+## Yamaha: groesser als 195 ccm gibt es den Motor nicht. 155er 19 PS/130 km/h, 195er kurz 22 PS/135 km/h (kommt nur mit der Kupplung hoch), 195er lang 22 PS/139 km/h
 ## Jetforce: Gewichte und Feder muessen zum Motor passen, sonst schaltet der Riemen nicht hoch (2,9 g am 50er: 32 km/h). Gemessen 9,5 PS/90 km/h, 17 PS/112 km/h, 31 PS/140 km/h
 const FEST := {jet = {
 	schneller = ["jt_dro_offen", "jt_ver_17", "jt_luf_offen", "jt_aus_street", "jt_gew_5", "jt_fed_hart", "jt_var_sport", "jt_rie_aramid"],
@@ -21,9 +22,9 @@ const FEST := {jet = {
 	schneller = ["ni_zyl_150", "ni_ecu_kit", "ni_luf_race", "ni_krm_sport", "ni_aus_sport", "ni_kpf_port", "ni_kol_schmiede", "ni_kup_verst"],
 	wheelie = ["ni_zyl_250", "ni_ecu_race", "ni_ver_46", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_port", "ni_kup_anti", "ni_kue_gross", "ni_rit_15", "ni_ket_verst", "ni_bre_wave"],
 	vollgas = ["ni_zyl_450", "ni_ecu_race", "ni_ver_46", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_port", "ni_kol_schmiede", "ni_kw_renn", "ni_kup_renn", "ni_get_renn", "ni_kra_36", "ni_rit_17", "ni_ket_renn", "ni_schw_alu", "ni_kue_gross", "ni_bre_doppel", "ni_fel_carbon"]}, r125 = {
-	schneller = ["yr_ecu_kit", "yr_luf_renn", "yr_krm_renn", "yr_aus_race", "yr_kpf_nocke", "yr_kup_satz"],
-	wheelie = ["yr_zyl_183", "yr_ecu_race", "yr_luf_renn", "yr_krm_renn", "yr_aus_race", "yr_kpf_port", "yr_kup_verst", "yr_kue_zusatz", "yr_rit_13", "yr_ket_verst", "yr_bre_wave"],
-	vollgas = ["yr_zyl_195", "yr_ecu_race", "yr_luf_renn", "yr_krm_renn", "yr_aus_titan", "yr_kpf_port", "yr_kw_verst", "yr_kup_kera", "yr_get_quick2", "yr_rit_15", "yr_ket_verst", "yr_kue_zusatz", "yr_fel_schmiede"]}}
+	schneller = ["yr_zyl_155", "yr_ecu_kit", "yr_luf_renn", "yr_krm_renn", "yr_aus_race", "yr_kpf_nocke", "yr_kup_satz"],
+	wheelie = ["yr_zyl_195", "yr_ecu_race", "yr_luf_renn", "yr_krm_renn", "yr_aus_race", "yr_kpf_port", "yr_kw_verst", "yr_kup_kera", "yr_kue_zusatz", "yr_rit_13", "yr_ket_verst", "yr_bre_wave"],
+	vollgas = ["yr_zyl_195", "yr_ecu_race", "yr_luf_renn", "yr_krm_renn", "yr_aus_akra", "yr_kpf_super", "yr_kw_verst", "yr_kup_kera", "yr_get_quick2", "yr_rit_15", "yr_ket_verst", "yr_kue_zusatz", "yr_fel_schmiede"]}}
 static var _pak := {}
 
 static func paket(bike: String, art: String) -> Array:

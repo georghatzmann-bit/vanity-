@@ -1,5 +1,6 @@
 extends Node
 ## Autoload "Game": Spielstand, Einstellungen, Teilekatalog.
+const Faeden := preload("res://scripts/core/faeden.gd")
 const SAVE := "user://spielstand.json"
 const SETTINGS := "user://einstellungen.json"
 const SICHERUNG := SAVE + ".bak"           ## der Spielstand davor: gilt, wenn die Datei kaputt ist
@@ -307,7 +308,7 @@ func _store(path: String, d: Dictionary) -> void:
 func _process(_dt: float) -> void:
 	if _faden >= 0:
 		if not WorkerThreadPool.is_task_completed(_faden): return
-		WorkerThreadPool.wait_for_task_completion(_faden); _faden = -1
+		Faeden.warte(_faden); _faden = -1
 	if _vorgemerkt.is_empty(): return
 	var path: String = _vorgemerkt.keys()[0]; var d: Dictionary = (_vorgemerkt[path] as Dictionary).duplicate(true); _vorgemerkt.erase(path); _unterwegs = [path, d]
 	_nr += 1; _faden = WorkerThreadPool.add_task(_schreibe.bind(path, d, _nr), false, "Speichern")
@@ -320,7 +321,7 @@ func sichern_fertig() -> bool:
 	for path: String in _vorgemerkt: _nr += 1; gut = _schreibe(path, _vorgemerkt[path], _nr) and gut
 	_vorgemerkt.clear(); return gut
 func _exit_tree() -> void:
-	sichern_fertig(); if _faden >= 0: WorkerThreadPool.wait_for_task_completion(_faden); _faden = -1
+	sichern_fertig(); if _faden >= 0: Faeden.warte(_faden); _faden = -1
 ## Erst ganz in eine Zwischendatei, die wird zurueckgelesen und verglichen, dann bekommt sie den richtigen Namen. Geht mittendrin das Licht aus, gibt es immer noch einen ganzen Stand:
 ## die alte Datei, die Sicherung oder die fertige Zwischendatei (_load, _lade_stand). Haelt ein Virenscanner die Datei kurz fest, geht es ein paar Versuche spaeter.
 static var _sperre := Mutex.new(); static var _letzte := {}

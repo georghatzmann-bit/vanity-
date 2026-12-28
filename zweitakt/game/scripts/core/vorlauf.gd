@@ -8,6 +8,7 @@ extends Node
 ## Gemessen auf Software-Grafik (dev/vorlauf_studio.gd): Ohne Vorlauf wartet das erste Stadtbild auf 37 Fassungen, mit Vorlauf auf keine. In Sekunden sieht man das nur auf echten Karten: Software-Vulkan
 ## uebersetzt erst beim Zeichnen zu Ende, da steht das erste Bild so oder so.
 ## Fertig oder nicht: Der Vorrat arbeitet der Reihe nach. Ein leerer Auftrag hinten angestellt ist also erst dran, wenn alles davor dran war (_marke).
+const Faeden := preload("res://scripts/core/faeden.gd")
 const Startklar := preload("res://scripts/core/startklar.gd")
 const ORDNER := ["res://shaders/", "res://scripts/jobs/", "res://scripts/missions/"]          ## wie core/vorzeichnen.gd
 const RUHE := 150000                       ## so lange darf nichts vorangehen, dann geht es trotzdem weiter
@@ -33,11 +34,11 @@ func _ready() -> void:
 	for o: String in ORDNER:
 		for f: String in ResourceLoader.list_directory(o): if f.ends_with(".gdshader"): _dateien.append(o + f)
 func _process(_d: float) -> void:
-	while not _marken.is_empty() and WorkerThreadPool.is_task_completed(_marken[0][0]): var m: Array = _marken.pop_front(); WorkerThreadPool.wait_for_task_completion(m[0]); _da = m[1]
+	while not _marken.is_empty() and WorkerThreadPool.is_task_completed(_marken[0][0]): var m: Array = _marken.pop_front(); Faeden.warte(m[0]); _da = m[1]
 	_bild += 1
 	if _roh >= 0:                          # 2. Sind die Texte aller Shader uebersetzt? Vorher zu zeichnen hiesse: der Hauptfaden wartet darauf, das Bild steht
 		if not WorkerThreadPool.is_task_completed(_roh): _satt = true; return
-		WorkerThreadPool.wait_for_task_completion(_roh); _roh = -1; _fragen += 1
+		Faeden.warte(_roh); _roh = -1; _fragen += 1
 		if _satt and _fragen < 200: _satt = false; _roh = _marke(true); _menge = 1; return          # es war viel zu tun, vielleicht kam inzwischen Neues: noch einmal hinten anstellen, bis die Marke sofort dran ist
 		_satt = false; _fragen = 0; _vp.render_target_update_mode = SubViewport.UPDATE_ONCE; _bild = 0; return          # 3. einmal zeichnen: Jetzt stellt Godot alles Neue an
 	if _bild < 3: return
@@ -59,6 +60,6 @@ func warten(welt: Node, von: float, bis: float) -> void:
 		await get_tree().process_frame
 	print("[Grafik] Vorlauf: %d Fassungen, noch %d ms gewartet%s" % [_da, Time.get_ticks_msec() - t, "" if _marken.is_empty() else ", %d offen" % offen()])
 func _exit_tree() -> void:
-	if _roh >= 0: WorkerThreadPool.wait_for_task_completion(_roh); _roh = -1
-	for m: Array in _marken: WorkerThreadPool.wait_for_task_completion(m[0])
+	if _roh >= 0: Faeden.warte(_roh); _roh = -1
+	for m: Array in _marken: Faeden.warte(m[0])
 	_marken.clear()

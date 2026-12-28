@@ -5,6 +5,7 @@ extends RefCounted
 ##   teil_id -> {slot, bikes = [..] oder {moped: netz}, netz, farbe = "#rrggbb" oder [farbe, metall, rauheit], aus = [Namensanfaenge von Serienknoten, die verschwinden]}
 ## In der GLB stehen leere Knoten mit den Namen der Moped-Knoten (frame, steer, wheel_f ...) und darin die Stuecke <slot>__<netz>[__..] samt Marken.
 ## Nach dem ersten Einbau sind die Stuecke gewoehnliche Varianten des Modells (visual.kn), alles Weitere macht bike_visual.gd wie immer.
+const Faeden := preload("res://scripts/core/faeden.gd")
 const ORT := "res://assets/models/mopeds/zub/"
 const TAFEL := "res://data/zubehoer_modelle.json"
 const FARBSTOFF := 11                                                       ## Palettenplatz "rot (eloxiert)": bekommt je Teil seine eigene Farbe
@@ -206,7 +207,7 @@ static func _dehnen(l: Array, d: float, z0: float) -> void:
 		a[Mesh.ARRAY_VERTEX] = p
 static var _dehnt := {}                                                              ## gleicher Schluessel wie _lange -> {m, a = Flaechen, nr = Auftrag im Nebenfaden}
 static func _gedehnt(s: String) -> Mesh:
-	var q: Dictionary = _dehnt[s]; _dehnt.erase(s); if q.nr >= 0: WorkerThreadPool.wait_for_task_completion(q.nr)
+	var q: Dictionary = _dehnt[s]; _dehnt.erase(s); if q.nr >= 0: Faeden.warte(q.nr)
 	var m: Mesh = q.m; var neu := ArrayMesh.new()
 	for i in m.get_surface_count(): neu.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q.a[i], [], {}, m.surface_get_format(i) & (0xFFF << Mesh.ARRAY_FORMAT_CUSTOM_BASE)); neu.surface_set_material(i, m.surface_get_material(i))
 	_lange[s] = neu; return neu

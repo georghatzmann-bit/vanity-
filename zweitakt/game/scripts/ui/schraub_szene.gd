@@ -8,6 +8,7 @@ extends Node3D
 ##   Die Bewegung selbst rechnet bike/werk_gang.gd, die Netze kommen aus bike/teil_bild.gd und bike/paket_bild.gd.
 ## RAEDER (reifen, felgen) haben einen eigenen Ablauf, siehe _plan_rad: Staender am Boden, herausziehen, wegrollen, Schnitt, neues hinein. NAHAUFNAHMEN: _nah sucht ueber ein paar Bilder verteilt (_suche) den Platz, an dem Hand und Schraube frei sind und Ruecken, Knie oder Rad wenig verstellen (_gedeckt).
 ## RAUM DES FAHRERS: x rechts, y hoch, -z nach vorn. Am Moped zeigt a vom Moped zu ihm (Seite, vorn oder hinten). Q dreht vom Moped in seinen Raum: ein Teil behaelt beim Tragen immer dieselbe Lage vor ihm.
+const Faeden := preload("res://scripts/core/faeden.gd")
 signal fertig(ok: bool)
 const Mit := preload("res://scripts/net/mitschrauben.gd")
 const Gang := preload("res://scripts/bike/werk_gang.gd"); const T := preload("res://scripts/bike/teil_bild.gd"); const K := preload("res://scripts/bike/paket_bild.gd"); const Pflege := preload("res://scripts/ui/schraub_pflege.gd")
@@ -89,7 +90,8 @@ func _exit_tree() -> void: if (_bereit or _kommt()) and not _aus: _aus = true; _
 func _kartons(an: bool) -> void:
 	for n in raum.get_tree().get_nodes_in_group("garage_pakete") if is_instance_valid(raum) and raum.is_inside_tree() else []: if n.get_parent() == raum: n.visible = an
 func _aufraeumen() -> void:
-	_kartons(true)
+	_kartons(true); for tw in _blende: tw.kill()          # sonst blendet sie im selben Bild noch einen Schritt weiter, und die Tafeln bleiben nach einem schnellen Esc halb durchsichtig
+	_blende.clear()
 	Mit.jetzt = {}
 	for c in rueck: c.call()
 	rueck.clear()
@@ -100,13 +102,14 @@ func _aufraeumen() -> void:
 	if kam: kam.current = false
 	if g and g.r: g.bild_vor = Callable(); g.bild_nach = Callable(); g.greif = {}
 	var sc: Variant = raum.get("schau") if is_instance_valid(raum) else null; if sc is Node and is_instance_valid(sc) and sc.cam.is_inside_tree(): sc.cam.make_current()
+var _blende: Array[Tween] = []
 ## Tafeln der Garage ausblenden, solange der Film laeuft: nur das Bild und eine kleine Taste
 func _tafeln(_an: bool) -> void:
 	var e := raum.get_parent(); if not e is Control: return
 	var mi: bool = auf.get("mini", false)
 	for c in e.get_children():
 		if mi and c is CanvasItem and (c as CanvasItem).visible: _verdeckt.append([c, (c as CanvasItem).modulate]); (c as CanvasItem).visible = false; continue          # Schnitt mitten im Film: die Tafeln tauchen gar nicht erst auf
-		if c is CanvasItem and (c as CanvasItem).visible: _verdeckt.append([c, (c as CanvasItem).modulate]); var tw := create_tween(); tw.tween_property(c, "modulate:a", 0.0, .22); tw.tween_callback(func() -> void: if not _aus and is_instance_valid(c): (c as CanvasItem).visible = false)
+		if c is CanvasItem and (c as CanvasItem).visible: _verdeckt.append([c, (c as CanvasItem).modulate]); var tw := create_tween(); _blende.append(tw); tw.tween_property(c, "modulate:a", 0.0, .22); tw.tween_callback(func() -> void: if not _aus and is_instance_valid(c): (c as CanvasItem).visible = false)
 	_taste = load("res://scripts/ui/bausteine.gd").Taste.new("ui_accept", "Überspringen", 30); _taste.auf_bild = true; _taste.modulate.a = 0.0; e.add_child(_taste); var gr: Vector2 = (e as Control).size; _taste.position = Vector2(gr.x - _taste.custom_minimum_size.x - 48.0, gr.y - 74.0)
 	var t2 := create_tween(); t2.tween_interval(.02 if mi else .9); t2.tween_property(_taste, "modulate:a", .85, .5)
 func _input(e: InputEvent) -> void:
@@ -441,7 +444,7 @@ func _netzliste() -> Array:
 func _dicht_takt() -> void:
 	if _voll_lager.has(karte): return
 	if _voll_auf.has(karte):
-		var q: Dictionary = _voll_auf[karte]; if WorkerThreadPool.is_task_completed(q.nr): WorkerThreadPool.wait_for_task_completion(q.nr); _voll_auf.erase(karte); _voll_lager[karte] = q.aus; _dicht()
+		var q: Dictionary = _voll_auf[karte]; if WorkerThreadPool.is_task_completed(q.nr): Faeden.warte(q.nr); _voll_auf.erase(karte); _voll_lager[karte] = q.aus; _dicht()
 		return
 	if _netze.is_empty() and _punkte.is_empty(): _netze = _netzliste(); if _netze.is_empty(): return
 	var t0 := Time.get_ticks_usec()

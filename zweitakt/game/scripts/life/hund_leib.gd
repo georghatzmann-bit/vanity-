@@ -5,6 +5,7 @@ extends Node3D
 ## Eingang (von hund.gd gesetzt): tempo m/s, dreh rad/s, haltung (steh, sitz, duck, schnueffel, schuettel), blick (Welt oder INF), angst 0..1, freude 0..1, hechel 0..1, zitter 0..1, druck 0..1 (Hand auf dem Kopf)
 ##   takt(dt) rechnet ein Bild · maul(staerke) = einmal bellen/winseln · bereit() = Netz geladen · kopf_welt() · knochen_welt(name, ort)
 ## Laden: static lade() gibt true, wenn alles da ist (nebenher, ruckelt nicht). Dreiecke nah 21000, mittel 3000, fern 560.
+const Faeden := preload("res://scripts/core/faeden.gd")
 const ORT := "res://assets/models/hund/"
 const TL := .419                               ## Widerrist bis Huefte
 const W0 := Vector3(0, .478, -.004); const H0 := Vector3(0, .418, .415)
@@ -41,7 +42,7 @@ static func lade() -> bool:
 		_bild[n] = ResourceLoader.load_threaded_get(ORT + n + ".png"); return false
 	if _job < 0: _job = WorkerThreadPool.add_task(_lesen, false, "hund"); return false
 	if not WorkerThreadPool.is_task_completed(_job): return false
-	WorkerThreadPool.wait_for_task_completion(_job); _job = -1; _d = _fach
+	Faeden.warte(_job); _job = -1; _d = _fach
 	for n: String in ["haut", "fell", "kram"]: var m := ShaderMaterial.new(); m.shader = load("res://shaders/hund_" + n + ".gdshader"); _d["m_" + n] = m
 	(_d.m_haut as ShaderMaterial).set_shader_parameter("farbe", _bild.hund_haut); (_d.m_haut as ShaderMaterial).set_shader_parameter("huegel", _bild.hund_haut_n)
 	var mf: ShaderMaterial = (_d.m_haut as ShaderMaterial).duplicate(); mf.set_shader_parameter("farbe", _bild.hund_fern); mf.set_shader_parameter("huegel", null); mf.set_shader_parameter("glatt", true); _d["m_fern"] = mf      # mittel und fern: eigenes kleines Bild

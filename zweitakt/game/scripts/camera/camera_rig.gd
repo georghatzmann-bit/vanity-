@@ -17,6 +17,7 @@ extends Node
 ## - Kein Eigenleben: Seite, Abstand und Blick aendern sich nur, wenn der Spieler etwas tut (Wheelie, Stoppie, Tempo) oder eine Wand im Weg ist.
 ## - Buesche, Schilder, Pfosten und Autos schieben die Kamera nicht weg: Was zu nah vor der Linse steht, wird weggeschnitten (cam.near).
 ## - Gleiche Bilder bei jeder Bildrate: alle Filter rechnen in kleinen festen Schritten oder mit der geschlossenen Loesung.
+const Faeden := preload("res://scripts/core/faeden.gd")
 signal foto_modus(an: bool)
 signal foto_gemacht(pfad: String)
 const MODI := ["verfolger", "nah", "tief", "seite", "lenker", "helm", "kino"]
@@ -651,7 +652,7 @@ func _bild_speichern() -> void:
 	if im == null: _f_packt = false; return
 	var k := WorkerThreadPool.add_task(im.save_png.bind(pf), false, "Foto")                         # PNG packen dauert, je nach Bildgroesse, eine Viertelsekunde und mehr: im Hintergrund
 	while not WorkerThreadPool.is_task_completed(k): await get_tree().process_frame
-	WorkerThreadPool.wait_for_task_completion(k); _f_packt = false
+	Faeden.warte(k); _f_packt = false
 	foto_gemacht.emit(pf); Events.toast.emit("Foto gespeichert", "Es liegt im Ordner „fotos“ bei deinem Spielstand.", "ok")
 func _ui_bauen() -> void:
 	_f_ui = (load("res://scripts/ui/foto_tafel.gd") as GDScript).new(); add_child(_f_ui)          # Aussehen: ui/foto_tafel.gd

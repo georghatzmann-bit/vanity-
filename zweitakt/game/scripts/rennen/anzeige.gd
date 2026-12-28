@@ -10,12 +10,18 @@ var k: Node; var _b := Bild.new(); var _an := 0.0; var _amp := 0.0; var _zet := 
 func _ready() -> void: layer = 1; name = "RennAnzeige"; _b.a = self; _b.set_anchors_preset(Control.PRESET_FULL_RECT); _b.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_b)
 func _menue() -> bool: var u: Node = k._ui(); return Game.in_menu or u != null and u.has_method("offen") and u.offen()
 func _process(dt: float) -> void:
-	visible = not _menue(); var hat: bool = not k.frage.is_empty(); if hat and _f != k.frage: _f = k.frage; _lade(_f)
+	_platz_machen(); visible = not _menue(); var hat: bool = not k.frage.is_empty(); if hat and _f != k.frage: _f = k.frage; _lade(_f)
 	_an = move_toward(_an, 1.0 if hat else 0.0, dt * 6.0); _amp = move_toward(_amp, 1.0 if k.ph in ["stell", "ampel", "dunkel"] or k.ph == "lauf" and k._t < 1.6 else 0.0, dt * 5.0); _zet = move_toward(_zet, 1.0 if k.ph == "ende" or k.ph == "warte" and k._t > .5 else 0.0, dt * 5.0)
 	var g: int = k.gelb() if k.ph in ["ampel", "lauf"] else 0; _blitz = 1.0 if g == 4 and _war != 4 else maxf(0.0, _blitz - dt * 2.2); _war = g; _mark_t += dt
 	if k.ich and k.ich.z.size() != _mn: _mn = k.ich.z.size(); for m: String in ["m18", "m201"]: if k.ich.z.has(m) and k.ph == "lauf": _mark = "%s m   %s" % [m.substr(1), sek(k.ich.z[m])]; _mark_t = 0.0
 	if visible and (_an > 0.0 or _amp > 0.0 or _zet > 0.0 or k.ph != "" or not k.gefragt.is_empty() or _blitz > 0.0): _b.queue_redraw(); _b.visible = true
 	else: _b.visible = false
+## Meldungen oben links rücken unter die Ampel, solange das Rennen läuft. Liegt der Zettel da, warten sie
+var _platz := 0
+func _platz_machen() -> void:
+	var p := 0 if k.ph == "" else (2 if k.ph in ["warte", "ende"] else 1); var u: Node = k._ui(); if p == _platz or u == null or u.get("meldungen") == null: return
+	_platz = p; var m: Control = u.meldungen; m.oben = 330.0 if p == 1 else m.OBEN; m.ruhe = p == 2; if p == 2: m._vor()
+	m._stelle(); m._weiter()
 func _input(e: InputEvent) -> void:
 	if not e is InputEventKey or not e.pressed or e.echo or k.frage.is_empty() or _menue() or _an < .6: return
 	var fd: Control = get_viewport().gui_get_focus_owner(); if fd is LineEdit: return          # er tippt gerade

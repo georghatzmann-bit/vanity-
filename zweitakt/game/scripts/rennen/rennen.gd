@@ -77,7 +77,7 @@ func antworte(ja: bool, warum := "nein") -> void:
 	if frage.is_empty(): return
 	var f := frage; frage = {}
 	if ja: var g := warum_nicht(int(f.einsatz)); if g != "": ja = false; warum = "geld" if geld.warum_nicht(int(f.einsatz)) != "" else "beschaeftigt"; sag("Rennen", g, "warn")
-	if ja: _schliesse()
+	if ja: _schliesse(); _ja = f
 	an_wirt({t = "rennen", tu = "ja" if ja else "nein", r = f.r, warum = warum})
 ## an den Gastgeber (bin ich es selbst: gleich hierher)
 func an_wirt(d: Dictionary) -> void:
@@ -111,12 +111,18 @@ func nachricht(von: int, d: Dictionary) -> void:
 		"auf":
 			var a := int(Paket.zahl(d, "a", 0, 99, 0)); var b := int(Paket.zahl(d, "b", 0, 99, 0)); if not Strecken.ok(ort, lang) or a == b: return
 			if int(net.ich) in [a, b]:          # seit der Frage kann viel passiert sein: Mission, Auftrag, sitzt bei jemandem hinten drauf
+				if not _gewollt(rr, b if int(net.ich) == a else a, ort, lang, einsatz): return
 				var alt := ph; if ph == "ende": ph = ""
 				var g := warum_nicht(einsatz); ph = alt; if g != "": gefragt = {}; an_wirt({t = "rennen", tu = "raus", r = rr, warum = "wollte"}); sag("Kein Rennen", g, "info"); return          # innen
 			if int(net.ich) == a or int(net.ich) == b: _beginne(rr, b if int(net.ich) == a else a, ort, lang, einsatz, 0 if int(net.ich) == a else 1)
 			else: andere = {r = rr, a = a, b = b}
 		"vorbei": if andere.get("r", 0) == rr: andere = {}
 		_: if not r.is_empty() and rr == int(r.r): _vom_wirt(tu, d)
+## Los geht es nur, wenn ich genau dieses Rennen gefragt, zugesagt oder als Revanche gewollt habe. Sonst koennte ein geaendertes Spiel mir eins mit Einsatz aufzwingen
+var _ja := {}
+func _gewollt(rr: int, er: int, ort: String, lang: int, einsatz: int) -> bool:
+	var gleich := func(q: Dictionary) -> bool: return int(q.get("nr", 0)) == er and str(q.get("ort", "")) == ort and int(q.get("lang", 0)) == lang and int(q.get("einsatz", -1)) == einsatz
+	return gleich.call(gefragt) or int(_ja.get("r", 0)) == rr and gleich.call(_ja) or ph == "ende" and noch_ich and gleich.call(r)
 func _vom_wirt(tu: String, d: Dictionary) -> void:
 	match tu:
 		"uhrda": uhr.probe(Paket.zahl(d, "hin", 0, 1e12, 0), Paket.zahl(d, "wirt", 0, 1e12, 0), jetzt_netz())
