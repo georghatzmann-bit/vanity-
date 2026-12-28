@@ -385,24 +385,22 @@ func _aufraeumen() -> void:
 	if is_instance_valid(gegner): gegner.queue_free()
 	gegner = null; ph = ""; r = {}; geg = {}; ich = null; ergebnis = {}; warnung = ""; noch_ich = false; noch_er = false; _solo_n = 0; _plan_t0 = INF; _wach = 0.0; _f_t = 0.0
 
-# ------------------------------------------------------------------ Wo es losgeht: an der Startlinie und neben einem Freund
+# ------------------------------------------------------------------ Wo es losgeht: an der Startlinie
 func _orte(dt: float) -> void:
 	var b: Variant = Game.player; if not is_instance_valid(b) or not is_inside_tree(): return
 	_ort_t -= dt
 	if _ort_t <= 0.0: _ort_t = .25; _ort_schau(b)
 	var an := InputMap.has_action("interagieren") and Input.is_action_pressed("interagieren"); var neu := an and not _taste and not Game.f_belegt(); _taste = an
 	if neu and _zone != "" and _ui() and not _ui().offen() and _ui().zone == "drag": oeffne()
-func oeffne(d := {}) -> void: var u := _ui(); if u: _schliesse(); u.oeffne("rennen", d if not d.is_empty() else {ort = _zone if Strecken.DRAG.has(_zone) else "", nr = int(_zone) if _zone.is_valid_int() else 0})
+func oeffne(d := {}) -> void: var u := _ui(); if u: _schliesse(); u.oeffne("rennen", d if not d.is_empty() else {ort = _zone if Strecken.DRAG.has(_zone) else "", nr = 0})
 func _ort_schau(b: Node3D) -> void:
 	var p := Vector2(b.global_position.x, b.global_position.z); var neu := ""; var frei: bool = not Game.zu_fuss() and absf(b.st.speed) < 2.0 and not b.st.crashed and warum_nicht() == ""; var nah := ""; var ne := 160.0
 	for o: String in Strecken.DRAG: if p.distance_to(Strecken.DRAG[o].von) < 200.0: var e := p.distance_to(warteplatz(o)); if e < ne: ne = e; nah = o
-	if frei and net and net.online:
-		for nr: int in net.players: if nr != int(net.ich) and not bool(net.players[nr].get("fehlt", false)): var w := wo(nr); var kn: Variant = net.players[nr].get("knoten"); if w.is_finite() and w.distance_to(b.global_position) < 6.0 and not (kn.get("fuss") != null and kn.fuss.an) and absf(float(kn.st.speed)) < 2.0: neu = str(nr)
-	if neu == "" and frei and ne < 6.0: neu = nah
+	if frei and ne < 6.0: neu = nah          # nur am Startplatz. Neben einem Freund bleibt F beim Absteigen (online stehen sie dauernd nebeneinander); gefragt wird dort ueber Handy oder Rundenliste
 	_marke_zeigen(nah if ph == "" and not Game.zu_fuss() else "")
 	if neu == _zone: return
 	_zone_weg(); _zone = neu; if neu == "": return
-	var t: String = Strecken.titel(neu) if Strecken.DRAG.has(neu) else "%s steht neben dir" % net.name_von(int(neu)); Events.zone_entered.emit("drag", {name = "Drag Race", titel = t, text = "", aktion = "Drag Race" if Strecken.DRAG.has(neu) else "Rennen gegen %s" % net.name_von(int(neu)), quelle = "rennen"})
+	Events.zone_entered.emit("drag", {name = "Drag Race", titel = Strecken.titel(neu), text = "", aktion = "Drag Race", quelle = "rennen"})
 func _zone_weg() -> void: if _zone != "": _zone = ""; Events.zone_left.emit("drag")
 ## Die Startplätze für die große Karte (missions.gd karte())
 func karte() -> Array: return Strecken.DRAG.keys().map(func(o: String) -> Dictionary: return {id = "drag:" + o, name = "Drag Race, " + Strecken.titel(o), art = "mission", symbol = "flagge", pos = warteplatz(o), farbe = Color("#ffd400"), wichtig = true, reise = false, zone = ""})

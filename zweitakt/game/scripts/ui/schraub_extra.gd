@@ -120,9 +120,9 @@ static func an(z: Node3D) -> void:
 		z.links.call(); if not z.neu.eins: z.frei("r", .1)
 		z._nah_schale(); z.blick_z = (func() -> Vector3: return z.schale_x.origin); var h := rh_flach(z, z.schale_x.origin + U * .026); z.hand("r", func(_u: float) -> Transform3D: return h, .48, "zwicken", .05), Callable(), func() -> void: z.klang("klimper"); for k in n: _halt(z, z.bolzen[k], k))
 	z._s("schrauben_an", .34 + .42 * n, func() -> void:
-		z.B = z.B0; z.blick_z = (func() -> Vector3: return z.B); for b: Dictionary in z.bolzen: b.w0 = b.w; b.da = false
+		z.g.reich = minf(z.g.reich, .82); z.B = z.B0; z.blick_z = (func() -> Vector3: return z.B); for b: Dictionary in z.bolzen: b.w0 = b.w; b.da = false
 		for b: Dictionary in z.bolzen: b.o = .026
-		z.hand("r", func(u: float) -> Transform3D: return _fingerweg(z, u, -1.0), .32, "zwicken", .04); z.nach(.40, z._nah_klein),
+		z.hand("r", func(u: float) -> Transform3D: return _fingerweg(z, u, -1.0), .32, "zwicken", .04); z.nach(.20, z._nah_klein),
 	func(u: float) -> void:
 		for k in n:
 			var p := u * n - k; var b: Dictionary = z.bolzen[k]; if p < REISE: continue
@@ -249,7 +249,7 @@ static func haken(z: Node3D, wo: String) -> void:
 					if not (z.fund as Dictionary).is_empty(): fl = z.sitz * (z.Q.inverse() * Vector3((z.neu.lo.x + z.neu.hi.x) * .5, lerpf(z.neu.lo.y, z.neu.hi.y, .12), lerpf(z.neu.hi.z, z.neu.lo.z, .30))); kip = Basis(Quaternion(a, (U * .85 + a * .5).normalized())) * achse
 					wisch(z, 1.0, func() -> Vector3: return fl, .022); var d := _bereit(z, "dichtung", .030); _holen(z, "dichtung_holen", d); _setzen(z, "dichtung", d, Transform3D(kip, fl), .95, false, "papier"); z.weg_mit.append(d)
 				"vergaser": var d := _bereit(z, "duese"); _holen(z, "duese_holen", d); _schau(z, "duese_ansehen", d, .90); var o: Vector3 = _mitte(z, z.neu, z.lege_n); o.y = z._boden0 + z.wagen_h + (z.neu.hi.y - z.neu.lo.y) * .5; _setzen(z, "duese", d, flach(z, o), 1.15, true, "klick"); z.weg_mit.append(d)
-				"auspuff": var d := _bereit(z, "dichtring", .018); _holen(z, "dichtring_holen", d); var o: Vector3 = (z.bolzen[0].p as Vector3) - a * .012 if not z.bolzen.is_empty() else B; _setzen(z, "dichtring", d, Transform3D(achse, o), .95, true, "klick"); z.weg_mit.append(d)
+				"auspuff": z.g.reich = minf(z.g.reich, .76); var d := _bereit(z, "dichtring", .018); _holen(z, "dichtring_holen", d); var o: Vector3 = (z.bolzen[0].p as Vector3) - a * .012 if not z.bolzen.is_empty() else B; _setzen(z, "dichtring", d, Transform3D(achse, o), 1.15, true, "klick"); z.weg_mit.append(d)
 				"bremse": druck(z, "kolben_zurueck", 1.25, [B - a * .012, B - a * .012], "hebel")
 				"antrieb", "blech": wisch(z, 1.1, func() -> Vector3: return B - a * .02, .035)
 				"fahrwerk": wisch(z, 1.0, func() -> Vector3: return B - a * .01, .02)

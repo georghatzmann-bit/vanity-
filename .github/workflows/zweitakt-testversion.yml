@@ -316,7 +316,7 @@ jobs:
         run: tools/check.sh
 
       - name: Prüfstände (vier gleichzeitig)
-        run: bash tools/ci_tests.sh --gleichzeitig=4 test_jobs test_ab_online test_zufuss test_katalog test_missionen test_verschleiss test_figuren test_shop test_klang test_recht test_freunde_ort test_schwarzmarkt test_admin test_admin_show test_netz test_hund test_fabian test_mert test_schild test_motorsatz test_auspacken test_werkstatt_pause test_bestellen
+        run: bash tools/ci_tests.sh --gleichzeitig=4 test_jobs test_ab_online test_zufuss test_katalog test_missionen test_verschleiss test_figuren test_shop test_klang test_recht test_freunde_ort test_schwarzmarkt test_admin test_admin_show test_netz test_hund test_fabian test_mert test_schild test_motorsatz test_auspacken test_werkstatt_pause test_bestellen test_rennen test_polizei_szene test_einbaufilm test_sozius test_sitz
 
       - name: Export für Windows
         run: |

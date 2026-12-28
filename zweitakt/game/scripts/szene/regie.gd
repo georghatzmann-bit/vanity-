@@ -88,7 +88,7 @@ func kamera_aus(wer: Node, sek := .35) -> void:
 func _loese() -> void:
 	if is_instance_valid(_wer) and _wer.tree_exiting.is_connected(_fort): _wer.tree_exiting.disconnect(_fort)
 	_wer = null; _opt = {}; _e = {}; _sperren(false)
-func _fort(wer: Node) -> void: if wer == _wer: _loese(); _zu = 0.0; _zu_d = .35; if _kam: _zu_x = _kam.global_transform; _zu_f = _kam.fov
+func _fort(wer: Node) -> void: if wer == _wer: _loese(); _zu = 0.0; _zu_d = .35; if _kam and _kam.is_inside_tree(): _zu_x = _kam.global_transform; _zu_f = _kam.fov
 func _ende() -> void:
 	_zu = -1.0; if _kam == null: return
 	var ziel := _spielkamera(); if _kam.current and is_instance_valid(ziel): ziel.make_current()

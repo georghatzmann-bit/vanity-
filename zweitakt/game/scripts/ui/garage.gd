@@ -1107,8 +1107,9 @@ func _handgriff(auftrag: Dictionary, was: String, sek: float, buchen: Callable) 
 ## vier weitere im Schnitt mit je unter 4 s. Ohne Film: weniger Bewegung, nur abgenommen, Raum ohne Moped
 const WUCHT: Array[String] = ["zylinder", "motor", "verkleidung", "auspuff", "kruemmer", "endtopf", "akku", "felgen", "reifen", "gabel", "daempfer", "schwinge", "vergaser", "getriebe", "kupplung", "controller", "lenker", "sitzbank", "tank", "bremsen", "luftfilter", "scheinwerfer", "kette", "kerze", "ritzel", "primaer"]
 var _gefilmt := false; var _im_film := false
+const AUTO_FILM := ["reifen", "felgen", "bremsen", "stabi", "spoiler", "scheinwerfer", "ruecklicht", "spiegel", "kennzeichen"]          ## beim Auto nur, wo er davor stehen kann. Fuer Sitz und Lenkrad muesste er durch die Tuer
 func _einbaufilm(l: Array, buchen: Callable, slot := "") -> void:
-	var t := []; for i: String in l: var q := slot if slot != "" else str(U.teil(i).get("slot", "")); if q != "" and not i.ends_with("_ohne"): t.append([q, i])
+	var t := []; for i: String in l: var q := slot if slot != "" else str(U.teil(i).get("slot", "")); if q != "" and not i.ends_with("_ohne") and (_bike() != "rocks" or q in AUTO_FILM): t.append([q, i])
 	if t.is_empty() or Stil.ruhig or raum == null or raum.visual == null or not raum.is_inside_tree() or not ResourceLoader.exists(SZENE) or not (load(SZENE) as GDScript).can_instantiate(): buchen.call(); return
 	if _pflegt >= 0.0 or _szene_da(): return
 	t.sort_custom(func(x: Array, y: Array) -> bool: var p := WUCHT.find(x[0]); var o := WUCHT.find(y[0]); return (p if p >= 0 else 99) < (o if o >= 0 else 99)); if raum.einbau_laeuft(): raum.einbau_ende()
