@@ -4,6 +4,7 @@ Ursprung: Radstandmitte am Boden, Bug zeigt nach -Z. Auflieger: Koenigszapfen. A
 UV2 = (Materialnummer, Lichtkanal), COLOR.r = Umgebungsschatten, COLOR.g = Abstand zur naechsten Tuer-/Haubenfuge (0 = darauf, 1 = 5 cm und mehr)."""
 import sys, os, json, time, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import autos_teile
 import autos_tex; from autos_modelle import *; from autos_gross import *
 Z = autos_tex.ZIEL
 PKW = dict(klein=KLEIN, kompakt=KOMPAKT, kombi=KOMBI, suv=SUV, limo=LIMO, transporter=TRANSPORTER, streife=STREIFE, oldie=OLDIE)
@@ -41,6 +42,7 @@ def mit_raedern(b, rs, I):
             if i in I.get('zwilling', []): b.dazu(R, T(s * (I['spur'][i] - br * 1.1), r, z) @ np.diag([s, 1, 1, 1.]))
 def baue(name):
     t = time.time(); pk = name in PKW; kn = []; info = {}; tr = []
+    autos_teile.LENKER.clear()
     for st in (0, 1, 2):
         if pk:
             sp = PKW[name]; k, b = pkw(sp, st); r, br, zo = sp['rad']
@@ -66,6 +68,7 @@ def baue(name):
             info = dict(L=round(I['L'], 3), B=round(I['B'], 3), H=round(I['H'], 3), bug=round(mitte, 3), heck=round(I['L'] - mitte, 3), achsen=[round(z - mitte, 3) for z in I['achsen']], rad=[round(x[1], 3) for x in raeder], breit=[round(x[2], 3) for x in raeder], spur=[round(x, 3) for x in I['spur']] if I['achsen'] else [], zwilling=I.get('zwilling', []), licht=lp)
             if 'sattel' in I: info['sattel'] = round(I['sattel'] - mitte, 3)
             if name == 'traktor': info['haken'] = round(4.40 - mitte, 3)
+            if autos_teile.LENKER: info['lenkrad'] = [round(float(x), 3) for x in np.array(autos_teile.LENKER[-1]) - [0, 0, mitte]]
             if sitz_:
                 f = Bau(); fahrer(f, *sitz_, gross=1. if pk else 1.08); f = weniger(*f.fertig(), fehler=.002); kn.append(dict(name='fahrer', teile=teile(f, mitte, (w[0], w[2]), 48))); info['sitz'] = [round(float(x), 3) for x in np.array(sitz_) - [0, 0, mitte]]; tr.append(len(f[2]))
         else:

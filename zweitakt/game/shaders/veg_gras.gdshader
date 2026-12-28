@@ -2,6 +2,7 @@ shader_type spatial;
 // Halme: jeder Halm wird im Vertexshader an seinem Weltstandort aufgebaut (Art, Hoehe, Farbe, Biegung, Wind). Netz: x/z = Platz im Feld, UV = (Seite, Laenge), UV2 = (Rang, Zufall)
 render_mode cull_disabled, world_vertex_coords, depth_draw_opaque;
 #include "res://shaders/veg_flur.gdshaderinc"
+#include "res://shaders/veg_rasenton.gdshaderinc"
 uniform vec4 ring = vec4(-2.0, -1.0, 11.0, 15.0);
 uniform float feld = 4.0;          // Kantenlaenge des Halmfeldes (m)
 uniform float dichte = 1.0;
@@ -9,7 +10,7 @@ uniform float breit = 1.0;
 uniform float abstand = 0.1;       // mittlerer Halmabstand (m)
 varying vec3 farbe;
 uniform float reihe = 1.0;         // Ring: 1 nah .. 0 fern (fern weniger, breitere Halme je Bueschel)
-varying vec4 hv;                   // Laenge t, Seite, Art (0 Halm, 1 Aehre, 2 Grannen, 3 Raps, 4 Blatt breit, 5 Bueschel aus mehreren Halmen), Durchlicht
+varying vec4 hv;                   // Laenge t, Seite, Art (0 Halm, 1 Aehre, 2 Grannen, 3 Raps, 4 Blatt breit, 5 Bueschel aus mehreren Halmen, 6 Klee), Durchlicht
 varying flat vec3 bue;             // Bueschel: Zahl der Halme, Breite eines Halms (Anteil der halben Kartenbreite), Schraeglage
 varying flat float zuf;
 varying vec3 seite;
@@ -33,7 +34,9 @@ void vertex() {
 		vec3 ton = wiesenton(root); float gr = veg_noise(root * 0.35) , fl = veg_noise(root * 2.3 + 31.0); float welk = step(0.965 - 0.075 * gr, h2);
 		if (!frucht) { vec3 gn = vec3(0.058, 0.098, 0.026) * clamp(dot(ton, vec3(0.3, 0.6, 0.1)) / 0.079, 0.75, 1.45); ton = mix(ton, gn, smoothstep(0.74, 1.05, ton.r / max(ton.g, 0.001)) * (h1 + fl * 0.5 < 0.85 ? 0.82 : 0.22));
 			float satt = (ton.g - min(ton.r, ton.b)) / max(ton.g, 0.001); ton = mix(ton, gn, (1.0 - smoothstep(0.42, 0.68, satt)) * 0.62); }      // auch trockene Raender behalten gruene Halme
-		if (art == 1) { D = clamp(D * 1.9, 0.0, 1.0); H = mix(0.045, 0.085, h1) * (0.80 + 0.40 * k.a + 0.7 * smoothstep(0.70, 0.95, gr)); w = 0.062 + 0.040 * h2; lean = 0.15 + 0.55 * h2; typ = 5.0; bue = vec3(5.0 + floor(h3 * 3.0), 0.105, 0.5); sp = ton * mix(vec3(1.05, 1.18, 0.92), vec3(1.34, 1.30, 1.02), h1); fu = ton * 0.55; }      // Rasen: kurz, dicht, jede Karte ein Bueschel aus 5 bis 7 Halmen
+		vec3 rf = frucht || art == 3 ? vec3(0.0) : rasenfleck(root) * (1.0 - smoothstep(55.0, 90.0, d)); ton *= rasenton(rf);
+		if (art == 1) { D = clamp(D * 1.9, 0.0, 1.0); H = mix(0.045, 0.085, h1) * (0.80 + 0.40 * k.a + 0.7 * smoothstep(0.70, 0.95, gr)); w = 0.062 + 0.040 * h2; lean = 0.15 + 0.55 * h2; typ = 5.0; bue = vec3(5.0 + floor(h3 * 3.0), 0.105, 0.5); sp = ton * mix(vec3(1.05, 1.18, 0.92), vec3(1.34, 1.30, 1.02), h1); fu = ton * 0.55; if (h2 < rf.x * 0.30) { sp = mix(sp, vec3(0.20, 0.165, 0.080), 0.6); }
+			if (h3 < rf.y * 0.62 && d < 16.0) { typ = 6.0; H = 0.030 + 0.035 * h1; w = 0.034 + 0.016 * h2; lean = 0.9 + 0.5 * h2; sp = ton * mix(vec3(0.84, 1.04, 0.62), vec3(1.16, 1.30, 0.74), h1); fu = sp * 0.6; } }      // Rasen: kurz, dicht, jede Karte ein Bueschel aus 5 bis 7 Halmen; im Klee Kleeblaetter
 		else if (art == 2 || art == 11) {
 			float hh = art == 2 ? mix(0.13, 0.50, k.a * 0.65 + 0.35 * fl) : mix(0.35, 0.78, k.a * 0.5 + 0.5 * fl); H = hh * (0.55 + 0.75 * h1); w = 0.075 + 0.065 * h2; lean = 0.25 + 0.95 * h2; typ = 5.0; bue = vec3(5.0 + floor(h1 * 4.0), art == 2 ? 0.085 : 0.070, 0.9);
 			sp = ton * mix(vec3(1.05, 1.24, 0.86), vec3(1.40, 1.32, 0.94), gr * 0.6 + 0.4 * h1); fu = ton * vec3(0.40, 0.46, 0.36);
@@ -49,17 +52,21 @@ void vertex() {
 		else if (art == 7) { D *= 0.62; y0 = h1 * 0.13; H = 0.40 - 0.14 * h1; w = 0.024; lean = 0.95 + 0.8 * h2; typ = 4.0; steif = 0.55; dirz = floor(h3 * 2.0) * 3.14159 + k.a * 3.14159 + 1.57 + (h2 - 0.5) * 1.6; dir = vec2(cos(dirz), sin(dirz)); sp = mix(vec3(0.060, 0.128, 0.020), vec3(0.095, 0.165, 0.032), h2); fu = sp * 0.62; }      // Jungmais
 		else if (art == 8) { H = 0.15 * (0.7 + 0.6 * h1); w = 0.0060; lean = 0.10 + 0.5 * h2 * h2; steif = 0.1; durch = 0.3; sp = mix(vec3(0.50, 0.395, 0.225), vec3(0.40, 0.30, 0.16), h2); fu = sp * 0.55; }
 		else { D *= 0.05; H = 0.10; sp = ton; fu = ton * 0.5; }
-		if (typ > 4.5) { float bf = 1.0 + (breit - 1.0) * 0.5; bue = vec3(min(floor(bue.x * bf + 0.5), 16.0), bue.y / bf, bue.z / bf); }      // breitere Karten weiter hinten: mehr Halme statt dickerer, sonst sieht man die Ringe
-		float an = clamp((D - rang) * 9.0 + 0.35, 0.0, 1.0) * step(rang, D) * sicht; if (!frucht) H *= mix(art == 1 ? 0.70 : 0.42, 1.0, smoothstep(0.0, 0.55, rm + (h2 - 0.5) * 0.25));
+		if (typ > 4.5 && typ < 5.5) { float bf = 1.0 + (breit - 1.0) * 0.5; bue = vec3(min(floor(bue.x * bf + 0.5), 16.0), bue.y / bf, bue.z / bf); }      // breitere Karten weiter hinten: mehr Halme statt dickerer, sonst sieht man die Ringe
+		float an = clamp((D - rang) * 9.0 + 0.35, 0.0, 1.0) * step(rang, D) * sicht; if (!frucht) H *= mix(art == 1 ? 1.30 : 0.50, 1.0, smoothstep(0.0, art == 1 ? 0.22 : 0.55, rm + (h2 - 0.5) * 0.20));
+		// Das Hoehenbild liegt gegen das Bodennetz in der Haelfte der Faelle bis 2,5 cm daneben (nachgemessen): Kurzer Rasen steckte darum halb im Boden, am Rand ganz
+		float fuss = art == 1 ? mix(0.018, 0.004, smoothstep(0.4, 1.6, rm)) : -0.02;
+		if (!frucht && rm < 0.24 && typ < 5.5) { vec2 weg = rand_weg(root);      // am Belag maeht keiner sauber: Die Halme stehen laenger und haengen ueber die Kante
+			float n2 = 1.0 - smoothstep(0.05, 0.24, rm); if (dot(weg, weg) > 0.01) { dir = normalize(mix(dir, -normalize(weg), 0.72 * n2) + 1e-4); lean += 0.55 * n2 * h1; } }
 		an *= halm_frei(root); H *= mix(0.25, 1.0, an); if (an < 0.004) H = 0.0;
 		// Wuchsrichtung + Wind + Fahrspur -> ein gemeinsamer Biegevektor
 		vec2 wv = wind.xz; float g = veg_gust(root); float fz = sin(TIME * (3.2 + 2.0 * h1) + h2 * 40.0 + dot(root, vec2(0.9, 0.7))) * (0.10 + 0.22 * g); vec2 b = dir * lean + steif * (wv * (0.18 + 0.75 * g) + vec2(-wv.y, wv.x) * fz) * min(H * 2.6 + 0.25, 1.2);
 		vec3 dk = druck(root); b = mix(b, dk.xy * 1.75, dk.z); H *= 1.0 - 0.25 * dk.z;
 		float th = clamp(length(b), 0.02, 2.4); vec2 bd = b / max(length(b), 0.001);
 		float tl = t; if (typ > 0.5 && typ < 3.5) tl = typ < 1.5 ? (t < 0.3 ? t : mix(0.84, 1.0, smoothstep(0.3, 1.0, t))) : (typ < 2.5 ? (t < 0.3 ? t : mix(0.76, 1.0, smoothstep(0.3, 1.0, t))) : (t < 0.3 ? t : mix(0.66, 1.0, smoothstep(0.3, 1.0, t))));
-		float a2 = th * tl; vec3 p = vec3(root.x, boden(root) - 0.02 + y0, root.y) + vec3(bd.x * (1.0 - cos(a2)), sin(a2), bd.y * (1.0 - cos(a2))) * H / th; vec3 tg = vec3(bd.x * sin(a2), cos(a2), bd.y * sin(a2));
+		float a2 = th * tl; vec3 p = vec3(root.x, boden(root) + fuss + y0, root.y) + vec3(bd.x * (1.0 - cos(a2)), sin(a2), bd.y * (1.0 - cos(a2))) * H / th; vec3 tg = vec3(bd.x * sin(a2), cos(a2), bd.y * sin(a2));
 		// Halme drehen sich teilweise zur Kamera, damit die Flaeche geschlossen wirkt; Mindestbreite gegen Flimmern
-		vec3 cv = veg_nz(cam_pos - p); vec3 cr = veg_nz(cross(cv, tg) + 1e-4); vec3 zs = veg_nz(vec3(cos(h2 * 6.283), 0.0, sin(h2 * 6.283))); if (dot(zs, cr) < 0.0) zs = -zs; vec3 sv = veg_nz(mix(zs, cr, typ > 4.5 ? 0.50 : (typ > 3.5 ? 0.25 : 0.62)));
+		vec3 cv = veg_nz(cam_pos - p); vec3 cr = veg_nz(cross(cv, tg) + 1e-4); vec3 zs = veg_nz(vec3(cos(h2 * 6.283), 0.0, sin(h2 * 6.283))); if (dot(zs, cr) < 0.0) zs = -zs; vec3 sv = veg_nz(mix(zs, cr, typ > 5.5 ? 0.0 : (typ > 4.5 ? 0.50 : (typ > 3.5 ? 0.25 : 0.62))));
 		float ww = (typ > 4.5 ? w * (1.0 + (breit - 1.0) * 0.55) + d * 0.0012 : w * breit + d * 0.00075) * 0.5;      // in der Ferne breitere Bueschel, sonst scheint der Boden durch
 		 float pr = typ > 4.5 ? 1.0 : typ < 0.5 ? (1.0 - pow(t, 1.8) * 0.9) * (0.75 + 0.5 * smoothstep(0.0, 0.35, t)) : (typ > 3.5 ? sin(min(t * 2.9 + 0.35, 3.1)) : (t < 0.45 ? 0.30 * min(1.0, 0.008 / w) + (d * 0.0001) / w : 1.0));
 		p += sv * s * ww * pr; VERTEX = p; NORMAL = veg_nz(cross(sv, tg)); if (NORMAL.y < 0.0) NORMAL = -NORMAL; NORMAL = veg_nz(NORMAL + vec3(0.0, typ > 3.5 && typ < 4.5 ? 0.5 : 1.1, 0.0)); seite = sv;
@@ -82,6 +89,9 @@ void fragment() {
 	else if (hv.z > 1.5 && hv.z < 2.5 && t > 0.45) {  // Gerste: Grannen
 		float a = abs(s) * 6.0; if (abs(s) > 0.34 && (fract(a - t * 1.5) > 0.42)) discard; c *= 0.85 + 0.3 * step(abs(s), 0.34) * fract(t * 14.0); }
 	else if (hv.z > 0.5 && hv.z < 1.5 && t > 0.45) c *= 0.72 + 0.45 * smoothstep(0.2, 0.8, abs(fract(t * 9.0 + abs(s) * 0.7) - 0.5) * 2.0);
+	else if (hv.z > 5.5) {                             // Klee: drei runde Blaettchen auf einem Stiel, heller Bogen in jedem Blatt
+		vec2 q = vec2(s * 1.15, (t - 0.60) * 2.5); float r = 1e3; vec2 e = vec2(0.0); for (int i = 0; i < 3; i++) { float a = 1.5708 + float(i) * 2.0944 + (zuf - 0.5) * 1.2; vec2 m = vec2(cos(a), sin(a)) * 0.50; float l = length(q - m); if (l < r) { r = l; e = q; } }
+		if (r > 0.47 && (abs(s) > 0.10 || t > 0.6)) discard; float bo = length(e); c *= 0.80 + 0.45 * smoothstep(0.10, 0.0, abs(bo - 0.52)) + 0.25 * bo; }
 	else if (hv.z > 4.5) {                             // Bueschel: 3 bis 8 einzelne Halme aus der Karte schneiden, jeder mit eigener Hoehe, Lage und Farbe
 		float n = bue.x, u = (s * 0.5 + 0.5) * n, px = max(length(vec2(dFdx(s), dFdy(s))), 1e-5); float wb = max(bue.y, px * 0.75); float da = 0.0, best = 0.0, bs = 0.0, bh = 0.0;
 		for (int i = -1; i <= 1; i++) {

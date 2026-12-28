@@ -479,7 +479,7 @@ func _lichter() -> void:
 	var h: Node3D = kn.get("light_head"); var t: Node3D = kn.get("light_tail")
 	if h:
 		lampe = SpotLight3D.new(); lampe.light_projector = _res(ORT + "tex/kegel.png") as Texture2D; lampe.spot_angle = 36.0; lampe.spot_range = 48.0; lampe.spot_attenuation = .75; lampe.spot_angle_attenuation = .25; lampe.light_color = Color(1, .93, .80)
-		lampe.light_energy = 0.0; lampe.light_specular = .6; lampe.visible = false; lampe.shadow_enabled = false; lampe.distance_fade_enabled = true; lampe.distance_fade_begin = 90.0; lampe.distance_fade_length = 40.0; h.add_child(lampe)
+		lampe.light_energy = 0.0; lampe.light_specular = .6; lampe.visible = false; lampe.shadow_enabled = false; lampe.distance_fade_enabled = true; lampe.distance_fade_begin = 90.0; lampe.distance_fade_length = 40.0; h.add_child(lampe); lampe.add_to_group("zt_lampe")          # Lichtschein: scripts/fx/lichthof.gd
 	if t:
 		ruecklicht = OmniLight3D.new(); ruecklicht.light_color = Color(1, .06, .03); ruecklicht.omni_range = 2.0; ruecklicht.light_specular = .12; ruecklicht.light_energy = 0.0; ruecklicht.visible = false; ruecklicht.distance_fade_enabled = true; ruecklicht.distance_fade_begin = 45.0; t.add_child(ruecklicht); ruecklicht.position.z = -.14
 	unterboden = SpotLight3D.new(); unterboden.spot_range = 1.7; unterboden.spot_attenuation = 1.0; unterboden.spot_angle = 76.0; unterboden.spot_angle_attenuation = .7; unterboden.light_energy = 4.5; unterboden.position = Vector3(0, .33, .04); unterboden.rotation.x = -PI * .5; unterboden.visible = false;   # strahlt auf die Strasse, nicht durchs Moped nach oben
@@ -515,14 +515,15 @@ func update_state(st: Variant, dt: float) -> void:
 	_dreh("swingarm", Vector3.RIGHT, _schwenk(_r_schwinge, sr)); _daempfer()
 	tacho.update(st, dt)
 	# Pedale, Kick, Schaltung, Staender, Rasten
-	var lief := bool(st.engine_on); if lief and not _lief and not e: kick()
+	var lief := bool(st.engine_on); if lief and not _lief and not e and not bool(st.stufenlos): kick()
 	_lief = lief
 	if int(st.gear) != _gang: _schalt = -1.0 if int(st.gear) > _gang else 1.0; _gang = int(st.gear)
 	_schalt = move_toward(_schalt, 0.0, dt * 6.0); _dreh("gear_lever", Vector3.RIGHT, sin(_schalt * PI) * .16)
 	_dreh("brake_pedal", Vector3.RIGHT, -float(st.brake_r) * .14)
 	if _kick > 0.0: _kick = maxf(0.0, _kick - dt / .55)
-	_dreh("kickstarter", Vector3.RIGHT, -sin(pow(1.0 - _kick, .7) * PI) * 1.05 if _kick > 0.0 else 0.0)
-	parken(not lief and absf(float(st.speed)) < .4)
+	if kick_w > -5.0: _kick = 0.0          # der Fahrer hat den Fuss drauf (rider.gd _antreten)
+	else: _dreh("kickstarter", Vector3.RIGHT, _kick_ri() * sin(pow(1.0 - _kick, .7) * PI) * 1.05 if _kick > 0.0 else 0.0)
+	parken(not lief and absf(float(st.speed)) < .4 and not besetzt)
 	_klappen(dt); if anbau and anbau.has_method("update_state"): anbau.update_state(st, dt)
 	_gluehen(st, dt); _altern(st, dt)
 	# Licht
@@ -597,6 +598,10 @@ func _klappen(dt: float) -> void:
 
 func parken(an: bool) -> void: _staender_ziel = 1.0 if an else 0.0
 func kick() -> void: _kick = 1.0
+var kick_w := -9.0
+var besetzt := false                     ## rider.gd: einer sitzt drauf und hat die Fuesse unten, dann bleibt der Staender eingeklappt
+## Der Tritt geht immer nach unten: zeigt der Hebel nach hinten, dreht er andersherum als vorn
+func _kick_ri() -> float: var k: Node3D = kn.get("kickstarter"); return 1.0 if k is MeshInstance3D and k.mesh and k.mesh.get_aabb().get_center().z > 0.0 else -1.0
 ## Licht ohne Physik schalten (Garage)
 func licht(an: bool) -> void: _licht_setzen(1.0 if an else 0.0, 0.0)
 

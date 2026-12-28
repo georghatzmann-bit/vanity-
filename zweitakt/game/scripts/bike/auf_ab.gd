@@ -53,7 +53,7 @@ func bild(t: float) -> void:
 	if not _da: steh(); L = r.L
 	var sd := seite; var na := "l" if sd < 0.0 else "r"; var fe := "r" if sd < 0.0 else "l"; var H: float = r._hip0.y + float(r.masse.get("sohle", .027)) - .022
 	# Fuesse. Der nahe steht waehrend des Schwungs neben dem Moped, moeglichst schon dort, wo er auch beim Sitzen steht
-	var sn: Vector3 = fs[na][0]; var am_boden := sn.y < .10; var N1 := Vector3(clampf(absf(sn.x), .30, .40) * sd, boden_y * .55, clampf(sn.z, -.02, .16)) if am_boden else Vector3(.35 * sd, boden_y * .55, .05); if am_boden: N1.y = sn.y
+	var sn: Vector3 = fs[na][0]; var am_boden := smoothstep(.24, .06, sn.y); var N1 := Vector3(.35 * sd, boden_y * .55, .05).lerp(Vector3(clampf(absf(sn.x), .30, .40) * sd, minf(sn.y, .10), clampf(sn.z, -.02, .16)), am_boden)          # fliessend: ein Schalter liess Fuss und Becken in einem Bild springen
 	var n0: Vector3 = _f[na][0]; var weit := Vector2(N1.x - n0.x, N1.z - n0.z).length(); var gn := Quaternion(Vector3.UP, sd * .16) ; var fn: Vector3; var qn: Quaternion
 	if t < .24: var e := smoothstep(.02, .22, t); fn = n0.lerp(N1, e) + Vector3(0, minf(.075, weit * .5) * sin(PI * clampf((t - .02) / .20, 0.0, 1.0)), 0); qn = (_f[na][1] as Quaternion).slerp(gn, e) * Quaternion(Vector3.RIGHT, -.30 * sin(PI * clampf((t - .02) / .13, 0.0, 1.0)) * minf(weit * 3.0, 1.0))
 	else: var e := smoothstep(.80, .98, t); var w := N1.distance_to(sn); fn = N1.lerp(sn, e) + Vector3(sd * .10 * smoothstep(.10, .25, w), minf(w * .30, .06), 0) * sin(PI * e); qn = gn.slerp(fs[na][1], e)
@@ -90,7 +90,7 @@ func bild(t: float) -> void:
 		var ho: int = bi["hand_" + s]; var ax: Basis = r._handachse[s]; var R: Quaternion = r.R[ho]; var von := Basis(R * ax.x, R * ax.y, (R * ax.x).cross(R * ax.y)).orthonormalized(); var o0: Vector3 = (r.P[ho] as Vector3) + R * ax.x * .082 + R * ax.z * .030; var m: Array = mk[s]
 		var b := Basis(von.get_rotation_quaternion().slerp(Basis(m[1], m[2], (m[1] as Vector3).cross(m[2])).orthonormalized().get_rotation_quaternion(), e)); var sch: Vector3 = r.P[bi["upperarm_" + s]]; var p0: Vector3 = (r.P[bi["lowerarm_" + s]] as Vector3) - (sch + (r.P[ho] as Vector3)) * .5; if p0.length() < .03: p0 = Vector3(0, -.2, 1)
 		var ar := -1.0 if s == "l" else 1.0; var hz: Vector3 = o0.lerp(m[0], e) + Vector3(ar * .05, .10, .02) * sin(PI * e); var arm := [r.L[bi["upperarm_" + s]], r.L[bi["lowerarm_" + s]], r.L[ho]]; r._hand(s, hz, b.x, b.y, _ellbogen(s, p0.normalized().lerp((m[3] as Vector3).lerp(el[s], smoothstep(.55, .85, t)), e), (hz - sch).normalized()))
-		if e < .30: weich_ein(r, s, arm, smoothstep(0.0, .30, e))
+		if e < .36: weich_ein(r, s, arm, 1.0 - pow(1.0 - e / .36, 2.0))          # rund in den vollen Weg: mit Anlauf in beidem (Weg und Anteil) riss die Hand erst spaet und dann ruckartig los
 	# Beine
 	for x: Array in [[na, fn, qn], [fe, ff, qf]]:
 		var s: String = x[0]; var fu: int = bi["foot_" + s]; var pol: Vector3 = _kn[s]

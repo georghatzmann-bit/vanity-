@@ -20,6 +20,8 @@ const PRESETS := {
 	hoch = {l0 = 32.0, l1 = 92.0, l2 = 155.0, sch0 = 24.0, sch1 = 100.0, busch = 450.0, gras = 0.80, gn = 10.0, gm = 36.0, gf = 95.0, blumen = 30.0, haube = 3500.0},
 	ultra = {l0 = 46.0, l1 = 140.0, l2 = 210.0, sch0 = 36.0, sch1 = 140.0, busch = 700.0, gras = 1.05, gn = 12.0, gm = 42.0, gf = 120.0, blumen = 40.0, haube = 6000.0},
 }
+## Wechsel der Baumstufen: so weit vor und hinter der Grenze werden beide Netze ineinander gestreut (Anteil der Grenze). Vorher 12 und 10 %: bei 60 km/h eine Viertelsekunde, das sah man als Sprung. "niedrig" spart sich das
+const WECHSEL := {niedrig = [1.0, 1.12, 1.0, 1.10, 1.0, 1.10], mittel = [.86, 1.20, .90, 1.14, .92, 1.12], hoch = [.76, 1.30, .84, 1.20, .88, 1.18], ultra = [.76, 1.30, .84, 1.20, .88, 1.18]}
 const RAND := 10.0                     ## Reserve um die Stufen, damit zwischen zwei Aufbauten nichts fehlt
 var preset := "hoch"
 var anker: Node3D = null
@@ -138,7 +140,8 @@ func _fernfeld() -> void:
 ## Stufen neu zusammenstellen (laeuft im Hintergrund). Stufe -> [von, bis, Einzelpruefung]
 func _stufen() -> Dictionary:
 	var l0: float = P.l0; var l1: float = P.l1; var l2: float = P.l2
-	return {"0": [0.0, l0 * 1.12, true], "1": [l0 * 0.92, l1 * 1.10, false], "2": [l1 * 0.92, l2 * 1.10, false], "s0": [0.0, P.sch0 * 1.12, true], "s1": [P.sch0 * 0.92 if P.sch0 > 0.0 else 0.0, P.sch1, false]}
+	var W: Array = WECHSEL[preset]
+	return {"0": [0.0, l0 * W[1], true], "1": [l0 * minf(W[0], 0.92), l1 * W[3], false], "2": [l1 * minf(W[2], 0.92), l2 * W[5], false], "s0": [0.0, P.sch0 * 1.12, true], "s1": [P.sch0 * 0.92 if P.sch0 > 0.0 else 0.0, P.sch1, false]}
 
 func _sammeln(p: Vector3) -> void:
 	var st := _stufen(); var bf := 0.6; var out := {}; var na := _arten.size(); var rmax := 0.0
@@ -239,14 +242,14 @@ func _preset(n: String) -> void:
 	preset = n; P = PRESETS[n]
 	if ok: _preset_setzen(); _pos = Vector3.INF
 func _preset_setzen() -> void:
-	var l0: float = P.l0; var l1: float = P.l1; var l2: float = P.l2
+	var l0: float = P.l0; var l1: float = P.l1; var l2: float = P.l2; var W: Array = WECHSEL[preset]
 	for s in [["", 1.0], ["b", 0.6]]:
 		var f: float = s[1]; var z: String = s[0]
-		_mats["0" + z].set_shader_parameter("lod", Vector4(-2, -1, l0 * f, l0 * 1.12 * f)); _mats["1" + z].set_shader_parameter("lod", Vector4(l0 * f, l0 * 1.12 * f, l1 * f, l1 * 1.10 * f))
-		_mats["2" + z].set_shader_parameter("lod", Vector4(l1 * f, l1 * 1.10 * f, l2 * f, l2 * 1.10 * f) if _hat_fern else Vector4(l1 * f, l1 * 1.10 * f, l2 * 1.05, l2 * 1.1))
+		_mats["0" + z].set_shader_parameter("lod", Vector4(-2, -1, l0 * W[0] * f, l0 * W[1] * f)); _mats["1" + z].set_shader_parameter("lod", Vector4(l0 * W[0] * f, l0 * W[1] * f, l1 * W[2] * f, l1 * W[3] * f))
+		_mats["2" + z].set_shader_parameter("lod", Vector4(l1 * W[2] * f, l1 * W[3] * f, l2 * W[4] * f, l2 * W[5] * f) if _hat_fern else Vector4(l1 * W[2] * f, l1 * W[3] * f, l2 * 1.05, l2 * 1.1))
 		_mats["s0" + z].set_shader_parameter("lod", Vector4(-2, -1, P.sch0 * f, P.sch0 * f + 1.0)); _mats["s1" + z].set_shader_parameter("lod", Vector4(P.sch0 * f, P.sch0 * f + 1.0, P.sch1 * f * 0.92, P.sch1 * f) if P.sch0 > 0.0 else Vector4(-2, -1, P.sch1 * f * 0.92, P.sch1 * f))
 	if _hat_fern:
-		_fern_mat.set_shader_parameter("nah", Vector2(l2, l2 * 1.10)); _fern_mat_b.set_shader_parameter("nah", Vector2(l2, l2 * 1.10) * 0.6); _fern_mat_b.set_shader_parameter("weit", Vector2(P.busch * 0.8, P.busch))
+		_fern_mat.set_shader_parameter("nah", Vector2(l2 * W[4], l2 * W[5])); _fern_mat_b.set_shader_parameter("nah", Vector2(l2 * W[4], l2 * W[5]) * 0.6); _fern_mat_b.set_shader_parameter("weit", Vector2(P.busch * 0.8, P.busch))
 		for t in range(192, 384): if _fern[t]: _fern[t].visibility_range_end = P.busch + 190.0
 	_gras_bauen()
 	for h in _hauben: h.visibility_range_end = P.haube

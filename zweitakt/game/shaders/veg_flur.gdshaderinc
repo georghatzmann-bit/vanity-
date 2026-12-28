@@ -15,6 +15,8 @@ const vec2 WELT = vec2(3072.0, 4096.0);
 float boden(vec2 p) { return textureLod(hoehe, p / WELT + 0.5, 0.0).r * 200.0 - 20.0; }
 vec4 stand(vec2 p) { return texelFetch(karte, ivec2(clamp(p + WELT * 0.5, vec2(0.0), WELT - 1.0)), 0); }
 float rand_m(vec2 p) { return (textureLod(karte, p / WELT + 0.5, 0.0).r * 255.0 - 128.0) / 32.0; }
+// Richtung vom Belag weg (Laenge rund 1 am Rand, 0 mitten auf schmalen Streifen)
+vec2 rand_weg(vec2 p) { vec2 e = vec2(0.6, 0.0); return vec2(rand_m(p + e.xy) - rand_m(p - e.xy), rand_m(p + e.yx) - rand_m(p - e.yx)) / 1.2; }
 // gleiche Aufbereitung wie im Gelaende-Shader, damit Halme und Boden farblich verschmelzen
 vec3 aufbereiten(vec3 c) {
 	float l = dot(c, vec3(.2, .7, .1)); float mx = max(c.r, max(c.g, c.b)); float s = (mx - min(c.r, min(c.g, c.b))) / (mx + .01);

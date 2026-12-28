@@ -23,6 +23,8 @@
 {"name": "gewerbe_roemerstrasse", "x": 610.3, "z": -1264.2, "blick": 52},
 {"name": "wohn_70er_rosenstrasse", "x": 334.2, "z": 548.8, "blick": 304},
 {"name": "waldrand", "x": 832.5, "z": -1145.2, "blick": 130, "fov": 68.0, "neig": -8.0},
+{"name": "aussicht_sued", "x": 361.7, "z": 1317.6, "blick": 318, "hoehe": 1.6},
+{"name": "aussicht_nord", "x": 252.0, "z": -614.6, "blick": 275, "hoehe": 1.6},
 {"name": "ortseingang_west", "x": -489.5, "z": 583.8, "blick": 303},
 {"name": "lailberg2_steinkauzweg", "x": -757.2, "z": 703.3, "blick": 97},
 {"name": "lidl", "x": -175.1, "z": 301.7, "blick": 223, "fov": 68.0, "neig": -8.0},

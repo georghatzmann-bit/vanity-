@@ -2,6 +2,7 @@ shader_type spatial;
 // Fernbaeume: 12 Azimut- x 2 Hoehenansichten je Art (Farbe, Normale, Verschattung), je Bildpunkt wird genau eine Ansicht gewaehlt -> keine Geisterbilder
 render_mode cull_disabled, world_vertex_coords, depth_draw_opaque;
 #include "res://shaders/veg_licht.gdshaderinc"
+#define VEG_STREU 0.13
 global uniform vec3 wind;
 global uniform float wetness;
 uniform sampler2DArray fern_a : source_color, filter_linear_mipmap, repeat_disable;

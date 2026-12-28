@@ -56,7 +56,7 @@ void fragment() {
 	if (k > 1.5) {
 		if (k < 2.25) { // Leuchte
 			a = mix(vec3(0.80, 0.80, 0.78), COLOR.rgb, 0.3) * 0.85;
-			EMISSION = COLOR.rgb * nacht * (1.0 - v_inst.a) * 9.0; ROUGHNESS = 0.25;
+			EMISSION = COLOR.rgb * nacht * (1.0 - v_inst.a) * mix(1.6, 5.0, pow(clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5)); ROUGHNESS = 0.25;          // Milchglas: in der Mitte hell, zum Rand dunkler (vorher eine flache weisse Scheibe)
 		} else if (k < 2.75) { // Blitzleuchte
 			float t = fract(TIME * 1.1 + fract(v_w.x * 0.37 + v_w.z * 0.53)); a = COLOR.rgb * 0.5;
 			EMISSION = COLOR.rgb * (0.1 + 7.0 * smoothstep(0.0, 0.03, t) * smoothstep(0.22, 0.10, t)); ROUGHNESS = 0.2;

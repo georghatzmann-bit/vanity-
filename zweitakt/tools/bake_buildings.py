@@ -677,6 +677,30 @@ def netz_poly(buf,f,P,lay,col,cus,o=0.,ez=99.,uvk=1.):
         t=tri2(q)
         if t is None:continue
         v,I=t;g=f.g0+(f.g1-f.g0)*(v[:,0]-f.u0)/max(f.W,.01);buf.add(f.pp(v,o),f.n,v*uvk,np.c_[v[:,1]-g,np.minimum(ez-v[:,1],20)],(*col,lay),cus,I)
+BANK_T=1.3
+def bankfahnen(buf,f,P,lay,col,s,ez,lo):
+    """Wandstueck unter jeder Fensterbank einzeln vernetzen: dort laeuft das Regenwasser ab (bld_wand.gdshader). CUSTOM0 = (quer 0..1, Hausseed, Tiefe 0..1 auf BANK_T, 128 + Alterung). Gibt die restliche Wand zurueck"""
+    for q in sorted(f.op,key=lambda e:-e['v']):
+        if q['t'] not in('fenster','bogenfenster','schaufenster') or q['v']<f.gnd(q['u'])+.35:continue
+        a,c=q['u']-q['w']/2-.10,q['u']+q['w']/2+.10;y1=q['v'];y0=max(y1-BANK_T,lo+.03)
+        if y1-y0<.12:continue
+        z=P.intersection(box(a,y0,c,y1));z=[e for e in polys(z) if e.area>.02]
+        if not z:continue
+        P=P.difference(unary_union(z))
+        for e in z:
+            t=tri2(e)
+            if t is None:continue
+            v,I=t;g=f.g0+(f.g1-f.g0)*(v[:,0]-f.u0)/max(f.W,.01);cu=np.zeros((len(v),4),np.uint8);cu[:,0]=np.clip((v[:,0]-a)/(c-a)*255+.5,0,255);cu[:,1]=s.seed;cu[:,2]=np.clip((y1-v[:,1])/BANK_T*255+.5,0,255);cu[:,3]=128
+            buf.add(f.pp(v,0.),f.n,v,np.c_[v[:,1]-g,np.minimum(ez-v[:,1],20)],(*col,lay),cu,I);W.nbank=getattr(W,'nbank',0)+1
+    return P
+def alterung(s,bi):
+    """0..127: wie stark Regen, Russ und Moos dem Haus anzusehen sind. Eigener Zufall, damit die Reihenfolge von s.r gleich bleibt"""
+    r=np.random.default_rng(770000+bi).random(2);k=s.kl if s.k in('haus','kirche','zweck') else 2
+    a,c=[(.40,1.),(.32,.95),(.24,.85),(.12,.55),(.0,.10)][min(k,4)]
+    if s.k in('garage','schuppen','huette','scheune'):a,c=.35,1.
+    v=a+(c-a)*r[0]
+    if r[1]<.17:v*=.25          # frisch gestrichen
+    return int(127*min(v*(.7 if s.fach else 1.),1.))
 def leiste(buf,f,u0,u1,v0,v1,o0,o1,lay,col,cus,oben=True,unten=True,seiten=True):
     """vorspringende Leiste (Gesims, Sockelprofil)"""
     a,b_,c,d=f.p(u0,v0,o1),f.p(u1,v0,o1),f.p(u1,v1,o1),f.p(u0,v1,o1);e,g,h,i=f.p(u0,v0,o0),f.p(u1,v0,o0),f.p(u1,v1,o0),f.p(u0,v1,o0);L=u1-u0;hh=v1-v0;t=o1-o0;C=(*col,lay)
@@ -761,6 +785,7 @@ def fachwerk(buf,fern,f,s,ez):
                 l=math.hypot(*d);nn=np.array([-d[1],d[0]])/l*.17;balken(buf,f,Polygon([a,c_,c_+nn,a+nn]).buffer(0),O_+.004,s.balken,sd,tuple(d),P.buffer(-.004).difference(hol),r,fern)
 def kasten(ty,q):return 128 if ty==0 and q['b']&4 and sum(hx(AKZENT[q['a2']]))<330 else 0      # dunkler Rollladenkasten, fuer die Fernstufe
 def fassadennetz(b,m,s,F,nah,fern,lage,ez):
+    # Wandloch 4 mm kleiner als das Fenster: die Wand deckt die Kante der Laibung, sonst blitzen dort einzelne schwarze Punkte durch
     for f in F:
         f.Pn=f.P.intersection(affinity.translate(f.P,0,-.075));f.Pn=max(polys(f.Pn),key=lambda q:q.area,default=f.P)
         f.stoss=[]
@@ -775,11 +800,11 @@ def fassadennetz(b,m,s,F,nah,fern,lage,ez):
         if f.v0<min(f.g0,f.g1)+.7:   # Schuerze unter Gelaende: kein Spalt, wo Hof oder Strasse tiefer liegt als die LoD2-Grundflaeche
             q=unary_union([f.Pn,*[box(a,f.v0-.7,c,f.v0+.02) for a,c in schnitt(f.Pn,f.v0+.01)]]);f.Pn=q if q.geom_type=='Polygon' else f.Pn
         if f.weg:continue
-        L=baender(b,m,s,f,ez);hol=unary_union([box(q['u']-q['w']/2,q['v'],q['u']+q['w']/2,q['v']+q['h']) for q in f.op]) if f.op else None;et=min(schnitt_top(f));ob=et if f.v1<et+.6 else 99
+        L=baender(b,m,s,f,ez);hol=unary_union([box(q['u']-q['w']/2+.004,q['v']+.003,q['u']+q['w']/2-.004,q['v']+q['h']-.004) for q in f.op]) if f.op else None;et=min(schnitt_top(f));ob=et if f.v1<et+.6 else 99
         for v0,v1,lay,col in L:
             q=f.Pn.intersection(box(f.u0-1,v0,f.u1+1,v1)) if v0>f.v0 or v1<f.v1 else f.Pn;cus=(255,s.seed,0,0)
             if q.is_empty:continue
-            netz_poly(fern,f,q,lay,col,cus,ez=ob);netz_poly(nah,f,q.difference(hol) if hol is not None else q,lay,col,cus,ez=ob)
+            netz_poly(fern,f,q,lay,col,cus,ez=ob);wq=q.difference(hol) if hol is not None else q;wq=bankfahnen(nah,f,wq,lay,col,s,ob,v0) if lay in(KRATZ,GLATT,QUADER,BRUCH,BETON) else wq;netz_poly(nah,f,wq,lay,col,cus,ez=ob)
         # Sockelabschluss
         if s.k in('haus','kirche') and len(L)>1:
             pt=L[0][1]
@@ -1333,7 +1358,11 @@ def haus(bi):
         if q is not None and q.area>25:occ=(np.asarray(shapely.geometry.polygon.orient(q,-1).exterior.coords)[:-1],b['o'][1]-1.,b['o'][1]+max(b['e'],1.5)-.35)
     al=None
     if bild is not None:al=(np.clip(srgb(np.clip(out,0,1))*255+.5,0,255)).astype(np.uint8)
-    tp=getattr(s,'tuerpos',None);return dict(i=bi,nah=nah.out(),dach=dach.out(),fern=fern.out(),lage={k:np.array(v,np.float32) for k,v in lage.D.items()},koll=np.concatenate(koll).astype(np.float32) if koll else None,occ=occ,atlas=al,k=s.k,tuer=None if tp is None else [round(float(x),2) for x in (*tp[0],tp[1][0],tp[1][2])],fach=s.fach,tor=tor,stat=(len(s.gauben),kam,sum(len(f.get('df',[])) for f in D),len(lage.D.get(TI['solar'],[]))))
+    al_=alterung(s,bi);aus=[nah.out(),dach.out(),fern.out()]
+    for M in(aus[0],aus[2]):          # Farbschicht < 16 = Wand: Alterung in CUSTOM0.a, Bit 7 (unter einer Fensterbank) bleibt stehen
+        if M is not None:
+            w=(M[4][:,3]<16)&~((M[4][:,3]>=PFANNE)&(M[4][:,3]<=FOLIE));M[5][w,3]=(M[5][w,3]&128)|al_
+    tp=getattr(s,'tuerpos',None);return dict(i=bi,putz=[int(x) for x in(s.putz if s.k in('haus','garage','kirche') else s.wcol)[:3]],nah=aus[0],dach=aus[1],fern=aus[2],lage={k:np.array(v,np.float32) for k,v in lage.D.items()},koll=np.concatenate(koll).astype(np.float32) if koll else None,occ=occ,atlas=al,k=s.k,tuer=None if tp is None else [round(float(x),2) for x in (*tp[0],tp[1][0],tp[1][2])],fach=s.fach,tor=tor,stat=(len(s.gauben),kam,sum(len(f.get('df',[])) for f in D),len(lage.D.get(TI['solar'],[]))))
 # Ladenschilder: echte Namen bekannter Ketten und Wirtshaeuser, sonst schlicht die Art des Ladens. Nichts Erfundenes, NIE Namen echter Leute aus der Karte
 SCHILD_OK=['Lidl','dm','Edeka','Sparkasse','Volksbank','Polizei','Stadtbücherei','Gasthaus Lamm','Restaurant Hirsch','Waldhorn','Adler',"McDonald's"]
 SCHILD_ART=dict(doctors=['Arztpraxis'],dentist=['Zahnarzt'],physiotherapist=['Physiotherapie'],veterinary=['Tierarzt'],alternative=['Naturheilpraxis'],pharmacy=['Apotheke'],bakery=['Bäckerei'],butcher=['Metzgerei'],hairdresser=['Friseur'],florist=['Blumen'],convenience=['Lebensmittel'],
@@ -1380,7 +1409,7 @@ def main():
     Hh=(hh+255)//256*256
     Hh=min(max(Hh,256),8192);A=np.zeros((Hh,B,3),np.uint8);A[:]=(110,80,66)
     for k,(x,y) in pos.items():h,w=im[k].shape[:2];A[y:y+h,x:x+w]=im[k][:max(0,Hh-y)]
-    cv2.imwrite(RAW+'/dachatlas.png',A[:,:,::-1]);print('Dachatlas',A.shape,hh)
+    cv2.imwrite(RAW+'/dachatlas.neu.png',A[:,:,::-1]);os.replace(RAW+'/dachatlas.neu.png',RAW+'/dachatlas.png');print('Dachatlas',A.shape,hh)
     # Zellen sammeln
     Z={}
     def zelle(q,g,art_):
@@ -1393,7 +1422,7 @@ def main():
             if q['i'] in pos:
                 x,y=pos[q['i']];layer=M[4][:,3];dm=((layer>=TRAPEZ)&(M[5][:,2]==1)&(layer!=BETON)&(layer!=BALKEN)&(layer!=PANEEL)&(layer!=FARBE)&(layer!=FENSTER_FERN)) if a_!='nah' else np.zeros(len(layer),bool);M[3][dm]=(M[3][dm]+[x,y])/[B,Hh]
             k=zelle(q,g,a_);Z.setdefault(k[:3],[k[3],[]])[1].append(M)
-    blob=open(RAW+'/netze.bin','wb');meta=[];tot={}
+    blob=open(RAW+'/netze.bin.neu','wb');meta=[];tot={}
     for k,(o,L) in sorted(Z.items(),key=lambda e:str(e[0])):
         nv=np.cumsum([0]+[len(M[0]) for M in L]);P=np.concatenate([M[0] for M in L]);o3=np.array([o[0],0,o[1]]);y=np.median(P[:,1]);o3[1]=round(y,1);arr=[(P-o3).astype('<f4'),*[np.concatenate([M[i] for M in L]) for i in(1,2,3)],*[np.concatenate([M[i] for M in L]) for i in(4,5)],np.concatenate([M[6]+nv[i] for i,M in enumerate(L)])[:,::-1].astype('<i4')]
         if k[0]=='fern':arr[6]=arr[6][::-1]        # Balken/Fenster vor den Waenden zeichnen: beim Ueberblenden (Tiefe wird geschrieben) deckt dann jede Stelle nur einmal
@@ -1415,7 +1444,7 @@ def main():
             for i in range(n):j=(i+1)%n;ii+=[nb+i,nb+j,nb+n+j,nb+i,nb+n+j,nb+n+i]
             ii+=(t+nb+n).ravel().tolist();nb+=2*n
         meta.append(dict(art='koll',i=k[1],j=k[2],o=[float(o[0]),0.,float(o[1])],off=blob.tell(),nv=len(P),ni=len(ii),nocc=len(vv)));blob.write(P.astype('<f4').tobytes());blob.write(np.array(vv,'<f4').tobytes());blob.write(np.array(ii,'<i4').tobytes())
-    blob.close()
+    blob.close();os.replace(RAW+'/netze.bin.neu',RAW+'/netze.bin')
     # Teile je 32-m-Zelle
     TZ={}
     for q in G:
@@ -1423,11 +1452,11 @@ def main():
             if q['i'] in SONDER:
                 TZ.setdefault((t,'S%d'%q['i'],0),[]).append(a);continue
             c=W.M[q['i']]['c'];TZ.setdefault((t,int((c[0]+1536)//TEIL),int((c[1]+2048)//TEIL)),[]).append(a)      # nach Hausmitte, damit Nah-/Fernstufe zusammenpassen
-    tl=[];fb=open(RAW+'/teile_lage.bin','wb');cnt={}
+    tl=[];fb=open(RAW+'/teile_lage.bin.neu','wb');cnt={}
     for (t,i,j),L in sorted(TZ.items(),key=lambda e:str(e[0])):
         a=np.concatenate(L).astype('<f4');lo=a[:,[3,7,11]].min(0)-a[:,16:18].max()-1.7;hi=a[:,[3,7,11]].max(0)+a[:,16:18].max()+1.7;o=[float(round(x,1)) for x in((lo+hi)/2)];a=a.copy();a[:,[3,7,11]]-=np.array(o,np.float32);tl.append(dict(t=t,i=i,j=j,o=o,n=len(a),off=fb.tell(),e=[float(round(x,2)) for x in((hi-lo)/2)]));fb.write(a.tobytes());cnt[TN[t]]=cnt.get(TN[t],0)+len(a)
-    fb.close();print('Teile',cnt,'Zellen',len(tl))
-    json.dump(dict(netze=meta,teile=tl,namen=TN,rahmen=RAHMEN_P,akzent=AKZENT,atlas=[B,Hh],tueren={q['i']:q['tuer'] for q in G if q['tuer']},texte=W.txt),open(RAW+'/netze.json','w'))
+    fb.close();os.replace(RAW+'/teile_lage.bin.neu',RAW+'/teile_lage.bin');print('Teile',cnt,'Zellen',len(tl))
+    json.dump(dict(netze=meta,teile=tl,namen=TN,rahmen=RAHMEN_P,akzent=AKZENT,atlas=[B,Hh],tueren={q['i']:q['tuer'] for q in G if q['tuer']},texte=W.txt),open(RAW+'/netze.json.neu','w'));os.replace(RAW+'/netze.json.neu',RAW+'/netze.json')
     # Schilder-Atlas: 64 Zeilen (4 Spalten x 16) weisse Schrift auf schwarz
     from PIL import Image,ImageDraw,ImageFont
     fn=next((f for f in('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf','/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf') if os.path.exists(f)),None);I=Image.new('L',(2048,1024),0);dr=ImageDraw.Draw(I)
@@ -1438,5 +1467,8 @@ def main():
             if bb[2]-bb[0]<492:break
             fs-=2
         dr.text((x+256-(bb[0]+bb[2])/2,y+32-(bb[1]+bb[3])/2),t,font=ft,fill=255)
-    I.save(RAW+'/schilder.png');print(f'fertig in {time.time()-t0:.0f} s')
+    I.save(RAW+'/schilder.neu.png');os.replace(RAW+'/schilder.neu.png',RAW+'/schilder.png')
+    if '--nur' not in sys.argv:          # Umfeldkarte fuer Spiegelungen in Scheiben (shaders/spiegel.gdshaderinc)
+        import bake_buildings_umfeld as bu;bu.bauen(W,sys.modules[__name__],{q['i']:q['putz'] for q in G})
+    print(f'fertig in {time.time()-t0:.0f} s')
 if __name__=='__main__':main()

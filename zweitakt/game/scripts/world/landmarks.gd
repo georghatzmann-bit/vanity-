@@ -104,6 +104,7 @@ func _materialien() -> void:
 		var sb: Texture = load(DIR + "shop_bilder.png"); mats.shop_bild = _sh("schild", {bild = sb}); mats.shop_fahne = _sh("fahne", {bild = sb})
 		var bo := ShaderMaterial.new(); bo.shader = load("res://shaders/shop_boden.gdshader"); bo.set_shader_parameter("farbe", f.farbe); bo.set_shader_parameter("rausch", r); mats.shop_boden = bo
 	mats.fenster = _sh("fenster", {rausch = r}); mats.blatt = _sh("blatt", {bild = _tex("blatt.png")}); mats.stoff_d = _sh("stoff", {rausch = r}); mats.wasser = _sh("wasser", {nor = _tex("wasser_nor.jpg"), rausch = r})
+	for n in ["fenster", "glas_klar", "glas_fern"]: preload("res://scripts/fx/spiegel.gd").anmelden(mats[n])      # Scheiben spiegeln Himmel und Nachbarhaeuser
 
 func _szene(n: String) -> Node3D:
 	if quelle == DIR: return (ResourceLoader.load_threaded_get(DIR + n + ".glb") as PackedScene).instantiate()

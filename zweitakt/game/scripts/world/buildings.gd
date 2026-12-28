@@ -6,6 +6,7 @@ const WZ := "res://assets/models/wahrzeichen/"
 ## Wahrzeichen-Modell -> Gebaeude, die es ersetzt. Es gilt ersetzt.json (blender/wz_ersetzt.py); diese Liste nur, falls die Datei fehlt.
 const SONDER := {3613: [3613], 3616: [3616, 3592, 3617], 3679: [3679], 994: [994], 281: [281], 225: [225], 289: [287, 288, 289], 204: [204], 824: [824], 146: [146], 1281: [1281]}
 const WEITE := {niedrig = 120.0, mittel = 165.0, hoch = 200.0, ultra = 250.0}       ## Wechsel Nah/Fern (Abstand Kachelmitte)
+const Spiegel := preload("res://scripts/fx/spiegel.gd")
 const BLENDE := 14.0                 ## halbe Breite der Ueberblendung in m
 const KLEIN := {niedrig = .55, mittel = .75, hoch = 1.0, ultra = 1.6}
 var _werfer: Array[GeometryInstance3D] = []; var _wirft := true
@@ -21,16 +22,18 @@ var _nah: Array = []
 var _skip := {}
 var _einzeln := {}                  ## "S<index>" -> Knoten dieses Gebaeudes
 var _t := 0
+var _spiegel: Node; var _stunde := -9.0
 
-func build(_world: Node3D) -> void:
+func build(welt: Node3D) -> void:
 	if not ResourceLoader.exists(B + "lage.res"): push_warning("Gebaeude nicht gebacken (tools/bake_all.sh)"); return
 	if not ProjectSettings.has_setting("shader_globals/night"): RenderingServer.global_shader_parameter_add("night", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	_skip = ersetzt()
-	for n in ["nah0", "nah1", "nah2", "nah3", "fern", "lage", "teile", "tex_alb", "tex_nor", "tex_orm", "dachatlas"]: ResourceLoader.load_threaded_request(B + n + ".res", "", false)
+	for n in ["nah0", "nah1", "nah2", "nah3", "fern", "lage", "teile", "tex_alb", "tex_nor", "tex_orm", "dachatlas", "umfeld"]: if ResourceLoader.exists(B + n + ".res"): ResourceLoader.load_threaded_request(B + n + ".res", "", false)
 	_t = Time.get_ticks_msec(); await get_tree().process_frame; const ZL := preload("res://scripts/core/zeitlinie.gd")
 	for n: String in ["lage", "fern", "nah0", "nah1", "nah2", "nah3", "teile", "tex_alb", "tex_nor", "tex_orm", "dachatlas"]:          # warten, ohne das Ladebild anzuhalten: hol() blockiert sonst, bis die Datei da ist
 		while ResourceLoader.load_threaded_get_status(B + n + ".res") == ResourceLoader.THREAD_LOAD_IN_PROGRESS: await get_tree().process_frame
 	var L: Resource = hol("lage"); zeit("lage"); material_bauen(L); tueren = L.get_meta("tueren"); zeit("material"); await ZL.atmen(self)
+	_spiegel = Spiegel.starten(self, _himmel(welt), await umfeld())
 	# Fernstufe zuerst: sie ist Sichtbarkeits-Elternteil der Nahzellen
 	for z in hol("fern").get_meta("zellen"):
 		if _skip.has(str(z.i)): continue
@@ -44,8 +47,22 @@ func build(_world: Node3D) -> void:
 			for s in z.flaechen.size(): me.surface_set_material(s, m_dach if z.flaechen[s] == "dach" else m_wand)
 			eltern(mi, z.i, z.j, 2); _nah.append(mi)
 	zeit("nah"); await ZL.atmen(self); ZL.notiz("Hausteile"); teile_setzen(L); zeit("teile"); await ZL.atmen(self); ZL.notiz("Hauswaende"); kollision(L); zeit("kollision"); await ZL.atmen(self)
+	Events.time_changed.connect(_uhr); _uhr(float(Game.state.get("hour", 15.0)) if Game.state else 15.0)
 	Events.graphics_changed.connect(qualitaet); qualitaet(str(Game.settings.get("preset", "hoch")))
 
+## Himmel suchen: im Spiel world.sys.sky, auf Buehnen ein Geschwisterknoten
+static func _himmel(w: Node) -> Node:
+	if w and w.get("sys") is Dictionary and w.sys.get("sky") is Node: return w.sys.sky
+	if w: for k in w.get_children(): if k.has_method("sonne_richtung"): return k
+	return null
+func umfeld() -> Resource:
+	if not ResourceLoader.exists(B + "umfeld.res"): return null          # alte Backdaten: Fenster spiegeln dann nur den Himmel
+	while ResourceLoader.load_threaded_get_status(B + "umfeld.res") == ResourceLoader.THREAD_LOAD_IN_PROGRESS: await get_tree().process_frame
+	return hol("umfeld")
+## Uhrzeit fuer die Lichter in den Haeusern (bld_lib licht_an)
+func _uhr(h: float) -> void:
+	if absf(h - _stunde) < .02: return
+	_stunde = h; Spiegel.setzen("stunde", h)
 ## Gebaeude, die ein Wahrzeichen-Modell ersetzt: {"S<index>": true}. Ein Haus faellt nur weg, wenn das Modell wirklich da ist.
 static func ersetzt() -> Dictionary:
 	var L = SONDER; var D := {}
@@ -81,6 +98,7 @@ func material_bauen(L: Resource) -> void:
 	for n in ["wand", "dach", "fern", "teil"]:
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/bld_%s.gdshader" % n); m.set_shader_parameter("t_alb", alb); m.set_shader_parameter("t_nor", nor); m.set_shader_parameter("t_orm", orm); m.set_shader_parameter("dachatlas", atl); M.append(m)
 	m_wand = M[0]; m_dach = M[1]; m_fern = M[2]; m_teil = M[3]
+	Spiegel.anmelden(m_teil); Spiegel.anmelden(m_fern)
 	for n in [["raeume", "raeume"], ["schrift", "schilder"]]: if ResourceLoader.exists(B + n[1] + ".res"): m_teil.set_shader_parameter(n[0], load(B + n[1] + ".res"))
 	m_teil.set_shader_parameter("pal_rahmen", PackedVector3Array(L.get_meta("rahmen").map(farbe))); m_teil.set_shader_parameter("pal_akzent", PackedVector3Array(L.get_meta("akzent").map(farbe)))
 
@@ -108,7 +126,7 @@ func grenze(w: float) -> void:
 	# Weich ueberblenden: Fernstufe blendet sich ein, solange die Nahstufe noch voll dasteht (Kinder ueber visibility_parent)
 	for f in _fern.values(): f.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF; f.visibility_range_begin = w; f.visibility_range_begin_margin = BLENDE
 func qualitaet(p: String) -> void:
-	grenze(WEITE.get(p, 225.0))
+	grenze(WEITE.get(p, 225.0)); m_wand.set_shader_parameter("fein", p != "niedrig"); m_dach.set_shader_parameter("fein", p != "niedrig")
 	var wirft := p == "ultra"                                              # Tueren, Schaufenster, Klimakaesten: der Schatten ist kaum zu sehen, kostet aber je Schattenstufe einen Zeichenaufruf
 	if wirft != _wirft: _wirft = wirft; for m in _werfer: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if wirft else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for k in _klein: k[0].visibility_range_end = k[1] * KLEIN.get(p, 1.0) + 16.0; k[0].visibility_range_end_margin = 6.0; k[0].visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF          # weich, sonst springen Schilder, Schuesseln und Firste kachelweise ins Bild

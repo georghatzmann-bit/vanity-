@@ -5,27 +5,27 @@
 ],
 "buildings_fern.res": [
 1,
-9450493
+9461443
 ],
 "buildings_lage.res": [
 1,
-6536566
+6537021
 ],
 "buildings_nah0.res": [
 1,
-6429497
+7745813
 ],
 "buildings_nah1.res": [
 1,
-6871511
+7856210
 ],
 "buildings_nah2.res": [
 1,
-6503920
+8366623
 ],
 "buildings_nah3.res": [
 1,
-6327755
+7928483
 ],
 "buildings_raeume.res": [
 1,
@@ -50,6 +50,10 @@
 "buildings_tex_orm.res": [
 1,
 16333183
+],
+"buildings_umfeld.res": [
+1,
+7266538
 ],
 "fx_feuer.bin": [
 1,
