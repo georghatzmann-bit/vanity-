@@ -245,7 +245,7 @@ func _defekte() -> void:
 
 # ------------------------------------------------------------------ Kunststuecke: Wort, Meter, Sekunden
 func _kunst_takt(dt: float, st: RefCounted) -> void:
-	kunst.visible = str(Game.settings.get("hud", "voll")) != "aus"; kunst.links_frei = 48.0; if ui and ui.meldungen and ui.meldungen.rechtskante() > 0.0: kunst.links_frei = ui.meldungen.rechtskante() + 40.0
+	var rn := get_tree().get_first_node_in_group("rennen"); kunst.visible = str(Game.settings.get("hud", "voll")) != "aus" and (rn == null or rn.ph == ""); kunst.links_frei = 48.0; if ui and ui.meldungen and ui.meldungen.rechtskante() > 0.0: kunst.links_frei = ui.meldungen.rechtskante() + 40.0
 	kunst.rechts_frei = RAND + 330.0 if _stufe > 0 or _pol_t > 0.0 else RAND + 260.0 if _geld_t > 0.0 else 48.0; kunst.takt(dt, st)
 ## Was keine Meter hat: Salto, knapp vorbei, neues Hoechsttempo. Wheelie, Stoppie und so weiter zaehlt schon kunst_schild.gd
 func _stunt(art: String, _p: int, text: String) -> void:

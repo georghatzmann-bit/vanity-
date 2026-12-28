@@ -56,6 +56,7 @@ func warum_nicht(einsatz := 0) -> String:
 	if laeuft(): return "Du fährst schon ein Rennen."
 	if Fahrzeug.ist_auto(b): return "Drag Race geht nur mit dem Moped."
 	if Game.faehrt_mit(): return "Steig erst hinten ab."
+	var pf := get_tree().get_first_node_in_group("probefahrt"); if pf and pf.laeuft(): return "Bring erst das Leihmoped zurück."          # innen
 	var m := _missionen(); var j := get_tree().get_first_node_in_group("jobs")
 	if m and (not (m.current as Dictionary).is_empty() or is_instance_valid(m.get("lauf"))): return "Mach erst deine Mission fertig."
 	if j and not (j.current as Dictionary).is_empty(): return "Bring erst deinen Auftrag zu Ende."
@@ -109,7 +110,9 @@ func nachricht(von: int, d: Dictionary) -> void:
 		"aus": _absage(rr, warum)
 		"auf":
 			var a := int(Paket.zahl(d, "a", 0, 99, 0)); var b := int(Paket.zahl(d, "b", 0, 99, 0)); if not Strecken.ok(ort, lang) or a == b: return
-			if int(net.ich) in [a, b] and Game.faehrt_mit(): gefragt = {}; an_wirt({t = "rennen", tu = "raus", r = rr, warum = "wollte"}); return          # sitzt inzwischen bei jemandem hinten drauf
+			if int(net.ich) in [a, b]:          # seit der Frage kann viel passiert sein: Mission, Auftrag, sitzt bei jemandem hinten drauf
+				var alt := ph; if ph == "ende": ph = ""
+				var g := warum_nicht(einsatz); ph = alt; if g != "": gefragt = {}; an_wirt({t = "rennen", tu = "raus", r = rr, warum = "wollte"}); sag("Kein Rennen", g, "info"); return          # innen
 			if int(net.ich) == a or int(net.ich) == b: _beginne(rr, b if int(net.ich) == a else a, ort, lang, einsatz, 0 if int(net.ich) == a else 1)
 			else: andere = {r = rr, a = a, b = b}
 		"vorbei": if andere.get("r", 0) == rr: andere = {}
@@ -146,7 +149,7 @@ func allein(id: String, ort: String, lang: int, einsatz: int) -> String:
 	_schliesse(); var q: Dictionary = Liste.hole(id); if einsatz > 0 and geld.heute_schon(id): einsatz = 0
 	r = {solo = true}; _beginne(randi_range(1, 2147483000), 0, ort, lang, einsatz, 0, str(q.id)); return ""
 func _beginne(rr: int, nr: int, ort: String, lang: int, einsatz: int, spur: int, liste := "") -> void:
-	var solo := liste != ""; _aufraeumen(); r = {r = rr, ich = int(net.ich) if net and net.online else 1, nr = nr, name = str(Liste.hole(liste).name) if solo else str(net.name_von(nr)), ort = ort, lang = lang, einsatz = einsatz, spur = spur, gegner = liste, solo = solo, quote = geld.quote(liste, ort, lang) if solo else 2.0, lauf = 1, gruen = INF}
+	var solo := liste != ""; _aufraeumen(); r = {r = rr, wirt = int(net.wirt) if net and net.online else 1, ich = int(net.ich) if net and net.online else 1, nr = nr, name = str(Liste.hole(liste).name) if solo else str(net.name_von(nr)), ort = ort, lang = lang, einsatz = einsatz, spur = spur, gegner = liste, solo = solo, quote = geld.quote(liste, ort, lang) if solo else 2.0, lauf = 1, gruen = INF}
 	gefragt = {}; frage = {}; noch_ich = false; noch_er = false; uhr = Uhr.new(); ergebnis = {}; geg = {z = {}, vor = false, steht = false, s = -Strecken.AUFSTELLEN, frueh = false, v = 0.0}; ich = Drag.new(lang); ph = "dunkel"; _t = 0.0; _marke_zeigen(""); begonnen.emit(r); var soz := get_tree().get_first_node_in_group("sozius")
 	if soz and soz.has_method("runter"): soz.runter()          # im Rennen sitzt keiner hinten drauf
 	var m := _missionen(); _hud = {id = "drag", quelle = "rennen", typ = "rennen", name = "Drag Race", titel = "Drag Race", text = "", hinweis = _tipp(), farbe = Color("#ffd400"), symbol = "flagge", medaille = 0}
@@ -194,6 +197,7 @@ func _lauf_takt(dt: float) -> void:
 	if not r.solo and (not net.online or net.umzug != null and bool(net.umzug.laeuft)):
 		_wach += dt; if _wach > 1.0 or ph == "ende": abbruch("Die Verbindung ist weg. Der Lauf zählt nicht." if ph != "ende" else ""); return
 	else: _wach = 0.0
+	if not r.solo and int(net.wirt) != int(r.wirt): _wirt_weg(); if ph == "": return          # innen
 	_t += dt; var q := Strecken.lage(r.ort, vorn(b)); var v: float = b.st.speed; var vor_gruen: bool = ph in ["stell", "ampel"] and jetzt() < float(r.gruen)
 	if _kam_t > 0.0: _kam_t -= dt; if _kam_t <= 0.0 or float(b._gas) > .1 and _t > .3: _kam_t = .01; _kam_aus()
 	buehne.takt(dt)
@@ -226,14 +230,17 @@ func _linie(b: Node3D, s: float, v: float, dt: float) -> void:
 func _mein(e: String) -> void:
 	match e:
 		"frueh":
-			klang("ui_warnung"); _hoch_marke(0, float(ich.z.reaktion)); ph = "dunkel"; _t = 0.0; warnung = "Zu früh!"; if is_instance_valid(buehne.ampel): buehne.ampel.zeige(lampen())
+			klang("ui_warnung"); ph = "dunkel"; _t = 0.0; warnung = "Zu früh!"; if is_instance_valid(buehne.ampel): buehne.ampel.zeige(lampen())
+			_hoch_marke(0, float(ich.z.reaktion))          # zuletzt: beim Gastgeber ist das Rennen danach vielleicht schon entschieden
 			if r.solo: _solo_frueh()
 		"reaktion": if ich.gruen < INF: ph = "lauf"; _hoch_marke(0, float(ich.z.reaktion))
 		"m18", "m201", "m402": klang("ui_info"); _hoch_marke(MARKEN.find(e), float(ich.z[e]))
 		"ziel":
+			if ph != "lauf": return          # der Gastgeber hat schon entschieden
 			ph = "warte"; _t = 0.0; ergebnis = {vorlaeufig = true}; if r.solo: _solo_ende()
 func _hoch_marke(i: int, sek: float) -> void: if not r.solo: an_wirt({t = "rennen", tu = "marke", hoch = 1, r = r.r, lauf = r.lauf, k = i, ms = sek * 1000.0, v = absf(ich.v)})
 func _stell_takt(b: Node3D, q: Vector2, dt: float) -> void:
+	var soz := get_tree().get_first_node_in_group("sozius"); if soz and soz.has_method("runter"): soz.runter()          # innen. Beim Losgehen rollte er vielleicht noch, da ging es nicht
 	var s: Array = [ich.vor, ich.steht]
 	if s != _alt:
 		if s[1] and not _alt[1]: klang("ui_klick", 2.0, 1.2)
@@ -326,7 +333,12 @@ func _wer_fehlt(nr: int) -> void:
 	if r.is_empty() or r.solo or int(r.nr) != nr: return
 	r.weg = true; if ph == "ende": _keine_revanche()
 func _keine_revanche() -> void: noch_ich = false; noch_er = false; r.allein = true; _zone_weg()
-func erbe() -> void: wirt.h = {}; andere = {}
+## Ich bin jetzt selbst Gastgeber: der alte kannte unser Rennen, ich nicht
+func erbe() -> void: wirt.h = {}; andere = {}; _wirt_weg()
+func _wirt_weg() -> void:
+	if r.is_empty() or r.solo: return
+	if laeuft(): abbruch("Der Gastgeber ist weg. Der Lauf zählt nicht.")
+	elif ph == "ende" and not r.get("zu", false): r.zu = true; r.wirt = int(net.wirt); _keine_revanche()
 
 ## sieger = Spielernummer (0 = keiner). Hier wird das Geld gebucht, genau einmal je Rennen
 func _ende(sieger: int, grund: String, wer: int, gz: Dictionary) -> void:

@@ -6,6 +6,8 @@ const Buehne := preload("res://dev/kamera_buehne.gd")
 const Skizze := preload("res://dev/skizze.gd")
 class Modus extends RefCounted: var art := "frei"
 class Umzug extends RefCounted: var laeuft := false
+class Rennt extends Node:
+	func laeuft(nr := 0) -> bool: return nr == 2
 class Netz extends Node:
 	signal player_joined(nr: int); signal player_left(nr: int); signal wieder(nr: int)
 	var online := true; var gastgeber := true; var ich := 1; var players := {}; var arten := {}; var _pid := {}; var umzug := Umzug.new(); var modus := Modus.new(); var post: Array = []
@@ -144,6 +146,16 @@ func t_faelle() -> void:
 	await auf_den_platz(); fr._modell(); await takt(60); ok("Freund baut sein Moped um: ich sitze noch", so.sitze.has(1) and f.sitzt_hinten() and is_same(bike.rider.get("gang"), so._h[1])); net.online = false; await takt(5); ok("Runde zu Ende: ich stehe", f.zustand == f.Z.LAUFEN and so.sitze.is_empty())
 	await auf_den_platz(); net.gastgeber = false; net.ich = 1; net.arten.sozius.call(1, {t = "sozius", n = 99999, l = [], zu = []}); await takt(20); ok("Gastgeber sagt Platz weg: ich stehe", f.zustand == f.Z.LAUFEN); for m: Variant in [{}, {l = 3}, {l = [[1, 1, 1, 1]]}, {l = [["x", 2, 1, 1]]}, {n = 1000000, l = [[1, 2, 9, 1]]}, {a = "sagt", w = 5}, {a = "nein"}]: net.arten.sozius.call(1, m)
 	ok("Unsinn aus dem Netz aendert nichts", so.sitze.is_empty())
+	so._alt = 200; so._nr = 3; net.gastgeber = true; so._schicke(); ok("neuer Gastgeber zaehlt beim alten weiter", int(net.letzte().n) == 201, str(net.letzte())); net.ich = 1
+	# ich bin Gast Nummer 2, und die Runde endet fuer mich: danach gibt es meine Nummer nicht mehr
+	await runde("s51", "s51", 3.0); net.players = {2: {name = "Ich", knoten = null, cfg = cfg_von("s51")}, 1: {name = "Freund", knoten = fr, cfg = cfg_von("s51")}}; net.ich = 2; net.gastgeber = false; f.absteigen(); await bis(200, func() -> bool: return f.zustand == f.Z.LAUFEN)
+	net.arten.sozius.call(1, {t = "sozius", n = 5, l = [[2, 1, 1, -1]], zu = []}); await takt(140); net.arten.sozius.call(1, {t = "sozius", n = 6, l = [[2, 1, 2, -1]], zu = []}); await takt(20); ok("Gast 2 sitzt hinten", f.sitzt_hinten(), str(so.sitze)); pumpe = false; net.online = false; fr.queue_free(); net.players = {}; net.ich = 0; fr = Node3D.new()
+	for i in 40: await physics_frame; await process_frame
+	ok("Runde verlassen: ich stehe, Kamera bei mir", f.zustand == f.Z.LAUFEN and rig.bike == bike, str(f.zustand)); pumpe = true
+	# der Fahrer wechselt auf etwas ohne zweiten Platz
+	await auf_den_platz(); net.players[2].cfg = cfg_von("rocks"); fr._modell(); await takt(60); ok("Fahrer wechselt auf den Rocks: ich steige ab", f.zustand == f.Z.LAUFEN and so.sitze.is_empty(), str([f.zustand, so.sitze]))
+	# an der Startlinie steigt keiner mehr auf
+	await runde("s51", "s51", 3.0); f.absteigen(); await bis(200, func() -> bool: return f.zustand == f.Z.LAUFEN); var rn := Rennt.new(); rn.add_to_group("rennen"); root.add_child(rn); meld.clear(); so._nimm_wunsch(1, {a = "will", f = 2, s = -1}); ok("nicht beim Drag Race", so.sitze.is_empty() and str(meld).contains("Rennen"), str(meld)); rn.free()
 	net.gastgeber = true; net.ich = 1
 	for spaet: int in [8, 60]:          # die Liste ohne mich kommt an, bevor mein Bild den Sturz zeigt (oder ich sehe ihn nie): ich falle trotzdem mit
 		await auf_den_platz(); await fahr_freund(1.5, 9.0); net.gastgeber = false; net.arten.sozius.call(1, {t = "sozius", n = 1000000 + spaet, l = [], zu = [], fi = [1.0]}); await takt(3); ok("bleibt noch sitzen", f.sitzt_hinten() and so.sitze.has(1), str(so.sitze))

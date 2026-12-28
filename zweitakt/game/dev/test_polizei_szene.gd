@@ -1,6 +1,6 @@
 extends SceneTree
 ## KONTROLLE UND FESTNAHME als Bewegung (scripts/life/polizei_szene.gd, polizei_kontrolle.gd, polizei_festnahme.gd): Dauer, genau eine Buchung, Fuesse rutschen nicht, Eingabe wieder frei, Abbrueche.
-##   cd game && XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 --path . --script res://dev/test_polizei_szene.gd -- [--fall=lang,kurz,fest,wache,flucht,taste,halten,aus,sturz,fuss,stelle]
+##   cd game && XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 --path . --script res://dev/test_polizei_szene.gd -- [--fall=lang,kurz,fest,wache,flucht,nochmal,karte,beifahrer,taste,halten,aus,sturz,fuss,stelle]
 ##   Mit Freunden (ohne --fixed-fps, startet einen zweiten Prozess): --fall=netz [--fest]
 ##   Bilder: tools/run.sh 1280x720 --script res://dev/test_polizei_szene.gd -- --fall=lang --bild=/pfad/praefix --zeiten=2,5,9,14,20 (oder --fall=lang@2/5/9,fest@3/7) [--hour=15] [--schau=vorn|seite|oben (eigene Kamera statt Regie)]
 var g: Node; var bike: Node3D; var f: Node3D; var w: Node3D; var pol: Node3D; var gut := 0; var rot := 0; var arg := {}; var gesagt: Array[String] = []; var gemeldet: Array[String] = []; var bezahlt := 0
@@ -24,7 +24,7 @@ func _run() -> void:
 	if arg.has("bild"): var rig: Node = load("res://scripts/camera/camera_rig.gd").new(); root.add_child(rig); rig.follow(bike); ev.time_changed.emit(float(arg.get("hour", "15")))
 	else: var c := Camera3D.new(); root.add_child(c); c.make_current()
 	if arg.has("gast"): await _gast(); quit(0); return
-	for n: String in str(arg.get("fall", "lang,kurz,fest,wache,flucht,taste,halten,aus,sturz,fuss,stelle")).split(","):
+	for n: String in str(arg.get("fall", "lang,kurz,fest,wache,flucht,nochmal,karte,beifahrer,taste,halten,aus,sturz,fuss,stelle")).split(","):
 		var z := n.split("@"); if z.size() > 1: arg.zeiten = z[1].replace("/", ","); arg.bild = str(arg.get("aus", arg.get("bild", ""))) + "_" + z[0]
 		print("\n== ", z[0]); await call("_" + z[0])
 	print("ERGEBNIS polizei_szene: %d gut, %d rot" % [gut, rot]); quit(1 if rot else 0)
@@ -100,6 +100,24 @@ func _flucht() -> void:
 	for i in 60 * 14:
 		await physics_frame; if is_instance_valid(s) and not (s.fig[0].im_auto() and s.fig[1].im_auto()): rollt = maxf(rollt, p0.distance_to(c.mitte()))
 	ok("Wagen wartet, bis beide sitzen", rollt < .3 and not is_instance_valid(s), "%.2f m" % rollt); ok("nichts gebucht, alles frei", not g.state.has("recht") or int(g.state.recht.get("kontrollen", 0)) == 0)
+## Weggelaufen und gleich wieder gestellt: die alte Szene darf nicht neben der neuen weiterlaufen
+func _nochmal() -> void:
+	for warten: int in [6, 90]:
+		await _neu("normal"); f.absteigen(); await bis(150, func() -> bool: return f.zustand == f.Z.LAUFEN); var s := _los(); await takte(90); ok("Kontrolle laeuft", is_instance_valid(s)); s.abbruch(); await takte(warten); var s2 := _los(true, 2); await takte(3); ok("nur eine Szene, die alte ist weg", not is_instance_valid(s) and is_instance_valid(s2) and pol.szene == s2, "%d Takte spaeter" % warten)
+		if is_instance_valid(s2): _fertig(await _lauf(s2), "Festnahme danach", 8.0, 26.0)
+		ok("genau eine Strafe", int(g.state.recht.kontrollen) == 1 and bezahlt <= 1, "%d gebucht, %d bezahlt" % [g.state.recht.kontrollen, bezahlt]); ok("alles frei", bike.input_enabled and f.halt.is_empty() and f.sperre == "" and pol.szene == null)
+## Karte oder Handy auf und wieder zu: ui.gd gibt dabei das Gas frei
+func _karte() -> void:
+	await _neu(); pol._letzte_k = Time.get_ticks_msec() * .001; var s := _los(); await bis(60 * 8, func() -> bool: return is_instance_valid(s) and s._haelt); bike.set_input_enabled(true); await process_frame; await process_frame; ok("Gas bleibt zu", not bike.input_enabled); await _lauf(s); ok("am Ende wieder frei", bike.input_enabled and pol.phase == 0)
+class Hinten extends Node:          # steht fuer net/sozius.gd: einer sitzt hinten, und absteigen dauert
+	var da := true; var t := -1.0; var bitten := 0
+	func hinter_mir() -> int: return 2 if da else 0
+	func runter() -> void: bitten += 1; if t < 0.0: t = 0.0
+	func mitfahrer_von(_f: int) -> int: return hinter_mir()
+	func _process(dt: float) -> void: if t >= 0.0: t += dt; da = t < 2.2
+func _beifahrer() -> void:
+	await _neu("normal"); var h := Hinten.new(); h.add_to_group("sozius"); root.add_child(h); var s := _los(true, 2); ok("Festnahme laeuft", is_instance_valid(s)); if s == null: h.free(); return
+	var m := await _lauf(s); ok("der Beifahrer wird gebeten abzusteigen", h.bitten > 0 and not h.da); ok("danach die ganze Festnahme", m.schritte.any(func(x: String) -> bool: return x.begins_with("klopf")) and m.t > 11.0, str(m.schritte)); _fertig(m, "Festnahme mit Beifahrer", 10.0, 24.0); h.free()
 func _druck(s: float) -> void: Input.action_press(&"interagieren"); await takte(int(s * 60)); Input.action_release(&"interagieren"); await takte(2)
 ## Kurz F: naechster Schritt
 func _taste() -> void:

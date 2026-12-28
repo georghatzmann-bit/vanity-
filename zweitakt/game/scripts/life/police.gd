@@ -680,7 +680,7 @@ func _szene_los(o: Node) -> bool:
 	var f: Node3D = Game.fuss; var s: Node3D; var jetzt := Time.get_ticks_msec() * .001; var geht: bool = f.zustand != f.Z.FAHREN or f.geht_ab() == ""
 	if _grund.geflohen: s = Festnahme.new(); s.wache = haerte != "locker" and stufe >= 3 and not dienst.in_mission() and not teilen.online()
 	else: s = Kontrolle.new(); s.maengel = Z.maengel(str(Game.state.get("current", ""))) + akte.filter(func(x: Dictionary) -> bool: return x.id in PAPIERE); s.kurz = f.auto or not geht or dienst.in_mission() or jetzt - _letzte_k < 1200.0 or f.sitz != null and f.sitz.traegt(); if not s.kurz: _letzte_k = jetzt
-	s.buchen.connect(_szene_bucht); s.frei.connect(func() -> void: _szene_frei()); s.fertig.connect(func() -> void: szene = null)
+	s.buchen.connect(_szene_bucht); s.frei.connect(func() -> void: _szene_frei()); s.fertig.connect(func() -> void: if szene == s: szene = null)
 	if not s.starte(self, _erster, _grund): s.free(); return false
 	szene = s; if not _grund.geflohen and not fuss and Game.player: Game.player.set_input_enabled(true)          # die ersten drei Sekunden darf er noch abhauen
 	return true

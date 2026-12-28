@@ -1,6 +1,6 @@
 extends SceneTree
 ## Prüfstand fürs DRAG RACE (scripts/rennen/): erst die reine Rechnung, dann echte Straße und echte Fahrphysik ohne Bild gegen einen aus der Liste.
-##   cd game && XDG_DATA_HOME=$(mktemp -d) timeout 180 godot --headless --fixed-fps 60 --path . --script res://dev/test_rennen.gd [-- --only=rechnung,wirt,lauf,frueh,abbruch,geld,zettel --moped=s51,ninja --laut]
+##   cd game && XDG_DATA_HOME=$(mktemp -d) timeout 180 godot --headless --fixed-fps 60 --path . --script res://dev/test_rennen.gd [-- --only=rechnung,wirt,lauf,frueh,abbruch,runde,geld,zettel --moped=s51,ninja --laut]
 var a := {}; var g: Node; var welt: Node3D; var b: RigidBody3D; var k: Node; var gut := 0; var rot := 0; var toasts := []; var enden := []; var S: GDScript; var L: GDScript; var D: GDScript; var U: GDScript; var W: GDScript
 func _initialize() -> void: _lauf.call_deferred()
 func ok(x: bool, t: String) -> void:
@@ -15,9 +15,9 @@ func _lauf() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	await process_frame; S = load("res://scripts/rennen/strecken.gd"); L = load("res://scripts/rennen/gegner_liste.gd"); D = load("res://scripts/rennen/drag.gd"); U = load("res://scripts/rennen/uhr.gd"); W = load("res://scripts/rennen/wirt.gd")
 	g = root.get_node("Game"); g.settings = g.default_settings(); g.settings.pannen = false; g.settings.verschleiss = "aus"; g.state = g.new_state(); g.state.weather = "klar"; g.state.hour = 12.0; load("res://scripts/core/input_setup.gd").setup(); g.in_menu = false
-	var ev := root.get_node("Events"); ev.toast.connect(func(t: String, u: String, _k: String) -> void: toasts.append([t, u]); if a.has("laut"): print("      [%s] %s" % [t, u])); var nur := str(a.get("only", "rechnung,wirt,lauf,frueh,abbruch,geld,zettel")).split(",")
+	var ev := root.get_node("Events"); ev.toast.connect(func(t: String, u: String, _k: String) -> void: toasts.append([t, u]); if a.has("laut"): print("      [%s] %s" % [t, u])); var nur := str(a.get("only", "rechnung,wirt,lauf,frueh,abbruch,runde,geld,zettel")).split(",")
 	for t: String in nur:
-		if t in ["lauf", "frueh", "abbruch", "geld", "zettel"] and welt == null: await _welt()
+		if t in ["lauf", "frueh", "abbruch", "runde", "geld", "zettel"] and welt == null: await _welt()
 		print(t.to_upper()); await call("t_" + t)
 	print("ERGEBNIS rennen: %d gut, %d rot" % [gut, rot]); quit(mini(rot, 1))
 func raum(ort: String, s: float) -> Vector3: var p: Vector2 = S.punkt(ort, s); return Vector3(p.x, S.Strecke.hoehe(p), p.y)
@@ -125,6 +125,40 @@ func t_abbruch() -> void:
 	ok(k.warum_nicht().contains("schon"), "im Rennen kein zweites: %s" % k.warum_nicht()); g.state.money = 10; k._aufraeumen(); ok(k.warum_nicht(20).contains("10 €"), "zu wenig Geld: " + k.warum_nicht(20)); g.state.money = 1000
 	var ff := FalschFuss.new(); root.add_child(ff); g.fuss = ff; ok(g.faehrt_mit() and k.warum_nicht().contains("hinten") and k.allein("timo", "moensheimer", 201, 0) != "" and k.ph == "", "wer hinten drauf sitzt, fährt kein Rennen: %s" % k.warum_nicht())
 	k.frage = {r = 7, nr = 2, name = "Max", ort = "moensheimer", lang = 201, einsatz = 0, t = 9.0, voll = 20.0}; k.antworte(true); ok(k.ph == "" and k.frage.is_empty(), "und kann auch nicht zusagen"); g.fuss = null; ff.queue_free()
+# ------------------------------------------------------------------ Zu zweit, mit nachgebautem Netz: ich (1) und Kim (2)
+class Runde extends Node:
+	var online := true; var gastgeber := true; var wirt := 1; var ich := 1; var umzug: Variant = null; var modus := FalschModus.new(); var _pid := {2: 2, 3: 3}; var post: Array = []; var players := {1: {name = "Max", cfg = {}, knoten = null}, 2: {name = "Kim", cfg = {}, knoten = null}, 3: {name = "Jo", cfg = {}, knoten = null}}; var _ms := 1000.0
+	func _physics_process(dt: float) -> void: _ms += dt * 1000.0
+	func name_von(nr: int) -> String: return players[nr].name if players.has(nr) else "?"
+	func ort_von(_nr: int) -> Vector3: return Vector3.INF
+	func an_alle(d: Dictionary, _s := true, _a := 0) -> void: post.append(d)
+	func _an(_p: int, d: Dictionary, _s := true) -> void: post.append(d)
+class Besetzt extends Node:          # steht fuer Missionen und Probefahrt
+	var current := {}; var lauf: Variant = null; var an := false
+	func laeuft() -> bool: return an
+func _zu_zweit(einsatz := 50) -> Node:
+	if is_instance_valid(k.net) and k.net is Runde: k.net.queue_free()
+	k._aufraeumen(); k.wirt.h = {}; k.gefragt = {}; k.frage = {}; k.andere = {}; await neu("s51"); g.state.money = 200; var n := Runde.new(); root.add_child(n); for i in [1, 2, 3]: n.players[i].cfg = g.stock_config("s51")
+	k.net = n; var w: String = k.frag(2, "moensheimer", 201, einsatz); if w != "": ok(false, "Frage geht nicht raus: " + w)
+	return n
+func t_runde() -> void:
+	var alt: Node = k.net; var n: Node = await _zu_zweit(); k.nachricht(2, {t = "rennen", tu = "ja", r = k.gefragt.r}); await takt(5); ok(k.ph == "stell" and int(k.r.nr) == 2, "Kim sagt zu: wir stehen an der Strecke (%s)" % k.ph)
+	k.nachricht(2, {t = "rennen", tu = "raus", r = k.r.r, warum = "wollte"}); await takt(5); ok(k.ph == "" and k.wirt.h.is_empty() and int(g.state.money) == 200, "Kim geht vor Grün: abgesagt, keiner zahlt"); var absagen: Array = n.post.filter(func(d: Dictionary) -> bool: return d.get("grund", "") == "absage"); ok(absagen.size() == 1 and int(absagen[0].wer) == 2, "genau eine Absage, und Kim ist gegangen (%s)" % str(absagen.map(func(d: Dictionary) -> int: return int(d.wer))))
+	n = await _zu_zweit(); k.nachricht(2, {t = "rennen", tu = "ja", r = k.gefragt.r}); await takt(5); k.aufgeben(); await takt(5); absagen = n.post.filter(func(d: Dictionary) -> bool: return d.get("grund", "") == "absage"); ok(k.ph == "" and absagen.size() == 1 and int(absagen[0].wer) == 1, "ich gehe vor Grün: genau eine Absage")
+	# zweimal zu frueh, und ich bin selbst der Gastgeber
+	n = await _zu_zweit(); k.nachricht(2, {t = "rennen", tu = "ja", r = k.gefragt.r}); await takt(5)
+	for i in 2: k.wirt.h.ph = "ampel"; k.ph = "ampel"; k.ich.z.reaktion = -.1; k._mein("frueh"); if i == 0: ok(k.ph == "dunkel", "einmal zu früh: nochmal"); await warte(func() -> bool: return k.ph == "stell", 3.0)
+	ok(k.ph == "ende" and k.ergebnis.get("titel") == "Verloren" and int(g.state.money) == 150, "zweimal zu früh als Gastgeber: Zettel steht (%s, %d €)" % [k.ph, g.state.money]); k._mein("ziel"); ok(k.ph == "ende", "eine späte Zielmeldung reißt ihn nicht wieder auf"); await takt(60 * 11); ok(k.ph != "dunkel" and not toasts.any(func(q: Array) -> bool: return q[1].contains("antworten nicht")), "und bleibt stehen")
+	# der Gastgeber geht
+	for fall: String in ["ich uebernehme", "ein anderer uebernimmt"]:
+		n = await _zu_zweit(); n.gastgeber = false; n.wirt = 2; k.gefragt = {}; k.wirt.h = {}; k._beginne(77, 2, "moensheimer", 201, 50, 0); await takt(10); ok(k.ph == "stell", "Rennen läuft, Kim ist Gastgeber"); if fall == "ich uebernehme": n.gastgeber = true; n.wirt = 1; k.erbe()
+		else: n.wirt = 3
+		await takt(3); ok(k.ph == "" and int(g.state.money) == 200 and k.warum_nicht() == "", "Gastgeber weg, %s: Rennen abgebrochen, alles frei" % fall)
+	# in der Zwischenzeit ist etwas anderes los
+	n = await _zu_zweit(); var m := Besetzt.new(); m.add_to_group("missions"); root.add_child(m); m.current = {id = "x", name = "Mission"}; k.nachricht(2, {t = "rennen", tu = "ja", r = k.gefragt.r}); await takt(5); ok(k.ph == "" and m.current.get("id") == "x" and k.wirt.h.is_empty(), "Zusage mitten in meiner Mission: die Mission bleibt (%s)" % str(m.current)); m.current = {}; m.remove_from_group("missions"); m.add_to_group("probefahrt"); m.an = true; ok(k.warum_nicht().contains("Leihmoped"), "bei der Probefahrt kein Rennen: " + k.warum_nicht()); m.free()
+	# der Gastgeber ist gerade beschaeftigt: er sagt sofort ab
+	n = await _zu_zweit(); k.nachricht(2, {t = "rennen", tu = "nein", r = k.gefragt.r}); await takt(2); k.nachricht(2, {t = "rennen", tu = "ja", r = 1}); g.state.money = 200; k.gefragt = {nr = 3, name = "Jo", t = 9.0, voll = 9.0}; k.nachricht(2, {t = "rennen", tu = "frage", an = 1, ort = "moensheimer", lang = 201, einsatz = 0}); ok(k.wirt.h.is_empty() and n.post[-1].get("tu") == "aus", "Gastgeber beschäftigt: Absage kommt an (%s)" % str(n.post[-1]))
+	k._aufraeumen(); k.gefragt = {}; k.net = alt; n.queue_free()
 class FalschFuss extends Node3D:
 	var aktiv := true
 	func an() -> bool: return true

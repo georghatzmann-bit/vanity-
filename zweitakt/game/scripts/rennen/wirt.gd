@@ -22,7 +22,7 @@ func frage(von: int, an: int, ort: String, lang: int, einsatz: int) -> void:
 	if not h.is_empty() and str(h.ph) != "ende": _nein(von, "belegt"); return
 	if k.net.modus.laeuft(): _nein(von, "spiel"); return
 	h = {r = randi_range(1, 2147483000), a = von, b = an, ort = ort, lang = lang, einsatz = einsatz, ph = "frage", t = 0.0}
-	k.sende(an, {t = "rennen", tu = "karte", r = h.r, von = von, ort = ort, lang = lang, einsatz = einsatz}); k.sende(von, {t = "rennen", tu = "gefragt", r = h.r, an = an})
+	var rr: int = h.r; k.sende(von, {t = "rennen", tu = "gefragt", r = rr, an = an}); k.sende(an, {t = "rennen", tu = "karte", r = rr, von = von, ort = ort, lang = lang, einsatz = einsatz})          # die Karte zuletzt: ist der Gastgeber beschaeftigt, sagt er sofort ab, und h ist leer
 func antwort(von: int, r: int, ja: bool, warum := "nein") -> void:
 	if not _dabei(von, r) or str(h.ph) != "frage" or von != int(h.b): return
 	if not ja: _nein(h.a, warum, r); h = {}; return
@@ -107,5 +107,7 @@ static func urteil(a: int, b: int, z: Dictionary, fort: Dictionary) -> Dictionar
 func _schluss(u: Dictionary) -> void:
 	var zz := {}
 	for nr: int in [h.a, h.b]: zz[nr] = ["reaktion", "m18", "m201", "m402", "gesamt", "kmh"].map(func(n: String) -> float: return snappedf(float(h.z[nr].get(n, -9.0)), .001))
-	_beide({t = "rennen", tu = "ende", r = h.r, sieger = u.sieger, grund = u.grund, wer = u.get("wer", 0), za = zz[h.a], zb = zz[h.b]}); k.net.an_alle({t = "rennen", tu = "vorbei", r = h.r}); h.ph = "ende"; h.t = 0.0; h.noch = {}
-	if str(u.grund) in ["absage", "leitung"]: h = {}
+	var rr: int = h.r; var an := [h.a, h.b]; var d := {t = "rennen", tu = "ende", r = rr, sieger = u.sieger, grund = u.grund, wer = u.get("wer", 0), za = zz[h.a], zb = zz[h.b]}
+	h.ph = "ende"; h.t = 0.0; h.noch = {}          # erst entschieden, dann verschickt: der Gastgeber raeumt bei sich sofort auf und meldet sich ab
+	for nr: int in an: k.sende(nr, d)
+	k.net.an_alle({t = "rennen", tu = "vorbei", r = rr}); if str(u.grund) in ["absage", "leitung"] and _dabei(an[0], rr): h = {}
