@@ -215,5 +215,5 @@ func _uebernimm(g: int, wieder := false) -> bool:
 	if not wieder and ziel != "" and net.treff_an and int(net.weg.mess.da) == 0 and not _art in ["wlan", "vpn"]: r.peer.close(); net.weg.treff.wirt = false; net.weg.schluss(); return false          # doch kein Internet
 	laeuft = false; _allein = 0; _fehlten = 0; if not wieder: geerbt = true; _hatte = false; amt += 1
 	for nr: int in net.players: if nr != net.ich: net.players[nr].fehlt = true; if not _frist.has(nr): _frist[nr] = _ms() + int(net.wieder_s * 1000.0)
-	net._wirt_werden(r); zeige(); _notiz("Gastgeber nach %d ms" % (_ms() - _seit)); if not wieder: net.modus.erbe(); net._melde("%s ist weg. Du bist jetzt Gastgeber, die Runde läuft weiter." % _alt_name if _alt_name != "" else "Du bist jetzt Gastgeber. Die Runde läuft weiter.", true)
+	net._wirt_werden(r); zeige(); _notiz("Gastgeber nach %d ms" % (_ms() - _seit)); if not wieder: net.modus.erbe(); net.get_node("Rennen").erbe(); net._melde("%s ist weg. Du bist jetzt Gastgeber, die Runde läuft weiter." % _alt_name if _alt_name != "" else "Du bist jetzt Gastgeber. Die Runde läuft weiter.", true)
 	return true

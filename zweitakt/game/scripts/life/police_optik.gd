@@ -32,6 +32,8 @@ var _t := 0.0; var _bl_t := 0.0; var _drehz := 800.0; var _gang := 1; var _nacht
 var _z := "drin"                                   ## Beifahrer: drin | raus | hin | da | zeigt | zurueck | rein | posten
 var _fz := "drin"; var _fa := 0; var _koll2: AnimatableBody3D       ## Fahrer: drin | draussen | zurueck · woran er an der Kontrollstelle gerade ist
 var _zt := 0.0; var _moped: Node3D = null; var _ziel := Vector2.ZERO; var _koll: AnimatableBody3D; var _naechste := false; var _tuer := 0.0; var _tuer_z := 0.0
+var szene: Node3D = null                           ## Kontrolle oder Festnahme (polizei_szene.gd): fuehrt dann beide Beamte
+func in_szene() -> bool: return szene != null and is_instance_valid(szene)
 
 func setup(wagen: AnimatableBody3D) -> void:
 	w = wagen; auto = Auto.new(); auto.baue(self); _t = randf() * 9.0; _bl_t = randf()
@@ -79,7 +81,7 @@ func _process(dt: float) -> void:
 	if _d > 60.0 and not w.sonder and _spar < .06 and _z == "drin" and (beamte.is_empty() or _d > FIGUR_WEIT): return                    # weiter weg und ohne Blaulicht reicht jedes vierte Bild
 	dt = _spar; _spar = 0.0; _t += dt; _nacht = _global_nacht(); _blaulicht(dt); _leuchten(dt); _klang(dt); auto.stelle(w, dt, _d)
 	_vorbereiten(dt)
-	for f: Node3D in beamte: f.visible = _d < (FIGUR_WEIT if _fz == "drin" else POSTEN_WEIT) or not f.angekommen()
+	for f: Node3D in beamte: f.visible = _d < (FIGUR_WEIT if _fz == "drin" else POSTEN_WEIT) or not in_szene() and not f.angekommen()
 	auto.puppe(int(w.get_meta("posten", 0)) == 0 and _fz == "drin" and (beamte.size() < 2 or not beamte[0].visible))
 	if beamte.size() == 2: _beamte(dt)
 
@@ -162,6 +164,7 @@ func _beamte(dt: float) -> void:
 	var f: Node3D = beamte[0]; var b: Node3D = beamte[1]; _zt += dt; var kl := bool(w.get_meta("kelle", false)); f.lenkung = clampf(float(w.lenk) * 4.2, -2.6, 2.6)
 	var gesehen: bool = bool(w.get_meta("sieht", false)) and Game.player != null and is_instance_valid(Game.player); var er: Node3D = Game.ich() if gesehen else null; f.ziel_blick = er if gesehen and (w.sonder or w.v < 1.0) else null
 	_tuer = move_toward(_tuer, _tuer_z, dt * 2.3); auto.tuer(_tuer); auto.fenster(b.kelle_raus)
+	if in_szene(): b.kelle_raus = 0.0; return
 	if _posten(f, b): return
 	if _z == "drin": b.ziel_blick = er; b.kelle_raus = move_toward(b.kelle_raus, 1.0 if kl else 0.0, dt * 1.8); return
 	b.kelle_raus = 0.0; var q: Vector2 = b.ort(); _koll.global_transform = Transform3D(Basis(), b.global_position); _koll.set_meta("velocity", Vector3(b.h2.x, 0, b.h2.y) * b.v)
@@ -206,15 +209,16 @@ func _weg_hin(b: Node3D) -> void:
 	weg.append(best); b.gehe(weg, (m + h * (-.40 if auto else .12) - best).normalized())
 
 func aussteigen(b: Node3D) -> void:
+	if in_szene(): return
 	_moped = b; _figuren()
 	if beamte.size() < 2: return
 	if _z == "drin" or _z == "rein": _z = "raus"; _zt = 0.0; _tuer_z = 1.0; _klapp(0.0)
 	else: _z = "hin"; _zt = 1.0; _weg_hin(beamte[1])
-func am_moped() -> bool: return beamte.size() == 2 and _z in ["da", "zeigt"]
+func am_moped() -> bool: return beamte.size() == 2 and _z in ["da", "zeigt"] and not in_szene()
 func zeigen() -> void:
 	if beamte.size() == 2 and _z in ["da", "hin"]: _z = "zeigt"; _zt = 0.0; beamte[1].weg = PackedVector2Array(); beamte[1].tu("abriss")
 func einsteigen() -> void:
-	if beamte.size() < 2 or _z == "drin": return
+	if beamte.size() < 2 or _z == "drin" or in_szene(): return
 	var b: Node3D = beamte[1]
 	if _z == "raus": _z = "rein"; _zt = 0.0; return
 	_z = "zurueck"; _zt = 0.0; b.ziel_blick = null; b.schau_punkt = Vector3.INF; var weg := PackedVector2Array(); var q: Vector2 = b.ort()
@@ -224,6 +228,7 @@ func einsteigen() -> void:
 func im_wagen() -> bool: return beamte.size() < 2 or _z == "drin" and _fz == "drin"
 ## Beide sitzen sofort wieder (nur wenn keiner hinsieht: der Wagen wird umgesetzt)
 func sofort_rein() -> void:
+	if in_szene(): szene.raeume()
 	_tuer_z = 0.0; _koll.collision_layer = 0; _koll2.collision_layer = 0; if beamte.size() < 2 or _z == "drin" and _fz == "drin": return
 	for i in 2: var ro: String = ["lenken", "beifahrer"][i]; beamte[i].sitze(ro); beamte[i].transform = Transform3D(Basis(), auto.punkte.get("sitz_" + ro, SITZ[ro]))
 	_z = "drin"; _fz = "drin"; _fa = 0

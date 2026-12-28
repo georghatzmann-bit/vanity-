@@ -1,6 +1,6 @@
 extends SceneTree
 ## VERFOLGUNGSJAGDEN MESSEN: ein nachgemachter Fluechtender (test_polizei_fluechtling.gd, echte Tasten, 200 ms) haut im echten Ort vor der Streife ab. Ohne Bild. Aufruf:
-##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_polizei_jagd.gd -- [--jagden=6] [--koennen=anfaenger,gut,koenner] [--haerte=normal] [--saat=1] [--moped=s51] [--uhr=15] [--dichte=0.5] [--laut] [--grenze=600] [--aus=datei.jsonl: je Jagd eine Zeile anhaengen] [--spur=NR: zweimal je Sekunde alles ueber diesen Wagen]
+##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_polizei_jagd.gd -- [--jagden=6] [--koennen=anfaenger,gut,koenner] [--haerte=normal] [--saat=1] [--moped=s51] [--uhr=15] [--dichte=0.5] [--laut] [--grenze=600] [--dienst=echt: ein Wagen wie im Spiel] [--aus=datei.jsonl: je Jagd eine Zeile anhaengen] [--spur=NR: zweimal je Sekunde alles ueber diesen Wagen]
 ## Je Jagd eine Zeile, am Ende Tabelle: Dauer, Entkommen, Stufe, Abstand, haengende Streifen, Streifen in Haeusern/Autos, Spruenge in Sicht, Rechenzeit.
 const Mensch := preload("res://dev/test_polizei_fluechtling.gd")
 const AUSBAU := preload("res://dev/test_physik.gd").SETS
@@ -17,7 +17,8 @@ func _lauf() -> void:
 	welt = load("res://scripts/world/world.gd").new(); root.add_child(welt); await welt.build(["ground", "buildings", "landmarks", "props"]); welt.sys.ground.load_all_collision()
 	kam = Camera3D.new(); kam.fov = 70.0; root.add_child(kam); kam.current = true; kam.global_position = Vector3(0, 60, 900)
 	leben = load("res://scripts/life/life.gd").new(); leben.name = "life"; leben.nur = ["parkend", "police"]; leben.bilder = false; welt.add_child(leben); await leben.build(welt); welt.sys.life = leben; pol = leben.police
-	if pol.get("dienst"): pol.dienst.dauernd()          # seit 0.2.2 faehrt im Spiel nur ab und zu eine Streife (police_dienst.gd). Hier zaehlen die Jagden, also zwei Wagen dauernd unterwegs
+	if pol.get("dienst") and a.get("dienst") == "echt": pol.dienst.start()          # wie im Spiel: EIN Wagen im Dienst, die anderen stehen auf der Wache
+	elif pol.get("dienst"): pol.dienst.dauernd()          # seit 0.2.2 faehrt im Spiel nur ab und zu eine Streife (police_dienst.gd). Hier zaehlen die Jagden, also zwei Wagen dauernd unterwegs
 	ev.time_changed.emit(float(game.state.hour)); ev.say.connect(func(w: String, t: String, _s: float) -> void: funk.append(w + ": " + t); if a.has("laut"): print("        ", w, ": ", t))
 	if a.has("laut"): ev.toast.connect(func(t: String, x: String, _k: String) -> void: print("        [", t, "] ", x))
 	var bo := BoxShape3D.new(); bo.size = Vector3(1.70, .9, 4.4); kasten.shape = bo; kasten.collision_mask = 2
@@ -38,6 +39,10 @@ func _jagd(n: int, koennen: String, moped: String) -> void:
 	seed(n * 7919 + 13); _moped(moped); funk.clear(); var o: Array = START[n % START.size()]; var q := Vector2(o[0], o[1]); var h := (Vector2(o[2], o[3]) - q).normalized()
 	if pol.phase != 0: pol._ende()
 	if pol.has_method("vergessen"): pol.vergessen()
+	if a.get("dienst") == "echt":
+		if pol.get("nachsuche"): pol.nachsuche.aus()
+		while not pol.wagen.is_empty(): pol._einruecken(pol.wagen[0])
+		pol.dienst.w = pol.dienst.holen(false); pol.dienst.geht = false; pol.dienst.bis = 300.0; pol._aufsetzen(pol.dienst.w, Vector2(0, 804))
 	var la: Dictionary = pol.netz.lage(q, h, false, 40.0); if la.is_empty(): print("  kein Start bei ", q); return
 	var l: RefCounted = pol.netz.linie(PackedInt64Array([la.a, la.b]) + pol.netz.geradeaus(la.a, la.b, 160.0, false), false); var s0 := 24.0; q = l.punkt(s0); h = l.richtung(int(s0))
 	kam.global_position = Vector3(q.x, pol.netz._y(q.x, q.y) + 4.0, q.y); for i in 5: await physics_frame
@@ -99,7 +104,9 @@ func _pruefe(z: Dictionary, m: Vector2, still: Dictionary, alt: Dictionary, _t: 
 		if w.fern or not w.sonder: alt.erase(w.nr); still.erase(w.nr); continue
 		if alt.has(w.nr) and q.distance_to(alt[w.nr]) > maxf(absf(w.v), 3.0) * 0.2 * 2.2 + 1.5 and (q.distance_to(m) < 160.0 or alt[w.nr].distance_to(m) < 160.0) and (pol._sichtbar(q) or pol._sichtbar(alt[w.nr])): z.sprung += 1; if a.has("laut"): print("     SPRUNG ", w.nr, " ", alt[w.nr].round(), " -> ", q.round())
 		alt[w.nr] = q; var soll: bool = bool(w.get_meta("wartet", false)) or q.distance_to(m) < 14.0
-		if absf(w.v) < 0.4 and not soll: still[w.nr] = float(still.get(w.nr, 0.0)) + 0.2; _steht(w, _t, m, float(still[w.nr])); if float(still[w.nr]) > 6.0: z.haengt += 0.2; if (a.has("laut") or a.has("fall")) and int(float(still[w.nr]) * 5) % 25 == 0: print("     HAENGT %d bei %s %s luft %.1f hindernis %s wunsch %.1f rest %.0f wendet %d rueck %.1f" % [w.nr, q.round(), str(w.get_meta("rolle", "")), w.luft, w.hindernis, w._wunsch, w.rest(), w.wendet, w.rueck])
+		if absf(w.v) < 0.4 and not soll:
+			still[w.nr] = float(still.get(w.nr, 0.0)) + 0.2; _steht(w, _t, m, float(still[w.nr]))
+			if float(still[w.nr]) > 6.0: z.haengt += 0.2; if (a.has("laut") or a.has("fall")) and int(float(still[w.nr]) * 5) % 25 == 0: print("     HAENGT %d bei %s %s luft %.1f hindernis %s wunsch %.1f rest %.0f wendet %d rueck %.1f" % [w.nr, q.round(), str(w.get_meta("rolle", "")), w.luft, w.hindernis, w._wunsch, w.rest(), w.wendet, w.rueck])
 		else: still.erase(w.nr)
 		var krad: bool = w.get("krad") == true; (kasten.shape as BoxShape3D).size = Vector3(.40, .9, 1.7) if krad else Vector3(1.45, .9, 4.2)          # die Motorradstreife ist schmal
 		kasten.transform = w.global_transform * Transform3D(Basis(), Vector3(0, 1.0, 0)); kasten.exclude = [w.get_rid()]

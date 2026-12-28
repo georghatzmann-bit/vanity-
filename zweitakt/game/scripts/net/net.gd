@@ -71,7 +71,7 @@ func _ready() -> void:
 	freunde = Freunde.new(); freunde.name = "Freunde"; freunde.net = self; add_child(freunde); arten["freund"] = freunde.nachricht
 	stimme = Stimme.new(); stimme.name = "Stimme"; stimme.net = self; add_child(stimme)
 	umzug = Umzug.new(); umzug.name = "Umzug"; umzug.net = self; add_child(umzug)
-	add_to_group("net"); process_mode = Node.PROCESS_MODE_ALWAYS; modus = Modus.new(); modus.name = "Modus"; modus.net = self; add_child(modus); _lan = Lan.new(); _lan.name = "Lan"; add_child(_lan); modus.geaendert.connect(func() -> void: geaendert.emit())
+	add_to_group("net"); process_mode = Node.PROCESS_MODE_ALWAYS; modus = Modus.new(); modus.name = "Modus"; modus.net = self; add_child(modus); var rn: Node = (load("res://scripts/rennen/rennen.gd") as GDScript).new(); rn.net = self; add_child(rn); _lan = Lan.new(); _lan.name = "Lan"; add_child(_lan); modus.geaendert.connect(func() -> void: geaendert.emit())
 	if DisplayServer.get_name() != "headless": anzeige = (load("res://scripts/net/anzeige.gd") as GDScript).new(); anzeige.net = self; add_child(anzeige)
 	Events.bike_config_changed.connect(func() -> void: _cfg_neu = true; _moped_pruefen.call_deferred(true)); Game.regeln_neu.connect(_regeln_neu); Events.weather_changed.connect(func(_k: String) -> void: _welt_t = 0.0)
 	_ui_an.call_deferred()

@@ -54,6 +54,7 @@ func liste() -> Array: return ["stand", "vmax", "bremsen", "wendekreis", "kurve"
 
 func bau(k: String, assist := 0.6, leute := 1) -> void:
 	var c := {bike = "rocks", parts = game.catalog.bikes.rocks.stock.duplicate(), colors = {}, akku = 1.0}; for t: String in AUSBAU[k]: c.parts[game.part(TEILE[t]).slot] = TEILE[t]
+	var st: Dictionary = game.state.get("bikes", {}); if st.has("rocks"): st.rocks.akku = 1.0          # der Teil davor fuhr ihn vielleicht leer: jeder faengt voll an
 	game.settings.assist = assist; b.insassen = leute; b.setup(c); b.assist = assist; b.strom.frei = true
 func place(x: float, z: float, yaw := 0.0, y := 0.0) -> void:
 	b.drive = {gas = 0.0}; b.st.crashed = false; b.wet = 0.0; game.state.weather = "klar"; b.crash.beulen = 0.0; b.brems_warm = 0.0; b.motor.warm = 0.0; b.motor.heiss = false; b.teleport(Vector3(x, y, z), yaw); for i in int(HZ * 0.6): await physics_frame

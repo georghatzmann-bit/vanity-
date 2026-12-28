@@ -11,14 +11,19 @@ extends Node3D
 signal fertig(ok: bool)
 const Mit := preload("res://scripts/net/mitschrauben.gd")
 const Gang := preload("res://scripts/bike/werk_gang.gd"); const T := preload("res://scripts/bike/teil_bild.gd"); const K := preload("res://scripts/bike/paket_bild.gd"); const Pflege := preload("res://scripts/ui/schraub_pflege.gd")
-const Stil := preload("res://scripts/ui/stil.gd")
+const Stil := preload("res://scripts/ui/stil.gd"); const X := preload("res://scripts/ui/schraub_extra.gd")
 ## Slot -> [Werkzeug ("" = nur Haende), Seite (0 = wo das Teil sitzt, 1 rechts), wo: s Seite, v vorn, h hinten]
-const WERK := {kerze = ["kerzen", 0, "s"], kolben = ["ratsche", 0, "s"], kurbelwelle = ["ratsche", 0, "s"], gehaeuse = ["ratsche", 0, "s"], zylinder = ["ratsche", 0, "s"], kopf = ["ratsche", 0, "s"], zuendung = ["schrauber", 0, "s"], vergaser = ["schrauber", 0, "s"], luftfilter = ["schrauber", 0, "s"], membran = ["schrauber", 0, "s"], kruemmer = ["schluessel", 0, "s"], kette = ["zange", 0, "s"], reifen = ["schluessel", 0, "s"], felgen = ["schluessel", 0, "s"], griffe = ["", 0, "s"], design = ["", 0, "s"], spiegel = ["schluessel", 0, "s"], lenker = ["imbus", 0, "s"], scheinwerfer = ["schrauber", 0, "v"], ruecklicht = ["schrauber", 0, "h"], kennzeichen = ["schrauber", 0, "h"], blinker = ["schrauber", 0, "s"], controller = ["schrauber", 0, "s"], regler = ["schrauber", 0, "s"], akku = ["", 0, "s"], motordeckel = ["schrauber", 0, "s"], drossel = ["schrauber", 0, "s"], tacho = ["schrauber", 0, "h"], gepaeck = ["ratsche", 0, "h"], spoiler = ["ratsche", 0, "h"]}
+const WERK := {kerze = ["kerzen", 0, "s"], kolben = ["ratsche", 0, "s"], kurbelwelle = ["ratsche", 0, "s"], gehaeuse = ["ratsche", 0, "s"], zylinder = ["ratsche", 0, "s"], kopf = ["ratsche", 0, "s"], zuendung = ["schrauber", 0, "s"], vergaser = ["schrauber", 0, "s"], luftfilter = ["schrauber", 0, "s"], membran = ["schrauber", 0, "s"], kruemmer = ["schluessel", 0, "s"], kette = ["zange", 0, "s"], reifen = ["schluessel", 0, "s"], felgen = ["schluessel", 0, "s"], griffe = ["", 0, "s"], design = ["", 0, "s"], spiegel = ["schluessel", 0, "s"], lenker = ["imbus", 0, "s"], scheinwerfer = ["schrauber", 0, "v"], ruecklicht = ["schrauber", 0, "h"], kennzeichen = ["schrauber", 0, "h"], blinker = ["schrauber", 0, "s"], controller = ["schrauber", 0, "s"], regler = ["schrauber", 0, "s"], akku = ["schrauber", 0, "s"], motordeckel = ["imbus", 0, "s"], bremsen = ["imbus", 0, "s"], verkleidung = ["imbus", 0, "s"], kotfluegel = ["imbus", 0, "s"], daempfer = ["schluessel", 0, "s"], gabel = ["schluessel", 0, "s"], auspuff = ["schluessel", 0, "s"], ladegeraet = ["schrauber", 0, "s"], hupe = ["schrauber", 0, "s"], armaturen = ["imbus", 0, "s"], seitendeckel = ["schrauber", 0, "s"], deko = ["", 0, "s"], extra = ["", 0, "s"], innen = ["", 0, "s"], unterlicht = ["schrauber", 0, "s"], drossel = ["schrauber", 0, "s"], tacho = ["schrauber", 0, "h"], gepaeck = ["ratsche", 0, "h"], spoiler = ["ratsche", 0, "h"]}
 const GROSS := ["reifen", "felgen", "verkleidung", "sitzbank", "gabel", "kotfluegel", "schwinge", "lenker"]; const LANG := ["auspuff", "endtopf"]
 const MITTEL := ["zylinder", "kopf", "gehaeuse", "kurbelwelle", "vergaser", "luftfilter", "daempfer", "kruemmer", "spoiler", "gepaeck", "akku", "design", "unterlicht", "scheinwerfer", "kuehlung", "kuehler", "controller", "regler", "motor", "motordeckel", "tacho", "buegel", "oel", "staender", "seitendeckel"]
 const TEMPO_SCHNELL := 1.55                  ## dasselbe Teil zum zweiten Mal: geuebte Haende
 const BANK := .87;                           ## Hoehe der Werkbank ueber der Buehne
 const BUEHNE := 1.5; const UNTEN := -.071    ## die Drehscheibe ist 7 cm hoch
+## Der Film beim Anbauen (schraub_extra.gd): stufe 2 = alles, 1 = Auspacken gehoert dazu (kuerzer), 0 = dasselbe Teil am selben Tag noch einmal
+var stufe := 2; var fam := ""; var bolzen: Array = []; var bo: Dictionary = {}; var B0 := Vector3.ZERO; var schale_x := Transform3D.IDENTITY; var belegt: Array = []; var lose: Dictionary = {}; var weg_mit: Array = []; var gemerkt: Dictionary = {}; var fuss := Callable(); var lampe := -1; var weggeschoben := false; var lege_n := Transform3D.IDENTITY; var links := Callable(); var sitz_v := Transform3D.IDENTITY
+const FILM := 29.0                         ## laenger soll das Anbauen nie dauern (s): sonst laeuft alles ein wenig schneller
+const KLEINKRAM: Array[String] = ["kennzeichen", "spiegel", "blinker", "hupe", "fussrasten", "seitendeckel", "tankdeckel", "staender", "buegel", "spoiler", "ruecklicht", "unterlicht", "tacho", "gepaeck", "deko"]          # nicht jede Kleinigkeit braucht 30 s
+const TEMPO_WIEDER := 1.22
 var _merk := ""; static var _schon := {}                      ## moped|slot -> schon einmal gemacht (diese Sitzung)
 
 class Ding extends RefCounted:
@@ -43,13 +48,14 @@ func start(raum_: Node3D, moped: String, auftrag: Dictionary) -> void:
 	var t0_ := Time.get_ticks_usec(); raum = raum_; id = moped; auf = auftrag; process_mode = Node.PROCESS_MODE_ALWAYS; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; name = "schraub_szene"; if get_parent() == null: raum.add_child(self)
 	add_to_group("schraub_szene")
 	visual = raum.get("visual"); if visual == null or not is_instance_valid(visual): _ende.call_deferred(true); _bereit = true; return
-	M = Transform3D(visual.global_basis.orthonormalized(), visual.global_position); _boden0 = M.origin.y; var key := id + "|" + str(auf.get("slot", auf.get("punkt", ""))) + "|" + str(auf.art); tempo = TEMPO_SCHNELL if auf.get("schnell", _schon.has(key)) else 1.0; _merk = key
+	M = Transform3D(visual.global_basis.orthonormalized(), visual.global_position); _boden0 = M.origin.y; var key := id + "|" + str(auf.get("slot", auf.get("punkt", ""))) + "|" + str(auf.art); var nochmal: bool = auf.get("schnell", _schon.get(key, -1) == _heute()); tempo = TEMPO_SCHNELL if nochmal else 1.0; _merk = key; fam = X.art(str(auf.get("slot", ""))) if str(auf.get("mittel", "")) == "" else "blech"
+	stufe = 0 if nochmal else 1 if str(auf.art) == "beides" or str(auf.get("slot", "")) in KLEINKRAM else 2; if stufe == 0 and str(auf.art) == "anbauen" and auf.get("neu", true): tempo = TEMPO_WIEDER
 	_bau = [_bau_fahrer]
 	match str(auf.art):
 		"pflege": _bau.append(func() -> void: Pflege.plane(self, str(auf.get("punkt", auf.get("slot", "")))))
 		"auspacken": _bau.append_array([_vorbereiten, func() -> void: _plan_auspacken(); _plan_schluss_paket()])
-		"anbauen": _bau.append_array([_vorbereiten, (func() -> void: _plan_tragen(); _plan_anbauen()) if auf.get("neu", true) else _plan_einstellen])
-		_: _bau.append_array([_vorbereiten, _plan_auspacken, _plan_anbauen])
+		"anbauen": _bau.append_array([_vorbereiten, func() -> void: B0 = B; X.bolzen(self), _plan_an])
+		_: _bau.append_array([_vorbereiten, func() -> void: B0 = B; X.bolzen(self), _plan_auspacken, _plan_anbauen])
 	_bau.append(_bau_los); visible = gleich
 	if gleich: while not _bau.is_empty(): _bau_schritt()
 	if OS.has_environment("ZT_ZEIT"): print("Aufbau %.0f ms" % ((Time.get_ticks_usec() - t0_) / 1000.0))
@@ -63,16 +69,20 @@ func _bau_schritt() -> void:
 func _bau_fahrer() -> void:
 	r = load("res://scripts/bike/rider.gd").new(); add_child(r); r.setup("fahrer", null); r.helm("ohne"); r.set_process(false); g = Gang.new(); g.hoehe = _hoehe; g.an(r, M.origin, 0.0); g.bild_vor = _vor; g.bild_nach = _nach; g.tritt = _tritt
 	kam = Camera3D.new(); add_child(kam); kam.near = .03; kam.far = 60.0; kam.top_level = true; var sch: Node3D = raum.get("schau"); if sch: kam.environment = sch.cam.environment
+## Spieltag, damit am naechsten Tag wieder der ganze Film kommt
+func _heute() -> int: return int(load("res://scripts/law/zulassung.gd").tag())
 func _bau_los() -> void:
+	if stufe > 0 and str(auf.art) in ["anbauen", "beides"]: tempo = clampf(dauer() / FILM, 1.0, 1.25)
 	visible = true; _kartons(false); if "film" in raum: raum.film = kam
 	kam.make_current(); _tafeln(false); _bereit = true; g.knie_dauer = .75 / tempo; _naechster(); g.bild(.001); _kamera(0.0)
-func ueberspringen() -> void: if laeuft() or _kommt(): _ende(true)
+var uebersprungen := false
+func ueberspringen() -> void: if laeuft() or _kommt(): uebersprungen = true; _ende(true)
 func abbrechen() -> void: if laeuft() or _kommt(): _ende(false)
 ## Bestellt, aber noch nicht zu sehen: Sie wartet auf das Moped oder baut noch auf
 func _kommt() -> bool: return not _wart.is_empty() or not _bau.is_empty()
 func _ende(ok: bool) -> void:
 	if _aus: return
-	if ok and _merk != "": _schon[_merk] = true          # erst wenn es fertig ist: wer abbricht, sieht beim naechsten Mal wieder die ganze Bewegung
+	if ok and _merk != "": _schon[_merk] = _heute()          # erst wenn es fertig ist: wer abbricht, sieht beim naechsten Mal wieder die ganze Bewegung
 	_aus = true; _aufraeumen(); fertig.emit(ok); queue_free()
 func _exit_tree() -> void: if (_bereit or _kommt()) and not _aus: _aus = true; _aufraeumen(); fertig.emit(false)
 ## Kartons, die noch auf dem Boden warten, stehen so lange nicht im Weg
@@ -93,10 +103,12 @@ func _aufraeumen() -> void:
 ## Tafeln der Garage ausblenden, solange der Film laeuft: nur das Bild und eine kleine Taste
 func _tafeln(_an: bool) -> void:
 	var e := raum.get_parent(); if not e is Control: return
+	var mi: bool = auf.get("mini", false)
 	for c in e.get_children():
+		if mi and c is CanvasItem and (c as CanvasItem).visible: _verdeckt.append([c, (c as CanvasItem).modulate]); (c as CanvasItem).visible = false; continue          # Schnitt mitten im Film: die Tafeln tauchen gar nicht erst auf
 		if c is CanvasItem and (c as CanvasItem).visible: _verdeckt.append([c, (c as CanvasItem).modulate]); var tw := create_tween(); tw.tween_property(c, "modulate:a", 0.0, .22); tw.tween_callback(func() -> void: if not _aus and is_instance_valid(c): (c as CanvasItem).visible = false)
 	_taste = load("res://scripts/ui/bausteine.gd").Taste.new("ui_accept", "Überspringen", 30); _taste.auf_bild = true; _taste.modulate.a = 0.0; e.add_child(_taste); var gr: Vector2 = (e as Control).size; _taste.position = Vector2(gr.x - _taste.custom_minimum_size.x - 48.0, gr.y - 74.0)
-	var t2 := create_tween(); t2.tween_interval(.9); t2.tween_property(_taste, "modulate:a", .85, .5)
+	var t2 := create_tween(); t2.tween_interval(.02 if mi else .9); t2.tween_property(_taste, "modulate:a", .85, .5)
 func _input(e: InputEvent) -> void:
 	if not laeuft() or e is InputEventMouseMotion or e is InputEventJoypadMotion: return
 	if zeit > .35 and e.is_pressed() and not e.is_echo():
@@ -201,6 +213,7 @@ func _nach() -> void:
 			if n > 0: x.origin += v / n
 			d.x = x
 		else: var so: Transform3D = (haende[d.an] as Hand).soll; so.origin = (g.hand_welt(d.an) as Transform3D).origin; d.x = so * (d.rel[d.an] as Transform3D).affine_inverse()
+	if fuss.is_valid(): fuss.call()
 ## Dinge, die gerade fallen oder sich setzen
 func _dinge(dt: float) -> void:
 	for d in dinge:
@@ -294,11 +307,18 @@ func _fokus(slot: String) -> Vector3:
 	var fo: Dictionary = visual.fokus(slot) if visual.has_method("fokus") else {}; return fo.get("pos", Vector3(0, .45, 0))
 var andere: Node3D                         ## die andere Haelfte (zweiter Daempfer, zweite Raste, anderer Spiegel, ein Netz fuer beide): sie bleibt am Moped, solange er die eine tauscht
 var anders := false                        ## das neue Teil sieht anders aus als das alte: es bleibt am Ende selbst dran, bis die Garage das Moped neu baut
+## Wo das Teil am Fahrzeug sitzt. Beim Auto (Opel Rocks) nimmt er ein Rad, nicht alle vier, und nur Teile, die man in zwei Haenden halten kann. Sonst {} = Bild des Teils
+func _finde(slot: String, hinten: bool) -> Dictionary:
+	if id != "rocks": return T.finde(visual, slot, s_, hinten)
+	if slot in T.RAD:
+		var w: Variant = visual.kn.get("wheel_%s%s" % ["h" if hinten else "v", "l" if s_ < 0.0 else "r"]); if w is Node3D: var b := T._box(visual, [w]); return {knoten = [w], mitte = b.get_center(), box = b, halb = 0}
+	var f := T.finde(visual, slot, s_, hinten); return {} if f.is_empty() or (f.box as AABB).size.length() > .62 else f
 func _vorbereiten() -> void:
 	var slot := str(auf.get("slot", "")); var q: Array = WERK.get(slot, ["ratsche", 0, "s"]); werk_art = q[0]; wo = q[2]; var fo := _fokus(slot); var hinten: bool = auf.get("hinten", false); s_ = float(q[1])
 	if s_ == 0.0:
 		var f0 := T.finde(visual, slot, -1.0, hinten); var mx: float = (f0.mitte as Vector3).x if not f0.is_empty() else fo.x; s_ = signf(mx) if absf(mx) > .035 else (float((visual.fokus(slot) as Dictionary).get("seite", -1.0)) if f0.is_empty() and visual.has_method("fokus") else -1.0); if s_ == 0.0: s_ = -1.0
-	fund = T.finde(visual, slot, s_, hinten); a = Vector3(s_, 0, 0) if wo == "s" else Vector3(0, 0, -1 if wo == "v" else 1); var al := a; a = M.basis * a
+	X.freimachen(self); karte = id + ("" if frei_weg.is_empty() else "_frei")
+	fund = _finde(slot, hinten); a = Vector3(s_, 0, 0) if wo == "s" else Vector3(0, 0, -1 if wo == "v" else 1); var al := a; a = M.basis * a
 	Pj.basis = Basis(Vector3.UP, atan2(a.x, a.z)); Q = Pj.basis.inverse() * M.basis
 	var k: Node3D; var k2: Node3D
 	var mi := str(auf.get("mittel", "")); if mi != "": fund = {}
@@ -306,10 +326,10 @@ func _vorbereiten() -> void:
 	elif fund.is_empty(): k = T.ersatz(slot, id); k2 = T.ersatz(slot, id)
 	else: k = T.baue(visual, fund); k2 = T.baue(visual, fund)
 	# Ein anderes Teil als das, was gerade dran ist (Tuning aus dem Laden): kurz anbauen, abschauen, zuruecktauschen
-	var tid := str(auf.get("teil", "")); var spiel := get_node_or_null("/root/Game"); var cf: Dictionary = (spiel.state.get("bikes", {}) as Dictionary).get(id, {}) if spiel else {}; if mi == "" and tid != "" and not cf.is_empty() and str((cf.get("parts", {}) as Dictionary).get(slot, tid)) != tid:
-		var c2 := cf.duplicate(true); c2.parts[slot] = tid; visual.setup(id, c2); var f2 := T.finde(visual, slot, s_, hinten); var war := fund.size() > 0
+	var tid := str(auf.get("teil", "")); var spiel := get_node_or_null("/root/Game"); var cf: Dictionary = auf.cfg if auf.has("cfg") else (spiel.state.get("bikes", {}) as Dictionary).get(id, {}) if spiel else {}; if mi == "" and tid != "" and not cf.is_empty() and str((cf.get("parts", {}) as Dictionary).get(slot, tid)) != tid:
+		var c2 := cf.duplicate(true); c2.parts[slot] = tid; visual.setup(id, c2); var f2 := _finde(slot, hinten); var war := fund.size() > 0
 		if not f2.is_empty(): k2.free(); k2 = T.baue(visual, f2); anders = true; if fund.is_empty(): k.free(); k = T.ersatz(slot, id); sitz = M * Transform3D(Basis.IDENTITY, f2.mitte); fund = {knoten = [], mitte = f2.mitte, box = f2.box, halb = f2.halb}
-		visual.setup(id, cf); if war: fund = T.finde(visual, slot, s_, hinten)
+		visual.setup(id, cf); visual.parken(true); visual.licht(false); X.freimachen(self); if war: fund = _finde(slot, hinten)
 	if fund.is_empty():
 		sitz = M * Transform3D(Basis.IDENTITY, Vector3(s_ * maxf(absf(fo.x), .085) if wo == "s" else fo.x, fo.y, fo.z))
 		var w := _aussen(sitz.origin); if w > -.06: sitz.origin += a * (w - .01)
@@ -330,30 +350,33 @@ func _vorbereiten() -> void:
 	_platz(al); if not fund.is_empty(): for n: Node3D in fund.knoten: if n.visible: _versteckt.append(n)
 	if str(auf.art) != "auspacken": _wagen_bauen()
 	# Karton: auf der Werkbank an der Seite, an der gleich geschraubt wird. Er steht zwischen Moped und Bank
-	var bl := M.affine_inverse() * B; var bz := clampf(bl.z, -.40, .40) if wo == "s" else (-.45 if wo == "v" else .45); var hin := M.basis * Vector3(s_, 0, 0); var ms: Vector3 = K.MASSE[_gr()]; quer = _gr() in ["klein", "mittel"]; Pb = Transform3D(Basis(Vector3.UP, atan2(-hin.x, -hin.z)), M * Vector3(s_ * 1.24, 0, bz)); paket_x = Pb * Transform3D(Basis(Vector3.UP, PI / 2 if quer else 0.0), Vector3(0, BANK, -.30 - (ms.x if quer else ms.z) * .5))
+	var bl := M.affine_inverse() * B; var bz := clampf(bl.z, -.40, .40) if wo == "s" else (-.45 if wo == "v" else .45); var hin := M.basis * Vector3(s_, 0, 0); var ms: Vector3 = K.MASSE[_gr()]; quer = _gr() in ["klein", "mittel"]; Pb = Transform3D(Basis(Vector3.UP, atan2(-hin.x, -hin.z)), M * Vector3(s_ * (1.24 if id != "rocks" else 1.80), 0, bz)); paket_x = Pb * Transform3D(Basis(Vector3.UP, PI / 2 if quer else 0.0), Vector3(0, BANK, -.30 - (ms.x if quer else ms.z) * .5))
 ## Der Karton richtet sich nach dem Teil. Die Groesse aus der Bestellung zaehlt nur ohne Slot (Pflegemittel): dort geht es um den Versand, ein Kruemmer faehrt sonst im Meter-Karton
 static func karton(a_: Dictionary) -> String: var q := str(a_.get("groesse", "")); var sl := str(a_.get("slot", "")); return groesse(sl) if sl != "" and str(a_.get("mittel", "")) == "" or not K.MASSE.has(q) else q
 func _gr() -> String: return karton(auf)
 func _platz(_al: Vector3) -> void:
-	gross = neu.hi.x - neu.lo.x > .20 or neu.hi.y - neu.lo.y > .27; var h := B.y - _boden0; steht = h > .80; rad_ = 1.0 if h < .42 else .15; var ab := .56 if not steht else .50; ab -= .05 * rad_; Pj.origin = Vector3(B.x, _boden0, B.z) + a * ab - Pj.basis.x * (.07 if not steht else .02); if (neu.hi.z - neu.lo.z) > .3 and not steht: Pj.origin += a * .08
+	gross = neu.hi.x - neu.lo.x > .20 or neu.hi.y - neu.lo.y > .27; var h := B.y - _boden0; steht = h > .80; rad_ = 1.0 if h < .42 else .15; var ab := .56 if not steht else .50; ab -= .05 * rad_; if str(auf.slot) in ["auspuff", "kruemmer"]: ab += .06
+	Pj.origin = Vector3(B.x, _boden0, B.z) + a * ab - Pj.basis.x * (.07 if not steht else .02); if (neu.hi.z - neu.lo.z) > .3 and not steht: Pj.origin += a * .08
 	if _tief_lang(neu) or steht and neu.hi.z - neu.lo.z > .3: Pj.origin -= a * (.10 if str(auf.get("slot", "")) != "armaturen" else .16)          # Lenker: nah heran, eine Hand geht bis zur Mitte
 	if _ist_rad(): var mz := M.basis.z * signf((M.affine_inverse() * sitz.origin).z); rollt = signf(mz.dot(Pj.basis.x)); Pj.origin = Vector3(B.x, _boden0, B.z) + a * (.53 + maxf(0.0, neu.hi.z - neu.lo.z - .13) * .6) + Pj.basis.x * rollt * .15          # das Rad geht nach vorn (Vorderrad) oder hinten (Hinterrad) aus dem Moped: er kniet etwas dahin versetzt
 	elif neu.hi.x - neu.lo.x > .45: Pj.origin += Pj.basis.x * clampf((sitz.origin - B).dot(Pj.basis.x) + (neu.lo.x + neu.hi.x) * .5, -.25, .25) * .65          # langes Teil: vor seiner Mitte knien, nicht vor der Schraube
 	wagen_h = (.48 if h >= .42 else .42) if not steht else .88; wagen_z = .0 if h >= .42 or steht else .20 if gross else .06
+	tisch_w = .88 + .47 * clampf((((neu.hi.x - neu.lo.x) if _tief_lang(neu) else (neu.hi.z - neu.lo.z)) * 2.0 + .12 - .38) / .22, 0.0, 1.0)
 ## Tisch links: x = quer (radial von ihm weg), z = laengs. raus = weiter von ihm weg
-func _tisch_x(raus := 0.0) -> Transform3D: var w := .88; var d := Vector3(-sin(w), 0, -cos(w)); return Transform3D(Basis(Vector3.UP, w + PI / 2), d * (.57 + raus) + Vector3(-.02, 0, .02))
+var tisch_w := .88          ## so weit links steht er. Ein breiter Tisch (Verkleidung, Sitzbank) steht weiter zur Seite, sonst haengt seine Ecke im Moped
+func _tisch_x(raus := 0.0) -> Transform3D: var w := tisch_w; var d := Vector3(-sin(w), 0, -cos(w)); return Transform3D(Basis(Vector3.UP, w + PI / 2), d * (.57 + raus) + Vector3(-.02, 0, .02))
 ## Der Lenker ist von ihm weg lang: auf dem Tisch wird er quer gelegt, sonst kommt er nicht ans andere Ende
 func _tief_lang(d: Ding) -> bool: return d.hi.z - d.lo.z > .45 and d.hi.z - d.lo.z > (d.hi.x - d.lo.x) * 1.3
 ## Grosses Teil auf dem Tisch: Lage beim Tragen, nur um die Hochachse gedreht und lange schiefe Teile (Auspuff) flach gelegt. reihe 0 innen, 1 aussen
 func _auf_tisch(d: Ding, reihe: int) -> Transform3D:
-	var gr := d.hi - d.lo; var wi := .88 - (PI / 2 if _tief_lang(d) else 0.0); var gz := gr.x if _tief_lang(d) else gr.z; var b := Basis(Vector3.UP, wi) * Basis(Vector3.BACK, roll); var tief := INF; var lo := Vector3.INF; var hi := -Vector3.INF
+	var gr := d.hi - d.lo; var wi := tisch_w - (PI / 2 if _tief_lang(d) else 0.0); var gz := gr.x if _tief_lang(d) else gr.z; var b := Basis(Vector3.UP, wi) * Basis(Vector3.BACK, roll); var tief := INF; var lo := Vector3.INF; var hi := -Vector3.INF
 	for v in T.punkte(d.k): var w := Basis(Vector3.BACK, roll) * (Q * v); lo = lo.min(w); hi = hi.max(w)
-	tief = lo.y; var m := Vector3((lo.x + hi.x) * .5, tief, (lo.z + hi.z) * .5); var br := clampf(gz * 2.0 + .12, .34, .60); var rad := .57 + (br * .5 - .17) + (1.0 if reihe == 1 else -1.0) * (gz * .5 + .012) - (.03 if gz > .2 else 0.0); var o := Vector3(-sin(.88), 0, -cos(.88)) * rad + Vector3(-.02, wagen_h - .003, .02); return Pj * Transform3D(b * Q, o - Basis(Vector3.UP, wi) * m)
+	tief = lo.y; var m := Vector3((lo.x + hi.x) * .5, tief, (lo.z + hi.z) * .5); var br := clampf(gz * 2.0 + .12, .34, .60); var rad := .57 + (br * .5 - .17) + (1.0 if reihe == 1 else -1.0) * (gz * .5 + .012) - (.03 if gz > .2 else 0.0) - (.09 if id == "rocks" else 0.0); var o := Vector3(-sin(tisch_w), 0, -cos(tisch_w)) * rad + Vector3(-.02, wagen_h - .003, .02); return Pj * Transform3D(b * Q, o - Basis(Vector3.UP, wi) * m)
 func _wagen_bauen() -> void:
 	wagen = Node3D.new(); add_child(wagen); wagen.top_level = true; wagen.global_transform = Pj * Transform3D(Basis.IDENTITY, Vector3(.52 if neu.eins or gross else .45, 0, -.10 + wagen_z)); wagen_netz(wagen, wagen_h)
 	if _ist_rad(): _radstaender()
 	elif gross and str(auf.get("neu", true)) == "true":          # grosse Teile: eigener Tisch links vor ihm, schraeg, so dass beide Haende hinkommen
-		var br := clampf(((neu.hi.x - neu.lo.x) if _tief_lang(neu) else (neu.hi.z - neu.lo.z)) * 2.0 + .12, .34, .60); tisch = Node3D.new(); add_child(tisch); tisch.top_level = true; tisch.global_transform = Pj * _tisch_x(br * .5 - .17); wagen_netz(tisch, wagen_h, br * .5, .34)
+		var br := clampf(((neu.hi.x - neu.lo.x) if _tief_lang(neu) else (neu.hi.z - neu.lo.z)) * 2.0 + .12, .34, .60); tisch = Node3D.new(); add_child(tisch); tisch.top_level = true; tisch.global_transform = Pj * _tisch_x(br * .5 - .17 - (.09 if id == "rocks" else 0.0)); wagen_netz(tisch, wagen_h, br * .5, .34)
 	if werk_art != "": var w := T.werkzeug(werk_art); werkz = ding(w, Transform3D.IDENTITY); werkz.x = _werk_liegt(); werkz.k.global_transform = werkz.x
 ## Kleiner Rollwagen mit Blechwanne: hier liegen Werkzeug und Teile
 static func wagen_netz(o: Node3D, h: float, bx := .17, bz := .30) -> void:
@@ -362,8 +385,11 @@ static func wagen_netz(o: Node3D, h: float, bx := .17, bz := .30) -> void:
 	for y: float in ([h, maxf(h - .30, .10)] if h > .5 else [h]):
 		teil.call(Vector3(bx * 2, .008, bz * 2), Vector3(0, y - .012, 0), rot); teil.call(Vector3(bx * 2 - .02, .004, bz * 2 - .02), Vector3(0, y - .006, 0), du)
 		for s: float in [-1.0, 1.0]: teil.call(Vector3(.006, .045, bz * 2), Vector3(s * bx, y - .001, 0), rot); teil.call(Vector3(bx * 2 + .006, .045, .006), Vector3(0, y - .001, s * bz), rot)
+	# Der Wagen hat vier Beine, der Tisch fuer grosse Teile eine Saeule in der Mitte: ein Bein an der Ecke stuende genau vor der Arbeit
+	var saeule := bx > .1701 or bz > .3001; if saeule: teil.call(Vector3(.045, h - .055, .045), Vector3(0, (h - .055) * .5 + .048, 0), st); teil.call(Vector3(.035, .022, bz * 1.3), Vector3(0, .058, 0), st); teil.call(Vector3(bx * 1.5, .022, .035), Vector3(0, .058, 0), st)
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
+			if saeule: continue
 			teil.call(Vector3(.022, h - .055, .022), Vector3(sx * (bx - .012), (h - .055) * .5 + .048, sz * (bz - .012)), st); var c := CylinderMesh.new(); c.top_radius = .024; c.bottom_radius = .024; c.height = .018; c.material = du; var q := MeshInstance3D.new(); q.mesh = c; q.transform = Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(sx * (bx - .012), .024, sz * (bz - .012))); o.add_child(q)
 ## Werkzeug am Bolzen: +X zu ihm, Griff nach rechts, w = so weit nach oben gedreht
 func _werk_an(w: float, raus := 0.0) -> Transform3D:
@@ -393,9 +419,10 @@ func _kamera(dt: float) -> void:
 ## Zuerst grob (wenige Punkte je Netz, sofort da), dann lueckenlos: die Netze werden Bild fuer Bild gelesen, gerechnet wird nebenher in einem Faden. Einmal je Moped
 static var _voll_lager := {}          ## moped -> {Vector3i: true} im Raum des Mopeds, fertig und lueckenlos
 static var _voll_auf := {}            ## moped -> {nr, aus} laeuft gerade im Faden
+var karte := ""; var frei_weg: Array[Node3D] = []          ## ohne Seitenverkleidung (Ninja, R125, Beta) gibt es eine eigene Sichtkarte
 var _voll := {}; var _netze: Array = []; var _punkte: Array = []
 func _dicht() -> void:
-	if _voll_lager.has(id): _voll = _voll_lager[id]; return
+	if _voll_lager.has(karte): _voll = _voll_lager[karte]; return
 	if not _voll.is_empty() or zeit < 2.0: return          # am Anfang steht er frei neben dem Moped, da braucht es die Karte noch nicht
 	for q: Array in _netzliste():
 		for i_ in (q[0] as Mesh).get_surface_count():
@@ -411,9 +438,9 @@ func _netzliste() -> Array:
 	return l
 ## Je Bild ein Stueck, damit nichts ruckelt
 func _dicht_takt() -> void:
-	if _voll_lager.has(id): return
-	if _voll_auf.has(id):
-		var q: Dictionary = _voll_auf[id]; if WorkerThreadPool.is_task_completed(q.nr): WorkerThreadPool.wait_for_task_completion(q.nr); _voll_auf.erase(id); _voll_lager[id] = q.aus; _dicht()
+	if _voll_lager.has(karte): return
+	if _voll_auf.has(karte):
+		var q: Dictionary = _voll_auf[karte]; if WorkerThreadPool.is_task_completed(q.nr): WorkerThreadPool.wait_for_task_completion(q.nr); _voll_auf.erase(karte); _voll_lager[karte] = q.aus; _dicht()
 		return
 	if _netze.is_empty() and _punkte.is_empty(): _netze = _netzliste(); if _netze.is_empty(): return
 	var t0 := Time.get_ticks_usec()
@@ -422,7 +449,7 @@ func _dicht_takt() -> void:
 		if nr >= mesh.get_surface_count(): _netze.pop_back(); continue
 		var ar := mesh.surface_get_arrays(nr); _punkte.append([ar[Mesh.ARRAY_VERTEX], ar[Mesh.ARRAY_INDEX] if ar[Mesh.ARRAY_INDEX] != null else PackedInt32Array(), q[1]]); if q.size() > 2: q[2] = nr + 1
 		else: q.append(1)
-	if _netze.is_empty(): var aus := {}; _voll_auf[id] = {aus = aus, nr = WorkerThreadPool.add_task(_wuerfeln.bind(_punkte, aus), false, "sichtkarte")}; _punkte = []; _netze = []
+	if _netze.is_empty(): var aus := {}; _voll_auf[karte] = {aus = aus, nr = WorkerThreadPool.add_task(_wuerfeln.bind(_punkte, aus), false, "sichtkarte")}; _punkte = []; _netze = []
 ## Laeuft im Faden: nur Zahlen, keine Knoten
 static func _wuerfeln(pk: Array, aus: Dictionary) -> void:
 	for q: Array in pk:
@@ -498,7 +525,7 @@ func _kugeln(kopf := true, weit := false, nah := false) -> Array:
 		l.append([br, .17]); l.append([br + Vector3.UP * .20 - a * .08, .13]); if kn: l.append([Pj * Vector3(-.17, .74, -.18), .07]); l.append([Pj * Vector3(-.13, .60, -.36), .07])
 	if _ist_rad() and tisch:          # das andere Rad im Staender
 		for k in 6: l.append([tisch.global_transform * Vector3(cos(TAU * k / 6.0) * .18, .30 + sin(TAU * k / 6.0) * .18, 0), .13])
-	elif gross and tisch: for k in 2: l.append([Pj * (Vector3(-sin(.88), 0, -cos(.88)) * (.55 + .2 * k) + Vector3(0, wagen_h + (neu.hi.y - neu.lo.y) * .5, 0)), maxf(neu.hi.y - neu.lo.y, .16) * .5])
+	elif gross and tisch: for k in 2: l.append([Pj * (Vector3(-sin(tisch_w), 0, -cos(tisch_w)) * (.55 + .2 * k) + Vector3(0, wagen_h + (neu.hi.y - neu.lo.y) * .5, 0)), maxf(neu.hi.y - neu.lo.y, .16) * .5])
 	for w: Array in [[wagen, .17, .30]] + ([[tisch, .17, .34]] if not _ist_rad() else []):
 		if w[0] != null and is_instance_valid(w[0]): for x: float in [-.6, .6]: for z: float in [-.8, 0.0, .8]: l.append([(w[0] as Node3D).global_transform * Vector3(x * float(w[1]), wagen_h, z * float(w[2])), .115])
 	if weit and paket != null: for x: float in [-.8, -.4, 0.0, .4, .8]: l.append([Pb * Vector3(x, bank_h - .05, -.55), .34])
@@ -524,7 +551,7 @@ func _nah(geschaetzt := false) -> void:
 	var deck := ku.duplicate()
 	if _ist_rad(): for q: Array in _kugeln(false).filter(func(x: Array) -> bool: return x[1] == .13): ku.append(q); deck.append(q)          # das andere Rad im Staender
 	for q: Array in _kugeln(false, true):          # Wagen und Tisch: auch nicht unter der Platte hindurch
-		if q[1] == .115: ku.append(q); ku.append([(q[0] as Vector3) - U * .17, .13])
+		if q[1] == .115: ku.append(q); ku.append([(q[0] as Vector3) - U * .17, .13]); if not _ist_rad(): deck.append(q)
 	if gross and tisch and not _ist_rad(): for q: Array in _kugeln(false): if q[1] >= maxf(neu.hi.y - neu.lo.y, .16) * .5 - .0001 and (q[0] as Vector3).distance_to(tisch.global_position + U * (q[0].y - tisch.global_position.y)) < .5: deck.append(q)
 	var zl: Array = [[B + a * .02, 1.0], [gr, .7], [B + a * .10 - U * .03, .5]]
 	if not geschaetzt:
@@ -535,6 +562,17 @@ func _nah(geschaetzt := false) -> void:
 		zl = zl.slice(0, 2); if not geschaetzt: zl.append([(g.lage() as Transform3D) * (g.r.P[g.r.bi.head] as Vector3) + a * -.08, .5])
 		_such = _suche(_rad_mitte(), zl, ku, 1.5, [.08, .22, .38, .56], [2.35, 2.2, 2.05, 1.9, 1.75, 1.55], 2.0, _nah_d, rollt, deck); _such.l = (_such.l as Array).filter(func(v: Vector3) -> bool: return v.x == rollt); _such_dann = _nah_da; return          # nie von der anderen Seite: dort steht das Moped davor
 	_such = _suche(B, zl, ku, 1.15, [.20, .42, .66, .92], [2.1, 1.85, 1.6, 1.35, 1.10, .80, .50] if not steht else [2.9, 2.6, 2.3, 2.0, 1.75, 1.5, 1.2, .8], 1.30 if not steht else 2.2, _nah_d, 0.0 if not steht else -1.0, deck); _such_dann = _nah_da
+## Ganz nah dran: nur die Schraube, die Finger, das Werkzeug. Von derselben Seite, die _nah als frei gefunden hat
+func _nah_klein() -> void:
+	if _nah_d == Vector3.ZERO: _nah(); return
+	var ab := .74 if not steht else .84; var m := B + a * .035; einstellung(m + _nah_d * (ab + .10), m + _nah_d * ab, m, m + Vector3.UP * .01, 26.0, 5.0)
+## Platz tief unten, um unter den Motor zu schauen (Wanne, Oel): vorbei an ihm und am Wagen
+func _nah_tief(m: Vector3, ab := 1.10) -> void:
+	var ku := _knochen(); for q: Array in _kugeln(false, true): if q[1] == .115: ku.append(q); ku.append([(q[0] as Vector3) - Vector3.UP * .17, .13])
+	_such = _suche(m, [[m, 1.4], [B, .8]], ku, ab, [.06, .20, .36], [1.95, 1.7, 1.45, 1.2, .9], 1.45, Vector3.ZERO, 0.0, ku); _such_dann = func(d: Vector3) -> void: einstellung(m + d * (ab + .12), m + d * ab, m, m + Vector3.UP * .02, 38.0, 4.0)
+## Die Schale mit den Schrauben: man sieht, wie sie hineinfallen und wie er sie wieder nimmt
+func _nah_schale() -> void:
+	var m := schale_x.origin + Vector3.UP * .05; var ku := _knochen() + _kugeln(false); _such = _suche(m, [[m, 1.4]], ku, .78, [.50, .75, 1.0], [1.9, 1.6, 1.3, 1.0, .7, .4], 1.4, Vector3.ZERO, 0.0, ku); _such_dann = func(d: Vector3) -> void: einstellung(m + d * .84, m + d * .76, m, m, 34.0, 3.0)
 func _rad_mitte() -> Vector3: return B + a * .13 + Vector3.UP * .15
 func _nah_da(d: Vector3) -> void:
 	var U := Vector3.UP
@@ -552,7 +590,7 @@ func _ablage(p1: Vector3, p2: Vector3) -> void:
 	einstellung(zi + d * 1.80, zi + d * 1.66, zi, zi - U * .02, 38.0, 4.0)
 ## Er schaut sich etwas an, das er in der Hand hat: von vorn, Gesicht und Hand im Bild
 func _gesicht(p: Vector3) -> void:
-	var U := Vector3.UP; var kopf := Pj * Vector3(0, 1.08 if not steht else 1.56, -.08); var d := _beste(p, [[p, 1.0], [kopf, .8]], _kugeln(false), 1.1, [.02, .20, .40], [2.45, 2.15, 1.85, 1.55], 2.1); var m := p.lerp(kopf, .35)
+	var U := Vector3.UP; var kopf := Pj * Vector3(0, 1.08 if not steht else 1.56, -.08); var d := _beste(p, [[p, 1.0], [kopf, .8]], _kugeln(false) + _knochen(), 1.1, [.02, .20, .40], [2.45, 2.15, 1.85, 1.55], 2.1, Vector3.ZERO, 0.0); var m := p.lerp(kopf, .35)
 	einstellung(m + d * 1.18, m + d * 1.06, m, m - U * .01, 34.0, 4.0)
 ## Er ganz im Bild, mit dem Moped. weit: man sieht ihn auch noch kommen
 func _ganz(weit := false) -> void:
@@ -632,8 +670,9 @@ func _plan_auspacken() -> void:
 	else:          # erst die vordere, solange haelt die linke Hand den Karton an der Seite. Dann ueber die offene Kante hinweg die hintere
 		var halt := {x = Transform3D.IDENTITY, ab = false}
 		var hoch_ := func(_u: float) -> Transform3D:
-			if not halt.ab: halt.x = kh.call("l", L, -gx); halt.ab = paket.w[L] > .55
-			return halt.x
+			if not halt.ab:          # das Handgelenk bleibt ueber der Seitenklappe, die Finger zeigen nach unten an die Kante
+				var x_: Transform3D = kh.call("l", L, -gx); var f_ := x_.basis.x; var sp_ := x_.origin + f_ * .10; var k_ := Basis(f_.cross(Vector3.UP).normalized(), -.62 * (1.0 - smoothstep(.25, .60, paket.w[L]))); halt.x = Transform3D(k_ * x_.basis, sp_ - k_ * f_ * .10); halt.ab = paket.w[L] > .55; return halt.x
+			var h_: Transform3D = halt.x; h_.origin += (Vector3.UP * .20 + (paket.innen() - h_.origin).slide(Vector3.UP) * .45) * smoothstep(.55, 1.1, paket.w[L]); return h_          # losgelassen: die Hand geht nach oben weg, die Klappe faellt unter dem Arm durch
 		_s("greift_klappen", .42, func() -> void: hand("r", func(_u: float) -> Transform3D: return kh.call("r", N, -gx), .38, "offen", .05); hand("l", stuetz.call("l"), .38, "offen", .06); nach(.10, weg_))
 		_s("vordere_klappe", .62, func() -> void: blick_z = (func() -> Vector3: return paket.innen()); auf_.call(N, -1, -gx, .9, 1.25, 0.0); nach(.40, func() -> void: hand("r", stuetz.call("r"), .34, "offen", .06)), func(u: float) -> void: paket.klappe(N, weit_.call(N) * smoothstep(0.0, .96, u)))
 		_s("grosse_klappen", .80, func() -> void: hand("l", hoch_, .28, "offen", .20); nach(.80, func() -> void: frei("l", .30)), func(u: float) -> void: paket.klappe(L, K.OFFEN * smoothstep(.36, .96, u)))
@@ -721,6 +760,10 @@ func _plan_tragen() -> void:
 	_s("traegt", .05, func() -> void:
 		for s: String in neu.rel: var h: Hand = haende[s]; h.k = 1.0; h.k1 = 1.0; h.k0 = 1.0
 		trage(neu, func(_u: float) -> Transform3D: return _vor_sich(neu, .36, -.40, 0.0 if not neu.eins else .08), .001))
+func _plan_an() -> void:
+	if not auf.get("neu", true): _plan_einstellen()
+	elif auf.get("mini", false) and not _ist_rad(): _plan_mini()
+	else: _plan_tragen(); _plan_anbauen()
 func _plan_anbauen() -> void:
 	var U := Vector3.UP; var R := Pj.basis.x; var gr := neu.hi - neu.lo; var ko := Pj.origin; var slot := str(auf.get("slot", "")); var rad := slot in T.RAD; var F := -a
 	if rad and not fund.is_empty(): _plan_rad(); return
@@ -731,22 +774,31 @@ func _plan_anbauen() -> void:
 	var raus := sitz; raus.origin += a * minf(gr.z * .6 + .10, .30)
 	var ueber := clampf(_hoch_alt() + .04, .06, .34) if gross else .06          # das neue Teil liegt hinter dem alten: es muss darueber hinweg, nicht hindurch
 	var ruhig := _aufs_knie
-	var links := func(w := .45) -> void: hand("l", Callable() if steht else ruhig, w, "umarmung", .04)
+	links = func(w := .45) -> void: hand("l", Callable() if steht else ruhig, w, "umarmung", .04)
+	lege_n = lege_neu; X.schale(self, [[neu, lege_neu], [neu, lege_alt]]); var kerze := fam == "kerze" and stufe > 0; sitz_v = sitz; if kerze: sitz_v.origin += a * .016
 	_geh("hingehen", Pj, func() -> void: blick_z = (func() -> Vector3: return B); _ganz(true))
 	if tisch == null: g.spreiz = 1.0          # das vordere Knie aus dem Blick (links steht nur bei grossen Teilen ein Tisch)
 	if not steht: _s("hinknien", .78, func() -> void: g.knie = 1.0; g.tief = rad_ * .5; var x0 := neu.x; trage(neu, func(u: float) -> Transform3D: return x0.interpolate_with(_vor_sich(neu, .30, -.40, .05), smoothstep(0.0, 1.0, u)), .1); if neu.eins: nach(.42, func() -> void: links.call(.50)))
+	X.haken(self, "ansehen")
 	_s("ablegen", .85, func() -> void:
+		if stufe > 1 and not gross: _ablage(lege_alt.origin, lege_neu.origin)
 		blick_z = Callable(); g.tief = 0.0
 		trage(neu, bahn(neu.x, func() -> Transform3D: return lege_neu, .08 if not gross else .02), .1), Callable(), func() -> void: lass(neu, lege_neu); klang("ablegen", lege_neu.origin))
+	_s("vorbeugen", .30, func() -> void: g.tief = rad_ if not steht else 0.0; blick_z = (func() -> Vector3: return B); nach(.10, _nah)) if stufe > 0 and fam in ["kerze", "vergaser", "auspuff", "strom", "motor", "folie"] else {}
+	X.haken(self, "vor")
 	if werk_art != "":
-		_s("werkzeug", .55, func() -> void: g.tief = rad_ if not steht else 0.0; var wl := werkz.x; hand("r", func(_u: float) -> Transform3D: return wl * _werk_griff(), .46, "lenker", .05); links.call(), Callable(), func() -> void: nimm(werkz, "r"))
+		_s("werkzeug", .55, func() -> void:
+			g.tief = rad_ if not steht else 0.0; if not bolzen.is_empty(): bo = bolzen[0]; B = bo.p
+			var wl := werkz.x; hand("r", func(_u: float) -> Transform3D: return wl * _werk_griff(), .46, "lenker", .05); links.call(), Callable(), func() -> void: nimm(werkz, "r"))
 		_s("ansetzen", .60, func() -> void: blick_z = (func() -> Vector3: return B); nach(.46, func() -> void: _kn_vor = _knochen()); nach(.60, _nah); hand("r", func(u: float) -> Transform3D: return _werk_an(.05, .10 * (1.0 - smoothstep(.45, 1.0, u))) * _werk_griff(), .55, "lenker", .05))
-		_schrauben("loesen", 3, .62, 1.0)
-		_s("werkzeug_weg", .55, func() -> void: hand("r", func(_u: float) -> Transform3D: return _werk_liegt() * _werk_griff(), .48, "lenker", .05), Callable(), func() -> void: werkz.an = ""; werkz.von = werkz.x; werkz.ruhe = _werk_liegt(); werkz.faellt = 0.0)
+		_reihe("loesen", 1.0)
+		_s("werkzeug_weg", .55, func() -> void: bo = {}; B = B0; hand("r", func(_u: float) -> Transform3D: return _werk_liegt() * _werk_griff(), .48, "lenker", .05), Callable(), func() -> void: werkz.an = ""; werkz.von = werkz.x; werkz.ruhe = _werk_liegt(); werkz.faellt = 0.0)
+		if stufe > 0: X.ab(self)
 	else: _s("ansetzen", .40, func() -> void: blick_z = (func() -> Vector3: return B))
 	# Altes Teil: anfassen, zwei kleine Rucke, dann kommt es
 	_s("anfassen", .60, func() -> void:
-		if werk_art == "": nach(.34, _nah)
+		if werk_art == "" or stufe > 0 and not bolzen.is_empty(): nach(.34, _nah)
+		if stufe == 0: X.setze(self, false)
 		alt.k.visible = true; if fund.is_empty(): alt.x = _innen(alt); alt.von = alt.x; alt.ruhe = sitz; alt.faellt = 0.0
 		_hand_an(alt, .50); if alt.eins: links.call())
 	var ruck := func(u: float) -> Transform3D: var x := sitz.interpolate_with(raus, smoothstep(.46, 1.0, u)); var w := sin(u * TAU * 2.4) * .045 * (1.0 - smoothstep(.40, .55, u)) * smoothstep(0.0, .1, u); x.origin += a * .006 * absf(sin(u * TAU * 2.4)) * (1.0 - smoothstep(.40, .55, u)); x.basis = Basis(a, w) * x.basis; return x
@@ -754,21 +806,51 @@ func _plan_anbauen() -> void:
 		for n: Node3D in fund.get("knoten", []): n.visible = false
 		if andere: andere.visible = true
 		alt.k.visible = true; trage(alt, ruck, .06); nach(.40, func() -> void: klang("teil_los", B)))
+	X.haken(self, "raus")
 	_s("weglegen", 1.0, func() -> void:
 		blick_z = Callable(); nach(.16, _ablage.bind(lege_alt.origin, lege_neu.origin)); nach(.30, func() -> void: g.tief = 0.0)          # erst das Teil zu sich holen, dann aufrichten: sonst sind seine Arme zu kurz
 		trage(alt, bahn(alt.x, func() -> Transform3D: return lege_alt, .10 if not gross else .03), .08), Callable(), func() -> void: lass(alt, lege_alt); klang("ablegen", lege_alt.origin))
-	_s("neues_nehmen", .60, func() -> void: _hand_an(neu, .52); if neu.eins: links.call())
+	X.haken(self, "zwischen")
+	_s("neues_nehmen", .60, func() -> void:
+		if fam == "vergaser": for d: Ding in weg_mit: d.k.visible = false
+		blick_z = Callable(); if stufe > 1: _ablage(lege_alt.origin, lege_neu.origin)
+		_hand_an(neu, .52); if neu.eins: links.call())
 	_s("ansetzen_neu", 1.35 if werk_art != "" else 2.05, func() -> void:
 		g.tief = rad_ if not steht else 0.0; blick_z = (func() -> Vector3: return B); var x0 := neu.x; trage(neu, func(u: float) -> Transform3D:
 			var x := x0.interpolate_with(raus, smoothstep(0.0, .60, u)); x.origin += U * ueber * sin(PI * pow(smoothstep(0.0, .60, u), .75 if gross else 1.0)); if gross: x.origin += ((g.lage() as Transform3D).origin - x.origin).slide(U).normalized() * .08 * sin(PI * smoothstep(0.0, .45, u))          # beim Heben vom Tisch etwas zu sich her, sonst ist der hintere Arm zu kurz
-			if u > .60: x = raus.interpolate_with(sitz, smoothstep(.60, .92, u)); x.basis = Basis(a, sin(u * 34.0) * .03 * (1.0 - smoothstep(.85, 1.0, u))) * x.basis
-			return x, .08); nach(.30, func() -> void: _kn_vor = _knochen()); nach(.42, _nah); nach(1.2, func() -> void: klang("teil_einbau", B)), Callable(), _sitzt)
+			if u > .60: x = raus.interpolate_with(sitz_v, smoothstep(.60, .92, u)); x.basis = Basis(a, sin(u * 34.0) * .03 * (1.0 - smoothstep(.85, 1.0, u))) * x.basis
+			return x, .08); nach(.30, func() -> void: _kn_vor = _knochen()); nach(.42, _nah); nach(1.2, func() -> void: klang("teil_einbau", B)), Callable(), Callable() if kerze else _sitzt)
+	if kerze: X.von_hand(self)
+	X.haken(self, "dran"); if stufe > 0: X.an(self)
 	if werk_art != "":
-		_s("werkzeug2", .50, func() -> void: frei("", .3); var wl := _werk_liegt(); werkz.x = wl; hand("r", func(_u: float) -> Transform3D: return wl * _werk_griff(), .44, "lenker", .05); links.call(), Callable(), func() -> void: nimm(werkz, "r"))
+		_s("werkzeug2", .50, func() -> void:
+			B = B0; if stufe == 0: X.setze(self, true); for b: Dictionary in bolzen: b.o = .0045
+			if not bolzen.is_empty(): bo = bolzen[0]; B = bo.p
+			blick_z = (func() -> Vector3: return B); frei("", .3); var wl := _werk_liegt(); werkz.x = wl; hand("r", func(_u: float) -> Transform3D: return wl * _werk_griff(), .44, "lenker", .05); links.call(), Callable(), func() -> void: nimm(werkz, "r"))
 		_s("ansetzen2", .55, func() -> void: hand("r", func(u: float) -> Transform3D: return _werk_an(.75, .10 * (1.0 - smoothstep(.45, 1.0, u))) * _werk_griff(), .50, "lenker", .05))
-		_schrauben("festziehen", 3, .52, -1.0)
-		_s("werkzeug_weg2", .50, func() -> void: hand("r", func(_u: float) -> Transform3D: return _werk_liegt() * _werk_griff(), .44, "lenker", .05), Callable(), func() -> void: werkz.an = ""; werkz.von = werkz.x; werkz.ruhe = _werk_liegt(); werkz.faellt = 0.0)
-	_s("fertig", 1.50, func() -> void: _zurueck(1.6); frei("", .5); g.knie = 0.0; g.tief = 0.0; blick_z = func() -> Vector3: return B)
+		_reihe("festziehen", -1.0)
+		_s("werkzeug_weg2", .50, func() -> void: bo = {}; B = B0; hand("r", func(_u: float) -> Transform3D: return _werk_liegt() * _werk_griff(), .44, "lenker", .05), Callable(), func() -> void: werkz.an = ""; werkz.von = werkz.x; werkz.ruhe = _werk_liegt(); werkz.faellt = 0.0)
+	X.haken(self, "nach"); X.probe(self)
+	_s("fertig", 1.50 if stufe == 0 else 1.0, func() -> void: _zurueck(1.6 if stufe == 0 else 1.2); frei("", .5); g.knie = 0.0; g.tief = 0.0; blick_z = func() -> Vector3: return B)
+## Kleinkram, der zu einem groesseren Teil dazugehoert: Schnitt, er kniet schon davor, setzt es an, zwei Zuege, naechstes. Unter 4 s
+func _plan_mini() -> void:
+	var U := Vector3.UP; var raus := sitz; raus.origin += a * minf((neu.hi - neu.lo).z * .6 + .10, .24); var vor := raus; vor.origin += a * .06 - U * .05; g.setze(Vector3(Pj.origin.x, _hoehe(Pj.origin), Pj.origin.z), Pj.basis.get_euler().y); links = func(w := .45) -> void: hand("l", Callable() if steht else _aufs_knie, w, "umarmung", .04)
+	if not steht: g.knie = 1.0; g.kk = 1.0; g.tief = rad_
+	neu.k.visible = true; neu.an = "beide"; alt.k.visible = false; if fund.is_empty(): alt.k.visible = false
+	for b: Dictionary in bolzen: b.o = .0045; b.d.k.visible = false
+	_s("ansetzen_neu", 1.15, func() -> void:
+		for n: Node3D in fund.get("knoten", []): n.visible = false
+		if andere: andere.visible = true
+		blick_z = (func() -> Vector3: return B); for s: String in neu.rel: var h: Hand = haende[s]; h.k = 1.0; h.k1 = 1.0; h.k0 = 1.0
+		neu.an = ""; trage(neu, func(u: float) -> Transform3D: return vor.interpolate_with(raus, smoothstep(0.0, .40, u)) if u < .40 else raus.interpolate_with(sitz, smoothstep(.40, .86, u)), .05); neu.an = "beide"; if neu.eins: links.call()
+		for k in 6: g.bild(1.0 / 14.0)
+		_kn_vor = _knochen(); _nah(true); nach(.95, func() -> void: klang("teil_einbau", B)), Callable(), _sitzt)
+	if werk_art == "": X.klaps(self, "klaps", func() -> Vector3: return B, 2); _s("fertig", .30, func() -> void: frei("", .3)); return
+	_s("ansetzen2", .50, func() -> void:
+		if not bolzen.is_empty(): bo = bolzen[0]; B = bo.p; for b: Dictionary in bolzen: b.d.k.visible = true; b.d.x = X.lage(self, b)
+		frei("", .2); nimm(werkz, "r"); hand("r", func(u: float) -> Transform3D: return _werk_an(.75, .10 * (1.0 - smoothstep(.45, 1.0, u))) * _werk_griff(), .40, "lenker", .03); links.call())
+	_schrauben("festziehen", 2, .52, -1.0)
+	_s("fertig", .35, func() -> void: X.setze(self, true); frei("", .3))
 func _hoch_alt() -> float:
 	var lo := INF; var hi := -INF; for v in T.punkte(alt.k): var w := (Basis(Vector3.BACK, roll) * (Q * v)).y; lo = minf(lo, w); hi = maxf(hi, w)
 	return hi - lo if hi > lo else 0.0
@@ -791,10 +873,14 @@ func _plan_rad() -> void:
 	var U := Vector3.UP; var R := Pj.basis.x; var ra := (neu.hi.y - neu.lo.y) * .5; var platz := _rad_platz(); var hin := R * rollt; var frei_ := ra + .05
 	var raus := sitz; raus.origin += hin * frei_ + U * .008
 	var werk := func(n: String, d1: float, d2: float, richtung: float, sek: float) -> void:
-		_s("werkzeug" + n, d1, func() -> void: g.tief = .45; frei("", .3); var wl := _werk_liegt(); werkz.x = wl; hand("r", func(_u: float) -> Transform3D: return wl * _werk_griff(), d1 * .85, "lenker", .05); hand("l", _aufs_knie, .45, "umarmung", .04), Callable(), func() -> void: nimm(werkz, "r"))
+		_s("werkzeug" + n, d1, func() -> void:
+			g.tief = .45; if not bolzen.is_empty(): bo = bolzen[0]; if richtung < 0.0: bo.o = .0045
+			if stufe == 0: X.setze(self, true)
+			frei("", .3); var wl := _werk_liegt(); werkz.x = wl; hand("r", func(_u: float) -> Transform3D: return wl * _werk_griff(), d1 * .85, "lenker", .05); hand("l", _aufs_knie, .45, "umarmung", .04), Callable(), func() -> void: nimm(werkz, "r"))
 		_s("ansetzen" + n, d2, func() -> void: blick_z = (func() -> Vector3: return B); nach(d2, _nah); hand("r", func(u: float) -> Transform3D: return _werk_an(.05 if richtung > 0.0 else .75, .10 * (1.0 - smoothstep(.45, 1.0, u))) * _werk_griff(), d2 * .92, "lenker", .05))
-		_schrauben("loesen" if richtung > 0.0 else "festziehen", 3, sek, richtung)
-		_s("werkzeug_weg" + n, .50, func() -> void: hand("r", func(_u: float) -> Transform3D: return _werk_liegt() * _werk_griff(), .44, "lenker", .05), Callable(), func() -> void: werkz.an = ""; werkz.von = werkz.x; werkz.ruhe = _werk_liegt(); werkz.faellt = 0.0)
+		_schrauben("loesen" if richtung > 0.0 else "festziehen", 3 if stufe == 0 else 2, sek, richtung)
+		_s("werkzeug_weg" + n, .50, func() -> void: bo = {}; hand("r", func(_u: float) -> Transform3D: return _werk_liegt() * _werk_griff(), .44, "lenker", .05), Callable(), func() -> void: werkz.an = ""; werkz.von = werkz.x; werkz.ruhe = _werk_liegt(); werkz.faellt = 0.0)
+	links = func(w := .45) -> void: hand("l", _aufs_knie, w, "umarmung", .04); X.schale(self, [])
 	_geh("hingehen", Pj * Transform3D(Basis(U, RAD_SCHRAEG), Vector3.ZERO), func() -> void: blick_z = (func() -> Vector3: return platz.origin); _ganz(true); _einst.zu += U * .20; _einst.zu2 += U * .12)          # er steht hier laenger: Kopf im Bild
 	# erst mit geradem Ruecken vor die Beine herunter, dann beugt er sich darueber: so geht das Rad nie an seinem Gesicht vorbei
 	var tiefer := platz; tiefer.origin += U * .36
@@ -803,8 +889,10 @@ func _plan_rad() -> void:
 	_geh("zum_rad", Pj, func() -> void: blick_z = (func() -> Vector3: return B))
 	g.spreiz = 1.0
 	_s("hinknien", .78, func() -> void: g.knie = 1.0; g.tief = rad_ * .5; nach(.42, func() -> void: hand("l", _aufs_knie, .50, "umarmung", .04)))
-	werk.call("", .55, .58, 1.0, .60)
-	_s("anfassen", .60, func() -> void: _rad_sicht(hin, false); g.tief = .35; blick_z = (func() -> Vector3: return alt.x.origin + U * .1); _hand_an(alt, .52))
+	werk.call("", .55, .58, 1.0, .60); if stufe > 0: X.ab(self)
+	_s("anfassen", .60, func() -> void:
+		if stufe == 0: X.setze(self, false)
+		_rad_sicht(hin, false); g.tief = .35; blick_z = (func() -> Vector3: return alt.x.origin + U * .1); _hand_an(alt, .52))
 	_s("abziehen", .95, func() -> void:
 		for n: Node3D in fund.knoten: n.visible = false
 		alt.k.visible = true; trage(alt, func(u: float) -> Transform3D:
@@ -822,8 +910,9 @@ func _plan_rad() -> void:
 			var x := raus.interpolate_with(sitz, smoothstep(.06, .80, u)); x.basis = Basis(U, sin(u * 30.0) * .022 * smoothstep(.45, .7, u) * (1.0 - smoothstep(.85, 1.0, u))) * x.basis; return x, .05)
 		blick_z = (func() -> Vector3: return neu.x.origin + U * .1); for k in 7: g.bild(1.0 / 14.0)
 		_rad_sicht(hin, true); nach(1.02, func() -> void: klang("teil_einbau", B)), Callable(), _sitzt)
-	werk.call("2", .50, .55, -1.0, .50)
-	_s("fertig", 1.50, func() -> void: _zurueck(1.6); frei("", .5); g.knie = 0.0; g.tief = 0.0; blick_z = func() -> Vector3: return B)
+	if stufe > 0: X.an(self)
+	werk.call("2", .50, .55, -1.0, .50); X.probe(self)
+	_s("fertig", 1.50 if stufe == 0 else 1.0, func() -> void: _zurueck(1.6 if stufe == 0 else 1.2); frei("", .5); g.knie = 0.0; g.tief = 0.0; blick_z = func() -> Vector3: return B)
 ## Rad, beide Haende und Gesicht im Bild. Vor dem Schnitt weiter weg (man sieht, wohin es rollt), danach naeher und von einem anderen Platz
 func _rad_sicht(hin: Vector3, nah: bool) -> void:
 	var U := Vector3.UP; var m := B + hin * (.26 if not nah else .16) + U * .22 + a * .12; var ku := _kugeln(false, false) if not nah else _kugeln(false, false).slice(7) + _knochen(); var kopf := Pj * Vector3(rollt * .1, 1.0, -.25)
@@ -843,7 +932,7 @@ func _plan_einstellen() -> void:
 	_s("fertig", 1.35, func() -> void: _zurueck(1.5); frei("", .5); g.knie = 0.0; g.tief = 0.0)
 ## Gehoert das Teil sichtbar ans Moped, ist es ab jetzt das echte. Sitzt es innen (Kolben, Kerze, Belaege), verschwindet es dort: die Hand laesst los, es rutscht hinein
 func _sitzt() -> void:
-	lass(neu, sitz); neu.x = sitz; neu.faellt = -1.0
+	lass(neu, sitz); neu.x = sitz; neu.faellt = -1.0; for d: Ding in weg_mit: d.k.visible = false
 	if anders: return
 	if fund.is_empty(): neu.von = sitz; neu.ruhe = _innen(neu); neu.faellt = 0.0; nach(.20, func() -> void: neu.k.visible = false)
 	else:
@@ -851,13 +940,22 @@ func _sitzt() -> void:
 		if andere: andere.visible = false
 func _innen(d: Ding) -> Transform3D: return Transform3D(sitz.basis, sitz.origin - a * (d.hi.z - d.lo.z + .05))
 ## Zuege mit dem Werkzeug: richtung 1 = loesen (gegen die Uhr), -1 = fest. Ziehen langsam mit Kraft, zurueck schnell
+func _reihe(n: String, richtung: float) -> void:
+	if bolzen.is_empty(): _schrauben(n, 3, .60 if richtung > 0.0 else .52, richtung); return
+	for k in bolzen.size():
+		var b: Dictionary = bolzen[k]
+		if k > 0: _s("umsetzen", .36, func() -> void: B = b.p; bo = b; hand("r", func(u: float) -> Transform3D: return _werk_an(.05 if richtung > 0.0 else .75, float(b.o) + .030 * (1.0 - smoothstep(.55, 1.0, u))) * _werk_griff(), .34, "lenker", .02))
+		_schrauben(n, 2 if k == 0 or bolzen.size() < 3 else 1, .56 if richtung > 0.0 else .50, richtung)
 func _schrauben(n: String, zuege: int, sek: float, richtung: float) -> void:
 	var dreh := werk_art in ["schrauber", "zange"]; var von := .05 if richtung > 0.0 else .75; var weit := .70 if not dreh else 1.15
 	for k in zuege:
 		var rest := 1.0 - k * .12; var ab := werk_art == "schluessel"
-		_s(n, sek * rest, func() -> void:
+		var letzter := k == zuege - 1; _s(n, sek * rest, func() -> void:
+			if not bo.is_empty(): bo.w0 = bo.w; bo.o0 = bo.o
 			nach(sek * rest * .62, func() -> void: klang("ratsche_kurz" if not dreh else "schrauber", B)); hand("r", func(u: float) -> Transform3D:
-				var zug := smoothstep(0.0, .62, u) - smoothstep(.62, 1.0, u); var x := _werk_an(von + richtung * weit * zug, (.016 * sin(PI * smoothstep(.62, 1.0, u)) if ab else 0.0)); return x * _werk_griff(), .05, "lenker", 0.0), func(u: float) -> void: g.stemm = .05 * sin(PI * minf(u / .62, 1.0)))
+				var zug := smoothstep(0.0, .62, u) - smoothstep(.62, 1.0, u); var x := _werk_an(von + richtung * weit * zug, float(bo.get("o", 0.0)) + (.016 * sin(PI * smoothstep(.62, 1.0, u)) if ab else 0.0)); return x * _werk_griff(), .05, "lenker", 0.0), func(u: float) -> void:
+				g.stemm = .05 * sin(PI * minf(u / .62, 1.0)); if bo.is_empty(): return
+				var e := smoothstep(0.0, .62, u); X.dreh(self, bo, float(bo.w0) + richtung * weit * e, float(bo.o0) + .0026 * e if richtung > 0.0 else lerpf(bo.o0, 0.0 if letzter else float(bo.o0) * .4, e)))
 
 # ================================================================ Kartons in der Garage
 ## Stehen rechts und links hinten neben der Buehne auf dem Boden

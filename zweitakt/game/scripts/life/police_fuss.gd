@@ -8,7 +8,7 @@ extends RefCounted
 const Wagen := preload("res://scripts/life/police_wagen.gd")
 const Verwahrt := preload("res://scripts/law/verwahrung.gd")
 const Z := preload("res://scripts/law/zulassung.gd")
-const SUCHZEIT := {locker = 20.0, normal = 25.0, hart = 30.0}
+const SUCHZEIT := {locker = 35.0, normal = 55.0, hart = 75.0}
 const NAH := 7.6                                 ## bis zur Wagenmitte, das sind rund 6 m bis zum Blech
 const STEHT := 1.6; const ERGIBT := 6.0          ## s stehen bleiben: gleich neben der Streife, weiter weg (bis 26 m)
 const FUND := 16.0; const NACHLAUF := 75.0       ## m · s nach der Jagd
@@ -85,7 +85,7 @@ func _ohne_schild() -> bool:
 	return Z.maengel(id).any(func(x: Dictionary) -> bool: return x.id in ["kennzeichen", "gefaelscht", "anmeldung"])
 func _fund(d: float, jagd: bool) -> void:
 	var f := figur()
-	if f == null or f.get("aktiv") != true or f.get("abgestellt") != true or pol.haerte == "aus" or Game.in_menu or Verwahrt.da(): _park_t = 0.0; _seh = 0.0; vor = {}; return
+	if f == null or f.get("aktiv") != true or f.get("abgestellt") != true or pol.haerte == "aus" or Game.in_menu or Verwahrt.da() or is_instance_valid(Game.player) and Game.player.is_in_group("unantastbar"): _park_t = 0.0; _seh = 0.0; vor = {}; return
 	var m: Vector3 = f.moped_ort(); var q := Vector2(m.x, m.z); var weg := f.global_position.distance_to(m); _park_t += d
 	if not vor.is_empty() and (vor.ort as Vector2).distance_to(q) > 3.0: vor = {}                   # steht inzwischen woanders
 	if not vor.is_empty():

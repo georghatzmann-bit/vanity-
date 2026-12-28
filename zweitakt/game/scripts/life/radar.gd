@@ -25,7 +25,7 @@ func _physics_process(dt: float) -> void:
 		_aus -= dt; var x := _aus / .16; _an.licht.light_energy = 26.0 * maxf(x, 0.0)
 		if _aus <= 0.0: _an.licht.visible = false; _an.knoten.bits = 0
 	var sp: Dictionary = leben.verkehr.spieler if leben.verkehr else {}
-	if sp.is_empty(): return
+	if sp.is_empty() or is_instance_valid(Game.fuss) and _pause <= 0.0 and Game.fuss.has_method("_im_rennen") and Game.fuss._im_rennen(): return          # im Rennen blitzt keiner
 	for e: Dictionary in kaesten:
 		var q: Vector2 = sp.p - e.pos
 		if q.length_squared() > 2500.0: e.alt = 0.0; continue

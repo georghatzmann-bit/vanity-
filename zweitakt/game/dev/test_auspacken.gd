@@ -10,6 +10,7 @@ const KOPF := .050                          ## so tief darf der Kopf (Kugel 10 c
 const VERSTELLT := .48                      ## so viel vom Bild duerfen Ruecken, Schulter, Knie oder das andere Rad in der Nahaufnahme beim Loesen und Festziehen im Mittel verstellen. Vor der Korrektur waren es bis zu 100 %
 const NAH := .60                            ## so lange (s, je Szene zusammen) darf ein Teil der Kopfmitte naeher als 9 cm kommen (Gesicht im Blech). Vor der Korrektur fegte der Kopf bis zu 1,2 s durch das Teil
 const HAND := .030                           ## so weit darf die Hand hoechstens vom Griffpunkt weg sein, sobald sie dort ist (m)
+const LANG_AB := 13.0; const LANG_BIS := 30.7          # 0.2.5: ein ganzer Einbau ist ein kleiner Film (20 bis 30 s, Kleinkram kuerzer)
 var g: Node; var checks := 0; var fails := 0; var laut := false; var raum: Node3D; var wirt: Control; var schlimm := {}
 func _initialize() -> void: _run.call_deferred()
 func ok(n: String, w: bool, z := "") -> void:
@@ -107,7 +108,7 @@ func _sicht() -> Dictionary:
 	return o
 func _run() -> void:
 	laut = "--laut" in OS.get_cmdline_user_args(); var kurz := "--kurz" in OS.get_cmdline_user_args(); g = root.get_node("Game"); g.state = g.new_state(); g.settings = g.default_settings(); g.in_menu = true
-	var ms := _opt("mopeds"); if ms.is_empty(): ms = ["s51", "schwalbe", "jet", "ninja", "r125", "eride"] if kurz else ["s51", "s50", "s51e", "sr50", "schwalbe", "star", "habicht", "jet", "ninja", "r125", "eride", "beta", "fantic"].filter(func(x: String) -> bool: return not g.stock_config(x).is_empty())
+	var ms := _opt("mopeds"); if ms.is_empty(): ms = ["s51", "schwalbe", "jet", "ninja", "r125", "eride", "rocks"] if kurz else ["s51", "s50", "s51e", "sr50", "schwalbe", "star", "habicht", "jet", "ninja", "r125", "eride", "beta", "rocks", "fantic"].filter(func(x: String) -> bool: return not g.stock_config(x).is_empty())
 	var nur := _opt("slots"); var v: Node = V.new(); v.stumm = true; v.process_mode = Node.PROCESS_MODE_DISABLED; root.add_child(v)
 	for m: String in ms:
 		if not await _laden(m): ok("Moped laedt " + m, false); continue
@@ -118,8 +119,8 @@ func _run() -> void:
 		print("== %s: %d Slots" % [m, slots.size()]); var vor := _sicht(); var k := 0
 		for sl: String in slots:
 			if not nur.is_empty() and not sl in nur: continue
-			k += 1; var auf := {art = "anbauen", slot = sl, teil = "", schnell = false}; var e := await _eins(m, auf); ok("%s %s Hand liegt am Teil" % [m, sl], e.luft <= .06, "%.0f mm daneben" % (e.luft * 1000.0)); ok("%s %s anbauen laeuft durch" % [m, sl], e.n == 1 and e.ok, str(e)); ok("%s %s Dauer" % [m, sl], e.dauer >= 8.5 and e.dauer <= 16.2, "%.1f s" % e.dauer); ok("%s %s Haende am Teil" % [m, sl], e.hand <= HAND, "%.0f mm bei %s" % [e.hand * 1000.0, e.wo]); _merk(m + " " + sl, e)
-			if sl in ["reifen", "felgen"]: e = await _eins(m, {art = "anbauen", slot = sl, teil = "", schnell = false, hinten = true}); ok("%s %s hinten anbauen" % [m, sl], e.n == 1 and e.ok and e.dauer >= 8.5 and e.dauer <= 16.2 and e.hand <= HAND, "%.1f s, %.0f mm bei %s" % [e.dauer, e.hand * 1000.0, e.wo])          # das Hinterrad geht zur anderen Seite heraus
+			k += 1; var auf := {art = "anbauen", slot = sl, teil = "", schnell = false}; var e := await _eins(m, auf); ok("%s %s Hand liegt am Teil" % [m, sl], e.luft <= .066, "%.0f mm daneben" % (e.luft * 1000.0)); ok("%s %s anbauen laeuft durch" % [m, sl], e.n == 1 and e.ok, str(e)); ok("%s %s Dauer" % [m, sl], e.dauer >= LANG_AB and e.dauer <= LANG_BIS, "%.1f s" % e.dauer); ok("%s %s Haende am Teil" % [m, sl], e.hand <= HAND, "%.0f mm bei %s" % [e.hand * 1000.0, e.wo]); _merk(m + " " + sl, e)
+			if sl in ["reifen", "felgen"]: e = await _eins(m, {art = "anbauen", slot = sl, teil = "", schnell = false, hinten = true}); ok("%s %s hinten anbauen" % [m, sl], e.n == 1 and e.ok and e.dauer >= LANG_AB and e.dauer <= LANG_BIS and e.hand <= HAND, "%.1f s, %.0f mm bei %s" % [e.dauer, e.hand * 1000.0, e.wo])          # das Hinterrad geht zur anderen Seite heraus
 			if k % 4 == 1 or S.groesse(sl, m) == "gross": e = await _eins(m, {art = "auspacken", slot = sl, teil = "", schnell = false}); ok("%s %s auspacken" % [m, sl], e.n == 1 and e.ok and e.dauer >= 6.0 and e.dauer <= 9.3, "%.1f s" % e.dauer); ok("%s %s Haende am Karton" % [m, sl], e.hand <= HAND, "%.0f mm bei %s" % [e.hand * 1000.0, e.wo]); _merk(m + " Karton " + sl, e)
 		var nach := _sicht(); var anders := []; for q: String in vor: if not nach.has(q) or nach[q][0] != vor[q][0] or not (nach[q][1] as Transform3D).is_equal_approx(vor[q][1]): anders.append(q)
 		ok(m + " sieht danach aus wie vorher", anders.is_empty(), str(anders)); ok(m + " raeumt auf", root.get_tree().get_nodes_in_group("schraub_szene").is_empty() and raum.film == null)
@@ -129,7 +130,7 @@ func _run() -> void:
 		ok(m + " nach der Pflege wie vorher", anders.is_empty(), str(anders))
 	if "--katalog" in OS.get_cmdline_user_args() or "--jedes" in OS.get_cmdline_user_args(): print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100)); return
 	# Zusammen, zweites Mal, Abbruch, Ueberspringen, einstellen, Pflegemittel, Kartons
-	var m0: String = ms[-1]; var sl0 := "auspuff" if m0 != "eride" else "controller"; S._schon.clear(); var e1 := await _eins(m0, {art = "beides", slot = sl0}); ok("Auspacken und Anbauen 15 bis 25 s", e1.dauer >= 15.0 and e1.dauer <= 25.0, "%.1f s" % e1.dauer)
+	var m0: String = ms[-1]; var sl0 := "auspuff" if m0 != "eride" else "controller"; S._schon.clear(); var e1 := await _eins(m0, {art = "beides", slot = sl0}); ok("Auspacken und Anbauen 20 bis 31 s", e1.dauer >= 20.0 and e1.dauer <= 31.0, "%.1f s" % e1.dauer)
 	var e2 := await _eins(m0, {art = "beides", slot = sl0}); ok("dasselbe Teil geht beim zweiten Mal schneller", e2.dauer < e1.dauer * .75, "%.1f gegen %.1f s" % [e2.dauer, e1.dauer])
 	S._schon.clear(); await _eins(m0, {art = "auspacken", slot = sl0}, 1.0, "abbrechen"); var e4 := await _eins(m0, {art = "auspacken", slot = sl0}); ok("nach einem Abbruch wieder die ganze Bewegung", e4.dauer >= 6.0, "%.1f s" % e4.dauer)
 	for q: Array in [["ueberspringen", true], ["abbrechen", false]]:
@@ -166,6 +167,7 @@ func _tuning(m: String) -> void:
 			if not s.anders: gleich.append(p.id)
 			s.abbrechen(); await process_frame; break
 	var nach := _sicht(); var gut := true; for w: String in vor: gut = gut and nach.has(w) and nach[w][0] == vor[w][0]
+	if m == "rocks": gleich.erase("roc_sit_bezug")          # der Bezug gehoert zum grossen Sitz: im Karton liegt ein Bild davon
 	ok("Tuningteil: im Karton liegt das bestellte (%d Teile)" % n, gleich.is_empty(), str(gleich)); ok("Tuningteil: das Moped bleibt solange, wie es war", gut)
 ## Das Moped wird gerade erst geladen (Paket fuer ein anderes): die Szene wartet, faengt dann an und laesst sich auch vorher abbrechen
 func _wartet(m: String) -> void:

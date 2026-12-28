@@ -755,7 +755,7 @@ func _spieler_lesen(dt: float) -> void:
 			elif sp >= 0 and _t - float(x.get_meta("letzte_t", 0.0)) > 6.0: x.set_meta("letzte", -1)
 		for u: float in [-.2, 1.3, 2.8]: hindernisse.append([x.p + h * u, h * float(x.v), 1.0, x.y, art, x.get_meta("reihe", false), false])
 	for f: Array in fuss: hindernisse.append([f[0], f[1], .45, f[2], 3, false, false])
-	if Game.zu_fuss():                                                                             # der Spieler zu Fuss: nur auf oder dicht an der Fahrbahn wird gebremst
+	if Game.zu_fuss() and not Game.faehrt_mit():                                                   # der Spieler zu Fuss: nur auf oder dicht an der Fahrbahn wird gebremst
 		var zf: Node3D = Game.fuss; var zp := Vector2(zf.global_position.x, zf.global_position.z); _steht_t = _steht_t + dh if float(zf.st.speed) < .35 else 0.0
 		if not netz.naechste_spur(zp, Vector2.ZERO, 2.6, true).is_empty(): hindernisse.append([zp, Vector2(zf.st.velocity.x, zf.st.velocity.z), .5, zf.global_position.y, 3 if _steht_t < 5.0 else 1, false, false])      # bleibt er einfach stehen, fahren sie nach ein paar Sekunden mit Abstand vorbei
 var _steht_t := 0.0

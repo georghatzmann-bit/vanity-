@@ -209,6 +209,7 @@ func _laeuft(c: Dictionary) -> void:
 func _a_missionen() -> void:
 	_laeuft_oben(); var l := Api.missionen(); var kap := l.filter(func(q: Dictionary) -> bool: return q.art == "geschichte" and not q.fertig); var m := l.filter(func(q: Dictionary) -> bool: return q.art != "geschichte"); if not kap.is_empty(): _wort("Geschichte, nur wenn du magst"); _mposten(kap[0])
 	var ich := _ich(); if not ich.is_empty(): m.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return ich[0].ort.distance_squared_to(a.pos) < ich[0].ort.distance_squared_to(b.pos))
+	_wort("Rennen"); _posten("rennen", "flagge", "Drag Race", "Gegen Freunde oder allein, mit deinem eigenen Moped", "", Stil.SCHILD, func() -> void: _titel("Drag Race", "201 oder 402 Meter, eine Ampel, zwei Mopeds."); _knopf("Einstellen", "haupt", func() -> void: ui.schliesse_alle(); ui.oeffne("rennen", {}), "haken"))
 	for t: Array in [["In deiner Nähe zuerst", func(q: Dictionary) -> bool: return q.offen and not q.fertig], ["Schon geschafft, geht auch nochmal", func(q: Dictionary) -> bool: return q.offen and q.fertig], ["Noch zu", func(q: Dictionary) -> bool: return not q.offen]]: var x := m.filter(t[1]); if not x.is_empty(): _wort(t[0]); for q: Dictionary in x: _mposten(q)
 	if l.is_empty(): _nichts("Gerade gibt es keine Missionen.")
 func _mposten(q: Dictionary) -> void:
