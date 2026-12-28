@@ -11,6 +11,7 @@ const PUTZ := Vector3(.50, .47, .41); const DACH := Vector3(.135, .072, .045); c
 const GRUND := [Vector3(.125, .118, .108), Vector3(.060, .085, .030), Vector3(.085, .095, .040), Vector3(.045, .050, .025)]          ## befestigt, Wiese, Feldfrucht, Wald
 static var _hoch := PackedByteArray()                       ## Hoehe ueber Grund in 0,25 m
 static var _art := PackedByteArray()                        ## 0 nichts, 1 Haus, 2 Baum
+static var _mit_baum := false                              ## der Himmel steht vor der Natur: sobald die Baeume da sind, einmal neu
 var boden := Vector3(.105, .115, .062)
 var _bild: Image; var _tex: ImageTexture; var _auftrag := -1; var _erg := {}; var _ist := PackedFloat32Array(); var _soll := PackedFloat32Array(); var _merk := []; var _tb := Vector3(.105, .115, .062)
 
@@ -20,9 +21,10 @@ func setup(mat: ShaderMaterial) -> void:
 func takt(ort: Vector3, licht: Vector3, himmel: Vector3, sonne: Vector3, nacht: float, sofort := false) -> bool:
 	if _auftrag >= 0 and (sofort or WorkerThreadPool.is_task_completed(_auftrag)):
 		WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1; _soll = _erg.f; _tb = _erg.b
-	var m := [ort.snapped(Vector3.ONE * 1.5), sonne.snapped(Vector3.ONE * .02), licht.snapped(Vector3.ONE * .05), himmel.snapped(Vector3.ONE * .01)]
+	var na: Node = Game.world.sys.get("nature") if Game.world and Game.world.get("sys") else null; var wald: bool = na != null and bool(na.get("ok"))
+	var m := [ort.snapped(Vector3.ONE * 1.5), sonne.snapped(Vector3.ONE * .02), licht.snapped(Vector3.ONE * .05), himmel.snapped(Vector3.ONE * .01), wald]
 	if _auftrag < 0 and m != _merk:
-		_merk = m; var na: Node = Game.world.sys.get("nature") if Game.world and Game.world.get("sys") else null; var baum := [na._nah, na._idx, na._arten, na._bel] if na and na.get("ok") else []
+		_merk = m; var baum := [na._nah, na._idx, na._arten, na._bel] if wald else []
 		var f := _rechne.bind(ort, licht, himmel, sonne, nacht, Geo.heights, Geo.buildings, baum)
 		if sofort: f.call(); _soll = _erg.f; _tb = _erg.b
 		else: _auftrag = WorkerThreadPool.add_task(f)
@@ -52,11 +54,11 @@ static func _raster(haeuser: Array, baum: Array) -> void:
 		for cz in range(maxi(int((lo.y + 2048.0) / ZELLE), 0), mini(int((hi.y + 2048.0) / ZELLE), NZ - 1) + 1):
 			for cx in range(maxi(int((lo.x + 1536.0) / ZELLE), 0), mini(int((hi.x + 1536.0) / ZELLE), NX - 1) + 1):
 				if Geometry2D.is_point_in_polygon(Vector2((cx + .5) * ZELLE - 1536.0, (cz + .5) * ZELLE - 2048.0), p): var q := cz * NX + cx; h[q] = maxi(w, 1); a[q] = 1
-	_art = a; _hoch = h
+	_art = a; _hoch = h; _mit_baum = baum.size() > 0
 
 ## Strahlen in alle Richtungen: hoechster Winkel, dazu was dort steht. Zeile 1: Wand/Laub + Oberkante (Sinus des Winkels), Zeile 2: Dach + Traufkante
 func _rechne(ort: Vector3, licht: Vector3, himmel: Vector3, sonne: Vector3, nacht: float, gel: PackedFloat32Array, haeuser: Array, baum: Array) -> void:
-	if _hoch.is_empty(): _raster(haeuser, baum)
+	if _hoch.is_empty() or (baum.size() and not _mit_baum): _raster(haeuser, baum)
 	var f := PackedFloat32Array(); f.resize(N * 8); var mb := Vector3.ZERO; var mn := 0.0; var bel: PackedByteArray = baum[3] if baum.size() else PackedByteArray(); var nachtl := Vector3(.030, .022, .014) * nacht; var y0 := ort.y
 	for i in N:
 		var w := (i + .5) / N * TAU - PI; var rx := cos(w); var rz := sin(w); var d := 2.5; var best := .035; var art := 3; var weit := 300.0
