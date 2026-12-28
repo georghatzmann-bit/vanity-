@@ -78,6 +78,7 @@ func list() -> Array:
 ## Fuer orte.gd: gleiche Form wie die Auftraege dort
 func karte() -> Array:
 	var l := []; for q: Dictionary in list(): if q.offen: l.append({id = q.id, name = q.name, art = "mission", symbol = q.symbol, pos = q.pos, farbe = q.farbe, wichtig = q.art == "geschichte" or not q.fertig, reise = false, zone = "", mission = q})
+	var rn := rennen(); if rn: l.append_array(rn.karte())
 	return l
 
 # ------------------------------------------------------------------ Starten und Beenden
@@ -138,6 +139,7 @@ func _beschaeftigt() -> String:
 	if j and j.get("wetten") and j.wetten.get("laeuft"): return "Erst die Wette, dann das Vergnügen."
 	return ""
 func abort(text := "Kein Problem. Es kostet dich nichts.") -> bool:
+	var rn := rennen(); if rn and rn.laeuft(): return rn.aufgeben()
 	var d := {}; if is_instance_valid(lauf): d = lauf.hud; lauf.weg(); lauf = null
 	elif not _an.is_empty(): d = current
 	elif geschichte == null or not geschichte.laeuft(): current = {}; return false
@@ -188,7 +190,10 @@ func zahle(n: int, text: String, art := "mission") -> void:
 func chaos(n: String, on: bool) -> bool: return chaos_.setze(n, on)
 func chaos_liste() -> Array: return chaos_.liste()
 func nacht() -> bool: var h := float(Game.state.get("hour", 12.0)); return h >= 21.0 or h < 5.0
-func im_rennen_netz() -> bool: var n := get_tree().get_first_node_in_group("net") if is_inside_tree() else null; return n != null and n.get("online") == true and n.has_method("spielt") and n.spielt()
+func rennen() -> Node: return get_tree().get_first_node_in_group("rennen") if is_inside_tree() else null          ## Drag Race (rennen/rennen.gd)
+func im_rennen_netz() -> bool:
+	var rn := rennen(); if rn and rn.laeuft(): return true
+	var n := get_tree().get_first_node_in_group("net") if is_inside_tree() else null; return n != null and n.get("online") == true and n.has_method("spielt") and n.spielt()
 func polizei() -> Node: var l: Variant = world.sys.get("life") if world and world.get("sys") is Dictionary else null; return (l as Node).find_child("Polizei", true, false) if is_instance_valid(l) else null
 func klang(n: String) -> void: var s := get_tree().get_first_node_in_group("sfx") if is_inside_tree() else null; if s and s.has_method("play"): s.play(n)
 func taste(a: String) -> String: return Eingabe.label(a, Input.get_connected_joypads().size() > 0 and anzeige.pad)

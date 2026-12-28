@@ -52,6 +52,7 @@ func takt(b: Node3D) -> void:
 	if Game.in_menu and w == null: return
 	if pol.haerte == "aus": if w == null: return                                          # abgeschaltet: Es gibt keine Streife
 	var ruf := _mission()
+	if pol.nachsuche.an and not ruf and (w == null or pol.nachsuche.hat(w)): return          # sie schauen noch nach ihm, erst danach beginnt die Pause
 	if w == null:
 		if pol.phase != pol.Ph.STREIFE: return
 		bis -= 1.0
@@ -128,6 +129,8 @@ func anfahrt(dt: float) -> void:
 		_kommt.remove_at(i); var x: Wagen = k.w; if not x in pol.reserve: continue
 		_raus(x); x.set_meta("reserve", true); x.parken = false; x.halt_bei = Vector2.INF; pol._frei_aufsetzen(x); x.fern = false; x.collision_layer = 8; pol._signal(x, true, pol.phase != pol.Ph.SUCHE)
 
+## Laeuft gerade irgendeine Mission? (dann keine Nachsuche)
+func in_mission() -> bool: var n: Node = pol.get_tree().get_first_node_in_group("missions") if pol.is_inside_tree() else null; return n != null and is_instance_valid(n.get("lauf"))
 ## Laeuft gerade eine Mission, die eine Streife braucht?
 func _mission() -> bool:
 	if not pol.is_inside_tree() or pol.haerte == "aus": return false

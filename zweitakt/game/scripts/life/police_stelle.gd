@@ -117,4 +117,5 @@ func _spieler_winken(b: Node3D) -> void:
 	_auto_los(); spieler = true; w.set_meta("posten", 2); pol.akte = pol.Bussgeld.sammeln(pol.akte, pol._papier); pol._blick.routine = false; pol._anhalten(w, SATZ[randi() % 2]); w.set_meta("ton", false)
 ## Wer gerade eine Mission faehrt, wird nicht aufgehalten
 func _beschaeftigt() -> bool:
+	if is_instance_valid(Game.fuss) and Game.fuss.has_method("_im_rennen") and Game.fuss._im_rennen(): return true
 	var n: Node = pol.get_tree().get_first_node_in_group("missions") if pol.is_inside_tree() else null; return n != null and n.get("current") is Dictionary and not (n.current as Dictionary).is_empty()

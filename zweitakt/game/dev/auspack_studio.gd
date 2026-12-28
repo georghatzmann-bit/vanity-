@@ -49,7 +49,7 @@ func _film(id: String, art: String, slot: String, n: int) -> void:
 	var zl := _opt("zeiten", "").split("_", false); var zeiten: PackedStringArray = zl[_nr].split(",") if _nr < zl.size() else PackedStringArray(); _nr += 1; if zeiten.size() > 0: n = zeiten.size(); im = Image.create(B * clampi(n, 1, SP), H * maxi(1, ceili(float(n) / SP)), false, Image.FORMAT_RGB8)
 	print("%s %s %s: %.1f s" % [id, art, slot, d]); var kam := _opt("kam", "film")
 	for q in 3000:          # hier laeuft die Zeit schneller als in echt: auf die Sichtkarte warten, die im Spiel nach etwa einer Sekunde da ist
-		if s._voll_lager.has(id): break
+		if s._voll_lager.has(s.karte): break
 		s._dicht_takt(); OS.delay_msec(2)
 	while not ende[0] and t < 60.0:
 		var us := Time.get_ticks_usec(); s.takt(dt); us = Time.get_ticks_usec() - us; _us += us; _uz += 1; if us > _um: _um = us; _uw = s.schritt()

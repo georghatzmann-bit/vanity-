@@ -8,6 +8,7 @@ extends RefCounted
 ## Leitung zum Netz: net.gd braucht  signal polizei_da(nr: int, d: Dictionary)  und  func polizei(d: Dictionary, sicher := false)  (genaue Zeilen: Standblatt polizei3.md). Fehlt das, rechnet jeder fuer sich wie bisher.
 const Wagen := preload("res://scripts/life/police_wagen.gd")
 const Paket := preload("res://scripts/net/paket.gd")
+const Zuschauer := preload("res://scripts/life/polizei_zuschauer.gd")          ## Kontrolle und Festnahme bei den anderen zeigen
 const VERZUG := 0.22                             ## so weit hinter dem Empfang laeuft die Anzeige (weich statt ruckelnd)
 const STUMM := 2.0                                ## s ohne Wagen vom Lenker: der Gastgeber uebernimmt
 const BITTEN := 4.0                              ## s: so lange bittet ein Gejagter nach einer Pause um seine Streifen, danach ist er entkommen
@@ -45,7 +46,7 @@ func takt(dt: float) -> void:
 		_bitte_t -= dt; if _bitte_t <= 0.0: _bitte_t = 0.4; net.polizei({t = "pol", a = "will"}, true)
 		return
 	_leer = _leer + dt if leitung != _chef and pol.phase == pol.Ph.STREIFE else 0.0; if _leer > 3.0: _leer = 0.0; fertig(); return          # bekommen, aber nichts daraus geworden
-	if _t > 0.0: return
+	_szene_senden(dt); if _t > 0.0: return
 	_t = 0.1; var l: Array = []
 	for w: Wagen in pol.wagen:
 		var f := 0
@@ -53,11 +54,34 @@ func takt(dt: float) -> void:
 		l.append([w.nr, roundi(w.p.x * 100.0), roundi(w.p.y * 100.0), roundi(w.h.angle() * 1000.0), roundi(w.v * 50.0), roundi(w.lenk * 100.0), roundi(w.bremse * 9.0), roundi(clampf(w.schlupf, 0.0, 1.0) * 9.0), f])
 	var d := {t = "pol", a = "w", z = roundi(_uhr * 1000.0), w = l}; if net.gastgeber: _k = maxi(_k, 0); d.l = leitung; d.k = _k
 	net.polizei(d)
+var _bt := 0.0; var _bwar := false          ## Beamte zu Fuss: naechste Nachricht · es lief gerade eine Szene
+func _szene_senden(dt: float) -> void:
+	_bt -= dt; if _bt > 0.0: return
+	_bt = .2; var s: Node3D = pol.szene if pol._in_szene() else null
+	if s: _bwar = true; net.polizei(Zuschauer.packe(s))
+	elif _bwar: _bwar = false; net.polizei({t = "pol", a = "b", k = 0, s = 0, f = []}, true)
+## Szene eines anderen zeigen. nr = wer angehalten wurde (er lenkt die Streifen)
+func _szene_zeigen(d: Dictionary, nr: int) -> void:
+	for w: Wagen in pol.wagen:
+		var o: Node = pol._optik(w); if o == null or not o.has_method("in_szene"): continue
+		if w.nr == int(d.k) and not (d.f as Array).is_empty():
+			if o.in_szene() and not o.szene.has_method("zeige"): continue          # meine eigene
+			if not o.in_szene():
+				if w.fern: continue
+				var z := Zuschauer.new(); if not z.starte(o): z.free(); continue
+			o.szene.zeige(d, net.players[nr].get("knoten") if net.players.has(nr) else null)
+		elif o.in_szene() and o.szene.has_method("zeige") and (d.f as Array).is_empty() or o.in_szene() and o.szene.has_method("zeige") and w.nr != int(d.k): o.szene.zeige({f = [], s = 0}, null)
 ## Verfolgung vorbei
 func fertig() -> void:
 	if not online() or leitung != int(net.ich) or leitung == _chef: return
 	if net.gastgeber: _gib(_chef); return
 	net.polizei({t = "pol", a = "frei"}, true); leitung = _chef; _bild.clear(); _versatz = INF
+## Abgehaengt, und der Gastgeber lenkt wieder: Er faehrt die Nachsuche. true = ein anderer Rechner macht das
+var _nach := {}
+func nachsuche(o: Vector2, sek: float, n: int) -> bool:
+	if not online() or leitung != int(net.ich) or leitung == _chef: return false
+	if sek > 0.0: net.polizei({t = "pol", a = "nach", x = roundi(o.x * 100.0), y = roundi(o.y * 100.0), s = roundi(sek), n = n}, true)
+	return true
 func _gib(nr: int) -> void:                        ## nur beim Gastgeber
 	var war := leitung; leitung = nr; _k = maxi(_k, 0) + 1; _still = 0.0; net.polizei({t = "pol", a = "leitung", l = nr, k = _k}, true); _bild.clear(); _versatz = INF
 	if nr == _chef and war != _chef: _uebernehmen()
@@ -72,8 +96,17 @@ func an(nr: int, d: Dictionary) -> void:
 				if nr == leitung and leitung != int(net.ich) and _lies(d): net.polizei({t = "pol", a = "w", z = d.z, w = d.w, l = leitung, k = _k})            # weiterreichen
 				return
 			_folge(d); if gast(): _lies(d)
+		"b":
+			var z := Zuschauer.sauber(d); if z.is_empty() or pol._in_szene(): return
+			if net.gastgeber:
+				if nr == leitung and nr != int(net.ich): net.polizei(z, (z.f as Array).is_empty()); _szene_zeigen(z, nr)
+			elif leitung != int(net.ich): _szene_zeigen(z, leitung)
 		"will": if net.gastgeber and nr != int(net.ich): if leitung == _chef and pol.phase == pol.Ph.STREIFE: _gib(nr)
-		"frei": if net.gastgeber and nr == leitung: _gib(_chef)
+		"nach": if net.gastgeber and nr == leitung and nr != int(net.ich): _nach = {o = Vector2(Paket.zahl(d, "x", -9e5, 9e5, 0.0), Paket.zahl(d, "y", -9e5, 9e5, 0.0)) * .01, s = Paket.zahl(d, "s", 0, 240, 0.0), n = int(Paket.zahl(d, "n", 1, 2, 1))}
+		"frei":
+			if net.gastgeber and nr == leitung:
+				_gib(_chef); if not _nach.is_empty(): pol.nachsuche.beginne(_nach.o, _nach.s, _nach.n)
+				_nach = {}
 		"leitung":
 			if not net.gastgeber: _folge(d)
 ## Der Gastgeber sagt, wer lenkt. Aelteres als das, was ich schon weiss, zaehlt nicht
@@ -81,7 +114,8 @@ func _folge(d: Dictionary) -> void:
 	var k := int(Paket.zahl(d, "k", 0, 1e9, -1)); if k <= _k: return
 	_k = k; var l := clampi(int(Paket.zahl(d, "l", 1, 99, _chef)), 1, 99); if l == leitung: return
 	leitung = l; _bild.clear(); _versatz = INF; if l != int(net.ich) or pol.phase != pol.Ph.STREIFE: return                       # die eigene Jagd laeuft schon: einfach weiter
-	_uebernehmen(); if _will and is_instance_valid(_will) and _will_t > -3.0: var w := _will; _will = null; pol._anhalten(w)
+	_uebernehmen(); if not pol._bestellt.is_empty(): pol._bestellung(); return
+	if _will and is_instance_valid(_will) and _will_t > -3.0: var w := _will; _will = null; pol._anhalten(w)
 ## Der eigene Fahrer ist aufgefallen, aber ein anderer Rechner hat die Leitung: darum bitten
 func will(w: Wagen) -> void:
 	if _will_t > 0.0: return

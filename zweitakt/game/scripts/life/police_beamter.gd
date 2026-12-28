@@ -71,13 +71,22 @@ func ort() -> Vector2: return Vector2(global_position.x, global_position.z)
 
 # ================================================================ Je Bild
 func _process(dt: float) -> void:
-	if skel == null or not is_visible_in_tree(): return
+	if skel == null or gang != null or not is_visible_in_tree(): return          # gang: eine Szene fuehrt ihn mit den Aufnahmen (polizei_figur.gd)
 	dt = clampf(dt, .0005, .05); _t += dt; _mt += dt
 	if _emo_t > 0.0: _emo_t -= dt
 	_emo_k = _weich(_emo_k, 1.0 if _emo_t > .25 else 0.0, dt, 8.0)
 	if _sitzt: _pose_sitz(dt)
 	else: _sitz = 0.0; _laufen(dt); _pose(dt)        # Stehform: sonst behaelt die Kleidung die Sitzfalten
+	if _ue_z > 0.0: _uebergang(dt)
 	_fertig(dt); _dinge()
+
+## Jetzige Haltung festhalten und in sek weich in die neue uebergehen (setzt sich in den Wagen). x = Lage, in der die jetzige Haltung gilt
+var _ue_z := 0.0; var _ue_d := .5; var _ue_l: Array[Quaternion] = []; var _ue_w := Vector3.ZERO
+func merke(x: Transform3D, sek: float) -> void:
+	_ue_l = L.duplicate(); var d := global_transform.affine_inverse() * x; _ue_l[0] = d.basis.orthonormalized().get_rotation_quaternion() * (R[0] as Quaternion); _ue_w = d * (rh[0] + wurzel) - rh[0]; _ue_z = 1.0; _ue_d = maxf(sek, .05)
+func _uebergang(dt: float) -> void:
+	_ue_z = maxf(0.0, _ue_z - dt / _ue_d); var k := smoothstep(0.0, 1.0, 1.0 - _ue_z); for i in _ue_l.size(): L[i] = _ue_l[i].slerp(L[i], k)
+	wurzel = _ue_w.lerp(wurzel, k); _fk()
 
 func _laufen(dt: float) -> void:
 	var q := ort(); var zt := 0.0

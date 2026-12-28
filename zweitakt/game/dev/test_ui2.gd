@@ -23,8 +23,10 @@ func _seite(s: Control, n: String, wege: bool) -> void:
 	await b.bilder(4); _lage(s, n); if wege: _wege(s, n)
 # ------------------------------------------------------------------ Werkstatt
 var U: GDScript; var UB: GDScript                ## umbau.gd und die Umbauten der Pruefstaende; erst nach dem Start laden: vorher gibt es "Game" noch nicht
+## Einbauen zeigt seit 0.2.5 erst den Film (schraub_szene.gd) und bucht danach: hier gleich ueberspringen
+func _film_zu(s: Control) -> void: if is_instance_valid(s) and s.get("_im_film") and s._szene_da(): s._szene.ueberspringen()
 func _voll(s: Control) -> void:
-	await b.bilder(2); var n := 0; while not s._warte.is_empty() and n < 200: n += 1; await process_frame
+	await b.bilder(2); _film_zu(s); await b.bilder(1); var n := 0; while not s._warte.is_empty() and n < 200: n += 1; await process_frame
 	await b.bilder(3)
 ## 0.2.2: Die Werkstatt ist neu (garage.gd). Vorgabe des Auftraggebers: Baugruppen statt Faecher, in der Werkstatt nur eigene Teile, gekauft wird im Laden und nur was auf Lager ist.
 ## Deshalb pruefen wir hier andere Wege als bis 0.2.1: Kaufen und Einbauen sind zwei Klicks (vorher einer), dafuer sieht man vorher, was es bringt. Vom Oeffnen bis eingebaut hoechstens 5 (Gruppe, Platz, Teil, Kaufen, Einbauen)
@@ -114,11 +116,11 @@ func _ablauf_garage() -> void:
 	await _hin(s, "auspuff", "aus_stock", 0); ok("Werkstatt: nur was mir gehoert", s._finde("t:aus_stock") != null and s._finde("t:aus_sport") == null); ok("... und der Weg in den Laden", s._finde("laden") != null)
 	# --- kaufen, einbauen, abnehmen
 	var n := await _hin(s, "auspuff", "aus_sport"); ok("Laden: Knopf heisst Kaufen", _knopf_wort(s) == "Kaufen", _knopf_wort(s)); ok("Preis steht dabei", s._t_preis.text == load("res://scripts/ui/stil.gd").geld(_pr("aus_sport")), s._t_preis.text); await _knopf_an(s)
-	ok("Gekauft und bezahlt, aber noch nicht dran", s.eco.besitzt("aus_sport") and int(g.state.money) == 3000 - _pr("aus_sport") and str(g.state.bikes.s51.parts.auspuff) == "aus_stock", str(g.state.money)); ok("Derselbe Knopf baut jetzt ein", _knopf_wort(s) == "Einbauen", _knopf_wort(s)); var t := Time.get_ticks_msec(); s._tun_.pressed.emit(); ok("Teil zaehlt sofort", str(g.state.bikes.s51.parts.auspuff) == "aus_sport"); ok("Einbau laeuft", s.raum.einbau_laeuft()); ok("Hoechstens 5 Klicks", s.klicks <= 5, str(s.klicks))
+	ok("Gekauft und bezahlt, aber noch nicht dran", s.eco.besitzt("aus_sport") and int(g.state.money) == 3000 - _pr("aus_sport") and str(g.state.bikes.s51.parts.auspuff) == "aus_stock", str(g.state.money)); ok("Derselbe Knopf baut jetzt ein", _knopf_wort(s) == "Einbauen", _knopf_wort(s)); var t := Time.get_ticks_msec(); s._tun_.pressed.emit(); ok("Film laeuft, noch nicht gebucht", s._szene_da() and str(g.state.bikes.s51.parts.auspuff) == "aus_stock"); _film_zu(s); ok("Teil zaehlt nach dem Film", str(g.state.bikes.s51.parts.auspuff) == "aus_sport" and not s._szene_da()); ok("Hoechstens 5 Klicks", s.klicks <= 5, str(s.klicks))
 	while s.raum.einbau_laeuft() and Time.get_ticks_msec() - t < 4000: await process_frame
 	ok("Einbau dauert hoechstens 0,8 s", s.raum.EINBAU <= .8); await _voll(s); ok("Tafel sagt: Drin", s._t_preis.text == "Drin" and s.teil == "aus_sport", s._t_preis.text)
-	n = await _hin(s, "auspuff", "aus_stock", 0); await _knopf_an(s); ok("Zurueck auf Serie kostet nichts", str(g.state.bikes.s51.parts.auspuff) == "aus_stock" and int(g.state.money) == 3000 - _pr("aus_sport")); await _hin(s, "auspuff", "aus_sport", 0); s._tun_.pressed.emit(); ok("Eigenes Teil kostet nichts mehr", str(g.state.bikes.s51.parts.auspuff) == "aus_sport" and int(g.state.money) == 3000 - _pr("aus_sport"))
-	ok("Esc bricht nur das Bild ab", s.zurueck() and not s.raum.einbau_laeuft() and str(g.state.bikes.s51.parts.auspuff) == "aus_sport"); await _voll(s); ok("Esc geht eine Stufe zurueck", s.zurueck() and s.offen == "" and s.gruppe == "auspuff"); await _voll(s); ok("... und noch eine", s.zurueck() and s.gruppe == ""); await _voll(s); ok("... und dann raus", not s.zurueck())
+	n = await _hin(s, "auspuff", "aus_stock", 0); await _knopf_an(s); ok("Zurueck auf Serie kostet nichts", str(g.state.bikes.s51.parts.auspuff) == "aus_stock" and int(g.state.money) == 3000 - _pr("aus_sport")); await _hin(s, "auspuff", "aus_sport", 0); s._tun_.pressed.emit(); ok("Esc im Film: nichts passiert", s.zurueck() and not s._szene_da() and str(g.state.bikes.s51.parts.auspuff) == "aus_stock"); await _hin(s, "auspuff", "aus_sport", 0); s._tun_.pressed.emit(); _film_zu(s); ok("Eigenes Teil kostet nichts mehr", str(g.state.bikes.s51.parts.auspuff) == "aus_sport" and int(g.state.money) == 3000 - _pr("aus_sport"))
+	await _voll(s); ok("Esc geht eine Stufe zurueck", s.zurueck() and s.offen == "" and s.gruppe == "auspuff"); await _voll(s); ok("... und noch eine", s.zurueck() and s.gruppe == ""); await _voll(s); ok("... und dann raus", not s.zurueck())
 	# --- jedes Teil der S51 ueber die Oberflaeche
 	g.state.money = 900000; var max_k := 0
 	for q: Dictionary in U.gruppen("s51"):

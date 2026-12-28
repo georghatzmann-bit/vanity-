@@ -622,6 +622,9 @@ func _dazu(id: String, braucht: Array, hab: bool, doch: bool) -> void:
 	if hab and (braucht + [id]).all(func(i: String) -> bool: return p_slot(i) in U.motor_plaetze(moped)): _knopf(_t_zeilen, "Schon mal einbauen", "normal", _halb_einbauen.bind(id)); _satz("Dein Moped fährt dann erst wieder, wenn der Rest drin ist.")
 func _halb_einbauen(id: String) -> void:
 	klicks += 1; if not _kann(): return
+	if not _habe(id): _melde("Das Teil hast du noch nicht.", "ui_fehler"); return
+	_einbaufilm([id], _halb_buchen.bind(id))
+func _halb_buchen(id: String) -> void:
 	var r := U.baue_ein(eco, moped, [id]); if not r.ok: _melde(r.grund, "ui_fehler"); return
 	_nach_einbau(r.teile, id); _melde("Eingebaut. Es fehlt noch: %s." % U.und((r.fehlt as Array).map(func(q: Dictionary) -> String: return str(q.name))) if not r.fehlt.is_empty() else "Eingebaut: %s." % U.name_von(id))
 ## Zu welchem Zylinder gehoert diese Groesse? Der zuletzt angeschaute zaehlt, sonst der guenstigste
@@ -642,11 +645,15 @@ func _bau_info() -> void:
 	_satz("Oder du baust den alten Motor wieder ein. Das kostet nichts. Deine neuen Teile bleiben im Regal."); _knopf(_t_zeilen, "Zurück auf Original", "normal", _original)
 func _bau_ein(ids: Array) -> void:
 	klicks += 1; if not _kann(): return
+	_einbaufilm(ids, _bau_buchen.bind(ids))
+func _bau_buchen(ids: Array) -> void:
 	var r := U.baue_ein(eco, moped, ids); if not r.ok: _melde(r.grund, "ui_fehler"); return
 	_nach_einbau(r.teile, ""); _seite(seite, "bau"); _melde("Fertig. Dein Moped läuft wieder." if r.fehlt.is_empty() else "Eingebaut. Der Rest fehlt noch.", "ui_erfolg")
 func _original_info() -> void: raum.blick("motor"); _tafel_an("Zurück auf Original", "Der alte Motor kommt wieder rein."); _satz("Kostet nichts. Zylinder, Kolben und Kopf von jetzt liegen danach im Regal."); _tun("Zurückbauen", _original, "Gehört dir")
 func _original() -> void:
 	klicks += 1; if not _kann(): return
+	_einbaufilm(U.motor_plaetze(moped).map(func(s: String) -> String: return U.serienteil(s, moped)).filter(func(i: String) -> bool: return _drin(str(U.teil(i).slot)) != i), _original_buchen)
+func _original_buchen() -> void:
 	var r := U.original(eco, moped); if not r.ok: _melde(r.grund, "ui_fehler"); return
 	_nach_einbau(r.teile, ""); _seite(seite, ""); _melde("Der alte Motor ist wieder drin. Die anderen Teile liegen im Regal.", "ui_erfolg")
 func _zustand(s: String) -> float: return float(_pan().zustand(s, moped)) if _pan().has_method("zustand") else 1.0
@@ -680,7 +687,7 @@ func _gerechnet() -> void:
 ## Moped mit dem gewaehlten Teil zeigen. Erst wenn die Auswahl kurz ruht und das Modell geladen ist
 func _vorschau_zeigen() -> void:
 	if raum == null: return
-	if raum.einbau_laeuft(): _vt = .05; return          # gleich nochmal: sonst fehlt die Vorschau, und beim Einbauen wird das ganze Moped neu gebaut (45 statt 4 ms)
+	if raum.einbau_laeuft() or _szene_da(): _vt = .05; return          # gleich nochmal: sonst fehlt die Vorschau, und beim Einbauen wird das ganze Moped neu gebaut (45 statt 4 ms)
 	var k := teil if seite in ["Werkstatt", "Laden"] and teil != "" and teil != _drin(U.teil(teil).slot) else ""; if k == _vorschau: return
 	if k != "" and not raum.bereit(_bike(), str(U.teil(k).slot), k): _vt = .05; return
 	_vorschau = k; var c := _cfg_vor(); if k != "": c = U.mit(c, U.kette(c, [k], _habe))
@@ -751,6 +758,9 @@ func _anbauen(ids: Array, zeile: String) -> void:
 	if kunde != "": _kunde_anbauen(ids, zeile); return
 	var rest := _plan_rest(ids[0]) if ids.size() == 1 else []; if not rest.is_empty() and rest.all(_habe): ids = ids + rest          # alles vom Rat ist da: zusammen einbauen, samt Uebersetzung. Nur so stimmt "zusammen 15 km/h schneller"
 	var l0 := U.kette(_cfg(), ids, _habe); if l0.any(func(i: String) -> bool: return not _habe(i) and not i.ends_with("_ohne")): _melde("Das fehlt dir noch: %s." % U.und(_namen(l0.filter(func(i: String) -> bool: return not _habe(i)))), "ui_fehler"); return
+	if l0.is_empty(): _melde("Das ist schon dran.", "ui_fehler"); return
+	_einbaufilm(l0, _anbauen_buchen.bind(ids, zeile))
+func _anbauen_buchen(ids: Array, zeile: String) -> void:
 	var vorher := _stat(_cfg()); var r := U.montiere(eco, moped, ids, "", 0.0); if not r.ok: _melde(r.grund, "ui_fehler"); return
 	var id: String = r.teile[-1]; var im_plan: bool = not _plan.is_empty() and _plan.moped == moped and ids[0] in _plan.teile; if im_plan: _plan.sonst = _plan_sonst(_plan.teile)          # was beim Einbauen von selbst abgeht, gehoert dazu
 	var noch := _zum_kaufen(_plan_rest(ids[0])) if im_plan else []; _nach_einbau(r.teile, zeile); var st := _stat(_cfg()); var plus := roundi(float(st.vmax) - float(_plan.vmax if im_plan else vorher.vmax)); if im_plan and _plan_rest(ids[0]).is_empty(): _plan = {}
@@ -758,6 +768,7 @@ func _anbauen(ids: Array, zeile: String) -> void:
 func _nach_einbau(l: Array, zeile: String) -> void:
 	_besitz_.clear(); _raum_neu(); var slots := []; for i: String in l: if not i.ends_with("_ohne"): slots.append(str(U.teil(i).slot))
 	slots.reverse(); if slots.is_empty(): raum.blick(U.teil(l[0]).slot); Stil.ton("ratsche")
+	elif _gefilmt: raum.blick(slots[0]); _helfer(slots[0]); raum.funken(slots[0]); Stil.ton("teil_einbau")          # den Einbau hat man gerade gesehen
 	else: raum.einbau(slots, _helfer(slots[0]))
 	if seite in ["Werkstatt", "Laden"] and offen != "" and suche == "":
 		var y := _lr.scroll_vertical; teil = ""; _seite(seite, "t:" + zeile); _lr.set_deferred("scroll_vertical", y)
@@ -1092,6 +1103,27 @@ func _handgriff(auftrag: Dictionary, was: String, sek: float, buchen: Callable) 
 			_kartons(), CONNECT_ONE_SHOT)
 		n.gleich = false; n.start(raum, moped, auftrag); return
 	_buchen = buchen; _pflegt = 0.0; _pflege_dauer = sek; _tun("", Callable(), ""); B.leeren(_t_zeilen); _satz(was + " ...", "wichtig"); _pflege_balken = B.Balken.new(12); _t_zeilen.add_child(_pflege_balken); Stil.ton("ratsche")
+## Tuning geht denselben Weg wie jede Handarbeit: erst der Film, dann wird gebucht (Esc: nichts passiert, Taste: gleich fertig). Das groesste Teil ganz, hoechstens
+## vier weitere im Schnitt mit je unter 4 s. Ohne Film: weniger Bewegung, nur abgenommen, Raum ohne Moped
+const WUCHT: Array[String] = ["zylinder", "motor", "verkleidung", "auspuff", "kruemmer", "endtopf", "akku", "felgen", "reifen", "gabel", "daempfer", "schwinge", "vergaser", "getriebe", "kupplung", "controller", "lenker", "sitzbank", "tank", "bremsen", "luftfilter", "scheinwerfer", "kette", "kerze", "ritzel", "primaer"]
+var _gefilmt := false; var _im_film := false
+func _einbaufilm(l: Array, buchen: Callable, slot := "") -> void:
+	var t := []; for i: String in l: var q := slot if slot != "" else str(U.teil(i).get("slot", "")); if q != "" and not i.ends_with("_ohne"): t.append([q, i])
+	if t.is_empty() or Stil.ruhig or raum == null or raum.visual == null or not raum.is_inside_tree() or not ResourceLoader.exists(SZENE) or not (load(SZENE) as GDScript).can_instantiate(): buchen.call(); return
+	if _pflegt >= 0.0 or _szene_da(): return
+	t.sort_custom(func(x: Array, y: Array) -> bool: var p := WUCHT.find(x[0]); var o := WUCHT.find(y[0]); return (p if p >= 0 else 99) < (o if o >= 0 else 99)); if raum.einbau_laeuft(): raum.einbau_ende()
+	if _vorschau != "": _vorschau = ""; raum.moped(_bike(), _cfg_vor())          # die Vorschau haette das neue Teil schon dran
+	_vt = 0.0; _einbau_teil(t.slice(0, 5), 0, buchen)
+func _einbau_teil(t: Array, k: int, buchen: Callable) -> void:
+	raum.bereit(_bike(), t[k][0], t[k][1]); var n: Object = load(SZENE).new(); _szene = n; _im_film = true; n.fertig.connect(func(ok: bool) -> void:
+		if _szene != n: return
+		_szene = null; _im_film = false
+		if not ok: _raum_zurueck(); _seite(seite, _zuletzt)
+		elif k + 1 < t.size() and not n.uebersprungen: _einbau_teil(t, k + 1, buchen); return
+		else: _gefilmt = true; buchen.call(); _gefilmt = false
+		_kartons(), CONNECT_ONE_SHOT)
+	n.gleich = k > 0; n.start(raum, _bike(), {art = "anbauen", slot = t[k][0], teil = t[k][1], neu = true, mini = k > 0, cfg = _cfg_vor()})
+func _raum_zurueck() -> void: _vorschau = ""; if raum: raum.moped(_bike(), _cfg_vor()); if teil != "": _vt = .16
 func _pflege_schritt(dt: float) -> void:
 	_pflegt += dt; if is_instance_valid(_pflege_balken): _pflege_balken.setze(_pflegt / _pflege_dauer, _pflegt / _pflege_dauer, true)
 	if _pflegt < _pflege_dauer: return
@@ -1251,7 +1283,14 @@ func _verdacht_info(v: Dictionary, fund: String) -> void:
 	raum.blick(v.slot); var o := _order(); _tafel_an(v.name, "„%s“" % o.get("text", "")); if fund != "": _satz(fund, "wichtig")
 	_satz("Prüfen kostet nichts. Wer gleich das richtige Teil tauscht, bekommt mehr Trinkgeld."); var k := _knopf(_t_zeilen, "Prüfen", "normal", func() -> void: Stil.ton("ratsche"); raum.funken(v.slot); _verdacht_info(v, jobs.kunden.pruefen(kunde, v.slot)); var f := erster(_t_zeilen); if f: f.grab_focus()); k.set_meta("zeig", ""); _tun("Austauschen", _tauschen.bind(v), Stil.geld(v.preis))
 func _tauschen(v: Dictionary) -> void:
-	klicks += 1; var ok: bool = jobs.kunden.tauschen(kunde, v.slot); _seite("Auftrag", "v:" + v.slot); if ok: raum.einbau([v.slot], _helfer(v.slot)); _melde("%s ist getauscht." % v.name)
+	klicks += 1; if int(v.preis) > _geld_da(): _tauschen_buchen(v)          # das Geld reicht nicht: gleich sagen, nicht erst schrauben
+	else: _einbaufilm([_drin(v.slot)], _tauschen_buchen.bind(v), str(v.slot))
+func _tauschen_buchen(v: Dictionary) -> void:
+	var ok: bool = jobs.kunden.tauschen(kunde, v.slot); _seite("Auftrag", "v:" + v.slot)
+	if ok:
+		if _gefilmt: raum.blick(v.slot); raum.funken(v.slot); Stil.ton("teil_einbau")
+		else: raum.einbau([v.slot], _helfer(v.slot))
+		_melde("%s ist getauscht." % v.name)
 	else: _melde(str(jobs.kunden.get("meldung")), "ui_fehler")
 ## Kundenteile: Serienteile kosten den Ersatzteil-Preis, Teile aus deinem Regal nichts
 func _anfang_von(s: String) -> String: return str((jobs.kunden._hol(kunde).get("anfang", {}) as Dictionary).get(s, ""))
@@ -1263,6 +1302,8 @@ func _kann_ab(s: String, ohne: String) -> bool: return s in jobs.kunden.eingebau
 func _kunde_anbauen(ids: Array, zeile: String) -> void:
 	var l := U.kette(_cfg(), ids, _habe); if l.is_empty(): _melde("Das ist schon dran."); return
 	if _preis(l) > _geld_da(): _melde("Dir fehlen %s." % Stil.geld(_preis(l) - _geld_da()), "ui_fehler"); return
+	_einbaufilm(l, _kunde_buchen.bind(l, zeile))
+func _kunde_buchen(l: Array, zeile: String) -> void:
 	for i: String in l:
 		for q: Dictionary in Mot.missing(_cfg(), i): jobs.kunden.einbauen(kunde, q.id, "neu")                  # gleiches Fach: Zwischenstufe wird gleich wieder verrechnet
 		var s := str(U.teil(i).slot); var ok: bool = jobs.kunden.ausbauen(kunde, s) if s in jobs.kunden.eingebaut(kunde) and _anfang_von(s) == i else jobs.kunden.einbauen(kunde, i, "lager" if _im_lager(i) else "neu")
