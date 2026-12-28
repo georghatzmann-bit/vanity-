@@ -97,7 +97,7 @@ class Bild extends Control:
 		var k: Node = a.k; var e: Dictionary = k.ergebnis; var fertig: bool = not e.get("vorlaeufig", true); var ez: Dictionary = e.get("ich_z", k.ich.z); var gz: Dictionary = e.get("er_z", k.geg.z); var l := []; var lang: int = k.r.lang
 		l.append(["Reaktion", "reaktion", 3]); l.append(["18 m", "m18", 2]); l.append(["201 m", "m201", 2]); if lang > 201: l.append(["402 m", "m402", 2])
 		l.append(["Ab Grün", "gesamt", 2]); var zu: Array = e.get("zeilen", []) if fertig else []; var satz: String = e.get("satz", "") if fertig else ("Gestürzt. " if e.get("raus", "") == "sturz" else "") + "%s ist noch unterwegs." % k.r.name
-		var br := 760.0; var ho := 214.0 + (l.size() + 1) * 40.0 + (34.0 if satz != "" else 0.0) + zu.size() * 36.0 + 70.0; var y0 := maxf(96.0, minf(size.y * .5 - ho * .5 - 40.0, size.y - 400.0 - ho)); var weg := 0.0 if Stil.ruhig else (1.0 - Stil.sanft(al)) * (br + 40.0); draw_set_transform(Vector2(-weg, y0)); Z.balken(self, Rect2(-2, 0, br + 2, ho), Color(Stil.PAPIER, al if Stil.ruhig else 1.0))
+		var br := 760.0; var ho := 214.0 + (l.size() + 1) * 40.0 + (34.0 if satz != "" else 0.0) + (zu.size() * 36.0 + 14.0 if not zu.is_empty() else 0.0) + 70.0; var y0 := maxf(96.0, minf(size.y * .5 - ho * .5 - 40.0, size.y - 400.0 - ho)); var weg := 0.0 if Stil.ruhig else (1.0 - Stil.sanft(al)) * (br + 40.0); draw_set_transform(Vector2(-weg, y0)); Z.balken(self, Rect2(-2, 0, br + 2, ho), Color(Stil.PAPIER, al if Stil.ruhig else 1.0))
 		var kante := func(y: float) -> float: return br - y * Stil.SCHRAEGE - 40.0
 		var ti: String = e.get("titel", "Im Ziel" if k.ich.fertig else "Raus") if fertig else ("Im Ziel" if k.ich.fertig else "Raus"); Z.schreibe(self, ti, Vector2(64, 78), Stil.titel(), 62, Stil.RUSS); if fertig and int(e.geld) != 0: Z.schild(self, Stil.plus(int(e.geld)).replace("-", "−"), Vector2(kante.call(80.0), 28.0), 58.0, Stil.SCHILD if int(e.geld) > 0 else Stil.verlust(), 2)
 		var y := 118.0; if satz != "": Z.schreibe(self, satz, Vector2(64, y), Stil.satz(), 28, Stil.RUSS, 0, 600.0); y += 34.0
@@ -107,6 +107,7 @@ class Bild extends Control:
 			Z.schreibe(self, a.sek(i, q[2]) if i > -8.0 else "–", Vector2(x1, y), Stil.titel() if bi else Stil.satz(), 32, Stil.RUSS if bi else Color(Stil.RUSS, .72), 2); Z.schreibe(self, a.sek(g, q[2]) if g > -8.0 else "–", Vector2(x2, y), Stil.titel() if bg else Stil.satz(), 32, Stil.RUSS if bg else Color(Stil.RUSS, .72), 2); y += 40.0
 		Z.schreibe(self, "Tempo", Vector2(64, y), Stil.satz(), 30, Stil.RUSS); for q: Array in [[ez, x1], [gz, x2]]: Z.schreibe(self, "%d km/h" % roundi(q[0].kmh) if q[0].has("kmh") else "–", Vector2(q[1], y), Stil.satz(), 30, Stil.RUSS, 2)
 		y += 40.0
+		if not zu.is_empty(): draw_rect(Rect2(64, y - 26.0, x2 - 54.0, 2), Color(Stil.RUSS, .25)); y += 14.0          # eigenes Geld, nicht die Spalte des anderen
 		for q: Array in zu: Z.schreibe(self, q[0], Vector2(64, y), Stil.satz(), 28, Stil.RUSS); Z.schreibe(self, Stil.plus(int(q[1])).replace("-", "−"), Vector2(x2, y), Stil.liste(), 28, Stil.RUSS, 2); y += 36.0
 		if fertig and e.best.neu: Z.schreibe(self, "Neue Bestzeit für dein Moped", Vector2(64, ho - 70.0), Stil.liste(), 28, Stil.RUSS)
 		elif fertig and not e.best.alt.is_empty(): Z.schreibe(self, "Deine Bestzeit: %s" % a.sek(e.best.alt[3 if lang > 201 else 2]), Vector2(64, ho - 70.0), Stil.satz(), 28, Stil.RUSS)

@@ -28,7 +28,7 @@ func buche(r: Dictionary, gilt: bool, vorn: bool) -> Dictionary:
 	f.letzte.append(int(r.r)); while f.letzte.size() > 16: f.letzte.pop_front()
 	var t := tag(); var e: int = r.einsatz; var text := "Drag Race gegen %s" % r.name
 	if not vorn:
-		e = mini(e, int(Game.state.get("money", 0))); if e > 0: t.verlust = int(t.verlust) + e; _konto(-e, text); o.summe = -e; o.zeilen.append(["Einsatz", -e])
+		e = mini(e, int(Game.state.get("money", 0))); if e > 0: t.verlust = int(t.verlust) + e; _konto(-e, text); o.summe = -e; o.zeilen.append(["Dein Einsatz", -e])
 		if r.solo and int(r.einsatz) > 0: t.leute[r.gegner] = true
 	elif r.solo:
 		var g := roundi(e * (float(r.quote) - 1.0)); if e > 0: t.leute[r.gegner] = true; _dazu(o, "Einsatz gewonnen", g, text)
