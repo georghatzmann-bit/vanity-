@@ -1,0 +1,49 @@
+name: ZWEITAKT Online-Hilfe
+
+# Probiert zweitakt/tools/online_hilfe/ZWEITAKT-Online-Hilfe.bat auf einem echten Windows aus. Veroeffentlicht nichts.
+on:
+  push:
+    branches: ['claude/brave-goldberg-el1cld']
+    paths: ['zweitakt/tools/online_hilfe/**', '.github/workflows/zweitakt-onlinehilfe.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: zweitakt/tools/online_hilfe
+      - name: Spiel in der Firewall gesperrt, Internet frei
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $o = 'C:\Spiele & Co (2)\Zweitakt Heimsheim'; New-Item -ItemType Directory -Force $o, 'C:\zt test (1)' | Out-Null
+          Copy-Item C:\Windows\System32\where.exe "$o\ZweitaktHeimsheim.exe"; Copy-Item zweitakt\tools\online_hilfe\ZWEITAKT-Online-Hilfe.bat 'C:\zt test (1)\ZWEITAKT-Online-Hilfe (1).bat'
+          $v = [string]((Invoke-RestMethod 'https://github.com/georghatzmann-bit/vanity-/releases/download/zweitakt/manifest.json').version); if (-not $v) { $v = '0.2.6' }
+          $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ZweitaktHeimsheim'; New-Item $k -Force | Out-Null; Set-ItemProperty $k InstallLocation $o; Set-ItemProperty $k DisplayVersion $v
+          foreach ($p in 'UDP', 'TCP') { New-NetFirewallRule -DisplayName 'zweitaktheimsheim.exe' -Direction Inbound -Action Block -Protocol $p -Program "$o\ZweitaktHeimsheim.exe".ToLower() | Out-Null }
+          New-NetFirewallRule -DisplayName 'Fremdes' -Direction Inbound -Action Block -Protocol UDP -Program 'C:\Windows\System32\where.exe' | Out-Null
+          foreach ($nr in 1, 2) {
+            $env:ZT_TEST = '2'; $u = Measure-Command { $t = (& 'C:\zt test (1)\ZWEITAKT-Online-Hilfe (1).bat' | Out-String) }; $t; "Dauer $([int]$u.TotalSeconds) s"
+            $r = @(Get-NetFirewallApplicationFilter | Where-Object { $_.Program -ieq "$o\ZweitaktHeimsheim.exe" } | Get-NetFirewallRule); $r | Format-Table DisplayName, Direction, Action, Profile, Enabled
+            if ($r.Count -ne 1 -or [string]$r[0].Action -ne 'Allow') { throw 'Firewall falsch' }
+            if (@(Get-NetFirewallRule -DisplayName 'Fremdes' -ErrorAction SilentlyContinue).Count -ne 1) { throw 'Fremde Regel angefasst' }
+            if ($nr -eq 1 -and $t -notmatch 'Jetzt ist es frei') { throw 'Sperre nicht gemeldet' }
+            if ($t -notmatch 'Internet ist da' -or $t -notmatch 'Code-Dienst ist erreichbar' -or $t -notmatch 'Spiel ist aktuell') { throw 'Internet falsch' }
+            '--- Zwischenablage'; Get-Clipboard
+          }
+      - name: Alte Version, Seiten und UDP gesperrt
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ZweitaktHeimsheim' DisplayVersion '0.2.5.1'
+          Add-Content C:\Windows\System32\drivers\etc\hosts "`r`n0.0.0.0 ntfy.sh`r`n0.0.0.0 0.peerjs.com"; Clear-DnsClientCache
+          Set-NetFirewallProfile -All -Enabled True; New-NetFirewallRule -DisplayName 'Kein UDP' -Direction Outbound -Action Block -Protocol UDP -RemotePort 3478, 19302 | Out-Null
+          $env:ZT_TEST = '1'; $t = (& 'C:\zt test (1)\ZWEITAKT-Online-Hilfe (1).bat' | Out-String); $t
+          if ($t -notmatch 'nicht aktuell' -or $t -notmatch 'sperrt die zwei Seiten' -or $t -notmatch 'UDP') { throw 'Nicht alles erkannt' }
