@@ -24,7 +24,8 @@ func _run() -> void:
 	ok("fremde Mopeds geladen", await bis(func() -> bool: return net.players.keys().all(func(i: int) -> bool: return i == net.ich or so.figur_von(i) != null), 60.0)); ich_bin("geladen"); await alle("geladen")
 	var W: int = nrn.wirt; var G: int = nrn.gast1; var y := func(q: Vector2) -> float: return main.ground_y(q.x, q.y) + .05
 	# Alle auf die Strasse. Gast 1 steht zu Fuss neben dem Moped des Gastgebers
-	var p := Vector2(15, 985) + Vector2(3.6, 0).rotated(.6) * nr * (1.0 if nr < 2 else 1.6); g.player.teleport(Vector3(p.x, y.call(p), p.y), -.6); await warte(1.5)
+	var St: GDScript = load("res://scripts/rennen/strecken.gd"); var platz := func() -> void: var p: Vector2 = St.punkt("moensheimer", 30.0 - 7.0 * nr, 1.4 if nr == 0 else -1.4); var v: Vector2 = St.ri("moensheimer", 30.0); g.player.teleport(Vector3(p.x, y.call(p), p.y), atan2(-v.x, -v.y))
+	platz.call(); await warte(1.5)          # gerade Landstrasse: bei (15, 985) haengt das Vorderrad an einer Bordsteinkante
 	if ich == "gast1": f.absteigen(); await bis(func() -> bool: return f.zustand == f.Z.LAUFEN, 6.0)
 	ich_bin("bereit"); await alle("bereit"); await warte(1.5)
 	await _auf(W, G, "F")
@@ -53,9 +54,8 @@ func _run() -> void:
 	if ich == "wirt": await bis(func() -> bool: return not g.player.st.crashed, 14.0)
 	await warte(2.0); ich_bin("sturz"); await alle("sturz")
 	# Umgekehrt: der Gastgeber hinten bei Gast 1, dann ist dessen Leitung weg
-	var q := Vector2(15, 985) + Vector2(3.6, 0).rotated(.6) * nr * (1.0 if nr < 2 else 1.6)
 	if ich == "gast1": f.aufs_moped(); await warte(.5)
-	if ich != "gast2": g.player.teleport(Vector3(q.x, y.call(q), q.y), -.6); await warte(1.5)
+	if ich != "gast2": platz.call(); await warte(1.5)
 	if ich == "wirt": f.absteigen(); await bis(func() -> bool: return f.zustand == f.Z.LAUFEN, 6.0)
 	ich_bin("um"); await alle("um"); await warte(1.5); await _auf(G, W, "Gastgeber hinten bei Gast 1")
 	if ich == "gast1": ok("Gast traegt das Gewicht", g.player._soz > 50.0, "%.0f kg" % g.player._soz); Input.action_press("gas")

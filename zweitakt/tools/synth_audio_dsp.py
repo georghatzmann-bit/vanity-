@@ -96,12 +96,23 @@ def write_ogg(path, x, fs=SR, q=6, loop=True):
     imp = path + ".import"
     if not os.path.exists(imp): open(imp, "w").write('[remap]\n\nimporter="oggvorbisstr"\ntype="AudioStreamOggVorbis"\n\n[params]\n\nloop=%s\nloop_offset=0\nbpm=0\nbeat_count=0\nbar_beats=4\n' % str(loop).lower())
 def read_wav(path):
-    b = open(path, "rb").read(); i = 12; fs = ch = 0
-    while i < len(b):
+    """WAV als -1..1. Das Format steht im fmt-Block: frueher wurde immer 16 Bit angenommen, und aus einem 32-Bit-Mitschnitt wurde Rauschen in halbem Tempo."""
+    b = open(path, "rb").read(); i = 12; fs = ch = art = bit = 0
+    while i + 8 <= len(b):
         k, n = b[i:i+4], struct.unpack("<I", b[i+4:i+8])[0]
-        if k == b"fmt ": ch, fs = struct.unpack("<HI", b[i+10:i+16])
-        if k == b"data": x = np.frombuffer(b[i+8:i+8+n], "<i2") / 32768.; return (x if ch == 1 else x.reshape(-1, ch)), fs
+        if k == b"fmt ":
+            art, ch, fs = struct.unpack("<HHI", b[i+8:i+16]); bit = struct.unpack("<H", b[i+22:i+24])[0]
+            if art == 0xFFFE: art = struct.unpack("<H", b[i+32:i+34])[0]
+        if k == b"data":
+            r = b[i+8:min(i+8+n, len(b))]; r = r[:len(r) // (ch * bit // 8) * (ch * bit // 8)]
+            if (art, bit) == (1, 16): x = np.frombuffer(r, "<i2") / 32768.
+            elif (art, bit) == (1, 24): q = np.frombuffer(r, np.uint8).reshape(-1, 3).astype(np.int32); x = ((q[:, 0] | q[:, 1] << 8 | q[:, 2] << 16) << 8 >> 8) / 8388608.
+            elif (art, bit) == (1, 32): x = np.frombuffer(r, "<i4") / 2147483648.
+            elif (art, bit) == (3, 32): x = np.frombuffer(r, "<f4").astype(float)
+            else: raise ValueError("%s: WAV-Format %d mit %d Bit kenne ich nicht" % (path, art, bit))
+            return (x if ch == 1 else x.reshape(-1, ch)), fs
         i += 8 + n + (n & 1)
+    raise ValueError(path + ": kein Ton gefunden")
 
 # --- Bilder zum Ansehen (ohne matplotlib) ---------------------------------------------------------------------------
 def spec_png(path, x, fs=SR, fmax=12000, h=420, w=1500, nfft=4096, rng_db=80, title="", log=False, lines=None):

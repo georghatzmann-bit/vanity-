@@ -60,7 +60,10 @@ var _ex: AudioStreamPlayer3D; var _mo: AudioStreamPlayer3D; var _one: AudioStrea
 var _exs: AudioStreamSynchronized; var _mos: AudioStreamSynchronized
 var _ev := PackedFloat32Array(); var _mv := PackedFloat32Array(); var _lev := PackedFloat32Array()
 var _nit: AudioStreamPlayer3D; var _nit_kind := ""
-var _ref := 18.0; var _load := 0.0; var _last_roh := 0.0; var _last_lang := 0.0; var _peak := 0.0; var _gain := 0.0; var _t := 0.0; var _dop := 1.0; var _dist := -1.0
+var _ref := 18.0; var _load := 0.0; const LUFT: Array[float] = [0.0, 0.0, 0.0, 0.0, 1.0, 4.0]      ## Zweitakter: bei 8 bis 14 kHz fehlten gegen die Aufnahmen 5 bis 6 dB (Raten der Baender, Abstand der Kamera)
+const MEHR := 3.0                          ## dB: das obere Ende der Baender lauter, das Standgas bleibt, wo es war
+var _zu_ist := 0.0; var _zu_soll := 0.0    ## Klangfarbe bei geschlossenem Gas, 0..1 (Beta negativ)
+var _last_roh := 0.0; var _last_lang := 0.0; var _peak := 0.0; var _gain := 0.0; var _t := 0.0; var _dop := 1.0; var _dist := -1.0
 var _on := false; var _seq := -1.0; var _seq_n := 0; var _first := true; var _nit_was := false; var _gear := -1; var _lim := 0.0; var _cut := 0.0
 var _pops: Array[float] = []; var _pop_k := 0.6
 var _own := true; var _ready_ok := false
@@ -204,8 +207,8 @@ static func _bandbus() -> AudioEffectAmplify:
 func _farbe() -> void:
 	var b := AudioServer.get_bus_index("MotorIch")
 	if b < 0 or AudioServer.get_bus_effect_count(b) == 0: return
-	var e := AudioServer.get_bus_effect(b, 0) as AudioEffectEQ; AudioServer.set_bus_effect_enabled(b, 0, absf(hell) > .03 or _saug_ist > .2)
-	for i in 6: e.set_band_gain_db(i, hell * ([-1.0, -2.0, -1.5, 1.0, 5.0, 6.5] as Array)[i] + _saug_ist * ([0.0, .35, .9, .7, .1, 0.0] as Array)[i])
+	var e := AudioServer.get_bus_effect(b, 0) as AudioEffectEQ; AudioServer.set_bus_effect_enabled(b, 0, _band != "" or absf(hell) > .03 or _saug_ist > .2 or absf(_zu_ist) > .03)
+	for i in 6: e.set_band_gain_db(i, hell * ([-1.0, -2.0, -1.5, 1.0, 5.0, 6.5] as Array)[i] + _saug_ist * ([0.0, .35, .9, .7, .1, 0.0] as Array)[i] + _zu_ist * ([0.0, -2.5, -1.5, .5, 2.0, 3.0] as Array)[i] + (LUFT[i] if _band != "" else 0.0))
 
 ## Zusatzschleife im Takt des Motors (leck, klingeln, lager): je Bild aufrufen, db < -50 = aus. Laeuft mit derselben Drehzahl wie der Motor.
 func zusatz(n: String, db: float) -> void:
@@ -374,12 +377,15 @@ func _mix_band(st: RefCounted, dt: float, cam: Camera3D, d: float) -> void:
 	var front := 0.0; var helm := Raum.helm if _own else 0.0                                 # von hinten hoert man mehr Auspuff, im Helm weniger davon
 	if cam and d > 1.5: front = clampf(-global_basis.z.dot((cam.global_position - global_position).normalized()), 0.0, 1.0)
 	var g := linear_to_db(maxf(_gain, .0001)) + laut + (1.5 if st.nitro > .1 and extra == "nitro" else 0.0) - aussetzer - front * 2.5 - helm * 3.0
-	var zug := _curve(lerpf(_lev[k], _lev[k + 1], f)); var ab := _curve(lerpf(_lev[N + k], _lev[N + k + 1], f))
+	var zug := _umfang(lerpf(_lev[k], _lev[k + 1], f)); var ab := _umfang(lerpf(_lev[N + k], _lev[N + k + 1], f))
 	# Gas weg: die ersten 5 dB sofort (man hoert es im naechsten Bild), den Rest in rund 0,3 s, so wie Rohr und Topf ausklingen. Beim Schalten faellt er darum nicht in ein Loch
 	var tief := clampf(zug - ab + 7.0, 10.0, 13.0); var gleich := -5.0 * pow(1.0 - _last_roh, 3.0); var v := g + zug - (tief - 5.0) * pow(1.0 - _last_lang, 3.0)
 	if _amp: gleich = 0.0 if still else gleich; _amp.volume_db = gleich                         # eigenes Moped: ueber den Bus, ein Bild frueher zu hoeren
 	else: v += gleich
 	_st.takt(rpm, _ps, maxf(_load, .5) if _lim > 0.0 else _load, dt, PackedFloat32Array([v, v, v, g - 14.5]), -1.0 if _lim > 0.0 else _last_roh)
+	if _own:                                                                                 # Gas zu bei Drehzahl: duenner und heller, der Druck fehlt (an echten Aufnahmen gemessen: 1,6 bis 14 kHz 2 bis 3,5 dB mehr, bei der Beta umgekehrt)
+		var zu := (1.0 - _last_roh) * smoothstep(2600.0, 4600.0, rpm) * (-.8 if _band.begins_with("beta") else 1.0); _zu_soll = lerpf(_zu_soll, zu, 1.0 - exp(-dt * 16.0))
+		if absf(_zu_soll - _zu_ist) > .12 or absf(_zu_soll) < .03 and _zu_ist != 0.0: _zu_ist = _zu_soll if absf(_zu_soll) >= .03 else 0.0; _farbe()
 	if _own and (filter_db > .3 or _saug_ist > .2):                                          # offener Filter: das Ansaugen drueckt unter Last durch
 		_saug = filter_db * smoothstep(.1, .8, _load) * smoothstep(1500.0, 4500.0, rpm)
 		if absf(_saug - _saug_ist) > .5 or _saug < .05 and _saug_ist > 0.0: _saug_ist = move_toward(_saug_ist, _saug, 1.5); _farbe()
@@ -430,6 +436,8 @@ func _mix(st: RefCounted, dt: float, cam: Camera3D, d: float) -> void:
 
 ## Schalldruck der Simulation -> Mischpegel: 0 dB beim lautesten Punkt dieses Auspuffs, Umfang auf 45 % gestaucht, nach unten begrenzt (sonst waere der Leerlauf im Spiel unhoerbar)
 func _curve(l: float) -> float: return clampf((l - _ref) * .45, -11.5, 0.0)
+## Baender: weniger gestaucht (echt liegen Stand und Vollgas 20 bis 28 dB auseinander, bis 0.2.4 waren es im Spiel 13). Aufdrehen heisst jetzt hoerbar lauter werden
+func _umfang(l: float) -> float: return clampf((l - _ref) * .70, -15.0, 0.0) + MEHR
 
 # --- Knaller, Schalten, Kupplung -----------------------------------------------------------------------------------------------
 func _pop(a: float, melden := true) -> void:

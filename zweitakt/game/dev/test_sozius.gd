@@ -144,3 +144,8 @@ func t_faelle() -> void:
 	await auf_den_platz(); fr._modell(); await takt(60); ok("Freund baut sein Moped um: ich sitze noch", so.sitze.has(1) and f.sitzt_hinten() and is_same(bike.rider.get("gang"), so._h[1])); net.online = false; await takt(5); ok("Runde zu Ende: ich stehe", f.zustand == f.Z.LAUFEN and so.sitze.is_empty())
 	await auf_den_platz(); net.gastgeber = false; net.ich = 1; net.arten.sozius.call(1, {t = "sozius", n = 99999, l = [], zu = []}); await takt(20); ok("Gastgeber sagt Platz weg: ich stehe", f.zustand == f.Z.LAUFEN); for m: Variant in [{}, {l = 3}, {l = [[1, 1, 1, 1]]}, {l = [["x", 2, 1, 1]]}, {n = 1000000, l = [[1, 2, 9, 1]]}, {a = "sagt", w = 5}, {a = "nein"}]: net.arten.sozius.call(1, m)
 	ok("Unsinn aus dem Netz aendert nichts", so.sitze.is_empty())
+	net.gastgeber = true; net.ich = 1
+	for spaet: int in [8, 60]:          # die Liste ohne mich kommt an, bevor mein Bild den Sturz zeigt (oder ich sehe ihn nie): ich falle trotzdem mit
+		await auf_den_platz(); await fahr_freund(1.5, 9.0); net.gastgeber = false; net.arten.sozius.call(1, {t = "sozius", n = 1000000 + spaet, l = [], zu = [], fi = [1.0]}); await takt(3); ok("bleibt noch sitzen", f.sitzt_hinten() and so.sitze.has(1), str(so.sitze))
+		await takt(spaet - 3); fst.crashed = true; await takt(6); ok("faellt mit statt brav abzusteigen (Sturz %d Bilder spaeter)" % spaet, bike.rider.get("_puppe") == true and f.zustand == f.Z.GESTUERZT and so.sitze.is_empty(), "%s %s" % [f.zustand, so.sitze])
+		fst.crashed = false; await bis(900, func() -> bool: return f.zustand == f.Z.LAUFEN); ok("und steht wieder auf", f.zustand == f.Z.LAUFEN); net.gastgeber = true

@@ -131,13 +131,18 @@ func _modus() -> bool: var mo: Variant = net.get("modus") if is_instance_valid(n
 func _steigt_ab(m: int) -> void:
 	var e: Dictionary = sitze[m]; var st := _st(int(e.f)); if int(e.p) == 3 or st != null and (st.velocity as Vector3).length() > 1.8: return
 	e.p = 3; e.t = 0.0; _fertig(m)
-func _streiche(m: int) -> void: if sitze.has(m): var f := int(sitze[m].f); sitze.erase(m); _ende(m); geaendert.emit(m, f, 0); _schicke()
+func _streiche(m: int) -> void:
+	if not sitze.has(m): return
+	var f := int(sitze[m].f); if bool(sitze[m].get("gefallen", false)): _fiel[m] = _t
+	sitze.erase(m); _ende(m); geaendert.emit(m, f, 0); _schicke()
+var _fiel := {}          ## Nummer -> wann mit dem Moped gestuerzt. Geht mit der Liste raus: bei den anderen kommt die Liste an, bevor ihr Bild den Sturz zeigt
 func _fertig(m: int) -> void: var e: Dictionary = sitze[m]; _wechsel(m, e); geaendert.emit(m, int(e.f), int(e.p)); _schicke()
 func _schicke(nur := 0) -> void:
 	if not online() or not net.gastgeber: return
 	_nr += 1; var l := []; for m: int in sitze: l.append([m, int(sitze[m].f), int(sitze[m].p), int(sitze[m].s)])
 	var zu := []; for nr: int in _allein: if int(_allein[nr]) != 0: zu.append([nr, int(_allein[nr])])
-	var d := {t = "sozius", n = _nr, l = l, zu = zu}
+	var d := {t = "sozius", n = _nr, l = l, zu = zu}; for m: int in _fiel.keys(): if _t - float(_fiel[m]) > 1.0 or sitze.has(m): _fiel.erase(m)
+	if not _fiel.is_empty(): d.fi = _fiel.keys()
 	if nur == 0: net.an_alle(d)
 	elif net._pid.has(nur): net._an(net._pid[nur], d)
 	_bote = 5.0
@@ -166,7 +171,13 @@ func _vom_netz(von: int, d: Dictionary) -> void:
 		var m := int(z[0]); if m >= 1 and m <= 16 and int(z[1]) >= 1 and int(z[1]) <= 16 and m != int(z[1]) and int(z[2]) in [1, 2, 3]: neu[m] = {f = int(z[1]), p = int(z[2]), s = -1.0 if float(z[3]) < 0.0 else 1.0, t = 0.0}
 	_allein.clear(); if d.get("zu") is Array:
 		for z: Variant in (d.zu as Array).slice(0, 16): if z is Array and z.size() == 2 and (z[0] is float or z[0] is int) and (z[1] is float or z[1] is int): _allein[int(z[0])] = clampi(int(z[1]), 0, 2)
-	for m: int in sitze.keys(): if not neu.has(m) or int(neu[m].f) != int(sitze[m].f): var f := int(sitze[m].f); sitze.erase(m); _ende(m); geaendert.emit(m, f, 0)
+	var fi: Array = (d.fi as Array).slice(0, 8).filter(func(v: Variant) -> bool: return v is float or v is int).map(func(v: Variant) -> int: return int(v)) if d.get("fi") is Array else []
+	for m: int in sitze.keys():
+		if neu.has(m) and int(neu[m].f) == int(sitze[m].f): continue
+		if m in fi and not neu.has(m) and _h.has(m) and not bool(sitze[m].get("gefallen", false)):
+			if not sitze[m].has("faellt"): sitze[m].faellt = .5          # mein Bild haengt etwas nach: er faellt mit, sobald ich das Moped fallen sehe
+			continue
+		var f := int(sitze[m].f); sitze.erase(m); _ende(m); geaendert.emit(m, f, 0)
 	for m: int in neu:
 		var war: int = int(sitze[m].p) if sitze.has(m) else 0; if war == int(neu[m].p): continue
 		if war > 0: neu[m].merge({gefallen = sitze[m].get("gefallen", false)}, true)
@@ -231,6 +242,7 @@ func _sturz(m: int, e: Dictionary, mo: Node3D) -> void:
 		r.ragdoll(true, a.v, plan); var k := _knoten(m); if k: k.sitz_bei = null
 	var f := figur_von(int(e.f)); if f and f.has_method("puppe_koerper") and r.has_method("puppe_koerper"): _nicht_stossen.call_deferred(f, r)          # sonst sprengt es die beiden auseinander
 	if fuehrt(): _streiche(m)
+func _gefallen_weg(m: int) -> void: if sitze.has(m): var f := int(sitze[m].f); sitze.erase(m); geaendert.emit(m, f, 0)
 static func _nicht_stossen(a: Node3D, b: Node3D) -> void:
 	if not is_instance_valid(a) or not is_instance_valid(b): return
 	for x: Variant in a.puppe_koerper(): for y: Variant in b.puppe_koerper(): if is_instance_valid(x) and is_instance_valid(y): (x as PhysicsBody3D).add_collision_exception_with(y)
@@ -243,12 +255,17 @@ func _process(dt: float) -> void:
 	for m: int in sitze.keys():
 		if not sitze.has(m): continue
 		var e: Dictionary = sitze[m]; e.t += dt; var mo := moped_von(int(e.f)); var st: RefCounted = mo.st if mo else null
+		if e.has("faellt"):
+			e.faellt -= dt
+			if e.faellt < -.5: _gefallen_weg(m); _ende(m); continue          # Figur oder Moped fehlt: dann eben ohne Sturz
 		if _h.has(m) and (not is_instance_valid(_h[m].r) or _h[m].moped != mo or not is_same(_h[m].r, figur_von(m))): _h.erase(m); if int(e.p) == 1: e.p = 2          # Moped oder Figur neu gebaut: gleich wieder hinsetzen
 		if not _h.has(m): _hinsetzen(m, e); if not _h.has(m) or not sitze.has(m): continue
 		if st != null and st.crashed and not bool(e.get("gefallen", false)):
 			if _h[m].phase == "auf" and float(_h[m]._t) < Haltung.AUF_S * .5: loesen(m)          # stand noch halb am Boden: bleibt stehen
-			else: _sturz(m, e, mo)
+			else:
+				_sturz(m, e, mo); if e.has("faellt"): _gefallen_weg(m)
 			continue
+		if e.has("faellt") and float(e.faellt) <= 0.0: _sturz(m, e, mo); _gefallen_weg(m); continue
 		if st != null: e.v = (st.velocity as Vector3).lerp(e.get("v", st.velocity), exp(-dt * 6.0))
 		if m == ich(): _h[m].blick = _mein_blick(mo)
 		_h[m].bild(dt)
