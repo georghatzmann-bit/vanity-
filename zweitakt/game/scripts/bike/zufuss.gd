@@ -265,7 +265,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif zustand == Z.FAHREN and not _f_vergeben():
 			if _ab_taste(true): _f_nehmen(); get_viewport().set_input_as_handled()
 		elif zustand == Z.LAUFEN and halt.is_empty() and sperre == "" and _f_wem() == "": var so := _sozius(); if so and so.winke(): get_viewport().set_input_as_handled()          # F sonst frei: dem Freund winken, der vorbeifaehrt
-	elif zustand == Z.SITZT and (e.is_action_pressed("reset") or InputMap.has_action(&"springen") and e.is_action_pressed("springen")): sitz.aufstehen(); get_viewport().set_input_as_handled()
+	elif zustand == Z.SITZT and (e.is_action_pressed("reset") or InputMap.has_action(&"springen") and e.is_action_pressed("springen")): _vom_tisch(); get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("reset") and zustand in [Z.LAUFEN, Z.GESTUERZT]: _reset(); get_viewport().set_input_as_handled()
 	elif zustand == Z.LAUFEN and InputMap.has_action(&"springen") and e.is_action_pressed("springen"): if halt.is_empty(): springen(); get_viewport().set_input_as_handled()
 ## Absteigen mit eigener Taste (U) oder F. Rollt er noch oder sitzt er gerade erst wieder, merkt er sich das und steigt ab, sobald es geht. Geht es nicht, sagt er warum: nie einfach nichts tun
@@ -681,6 +681,11 @@ func hinten_sturz(v: Vector3, plan: Dictionary) -> void:
 	if zustand != Z.MITFAHRT: return
 	zustand = Z.GESTUERZT; _vom_moped = true; _lieg_t = 0.0; _ruhig = 0.0; tempo = 0.0; r.ragdoll(true, v, plan); _wucht = r.puppe.wucht() if r.get("puppe") else 0.0; _ton("aufprall_leicht", global_position)
 func _mit_weg() -> void: if zustand == Z.MITFAHRT: var so := _sozius(); if so: so.loesen(so.ich()); if zustand == Z.MITFAHRT: hinten_ab(global_position, gier, false)
+## Aufstehen mit Leertaste oder R: Steht das Essen da, nimmt er das Tablett mit
+func _vom_tisch() -> void:
+	var mc := _mcd(); var be: Variant = mc.get("besuch") if mc else null
+	if be is Node and be.has_method("_aufstehen"): be._aufstehen()
+	else: sitz.aufstehen()
 func _mcd() -> Node: return get_tree().get_first_node_in_group("mcd") if is_inside_tree() else null
 ## F gehoert gerade dem Laden: Saeule, Stuhl, Tablett, Rueckgabe
 func _laden_f() -> bool: return _f_geber() != null

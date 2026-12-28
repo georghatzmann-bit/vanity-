@@ -138,6 +138,15 @@ func _ordne(nrn: Array) -> Array:
 # ================================================================ Essen
 func dinge() -> Array: return _l.map(func(z: Dictionary) -> Dictionary: return {i = z.i, nr = z.nr, name = Karte.name_(z.nr), art = Karte.form(z.nr), griff = z.d.griff, knoten = z.knoten, stufen = z.voll})
 func stufe(i: int) -> int: return int(_l[i].rest) if i >= 0 and i < _l.size() else 0
+## Das gewaehlte Ding hebt sich 1,5 cm vom Tablett und senkt sich nach 1,6 s wieder. -1 = alles hinlegen
+func hebe(i: int) -> void:
+	for z: Dictionary in _l:
+		var w: Node3D = z.wurzel; if not z.has("unten"): z.unten = w.position.y
+		if z.has("tw") and z.tw != null: (z.tw as Tween).kill()
+		if not is_inside_tree(): w.position.y = z.unten; continue
+		if z.i != i and absf(w.position.y - float(z.unten)) < .0002: z.tw = null; continue
+		var tw := w.create_tween().set_trans(Tween.TRANS_SINE); z.tw = tw; if z.i == i: tw.tween_property(w, "position:y", float(z.unten) + .015, .12); tw.tween_interval(1.5)
+		tw.tween_property(w, "position:y", float(z.unten), .16)
 func leer() -> bool: return _l.all(func(z: Dictionary) -> bool: return z.rest <= 0)
 func stufen_liste() -> Array: return _l.map(func(z: Dictionary) -> int: return z.voll - z.rest)
 func setze_stufen(a: Array) -> void:

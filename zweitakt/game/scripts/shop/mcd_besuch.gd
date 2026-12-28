@@ -5,10 +5,13 @@ extends Node
 ## Der Stand (wer sitzt wo, was ist bezahlt, was ist gegessen) gehoert net/mcd_netz.gd; die Bewegungen gehoeren bike/zufuss_sitz.gd; die Mitarbeiterin bringt das Tablett (mcd_bedienung.gd).
 ## Hier wird nur entschieden, was als Naechstes dran ist. Alles geht jederzeit abzubrechen: weglaufen, Sturz, Festnahme, aufs Moped steigen.
 const Tablett := preload("res://scripts/shop/mcd_tablett.gd")
+const Eingabe := preload("res://scripts/core/input_setup.gd")
+const Karte := preload("res://scripts/shop/mcd_karte.gd")
 const SAEULE := "res://scripts/ui/mcd_saeule.gd"
 const St := {NUMMER = 1, BEZAHLT = 2, STEHT = 3, DA = 4, TRAEGT = 5}
 const SEHR_NAH := 1.1; const NAH := 1.25     ## Umkreis zur Saeule, zum Platz und zur Rueckgabe (m)
 var mcd: Node; var wahl := {}
+var _nimmt := -1; var _merk := false; var _halten := false; var _gesagt := false          ## Ding auf dem Tablett, das als naechstes dran ist · F im Kauen gedrueckt (zaehlt einmal) · F gehalten: er isst weiter · Tasten erklaert
 var _tab := {}; var _num := {}; var _vorn := {}          ## Bestellnummer -> Tablett · Bestellnummer -> Aufsteller · Saeule -> {n, k} vorderster Aufsteller im Halter
 var _num_weg := {}; var _seit := {}; var _alt_tab: Array = []          ## Nummer schon mitgenommen · seit wann im Stand (s) · abgegebene Tabletts {k, t}
 var _s := {}                                 ## Saeule, an der ich stehe
@@ -32,7 +35,10 @@ func druck() -> bool:
 	match str(w.art):
 		"saeule": _wartet = "saeule"; mcd.netz.wunsch("saeule", {s = w.nr})
 		"platz": _wartet = "platz"; mcd.netz.wunsch("platz", {p = w.nr})
-		"auf": _aufstehen()
+		"biss": _halten = true; _beisse(int(w.nr))
+		"auf":
+			if _sitz().isst(): return true          # der letzte Bissen ist noch im Mund: wer schnell drueckt, soll nicht aus Versehen aufstehen
+			_aufstehen()
 		"rueck": _abgeben(w)
 		"tablett": _wartet = "nimm"; mcd.netz.wunsch("nimm")
 		"nichts": pass
@@ -40,13 +46,18 @@ func druck() -> bool:
 func _suche() -> Dictionary:
 	var f := _fuss(); var s := _sitz(); if f == null or s == null or not mcd.geladen(): return {}
 	var netz: Node = mcd.netz; var b: Dictionary = netz.meine(); var st := int(b.get("st", 0)); var n := int(b.get("n", 0))
-	if s.an(): return {art = "auf", text = "Aufstehen"} if s.sitzt() and not _legt(s, st) else {}
+	if s.an():
+		if not s.sitzt() or _legt(s, st): return {}
+		if st != St.DA or s.mahl == null or not is_instance_valid(s.mahl) or int(f._gesucht) > 0: return {art = "auf", text = "Aufstehen"}
+		var i := _dran(s); if i < 0: return {art = "auf", text = "Tüte wegbringen" if n >= 200 else "Tablett wegbringen"}
+		return {art = "biss", nr = i, text = _wort(s.mahl, i)}
 	if not f.aktiv or f.zustand != f.Z.LAUFEN or not mcd.innen(f.global_position) or s.beschaeftigt(): return {}
 	var o: Vector3 = f.global_position; var blick: Vector3 = Basis(Vector3.UP, f.gier) * Vector3.FORWARD; var jagd: bool = int(f._gesucht) > 0
 	if s.traegt() and st == St.TRAEGT:
+		var rest := range(b.sachen.size()).any(func(i: int) -> bool: return int(b.stufen[i]) < Karte.stufen(b.sachen[i]))          # liegt noch Essen drauf, geht der Stuhl vor: weggeben nur, wenn er die Rueckgabe wirklich ansieht
 		for i in mcd.orte.rueckgabe.size():
 			var r: Dictionary = mcd.rueckgabe(i + 1); var zu: Vector3 = (mcd.welt(mcd.v2(mcd.orte.rueckgabe[i].ort)) - o) * Vector3(1, 0, 1)          # ein Tisch gleich daneben: wohin er schaut, zaehlt
-			if r.steh.distance_to(o) < NAH and (zu.normalized().dot(blick) > .25 or _bester_platz(o, blick) == 0): return {art = "rueck", nr = i + 1, r = r, text = "Tüte wegwerfen" if n >= 200 else "Tablett abgeben"}
+			if r.steh.distance_to(o) < NAH and (zu.normalized().dot(blick) > (.92 if rest else .25) or _bester_platz(o, blick) == 0): return {art = "rueck", nr = i + 1, r = r, text = "Tüte wegwerfen" if n >= 200 else "Tablett abgeben"}
 	var frei: bool = st == 0 or st >= St.DA
 	if frei and not s.traegt():
 		var beste := SEHR_NAH; var w := {}
@@ -209,7 +220,8 @@ func _vor_mir() -> void:
 	var s := _sitz(); if s == null or not s.sitzt() or s.mahl != null: return
 	var b: Dictionary = mcd.netz.meine(); if int(b.get("st", 0)) != St.DA: return
 	var k: Variant = _tab.get(int(b.n)); if k == null or not is_instance_valid(k) or not k.has_method("dinge") or k.global_position.distance_to(s.p.tablett.origin) > .5: return
-	s.mahl = k; _tipp_t = 0.0
+	s.mahl = k; _tipp_t = 0.0; s.von_selbst = Vector2(24, 28); s._mahl_t = 25.0; _nimmt = -1; _merk = false
+	if not _gesagt: _gesagt = true; Events.toast.emit("Guten Appetit", "%s abbeißen, gehalten isst du weiter. %s und %s wechselt, Leertaste steht auf." % [Eingabe.label("interagieren"), Eingabe.label("links"), Eingabe.label("rechts")], "info")
 
 # ================================================================ Signale der Figur
 func _verbinde() -> void:
@@ -237,7 +249,7 @@ func _fertig(was: String) -> void:
 		"karte": _klang("mcd_karte", hier, -2.0)
 		"biss":
 			if s.mahl == null: return
-			var i: int = s.biss_i; netz.wunsch("iss", {d = i}); var g := ""; for d: Dictionary in s.mahl.dinge(): if int(d.i) == i: g = str(d.griff)
+			var i: int = s.biss_i; netz.wunsch("iss", {d = i}); _mund(s, i); var g := ""; for d: Dictionary in s.mahl.dinge(): if int(d.i) == i: g = str(d.griff)
 			if g in ["happen", "tunken"]: _klang("mcd_greifen", hier, -6.0)
 			elif g == "zwei": _klang("mcd_papier", hier, -8.0)
 		"weg": _weg()
@@ -254,6 +266,8 @@ func _process(dt: float) -> void:
 	_verbinde(); var f := _fuss(); var s := _sitz()
 	if not _geh.is_empty(): _geht(dt)
 	if f == null or s == null: wahl = {}; return
+	if _halten and not Input.is_action_pressed("interagieren"): _halten = false
+	if (_halten or _merk) and s.sitzt() and not s.beschaeftigt(): var w := _suche(); _merk = false; if w.get("art") == "biss": _beisse(int(w.nr))
 	if not _s.is_empty() and _geh.is_empty() and mcd.saeulen_ui and mcd.saeulen_ui.offen() and (not f.aktiv or f.global_position.distance_to(_s.steh) > 1.6): mcd.saeulen_ui.schliesse("weg")
 	for a: Dictionary in _alt_tab.duplicate():
 		a.t -= dt; if a.t <= 0.0: _alt_tab.erase(a); if is_instance_valid(a.k): a.k.queue_free()
@@ -304,10 +318,35 @@ func _zustand(s: Node) -> void:
 	elif st in [St.NUMMER, St.BEZAHLT]: z = mcd.B.HAT_NUMMER
 	else: z = mcd.B.DRIN
 	if z != mcd.stand: mcd.stand = z; mcd.zustand.emit(z)
-## Beim Essen: rechts und links nimmt er sofort das naechste Ding vom Tablett
+# ================================================================ Selbst essen
+## Was als Naechstes dran ist: das Gewaehlte, sonst das, wovon er gerade gegessen hat, sonst das erste mit einem Rest. -1 = alles leer
+func _dran(s: Node) -> int:
+	for i: int in [_nimmt, s.biss_i]: if i >= 0 and s.mahl.stufe(i) > 0: return i
+	for d: Dictionary in s.mahl.dinge(): if s.mahl.stufe(int(d.i)) > 0: return int(d.i)
+	return -1
+func _ding(t: Node3D, i: int) -> Dictionary:
+	for d: Dictionary in t.dinge(): if int(d.i) == i: return d
+	return {}
+static func _getraenk(d: Dictionary) -> bool: return str(d.get("art", "")).begins_with("becher") or str(d.get("art", "")) in ["flasche", "tasse"]
+func _wort(t: Node3D, i: int) -> String:
+	var d := _ding(t, i); var tut := "Abbeißen" if d.get("griff") == "zwei" else "Trinken" if d.get("griff") == "eine" and _getraenk(d) else "Essen"; return "%s: %s" % [tut, d.get("name", "")]
+func _beisse(i: int) -> void:
+	var s := _sitz(); if s == null or s.mahl == null: return
+	if s.beschaeftigt(): _merk = true; return
+	_nimmt = i; if s.mahl.has_method("hebe"): s.mahl.hebe(-1)
+	s.iss(s.mahl, i)
+## Rechts und links waehlt das naechste Ding, es hebt sich kurz vom Tablett. Gegessen wird mit F
 func _unhandled_input(e: InputEvent) -> void:
-	var s := _sitz(); if s == null or not s.sitzt() or s.mahl == null or not is_instance_valid(s.mahl) or not e.is_pressed() or e.is_echo() or s.beschaeftigt(): return
+	var s := _sitz(); if s == null or not s.sitzt() or s.mahl == null or not is_instance_valid(s.mahl) or not e.is_pressed() or e.is_echo(): return
 	var r := 1 if e.is_action_pressed("rechts") else -1 if e.is_action_pressed("links") else 0; if r == 0: return
 	var da: Array[int] = []; for d: Dictionary in s.mahl.dinge(): if s.mahl.stufe(int(d.i)) > 0: da.append(int(d.i))
 	if da.is_empty(): return
-	var j := da.find(s.biss_i); s.iss(s.mahl, da[posmod(j + r, da.size())] if j >= 0 else da[0]); get_viewport().set_input_as_handled()
+	get_viewport().set_input_as_handled(); _nimmt = da[posmod(da.find(_dran(s)) + r, da.size())]; _t = 0.0; if s.mahl.has_method("hebe"): s.mahl.hebe(_nimmt)
+## Was man beim Bissen hoert, je nachdem, was es ist
+func _mund(s: Node, i: int) -> void:
+	var d := _ding(s.mahl, i); var f := _fuss(); if d.is_empty() or f == null: return
+	var o: Vector3 = f.kopf() + Vector3(0, -.05, 0); var rest: int = s.mahl.stufe(i)
+	if _getraenk(d): _klang("mund_leer" if rest <= 0 and str(d.art) != "tasse" else "mund_schluck", o, -4.0)
+	else:
+		_klang("mund_knusper" if d.griff == "happen" else "mund_biss", o, -5.0); await get_tree().create_timer(.75, false).timeout
+		if is_inside_tree() and is_instance_valid(f): _klang("mund_kauen", f.kopf() + Vector3(0, -.05, 0), -3.0)

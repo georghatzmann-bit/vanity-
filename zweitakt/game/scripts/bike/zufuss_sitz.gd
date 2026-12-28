@@ -576,6 +576,7 @@ func zeige_karte(ort: Vector3) -> void:
 
 # ================================================================ Essen und Trinken
 ## mahl = das Tablett vor ihm. Er isst von selbst, alle paar Sekunden etwas anderes; iss() isst sofort etwas Bestimmtes
+var von_selbst := Vector2(5.5, 9.0)          ## so lange (s, von bis) wartet er, bis er ohne Taste den naechsten Bissen nimmt. Der Spieler isst selbst (mcd_besuch.gd): da nur, damit er nicht erstarrt
 var mahl: Node3D = null; var biss_i := -1; var gewaehlt := -1
 var _mahl_t := 3.0; var _iss := {}; var _ew := 0.0; var _ew0 := 0.0; var _ez := PackedVector4Array(); var _ewil := 0.0; var _ekopf := .8; var _stueck: Node3D          ## _ekopf: wie weit der Kopf beim Trinken nach hinten geht, mit Trinkhalm kaum
 const MUND := Vector3(0, -.018, -.112)       ## Mund im Kopfraum
@@ -589,7 +590,7 @@ func _sache(t: Node3D, i: int) -> Dictionary:
 func iss(t: Node3D, i: int) -> bool:
 	if phase != "sitzt" or beschaeftigt(): return false
 	var d := _sache(t, i); if d.is_empty(): return false
-	var k: Node3D = d.knoten; mahl = t; _tun.clear(); _mahl_t = randf_range(5.5, 9.0)
+	var k: Node3D = d.knoten; mahl = t; _tun.clear(); _mahl_t = randf_range(von_selbst.x, von_selbst.y)
 	if not _iss.is_empty() and _iss.get("k") != k: _zurueck()
 	if not k.has_meta("offen") and t.has_method("oeffne"): k.set_meta("offen", true); if d.griff != "eine": _tun.append({f = _t_oeffne, t_ = t, nr = i, k = k, isst = true})
 	match str(d.griff):
