@@ -10,10 +10,11 @@ const FHD := Vector2i(1920, 1080); const QHD := Vector2i(2560, 1440); const UHD 
 ## Karte, Art, Stufe bei 1920 x 1080 und 60 Hz, bei 2560 x 1440 und 144 Hz
 const KARTEN := [
 	["NVIDIA GeForce RTX 4090", D, "hoch", "hoch"], ["NVIDIA GeForce RTX 5060 Ti", D, "hoch", "hoch"], ["NVIDIA GeForce RTX 3060 Ti", D, "hoch", "hoch"], ["NVIDIA GeForce RTX 3060", D, "hoch", "mittel"], ["NVIDIA GeForce RTX 3060 Laptop GPU", D, "mittel", "mittel"], ["NVIDIA GeForce RTX 4070 Laptop GPU", D, "hoch", "hoch"], ["NVIDIA GeForce RTX 3050", D, "mittel", ""],
-	["NVIDIA GeForce RTX 2060", D, "mittel", "mittel"], ["NVIDIA RTX A2000", D, "mittel", ""], ["NVIDIA GeForce GTX 1650", D, "mittel", "niedrig"], ["NVIDIA GeForce GTX 1660 Ti", D, "mittel", ""], ["NVIDIA GeForce GTX 1080", D, "mittel", ""], ["NVIDIA GeForce GTX 1050 Ti", D, "niedrig", "niedrig"], ["NVIDIA GeForce GTX 960M", D, "niedrig", "niedrig"],
+	["NVIDIA GeForce RTX 2060", D, "mittel", "mittel"], ["NVIDIA RTX A2000", D, "niedrig", ""], ["NVIDIA GeForce GTX 1650", D, "mittel", "niedrig"], ["NVIDIA GeForce GTX 1660 Ti", D, "mittel", ""], ["NVIDIA GeForce GTX 1080", D, "mittel", ""], ["NVIDIA GeForce GTX 1050 Ti", D, "niedrig", "niedrig"], ["NVIDIA GeForce GTX 960M", D, "niedrig", "niedrig"],
 	["NVIDIA GeForce MX450", D, "niedrig", "niedrig"], ["NVIDIA GeForce GT 1030", D, "niedrig", "niedrig"], ["AMD Radeon RX 570 Series", D, "mittel", ""], ["Radeon RX 580 Series", D, "mittel", ""], ["AMD Radeon RX 550", D, "niedrig", "niedrig"], ["AMD Radeon RX 6400", D, "niedrig", "niedrig"], ["AMD Radeon RX 6600", D, "mittel", "mittel"], ["AMD Radeon RX 6700 XT", D, "hoch", "hoch"], ["AMD Radeon RX 7800 XT", D, "hoch", "hoch"], ["AMD Radeon RX 9070 XT", D, "hoch", "hoch"],
 	["AMD Radeon RX 6600M", D, "mittel", ""], ["AMD Radeon(TM) Graphics", I, "niedrig", "niedrig"], ["AMD Radeon 780M Graphics", I, "niedrig", "niedrig"], ["Intel(R) UHD Graphics 630", I, "niedrig", "niedrig"], ["Intel(R) Iris(R) Xe Graphics", I, "niedrig", "niedrig"], ["Intel(R) Arc(TM) A770 Graphics", D, "mittel", "mittel"], ["Intel(R) Arc(TM) A380 Graphics", D, "niedrig", "niedrig"],
-	["llvmpipe (LLVM 20.1.2, 256 bits)", CPU, "niedrig", "niedrig"], ["Microsoft Basic Render Driver", CPU, "niedrig", "niedrig"], ["Irgendeine neue Karte", D, "mittel", ""], ["", RenderingDevice.DEVICE_TYPE_OTHER, "mittel", ""]]
+	["llvmpipe (LLVM 20.1.2, 256 bits)", CPU, "niedrig", "niedrig"], ["Microsoft Basic Render Driver", CPU, "niedrig", "niedrig"], ["Irgendeine neue Karte", D, "niedrig", ""], ["", RenderingDevice.DEVICE_TYPE_OTHER, "niedrig", ""],
+	["NVIDIA GeForce GTX 750 Ti", D, "niedrig", "niedrig"], ["NVIDIA GeForce GTX 950", D, "niedrig", "niedrig"], ["Radeon RX 460 Graphics", D, "niedrig", "niedrig"], ["AMD Radeon HD 7800 Series", D, "niedrig", "niedrig"], ["AMD Radeon(TM) Vega 8 Graphics", I, "niedrig", "niedrig"], ["NVIDIA GeForce GT 710", D, "niedrig", "niedrig"]]
 var fails := 0
 func ok(n: String, c: bool, i := "") -> void:
 	if not c: fails += 1
@@ -24,7 +25,7 @@ class Rechner:
 	var px := QHD; var hz := 144.0; var kraft := 1.0; var cpu := 6.0; var ohne_uhr := false; var schwer := Callable()
 	var t := 0.0; var z := RandomNumberGenerator.new(); var wechsel := 0; var letzte: Array = []; var stufen := 0
 	func messung(r: Regler) -> Array:
-		var s: String = Regler.STUFEN[r.stufe]; var g := Regler.kosten(s, px, r.bild) / kraft * (1.0 - .07 * r.spar) * (float(schwer.call(t)) if schwer.is_valid() else 1.0) * z.randf_range(.96, 1.05); var c: float = cpu * [1.0, .88, .78, .66, .55][r.welt] * z.randf_range(.95, 1.06); var ms: float = maxf(maxf(g, c + .4), 1000.0 / hz); return [ms, 0.0 if ohne_uhr else g, c]
+		var s: String = Regler.STUFEN[r.stufe]; var g := Regler.kosten(s, px, r.bild) / kraft * Regler.sparwert(s, r.spar) * (float(schwer.call(t)) if schwer.is_valid() else 1.0) * z.randf_range(.96, 1.05); var c: float = cpu * [1.0, .88, .78, .66, .55][r.welt] * z.randf_range(.95, 1.06); var ms: float = maxf(maxf(g, c + .4), 1000.0 / (minf(hz, Regler.ruhezahl(hz)) if r.ruhig else hz)); return [ms, 0.0 if ohne_uhr else g, c]
 	## laeuft sek Sekunden und gibt [Bilder/s zuletzt, schlechtester Wert der zweiten Haelfte] zurueck
 	func lauf(r: Regler, sek: int) -> Array:
 		var l := PackedFloat32Array(); wechsel = 0; letzte = []; stufen = 0
@@ -35,9 +36,9 @@ class Rechner:
 		var f := h.duplicate(); f.sort(); return [a / h.size(), f[int(h.size() * .05)]]
 	func ruhig(ab: int) -> int: return letzte.filter(func(x: Array) -> bool: return x[0] >= ab).size()
 func bau(karte: String, art: int, px: Vector2i, hz: float, cpu := 5.0, echt := 1.0) -> Array:
-	var r := Regler.new(); r.ziel = Regler.zielbild(hz); r.setze(Regler.schaetzen(karte, art, px, hz)); var c := Rechner.new(); c.px = px; c.hz = hz; c.kraft = Regler.kraft(karte, art) * echt; c.cpu = cpu; c.z.seed = 7; return [r, c]
+	var r := Regler.new(); r.ziel = Regler.zielbild(hz); r.hertz = hz; r.setze(Regler.schaetzen(karte, art, px, hz)); var c := Rechner.new(); c.px = px; c.hz = hz; c.kraft = Regler.kraft(karte, art) * echt; c.cpu = cpu; c.z.seed = 7; return [r, c]
 func _voll_leer(t: float) -> float: return 1.35 if fmod(t, 120.0) < 60.0 else .8
-func zeile(r: Regler, e: Array, c: Rechner) -> String: return "%.0f Bilder/s (5 %%: %.0f), %s, Auflösung %d %%, gespart %d, Stadt %d, %d Schritte, davon %d Stufen" % [e[0], e[1], Regler.STUFEN[r.stufe], roundi(r.bild * 100.0), r.spar, r.welt, c.wechsel, c.stufen]
+func zeile(r: Regler, e: Array, c: Rechner) -> String: return "%.0f Bilder/s (5 %%: %.0f), %s, Auflösung %d %%, gespart %d, Stadt %d%s, %d Schritte, davon %d Stufen" % [e[0], e[1], Regler.STUFEN[r.stufe], roundi(r.bild * 100.0), r.spar, r.welt, ", RUHIG" if r.ruhig else "", c.wechsel, c.stufen]
 
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
@@ -66,9 +67,20 @@ func _run() -> void:
 	ok("mindestens 2 s zwischen zwei Schritten", eng >= 2, str(zeiten)); r0 = Regler.new(); r0.ziel = 60.0; r0.nur_bild = true; r0.setze({stufe = "hoch", bild = .8}); for i in 60: r0.takt(1.0, 60.0, 60.0, 30.0)
 	ok("im Menü nur die Auflösung", is_equal_approx(r0.bild, Regler.BILD_MIN) and r0.stufe == 2 and r0.spar == 0 and r0.welt == 0)
 
+	print("Schwache Karten"); for x: Array in [[60.0, 30], [59.94, 30], [75.0, 38], [100.0, 33], [120.0, 40], [144.0, 36], [165.0, 41], [240.0, 40], [360.0, 40], [50.0, 30]]: ok("ruhig bei %.0f Hz" % x[0], Regler.ruhezahl(x[0]) == x[1], str(Regler.ruhezahl(x[0])))
+	for x: Array in [["NVIDIA GeForce GTX 750 Ti", D, FHD, 60.0, 1.0, false], ["NVIDIA GeForce GTX 750 Ti", D, FHD, 60.0, .3, true], ["NVIDIA GeForce GTX 1050", D, FHD, 60.0, .45, false], ["Intel(R) UHD Graphics 630", I, FHD, 60.0, 1.0, true], ["Intel(R) UHD Graphics 630", I, Vector2i(1366, 768), 60.0, .7, true], ["AMD Radeon(TM) Vega 8 Graphics", I, FHD, 60.0, .6, true], ["Irgendeine neue Karte", D, FHD, 60.0, .07, true], ["NVIDIA GeForce GT 1030", D, QHD, 144.0, .7, true]]:
+		q = bau(x[0], x[1], x[2], x[3], 8.0, x[4]); var an_: Dictionary = q[0].stand(); e = q[1].lauf(q[0], 600); var so: int = Regler.ruhezahl(x[3])
+		ok("%s, %d Zeilen, %d Hz, Kraft x%.2f" % [x[0], x[2].y, x[3], x[4]], q[0].ruhig == x[5] and e[1] >= (so - 1.5 if x[5] else 57.0) and q[1].ruhig(300) <= 4, "fängt an mit %d %%, gespart %d%s -> %s" % [roundi(an_.bild * 100.0), an_.spar, ", ruhig" if an_.ruhig else "", zeile(q[0], e, q[1])])
+	q = bau("NVIDIA GeForce GTX 750 Ti", D, FHD, 60.0, 8.0, .3); q[1].lauf(q[0], 300); var war: bool = q[0].ruhig; q[1].kraft *= 4.0; e = q[1].lauf(q[0], 900); ok("Karte wieder frei: zurück auf 60", war and not q[0].ruhig and e[1] >= 57.0, zeile(q[0], e, q[1]))
+	q = bau("NVIDIA GeForce GTX 750 Ti", D, FHD, 60.0, 8.0, .62); q[1].schwer = _voll_leer; e = q[1].lauf(q[0], 3600); var rw := 0; for x: Array in q[1].letzte: if x[1] & Regler.RUHE: rw += 1
+	ok("an der Grenze, mal voll, mal leer, 1 h: pendelt nicht zwischen 30 und 60", rw <= 6 and e[1] >= 28.0, "%d Wechsel, %s" % [rw, zeile(q[0], e, q[1])])
+	q = bau("NVIDIA GeForce GT 1030", D, FHD, 60.0, 45.0); e = q[1].lauf(q[0], 600); ok("schwacher Prozessor und schwache Karte: Stadt leerer, ruhig", q[0].ruhig and q[0].welt >= 1 and e[1] >= 27.0, zeile(q[0], e, q[1]))
+	for x: Array in [["Irgendeine neue Karte", D, 2048, "niedrig"], ["Irgendeine neue Karte", D, 4096, "mittel"], ["Irgendeine neue Karte", D, 0, "hoch"], ["NVIDIA GeForce GTX 1050", D, 2048, "niedrig"], ["NVIDIA GeForce RTX 3060 Ti", D, 8192, "hoch"], ["AMD Radeon RX 580 Series", D, 4096, "mittel"], ["Intel(R) UHD Graphics 630", I, 8192, "niedrig"]]:
+		var gs := Regler.schaetzen(x[0], x[1], FHD, 60.0, x[2]); ok("%s mit %d MB: höchstens %s" % [x[0], x[2], x[3]], gs.hoechste == x[3], "fängt an mit %s %d %%, gespart %d" % [gs.stufe, roundi(gs.bild * 100.0), gs.spar])
+
 	print("Nach einer Störung"); for x: Array in [["1080p60", FHD, 60.0], ["1440p60", QHD, 60.0], ["1440p144", QHD, 144.0], ["4K60", UHD, 60.0]]: for f: float in [2.0, 3.0, 5.0]:
 		q = bau("NVIDIA GeForce RTX 3060 Ti", D, x[1], x[2]); q[1].lauf(q[0], 120); var da: Dictionary = q[0].stand(); q[1].schwer = func(_t: float) -> float: return f
-		q[1].lauf(q[0], 60); q[1].schwer = Callable(); e = q[1].lauf(q[0], 900); ok("%s, 60 s lang x%d" % [x[0], f], STU.find(q[0].stand().stufe) >= STU.find(da.stufe) and q[0].bild >= float(da.bild) - .06 and q[1].ruhig(450) == 0, "%s %d %% -> %s" % [da.stufe, roundi(da.bild * 100), zeile(q[0], e, q[1])])
+		q[1].lauf(q[0], 60); q[1].schwer = Callable(); e = q[1].lauf(q[0], 900); ok("%s, 60 s lang x%d" % [x[0], f], STU.find(q[0].stand().stufe) >= STU.find(da.stufe) and not q[0].ruhig and q[0].bild >= float(da.bild) - .06 and q[1].ruhig(450) == 0, "%s %d %% -> %s" % [da.stufe, roundi(da.bild * 100), zeile(q[0], e, q[1])])
 	q = bau("NVIDIA GeForce RTX 3060 Ti", D, UHD, 60.0); q[1].schwer = func(t: float) -> float: return 2.6 if fmod(t, 240.0) < 60.0 else 1.0
 	e = q[1].lauf(q[0], 7200); ok("Störung alle 4 min, 2 h lang: Stufe pendelt nicht", q[1].stufen <= 24 and e[1] >= 55.0, zeile(q[0], e, q[1]))
 	r0 = Regler.new(); r0.ziel = 60.0; r0.nur_bild = true; r0.setze({stufe = "hoch", bild = .9}); for i in 5: r0.takt(1.0, 40.0, 40.0, 4.0)
@@ -89,8 +101,20 @@ func _run() -> void:
 	var alt := {}; for f: String in [g.SETTINGS, S.MERKER]: alt[f] = FileAccess.get_file_as_bytes(f) if FileAccess.file_exists(f) else null
 	S.ort("laden"); ok("ohne Bild kein Merker", not FileAccess.file_exists(S.MERKER) or alt[S.MERKER] != null); S.merker_immer = true
 	S.ort("laden"); S.letztes_ende = ""; S.anfang(); ok("Absturz beim Laden erkannt", S.letztes_ende == "laden"); ok("abgesicherter Start", g.settings.preset == "niedrig" and not g.settings.fullscreen)
-	S.ort("fahrt"); S.letztes_ende = ""; g.settings = g.default_settings(); var pr: String = g.settings.preset; S.anfang(); ok("Absturz beim Fahren: Grafik bleibt", S.letztes_ende == "fahrt" and g.settings.preset == pr)
+	var dk := {sicher_starts = 2}; for n in 2: S._bewaehrt(dk, false)
+	S._bewaehrt(dk, true); for n in 2: S._bewaehrt(dk, false)
+	ok("Deckel bleibt, bis drei gute Starts am Stueck da sind", dk.sicher_starts == 2); S._bewaehrt(dk, false); ok("dann geht er einmal auf", dk.sicher_starts == 1 and dk.deckel_fest); dk.sicher_starts = 2; for n in 9: S._bewaehrt(dk, false)
+	ok("beim zweiten Mal bleibt er", dk.sicher_starts == 2)
+	S.ort("fahrt"); S.letztes_ende = ""; g.settings = g.default_settings(); var pr: String = g.settings.preset; S.anfang(); ok("Absturz beim Fahren: Grafik bleibt", S.letztes_ende == "fahrt" and (g.settings.preset == pr or S.arg("--frisch")))
 	S.ort(""); S.letztes_ende = ""; S.anfang(); ok("sauber beendet", S.letztes_ende == ""); S.ort(""); ok("Merker weg", not FileAccess.file_exists(S.MERKER))
+	# Der Startbericht fuer den Launcher (installer/setup/Startweg.cs): bleibt liegen, sagt wie weit es kam und warum es nicht ging
+	var lies := func() -> Dictionary: var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(S.BERICHT)); return v if v is Dictionary else {}
+	S._im_menue = false; S.ort("laden"); var sb: Dictionary = lies.call(); ok("Startbericht: beim Laden", sb.get("ort") == "laden" and not sb.get("menue") and str(sb.get("version")) == S.version())
+	S.hindernis_grund = "kein_vulkan"; S.ort("start"); sb = lies.call(); ok("Startbericht: Grund steht drin", sb.get("grund") == "kein_vulkan"); S.ort("laden"); S.ort("menue"); S.ort("fahrt"); S.ort(""); sb = lies.call(); ok("Startbericht: ordentlich zu Ende, war im Menü", sb.get("ort") == "ende" and sb.get("menue") and sb.get("grund") == "")
+	# Aufruf mit -- --weg=sicher --frisch --grafikspeicher=2048 prueft auch die Schalter des Launchers
+	if S.arg("--frisch"):
+		g.settings = g.default_settings(); S.letztes_ende = ""; S.anfang(); ok("--frisch: niedrig im Fenster", g.settings.preset == "niedrig" and not g.settings.fullscreen); ok("Weg kommt an", S.weg() == S.wert("--weg") and lies.call().get("weg") == S.weg()); ok("Grafikspeicher kommt an", S.grafikspeicher() == int(S.wert("--grafikspeicher", "0"))); S.ort("")
+	else: ok("ohne Schalter: kein Weg, kein Speicher", S.weg() == "" and S.grafikspeicher() == 0)
 	var rd := "\n".join(S.rechner()); ok("Rechnerdaten ohne Namen und Pfade", not rd.contains("/home") and not rd.contains("\\Users") and not rd.contains(OS.get_environment("USER") if OS.get_environment("USER") != "" else "#"))
 	push_error("Absichtlicher Fehler fuer die Zaehlung"); ok("Fehler werden gezaehlt", S.zaehler.fehler >= 1, str(S.zaehler.liste.size()))
 

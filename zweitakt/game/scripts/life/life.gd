@@ -32,7 +32,7 @@ func build(world: Node) -> void:
 		var r := WorkerThreadPool.add_task(verkehr.nz.richten.bind(netz), true, "Verkehrsnetz")
 		while not WorkerThreadPool.is_task_completed(r): await get_tree().process_frame
 		WorkerThreadPool.wait_for_task_completion(r); verkehr.gerichtet = true
-	add_child(verkehr); verkehr.setup(netz)
+	add_child(verkehr); verkehr.setup(netz); add_to_group("spart"); _stufe = str(Game.settings.get("preset", "hoch")); verkehr.grafik(_stufe)
 	if bilder:                                                                 # Modelle im Hintergrund einlesen, dann Art fuer Art aufstellen
 		_halt = await ZL.hole(self, Verkehr.VORRAT.keys().map(func(a: String) -> String: return Verkehr.Kat.ORT + a + ".glb") + ["polizei/streife", "polizei/teile", "mopeds/beta", "mopeds/teile"].map(func(a: String) -> String: return "res://assets/models/" + a + ".glb"))
 		for a: String in Verkehr.VORRAT: verkehr.vorrat(a); await ZL.atmen(self)
@@ -90,7 +90,11 @@ func _wetter(k: String) -> void:
 	elif verkehr.has_meta("dunst"): verkehr.remove_meta("dunst")
 	for n in [parkend, passanten, tiere]: if n and n.has_method("wetter"): n.wetter(k)
 	_zeit(verkehr.stunde)
+var _stufe := ""
+## Sparschritt der Automatik auf "niedrig" (sky.gd karg())
+func sparen() -> void: if _stufe == "niedrig": verkehr.grafik(_stufe)
 func _grafik(p: String) -> void:
+	_stufe = p; if verkehr: verkehr.grafik(p)
 	for n in [parkend, passanten, tiere]: if n and n.has_method("grafik"): n.grafik(p)
 
 # ================================================================ API

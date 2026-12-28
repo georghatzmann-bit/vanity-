@@ -67,7 +67,7 @@ class Rechner extends CompositorEffect:
 	func _baue(quell: String) -> bool:
 		if pipe.is_valid(): return true
 		if tot: return false
-		rd = RenderingServer.get_rendering_device(); if rd == null: tot = true; return false
+		rd = RenderingServer.get_rendering_device(); if rd == null or RenderingServer.get_current_rendering_method() != "forward_plus": tot = true; return false          # "mobile": das Bild ist dort nicht beschreibbar
 		var q := RDShaderSource.new(); q.language = RenderingDevice.SHADER_LANGUAGE_GLSL; q.source_compute = quell; var sp := rd.shader_compile_spirv_from_source(q)
 		if sp.compile_error_compute != "": push_error(sp.compile_error_compute); tot = true; return false
 		sh = rd.shader_create_from_spirv(sp); pipe = rd.compute_pipeline_create(sh); var s := RDSamplerState.new(); s.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; s.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; s.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE; s.repeat_v = s.repeat_u; smp = rd.sampler_create(s)
@@ -135,7 +135,8 @@ func vorbereiten() -> void: RenderingServer.call_on_render_thread(func() -> void
 func setze(n: String, v: float) -> void: werte[n] = v
 func sichtbar(b: bool) -> void: _ebene.visible = b
 func stufe(p: Dictionary) -> void:
-	_proben = p.blur; _luft.enabled = p.luft; _m.set_shader_parameter("schaerfe", 0.0 if p.fsr else (.22 if p.aa >= 3 else .12)); _m.set_shader_parameter("fein", p.aa >= 3)
+	_ruht = not p.get("linse", true); _flaeche.visible = true; _proben = p.blur; _luft.enabled = p.luft; _m.set_shader_parameter("schaerfe", 0.0 if p.fsr else (.22 if p.aa >= 3 else .12)); _m.set_shader_parameter("fein", p.aa >= 3)
+var _ruht := false                                 ## letzter Sparschritt auf "niedrig": die Linse (Randschatten, Korn) malt nur, wenn sie wirklich etwas zeigt
 func luft_werte(w: Dictionary) -> void:
 	var L: Vector3 = w.licht; var h: Vector3 = w.himmel; var e := (L.x + L.y + L.z) * maxf(w.sonne.y, .05); w.stark = (1.0 - float(w.nacht)) * (1.0 - float(w.innen)) * smoothstep(.02, .12, w.sonne.y) * (1.0 - .8 * float(w.grau)); w.anteil = clampf((h.x + h.y + h.z) * 1.35 / maxf(e, 1e-4), .16, 6.0)
 	var m: float = w.morgen; var nb := clampf(float(w.nebel) / .0105, 0.0, 1.0); w.tal = (.00004 + .0021 * m * (1.0 - nb) + .006 * nb + .0006 * float(w.regen)) * (1.0 - float(w.innen)); w.tal_y = 34.0 + 16.0 * nb; w.tal_h = 15.0 + 30.0 * nb; w.tal_max = 1.35 + 3.0 * nb
@@ -152,3 +153,4 @@ func bild(dt: float, cam: Camera3D) -> void:
 		_cam_alt = cam.global_transform
 	_un.proben = _proben; _un.staerke = clampf(.0085 / maxf(dt, .001), .1, 1.0) if an else 0.0; _un.enabled = _proben > 0; _un.hat = moped != null; if moped: _un.moped = moped.global_transform
 	_nass = move_toward(_nass, float(_himmel.regen) * float(werte.tropfen), dt * .4 if _himmel._sofort <= 0 else 1.0); _m.set_shader_parameter("regen", _nass); _m.set_shader_parameter("nitro", werte.nitro); _m.set_shader_parameter("schock", werte.schock); _m.set_shader_parameter("tempo", werte.tempo); _m.set_shader_parameter("nacht", _himmel.nacht)
+	if _ruht: _flaeche.visible = _nass > .01 or float(werte.nitro) > .01 or float(werte.schock) > .01 or float(werte.tempo) > .42

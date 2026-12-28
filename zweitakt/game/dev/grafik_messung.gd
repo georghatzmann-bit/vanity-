@@ -3,6 +3,7 @@ extends SceneTree
 ## tools/run.sh 960x540 --script res://dev/grafik_messung.gd -- --stufen=hoch,mittel [--sys=sky,ground,…] [--voll] [--bilder=/ordner] [--name=neu] [--frames=8] [--nur=ort,kreisel] [--zeit]
 ##   --voll      auch auf der Software-Grafik alle Effekte rechnen (sonst spart sky.gd sie dort)
 ##   --klein     Bilder der Stadt vorher halbieren (core/bilder_klein.gd, wie auf Karten mit wenig Speicher)
+##   --klasse=2  Bildgroessen wie core/bilder_lader.gd sie fuer schwache Karten waehlt (0 voll, 1 mittel, 2 niedrig, 3 bis 2 GB)
 ##   --zeit      je Blick 5 Messungen, kleinste zaehlt (Software-Grafik: nur zum Vergleichen untereinander)
 const BLICKE := [
 	["ort", [2, "g+1.9", 986], [-30, "g+3", 925], 15.0, "klar"],
@@ -17,6 +18,7 @@ func _run() -> void:
 	var a := {}; for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	var G := root.get_node("Game"); var ev := root.get_node("Events"); var geo := root.get_node("Geo"); var R := RenderingServer; var stufen: PackedStringArray = str(a.get("stufen", "hoch")).split(",")
 	G.fluechtig = true; G.leer(); G.settings = G.default_settings(); G.settings.fullscreen = false; G.settings.preset = stufen[0]; G.settings.motion_blur = false
+	if a.has("klasse"): var La: GDScript = load("res://scripts/core/bilder_lader.gd"); La.fest = int(a.klasse); La.anmelden()
 	var w: Node3D = load("res://scripts/world/world.gd").new(); root.add_child(w); var cam := Camera3D.new(); cam.far = 6000; cam.near = .05; cam.fov = 68; root.add_child(cam); cam.make_current(); G.camera = cam
 	var R2 := RenderingServer; w.progress.connect(func(n: String, _f: float) -> void: print("[Speicher] vor %s: %d MB (Bilder %d, Netze %d)" % [n, R2.get_rendering_info(R2.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, R2.get_rendering_info(R2.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, R2.get_rendering_info(R2.RENDERING_INFO_BUFFER_MEM_USED) / 1048576]))
 	root.disable_3d = true; await w.build(Array(str(a.get("sys", "sky,ground,buildings,nature,landmarks,props")).split(","))); root.disable_3d = false; w.sys.sky.uhr_an(false); R.viewport_set_measure_render_time(root.get_viewport_rid(), true)

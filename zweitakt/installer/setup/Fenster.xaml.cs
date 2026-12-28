@@ -168,13 +168,17 @@ namespace ZweitaktSetup
         public async void Spielen()
         {
             if (startet || App.Z.Jetzt.Arbeit != Taetigkeit.Keine) return; SEinst.Schreiben(); Process p; try { p = App.Z.Spielen(); } catch (Exception x) { Fehler(x); return; }
-            // Antreten, bis das Spielfenster da ist. Der Launcher blendet aus und passt noch eine Minute auf
+            // Antreten, bis das Spielfenster da ist. Der Launcher blendet aus und passt auf, bis das Spiel im Menü ist, und danach noch eine Minute
             startet = true; if (aktuell != SStart) Gehe(SStart); Klang.Spiele("anspringen", .85f); kulisse.Losfahren(true); foreach (var k in new[] { 100, 920, 1880, 3450 }) { double s = k > 1000 ? 2.4 : 1.5; Task.Delay(k).ContinueWith(t => Dispatcher.BeginInvoke(new Action(() => kulisse.Ruck(s)))).GetAwaiter(); }
-            var weg = Task.Run(() => { try { return p.WaitForExit(60000); } catch (Exception) { return false; } }); await Task.WhenAny(weg, Task.Delay(Beweg.Ruhig ? 1200 : 4300)); if (!weg.IsCompleted) { Beweg.Los(Wurzel, OpacityProperty, null, 0, 420); await Task.Delay(460); Hide(); Bild.Anhalten(); App.Freigeben(); }
-            bool aus = await weg; int c = 0; if (aus) try { c = p.ExitCode; } catch (Exception) { } if (!aus || c == 0) { schliesst = true; Klang.Schluss(); Merken(); Close(); App.Ende(0); return; }
-            App.Z.SpielEnde(c); startet = false; kulisse.Losfahren(false); Show(); Beweg.Los(Wurzel, OpacityProperty, null, 1, 250); Bildlauf(); Activate(); Klang.Spiele("fehler", .8f);
-            int n = await Dialog.Fragen("GLEICH WIEDER\nAUSGEGANGEN.", "Das Spiel hat sich beim Start wieder geschlossen. Meistens liegt es an der Grafik.", "\u201eZurücksetzen und starten\u201c stellt sie auf niedrig und das Spiel ins Fenster. Hilft das nicht, erneuere den Grafiktreiber.", new[] { "!Zurücksetzen und starten", "Bericht kopieren", "-Schließen" }, null, null, true);
-            if (n == 0) { try { new SpielEinstellungen(WerteDatei).Zuruecksetzen(); } catch (Exception x) { App.Sys.Protokoll("Zurücksetzen: " + x.Message); } Spielen(); } else if (n == 1) BerichtKopieren();
+            var stand = App.Z.Spielstand; var auf = new Aufpasser(App.Z.LetzterStart, Aufpasser.Auf(p, WindowsSystem.Antwortet), () => SpielMeldung.Lesen(stand, App.Z.LetzterStart.Merker), () => DateTime.UtcNow); Begleiter hinweis = null; Action beenden = () => { auf.Start.Haengt = true; App.Sys.Protokoll("Der Spieler bricht ab, das Fenster steht seit " + (int)auf.StehtSeit + " s"); try { p.Kill(); } catch (Exception x) { App.Sys.Protokoll("Beenden: " + x.Message); } };
+            var weg = auf.Laufen(w => { if (w.Hinweis) { if (hinweis == null) hinweis = new Begleiter { Abbrechen = beenden }; hinweis.Zeigen(w); } else if (hinweis != null) hinweis.Weg_(); }); await Task.WhenAny(weg, Task.Delay(Beweg.Ruhig ? 1200 : 4300)); if (!weg.IsCompleted) { Beweg.Los(Wurzel, OpacityProperty, null, 0, 420); await Task.Delay(460); Hide(); Bild.Anhalten(); App.Freigeben(); }
+            await weg; if (hinweis != null) hinweis.Close(); if (!auf.Start.Zu) App.Z.SpielImMenue(auf.Start); var aus = auf.Start.Zu ? App.Z.SpielEnde(auf.Start) : null; if (aus == null) { schliesst = true; Klang.Schluss(); Merken(); Close(); App.Ende(0); return; }
+            startet = false; kulisse.Losfahren(false); Show(); Beweg.Los(Wurzel, OpacityProperty, null, 1, 250); Bildlauf(); Activate(); Klang.Spiele("fehler", .8f); if (auf.Start.Haengt) { Spielen(); return; }
+            for (var fertig = false; !fertig;)
+            {
+                int n = await Dialog.Fragen(aus.Titel, aus.Text, aus.Rat, new[] { "!" + aus.Knopf, "Bericht kopieren", "-Schließen" }, null, null, true); fertig = n != 1; if (n == 0) { Spielen(); return; }
+                if (n == 1) { bool gut = BerichtKopieren(); aus.Rat = gut ? "Der Bericht ist kopiert. Füge ihn mit Strg und V in eine Nachricht ein." : "Das Kopieren ging nicht. Klicke noch einmal."; }
+            }
         }
 
         public async void Fehler(Exception x)
@@ -187,7 +191,7 @@ namespace ZweitaktSetup
         public static bool BerichtKopieren() { try { var t = App.Z.Bericht(); for (int i = 0; i < 5; i++) try { Clipboard.SetDataObject(t, true); return true; } catch (COMException) { System.Threading.Thread.Sleep(60); } } catch (Exception x) { App.Sys.Protokoll("Bericht: " + x.Message); } return false; }
         public static void Oeffnen(string p) { try { Process.Start(new ProcessStartInfo(p) { UseShellExecute = true }); } catch (Exception x) { App.Sys.Protokoll(p + ": " + x.Message); } }
         /// <summary>einstellungen.json des Spiels.</summary>
-        public static string WerteDatei { get { var m = App.L.Gemerkt(); return Path.Combine(App.Arbeiter(null).SpielstandOrdner(m != null && m.Spielstand.Length > 0 ? m.Spielstand : App.H.Spielstand) ?? Path.GetTempPath(), "einstellungen.json"); } }
+        public static string WerteDatei { get { return Path.Combine(App.Z.Spielstand, "einstellungen.json"); } }
 
         // ------------------------------------------------------------ Fenster, Tasten
 

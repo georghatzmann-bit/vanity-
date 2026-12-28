@@ -43,7 +43,7 @@ func _ready() -> void:
 	if Startklar.arg("--einmal") or not (Startklar.ohne_bild() or Startklar.arg("--fenster") or Startklar.selbsttest() or Startklar.wert("--endeprobe") != ""):          # Pruefungen duerfen mehrere nebeneinander starten
 		var E := load("res://scripts/core/einmal.gd") as GDScript; if not E.erster(): _zweites = true; get_tree().quit(); return
 		add_child(E.new())
-	Startklar.anfang(); add_child(Zeitlinie.new()); add_child(Startklar.new()); _fokus = load("res://scripts/core/fokus.gd").new(); _fokus.main = self; add_child(_fokus); add_child(load("res://scripts/net/fassung.gd").new())          # gibt es eine neue Version? Fragt im Hintergrund
+	Startklar.anfang(); load("res://scripts/core/bilder_lader.gd").anmelden(); add_child(Zeitlinie.new()); add_child(Startklar.new()); _fokus = load("res://scripts/core/fokus.gd").new(); _fokus.main = self; add_child(_fokus); add_child(load("res://scripts/net/fassung.gd").new())          # gibt es eine neue Version? Fragt im Hintergrund
 	if ResourceLoader.exists(P.input): load(P.input).setup()
 	_apply_window(); var grund := Startklar.hindernis()
 	if grund != "": Startklar.meldung(self, grund, _start if grund == "ohne_karte" else Callable())
@@ -64,6 +64,7 @@ func _start() -> void:
 	world.progress.connect(func(t: String, _f: float) -> void: Zeitlinie.notiz(t)); if ui and ui.has_method("show_loading"): ui.show_loading(world)
 	get_viewport().disable_3d = true                          # hinter dem Ladeschirm sieht man die Stadt nicht: laedt viel schneller
 	Startklar.ort("laden"); await get_tree().process_frame; await get_tree().process_frame
+	if not Startklar.ohne_bild() and not Startklar.arg("--ohne-vorbereiten"): _vorlauf = load("res://scripts/core/vorlauf.gd").new(); add_child(_vorlauf)          # die Karte uebersetzt schon, waehrend die Stadt laedt
 	for k: String in ["sfx", "music", "ambience", "economy", "bestellung"]:
 		await Zeitlinie.lies(self, k); var m := _mk(k); if m and ui: move_child(m, ui.get_index())          # im Baum vor der Oberflaeche: die bekommt Tasten zuerst
 		await Zeitlinie.atmen(self)
@@ -87,26 +88,29 @@ func _start() -> void:
 	_to_menu(); get_tree().set_group("startklar", "an", true)
 	if Startklar.selbsttest(): var st: Node = load("res://scripts/core/selbsttest.gd").new(); st.main = self; add_child(st)
 
+var _vorlauf: Node                         ## core/vorlauf.gd, nur beim Laden
 ## Erste Bilder noch hinter dem Ladeschirm. Beim ersten Start uebersetzt die Grafikkarte dabei alle Shader; das dauert. Darum ein Teilsystem nach dem anderen,
 ## dann ein paar Blicke in die Stadt: So laeuft der Balken weiter, statt dass das Bild steht.
 const BLICKE := [["Marktplatz", Vector3(-20, 9, 960), Vector3(-56, 11, 894)], ["McDonald's", Vector3(540, 7, -1150), Vector3(489, 4, -1212)], ["Finkenweg", Vector3(-240, 3, 1262), Vector3(-275, 2, 1236)]]
 func _aufwaermen() -> void:
 	var t := Time.get_ticks_msec(); var teile: Array = world.sys.values().filter(func(n: Node) -> bool: return n is Node3D and n.visible); var n := teile.size() + BLICKE.size() + 1; var i := 0; var u := [t]
 	var notiz := func(was: String) -> void: print("[Grafik] %s %d ms, Videospeicher %d MB (Bilder %d, Netze %d), Shader %d" % [was, Time.get_ticks_msec() - u[0], Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0, Startklar.shader()]); u[0] = Time.get_ticks_msec()          # sofort ins Protokoll: nach einem Absturz sieht man, wobei es passiert ist
+	if _vorlauf: await _vorlauf.warten(world, .74, .88)
 	notiz.call("vorher")
 	for s: Node3D in teile: s.visible = false
 	await _boden_vor(Vector2(BLICKE[0][1].x, BLICKE[0][1].z))
 	_menu_cam.look_at_from_position(BLICKE[0][1] + Vector3.UP * Geo.height(BLICKE[0][1].x, BLICKE[0][1].z), BLICKE[0][2] + Vector3.UP * Geo.height(BLICKE[0][2].x, BLICKE[0][2].z)); get_viewport().disable_3d = false; _himmel_sofort()
 	for s: Node3D in teile:
-		world.melde("Grafik wird vorbereitet (beim ersten Mal dauert das)", .74 + .26 * i / n); await get_tree().process_frame; s.visible = true; await get_tree().process_frame; await get_tree().process_frame; i += 1; notiz.call(s.name)
+		world.melde("Grafik wird vorbereitet. Das dauert nur beim ersten Mal", .88 + .12 * i / n); await get_tree().process_frame; s.visible = true; await get_tree().process_frame; await get_tree().process_frame; i += 1; notiz.call(s.name)
 	for b: Array in BLICKE:
-		world.melde("Blick auf: " + b[0], .74 + .26 * i / n); if b != BLICKE[0]: await _boden_vor(Vector2(b[1].x, b[1].z))
+		world.melde("Blick auf: " + b[0], .88 + .12 * i / n); if b != BLICKE[0]: await _boden_vor(Vector2(b[1].x, b[1].z))
 		_menu_cam.look_at_from_position(b[1] + Vector3.UP * Geo.height(b[1].x, b[1].z), b[2] + Vector3.UP * Geo.height(b[2].x, b[2].z)); i += 1
 		for k in 3: await get_tree().process_frame
 		notiz.call(b[0])
-	world.melde("Dein Moped", .74 + .26 * i / n); await _boden_vor(START); _show_bike(); _menu_szene(-1); _himmel_sofort()
+	world.melde("Dein Moped", .88 + .12 * i / n); await _boden_vor(START); _show_bike(); _menu_szene(-1); _himmel_sofort()
 	for k in 5: await get_tree().process_frame
-	notiz.call("Moped"); await Startklar.vorgezeichnet(); world.melde("Fertig", 1.0); Zeitlinie.laedt = false; print("[Start] Grafik vorbereitet in %d ms, geladen nach %.1f s" % [Time.get_ticks_msec() - t, Time.get_ticks_msec() * .001])
+	notiz.call("Moped"); await Startklar.vorgezeichnet(); if _vorlauf: _vorlauf.queue_free(); _vorlauf = null
+	world.melde("Fertig", 1.0); Zeitlinie.laedt = false; print("[Start] Grafik vorbereitet in %d ms, geladen nach %.1f s" % [Time.get_ticks_msec() - t, Time.get_ticks_msec() * .001])
 
 ## Bodenkacheln holen, bevor die Kamera hinspringt: sonst wartet das Bild auf die Platte
 func _boden_vor(p: Vector2) -> void:

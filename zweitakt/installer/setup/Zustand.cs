@@ -49,6 +49,9 @@ namespace ZweitaktSetup
     public sealed class Antwort { public bool Gut; public string Text = ""; }
     public sealed class PlatzAuskunft { public bool Gut; public long Frei, Gesamt, Braucht; public string Laufwerk = "", Text = ""; }
 
+    /// <summary>Das Spiel ging nicht ordentlich aus: was der Launcher dazu sagt.</summary>
+    public sealed class SpielAus { public string Titel = "GLEICH WIEDER\nAUSGEGANGEN.", Text = "", Rat = "", Knopf = "Nochmal von vorn"; public bool Alle; }
+
     public sealed class Zentrale : IDisposable
     {
         public const int AutomatikSekunden = 6;
@@ -63,6 +66,8 @@ namespace ZweitaktSetup
         public event Action<Zustand> Geaendert = z => { }; public event Action<Ergebnis> Erledigt = e => { }; public event Action Schliessen = () => { };
         /// <summary>Vom Programm gesetzt: Programm starten, einzige Instanz freigeben, laufende EXE aus dem Weg räumen, Rest aus dem Temp-Ordner erledigen, eigene Ablage löschen.</summary>
         public Func<string, string, string, Process> Starter = (exe, zeile, ordner) => Process.Start(new ProcessStartInfo(exe, zeile) { WorkingDirectory = ordner, UseShellExecute = false });
+        /// <summary>Welcher Startweg dran ist und wie die letzten Starts ausgingen (Startweg.cs).</summary>
+        public Startwege Wege;
         public Action Freigeben = () => { }, ResteWeg = () => { }; public Func<string, bool> Beiseite = o => true; public Func<bool, bool> AusTemp = staende => false;
         /// <summary>Feineinstellung des Arbeiters, nur für Prüfungen.</summary>
         public Action<Einrichter> Einstellen = e => { };
@@ -73,7 +78,7 @@ namespace ZweitaktSetup
 
         public Zentrale(Herkunft herkunft, ISystem system, Quelle quelle, LauncherEinstellungen einstellungen, Schalter schalter, string selbstDatei, string originalDatei, string launcherVersion, Action<Action> oberflaeche)
         {
-            h = herkunft; sys = system; q = quelle; l = einstellungen; s = schalter; selbst = selbstDatei; original = string.IsNullOrEmpty(originalDatei) ? selbstDatei : originalDatei; version = launcherVersion; faden = oberflaeche; neuLauncher = new Erneuerung(selbst, version, l.Ordner, sys);
+            h = herkunft; sys = system; q = quelle; l = einstellungen; s = schalter; selbst = selbstDatei; original = string.IsNullOrEmpty(originalDatei) ? selbstDatei : originalDatei; version = launcherVersion; faden = oberflaeche; neuLauncher = new Erneuerung(selbst, version, l.Ordner, sys); Wege = new Startwege(l);
             var n = q as NetzQuelle; if (n != null) { n.Notiz = sys.Protokoll; n.Probiert = (nr, von) => { lock (schloss) { if (!sucht) return; suchWeg = nr < 2 ? "" : "Das dauert länger, ich probiere Weg " + nr + " von " + von + " …"; } if (nr > 1) Melden(); }; } m = l.Gemerkt(); jetzt = Bild();
         }
         public Zustand Jetzt { get { lock (schloss) return gezeigt ?? jetzt; } }
@@ -116,6 +121,7 @@ namespace ZweitaktSetup
             else if (neu) { z.Satz = "Version " + m.Version + " ist da. " + (z.UpdateGroesse < 0 ? "Deine Spielstände bleiben." : z.AllesNeu ? "Dieses eine Mal kommt alles neu: " + Einrichter.Groesse(z.UpdateGroesse) + ". Deine Spielstände bleiben." : "Dafür werden " + Einrichter.Groesse(Math.Max(1, z.UpdateGroesse)) + " geladen. Deine Spielstände bleiben."); if (z.AutomatikIn >= 0) z.Hilfe = "Es geht gleich von selbst los."; }
             else if (weg) { z.Satz = grund + " Spielen geht trotzdem."; z.Hilfe = rat; }
             else z.Satz = online ? "Du hast die neueste Version " + da.Version + "." : "Alles bereit. Ich schaue noch nach, ob es etwas Neues gibt.";
+            if (z.Knopf == Knopf.Spielen && !spielLaeuft && arbeit == Taetigkeit.Keine && Wege.Frisch && z.Hilfe.Length == 0) z.Hilfe = "Letztes Mal ging das Spiel gleich wieder aus. " + Wege.Satz;
             if (arbeit != Taetigkeit.Keine) { var e = einrichter; z.Pause = e != null && e.Pause.An; z.KannAnhalten = !nichtMehr && arbeit != Taetigkeit.Entfernen; z.KannPause = z.KannAnhalten && (stand.Phase == Phase.Laden || z.Pause); lock (kurve) z.TempoKurve = kurve.ToArray(); }
             return z;
         }
@@ -147,6 +153,7 @@ namespace ZweitaktSetup
                     var beste = schnell ?? alle.OrderBy(i => Einrichter.Zahlen(i.Version) == new Version(0, 0, 0, 0) ? 2 : i.Lose ? 1 : 0).FirstOrDefault(); Nehmen(beste, alle);
                 }
                 Installation d; lock (schloss) { lokalFertig = true; d = da; angefangen = Einrichter.Angefangen(d != null ? d.Ordner : Vorschlag); }
+                if (d != null && s.Bilder.Length == 0 && !sys.Laeuft(h.Exe)) Nachtragen();
                 if (d != null && !d.Lose) { sys.Protokoll("Installiert: Version " + d.Version + (d.Uralt ? " (alter Installer)" : "") + " in " + d.Ordner); if (!d.Uralt && s.Bilder.Length == 0 && sys.Beschreibbar(d.Ordner)) Arbeiter(null).LauncherMitnehmen(Auftrag_(d.Ordner, d.Desktop, d.Startmenue), d.Ordner); }
             }
             catch (Exception e) { sys.Protokoll("Suche: " + e); lock (schloss) lokalFertig = true; }
@@ -359,15 +366,40 @@ namespace ZweitaktSetup
 
         // ------------------------------------------------------------ Spielen
 
-        /// <summary>Startet das Spiel. Wirft SetupFehler, wenn es nicht geht.</summary>
+        /// <summary>Der Ordner der Spielstände, dort liegen auch Protokoll, Startbericht und die übersetzten Shader.</summary>
+        public string Spielstand { get { Manifest k; lock (schloss) k = m; return Arbeiter(null).SpielstandOrdner(k != null && k.Spielstand.Length > 0 ? k.Spielstand : h.Spielstand) ?? Path.GetTempPath(); } }
+        /// <summary>Beim letzten Mal war der Launcher schon zu, als das Spiel ausging: jetzt nachsehen, wie es ausging.</summary>
+        void Nachtragen() { try { var u = Wege.Nachtragen(SpielMeldung.Lesen(Spielstand, Wege.Liste().Select(x => x.Merker).FirstOrDefault())); if (u == Urteil.Schlecht || u == Urteil.Abgewuergt) sys.Protokoll("Der letzte Spielstart hörte nicht ordentlich auf. Startweg jetzt: " + Wege.Weg); } catch (Exception x) { sys.Protokoll("Nachtragen: " + x.Message); } }
+
+        /// <summary>Startet das Spiel auf dem Weg, der gerade dran ist. Wirft SetupFehler, wenn es nicht geht.</summary>
         public Process Spielen()
         {
             Installation i; lock (schloss) { i = da; angefasst = true; automatikBis = null; if (m != null && NeuesDa) spaeterFuer = m.Version; } Melden(); if (i == null) throw new SetupFehler(Grund.KeineInstallation, "Das Spiel ist noch nicht installiert.", "Klicke auf \u201eInstallieren\u201c.");
-            try { var p = Starter(i.ExePfad, Einrichter.SpielZeile(i.Ordner, selbst), i.Spiel); l.WertSetzen("gespielt", Uhr().ToString("o", System.Globalization.CultureInfo.InvariantCulture)); lock (schloss) { spielLaeuft = true; spielGeprueft = Uhr(); } Melden(); return p; }
+            var pc = PcDaten_(); Wege.Pruefen(i.Version + "|" + pc.Kennung); string weg = Wege.Weg, stand = Spielstand; bool frisch = Wege.Frisch; var beste = pc.Beste;
+            var start = new Spielstart { Zeit = Uhr(), Version = i.Version, Weg = weg, Merker = SpielMeldung.Merker(stand) }; if (frisch) Startwege.ShaderWeg(stand); foreach (var n in SpielMeldung.Dateien.Take(1)) try { File.Delete(Path.Combine(stand, n)); } catch (Exception) { }
+            var um = Startwege.Umgebung(weg); var vorher = um.Keys.ToDictionary(k => k, k => Environment.GetEnvironmentVariable(k));
+            try { foreach (var k in um) Environment.SetEnvironmentVariable(k.Key, k.Value); if (weg != "normal") sys.Protokoll("Startweg " + weg + (frisch ? ", zum ersten Mal" : "")); var p = Starter(i.ExePfad, Einrichter.SpielZeile(i.Ordner, selbst, weg, frisch, beste == null || beste.Notbehelf ? 0 : beste.SpeicherMB), i.Spiel); Wege.Schreiben(start); LetzterStart = start; l.WertSetzen("gespielt", Uhr().ToString("o", System.Globalization.CultureInfo.InvariantCulture)); lock (schloss) { spielLaeuft = true; spielGeprueft = Uhr(); } Melden(); return p; }
             catch (Exception x) { sys.Protokoll("Spielstart: " + x.Message); throw new SetupFehler(Grund.Allgemein, "Das Spiel ließ sich nicht starten.", "Klicke unter \u201eDownloads\u201c auf \u201ePrüfen und reparieren\u201c. Hilft das nicht, schau im Virenschutz nach, ob er das Spiel gesperrt hat. Meldung: " + x.Message, x); }
+            finally { foreach (var k in vorher) Environment.SetEnvironmentVariable(k.Key, k.Value); }
         }
-        /// <summary>Das Spiel ist zu. code != 0 heißt, es ging nicht gut aus.</summary>
-        public void SpielEnde(int code) { if (code != 0) sys.Protokoll("Das Spiel ging aus mit " + code.ToString("X")); lock (schloss) spielLaeuft = false; Melden(); FensterVorn(); }
+        public Spielstart LetzterStart { get; private set; }
+        PcDaten PcDaten_() { try { return sys.Pc() ?? new PcDaten(); } catch (Exception x) { sys.Protokoll("PC lesen: " + x.Message); return new PcDaten(); } }
+        /// <summary>Das Spiel ist im Menü und der Launcher geht zu. Der Weg ist gut.</summary>
+        public void SpielImMenue(Spielstart st) { Wege.Schreiben(st); if (st.Weg == Wege.Weg) Wege.Gut(); }
+        /// <summary>Das Spiel ist zu. Sagt, was los war und was der nächste Klick anders macht, oder null, wenn alles in Ordnung ist.</summary>
+        public SpielAus SpielEnde(Spielstart st)
+        {
+            var u = Wege.Fertig(st); if (u != Urteil.Gut) sys.Protokoll("Das Spiel ging aus: " + st); lock (schloss) spielLaeuft = false; Melden(); FensterVorn(); return u == Urteil.Gut || u == Urteil.Offen ? null : Sagen(Wege, u, st, PcDaten_().TreiberRat(Uhr()));
+        }
+        /// <summary>Die Sätze im Fenster „Gleich wieder ausgegangen“: was war, was der nächste Klick anders macht.</summary>
+        internal static SpielAus Sagen(Startwege Wege, Urteil u, Spielstart st, string rat)
+        {
+            var a = new SpielAus { Alle = Wege.AlleDurch && Wege.Weg == "normal" && !Wege.Bewaehrt };
+            if (a.Alle) { a.Text = "Auf diesem PC ging jetzt jeder Startweg schief. Meistens liegt das am Grafiktreiber."; a.Rat = (rat.Length > 0 ? rat : "Hol dir den neuesten Treiber für deine Grafikkarte und starte den PC neu.") + " Hilft das nicht, kopiere den Bericht und schick ihn uns."; }
+            else if (u == Urteil.Abgewuergt && Wege.Weg == st.Weg) { a.Titel = "ZU FRÜH\nAUSGEMACHT."; a.Text = "Beim ersten Mal richtet deine Grafikkarte alles ein. Das kann ein paar Minuten dauern, und das Bild bleibt dabei auch mal stehen."; a.Rat = "Lass es diesmal einfach laufen. Es geht da weiter, wo es aufgehört hat."; a.Knopf = "Weiter laden"; }
+            else { a.Text = st.Haengt ? "Das Spiel kam nicht weiter." : st.Grund.Length > 0 ? "Das Spiel hat keine passende Grafik gefunden." : st.Menue ? "Das Spiel ist abgestürzt." : "Das Spiel ist beim Laden ausgegangen. Meistens liegt es an der Grafik."; a.Rat = (Wege.Weg != st.Weg ? Wege.Satz : "Starte es einfach noch einmal.") + (rat.Length > 0 ? " " + rat : ""); a.Knopf = Wege.Weg != st.Weg ? "Anders starten" : "Nochmal starten"; }
+            return a;
+        }
 
         // ------------------------------------------------------------ Kleines
 
@@ -400,7 +432,9 @@ namespace ZweitaktSetup
             b.AppendLine("Installiert: " + (d == null ? "nichts" : d.Version + (d.Uralt ? " (Aufbau von 0.1)" : "") + (d.Lose ? " (Kopie ohne Beleg)" : "") + (d.Woher.Length > 0 ? ", " + d.Woher : "") + ", schreiben " + (sys.Beschreibbar(d.Ordner) ? "geht" : "geht nicht"))); b.AppendLine("Neueste: " + (z.Neueste.Length > 0 ? z.Neueste : "unbekannt") + ", Launcher " + (z.LauncherNeueste.Length > 0 ? z.LauncherNeueste : "unbekannt")); b.AppendLine("Knopf: " + z.KnopfText + ". " + z.Satz + (z.Hilfe.Length > 0 ? " " + z.Hilfe : ""));
             b.AppendLine("Suche: " + z.Suche + (z.ZuletztGesucht.HasValue ? " um " + z.ZuletztGesucht.Value.ToString("HH:mm:ss") + " UTC" : "") + (n != null ? ", Weg " + n.Aktiv + " von " + string.Join(", ", n.Wege) : ", aus Ordner") + ", automatisch " + (l.Automatisch ? "an" : "aus")); if (z.LauncherMeldung.Length > 0) b.AppendLine("Launcher: " + z.LauncherMeldung);
             foreach (var v in Verlauf.Take(8)) b.AppendLine("Verlauf: " + v.Zeit.ToString("yyyy-MM-dd HH:mm") + " " + v.Was + " " + v.Von + (v.Nach.Length > 0 ? " -> " + v.Nach : "") + (v.Bytes > 0 ? ", " + Einrichter.Groesse(v.Bytes) + " in " + v.Sekunden + " s" : "") + (v.Text.Length > 0 ? ", " + v.Text : ""));
-            var p = protokollDatei ?? sys.ProtokollDatei; if (!string.IsNullOrEmpty(p)) b.AppendLine("---- Protokoll").Append(ZweitaktSetup.Bericht.Ende(p, 160)); return ZweitaktSetup.Bericht.Saeubern(b.ToString(), ZweitaktSetup.Bericht.Namen());
+            var pc = PcDaten_(); foreach (var k in pc.Karten.OrderByDescending(k => k.Speicher).Take(4)) b.AppendLine("Grafikkarte: " + k); if (pc.Karten.Count == 0) b.AppendLine("Grafikkarte: unbekannt"); if (pc.Speicher > 0) b.AppendLine("Arbeitsspeicher: " + (pc.Speicher / 1073741824.0).ToString("0.0") + " GB, frei " + (pc.SpeicherFrei / 1073741824.0).ToString("0.0") + " GB");
+            b.AppendLine("Startweg: " + Wege.Weg + (Wege.Bewaehrt ? ", ging schon" : "") + (Wege.Frisch ? ", noch nicht probiert" : "") + (Wege.AlleDurch ? ", alle Wege waren schon dran" : "")); foreach (var st in Wege.Liste()) b.AppendLine("Start: " + st);
+            var p = protokollDatei ?? sys.ProtokollDatei; if (!string.IsNullOrEmpty(p)) b.AppendLine("---- Protokoll").Append(ZweitaktSetup.Bericht.Ende(p, 120)); string spiel = ZweitaktSetup.Bericht.Spiel(Path.Combine(Spielstand, "logs", "godot.log"), 60); b.AppendLine().AppendLine("---- Spiel").Append(spiel.Length > 0 ? spiel : "kein Protokoll da"); return ZweitaktSetup.Bericht.Saeubern(b.ToString(), ZweitaktSetup.Bericht.Namen());
         }
     }
 }

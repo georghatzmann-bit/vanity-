@@ -13,7 +13,7 @@ uniform vec4 kahl = vec4(0.0);                                   // plattgetrete
 uniform vec2 kahl_r = vec2(1.0, 0.0);                            // Laengsrichtung des Platzes
 const vec2 WELT = vec2(3072.0, 4096.0);
 float boden(vec2 p) { return textureLod(hoehe, p / WELT + 0.5, 0.0).r * 200.0 - 20.0; }
-vec4 stand(vec2 p) { return texelFetch(karte, ivec2(clamp(p + WELT * 0.5, vec2(0.0), WELT - 1.0)), 0); }
+vec4 stand(vec2 p) { return texelFetch(karte, ivec2(clamp(p + WELT * 0.5, vec2(0.0), WELT - 1.0) * vec2(textureSize(karte, 0)) / WELT), 0); }
 float rand_m(vec2 p) { return (textureLod(karte, p / WELT + 0.5, 0.0).r * 255.0 - 128.0) / 32.0; }
 // gleiche Aufbereitung wie im Gelaende-Shader, damit Halme und Boden farblich verschmelzen
 vec3 aufbereiten(vec3 c) {

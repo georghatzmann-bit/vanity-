@@ -145,7 +145,26 @@ func setup(bike_id: String, cfg: Dictionary) -> void:
 	if anbau == null and ResourceLoader.exists("res://scripts/bike/bike_anbau.gd"):
 		var s: GDScript = load("res://scripts/bike/bike_anbau.gd"); if s and s.can_instantiate(): anbau = s.new() as Node; if anbau: add_child(anbau)
 	if anbau and anbau.has_method("setup"): anbau.setup(self, cfg)
-	_traeger(); _lagen(); _pflege_lesen(cfg); tacho.neu(self, cfg)
+	_traeger(); _lagen(); _pflege_lesen(cfg); tacho.neu(self, cfg); grafik()
+
+## Nur auf "niedrig" (0.2.4.1): Ein Moped hat 50 bis 90 Netze. Dort werfen nur Teile ab 45 cm einen Schatten (den Rest sieht im Schatten keiner), und die Fernstufen greifen etwas frueher.
+## Auf den anderen Stufen bleibt alles, wie es gebaut ist. Ruft setup(), zeige(), der Stufenwechsel und jeder Sparschritt (world/sky.gd)
+var _sparsam := false
+func grafik(p := "") -> void:
+	var w: Node = (Engine.get_main_loop() as SceneTree).root
+	if not is_in_group("spart"): add_to_group("spart"); var e := w.get_node_or_null("Events"); if e and e.has_signal("graphics_changed"): e.graphics_changed.connect(grafik)
+	if p == "": var g := w.get_node_or_null("Game"); p = str(g.settings.get("preset", "hoch")) if g and g.settings is Dictionary else "hoch"
+	var tief := p == "niedrig"; if model == null or not tief and not _sparsam: return
+	_sparsam = tief; var fein: float = [1.5, 1.7, 2.0, 2.4][clampi(int(load("res://scripts/world/sky.gd").karg()) if tief else 0, 0, 3)]          # erst hier laden: sky.gd braucht Game, das es in kleinen Pruefungen nicht gibt
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if tief:
+			if not mi.has_meta("fein"): mi.set_meta("fein", mi.lod_bias)
+			mi.lod_bias = minf(fein, float(mi.get_meta("fein")))
+			if mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and mi.mesh and mi.mesh.get_aabb().size.length() < .45: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("stumm", true)
+		else:
+			if mi.has_meta("fein"): mi.lod_bias = mi.get_meta("fein"); mi.remove_meta("fein")
+			if mi.has_meta("stumm"): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; mi.remove_meta("stumm")
+func sparen() -> void: grafik()
 
 ## Lachgas und Rakete stehen auf dem Serientraeger: ohne ihn bleibt er stehen, auf Koffer oder Box wandern sie nach oben
 func _traeger() -> void:
@@ -280,7 +299,7 @@ func zeige(slot: String, v: String) -> void:
 			if an:
 				var c: Color = LEUCHT.get(v, Color.from_string(str(zub.get("farbe", "")), Color(.2, .4, 1))); if unterboden: unterboden.light_color = c
 				(mats.unterlicht as StandardMaterial3D).emission = c; (mats.unterlicht as StandardMaterial3D).albedo_color = c * .4
-	if not _satzweise: Zub.verdecken(self)
+	if not _satzweise: Zub.verdecken(self); if _sparsam: grafik()
 
 ## Spiegel, Seriengriffe und Lenkerendenblinker wandern mit dem Lenker
 func _lenker_setzen() -> void:

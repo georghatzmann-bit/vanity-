@@ -10,6 +10,9 @@ const R_NAH := 28.0
 const R_MITTE := 105.0
 const R_FERN := 430.0
 const R_KOERPER := 22.0
+const Himmel := preload("res://scripts/world/sky.gd")
+const KARG := [[17.0, 45.0, 240.0], [14.0, 36.0, 190.0], [12.0, 28.0, 150.0], [10.0, 20.0, 110.0]]          ## "niedrig" je Sparschritt der Automatik (sky.gd karg()): nah, mittel, fern
+var _r := [R_NAH, R_MITTE, R_FERN]; var _preset := ""
 const JE_BILD := 260                           ## so viele Wagen werden pro Bild neu einsortiert
 var leben: Node = null
 var n := 0
@@ -18,7 +21,7 @@ var alarm := {}                                ## Nr -> Restzeit
 var _werte: Array[PackedFloat32Array] = []; var _mm: Array = []; var _slot: PackedInt32Array = []; var _stuf: PackedByteArray = []; var _frei: Array = []; var _warte := {}; var _nl_neu: PackedInt32Array = []; var _holen: PackedInt32Array = []; var _i := -1; var _pos := Vector3.ZERO; var _alt := Vector3(1e6, 0, 0); var _nah := {}; var _nahliste: PackedInt32Array = []; var _pool := {}; var _koerper := {}; var _stunde := 15.0; var _mal := 1.0; var _hup := 0.0; var _wackel := {}; var _erst := true
 
 func setup(l: Node) -> void:
-	leben = l; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; var pf := "res://baked/leben/parkend.bin"
+	add_to_group("spart"); grafik(str(Game.settings.get("preset", "hoch"))); leben = l; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; var pf := "res://baked/leben/parkend.bin"
 	if not FileAccess.file_exists(pf): return
 	var f := FileAccess.get_file_as_bytes(pf).to_float32_array(); n = f.size() / 5; ort.resize(n); gier.resize(n); typ.resize(n); platz.resize(n); da.resize(n); bereit.resize(n); _werte.resize(n); _slot.resize(n); _slot.fill(-1); _stuf.resize(n)
 	for i in n: ort[i] = Vector3(f[i * 5], 0, f[i * 5 + 1]); gier[i] = f[i * 5 + 2]; typ[i] = int(f[i * 5 + 3]); platz[i] = int(f[i * 5 + 4]); da[i] = 1 if _belegt(i) else 0
@@ -42,7 +45,10 @@ func zeit(h: float, _nacht: bool) -> void:
 	if absf(h - _stunde) < .5: return
 	_stunde = h
 	for i in n: if ort[i].distance_squared_to(_pos) > 32000.0 or _erst: da[i] = 1 if _belegt(i) else 0
-func grafik(_p: String) -> void: pass
+func grafik(p: String) -> void:
+	var alt := _r; _preset = p; _r = KARG[clampi(Himmel.karg(), 0, KARG.size() - 1)] if p == "niedrig" else [R_NAH, R_MITTE, R_FERN]
+	if _r != alt: _alt = Vector3(1e6, 0, 0)          # alle neu einsortieren
+func sparen() -> void: if _preset == "niedrig": grafik(_preset)
 
 ## Lage auf dem Boden (einmal je Wagen, erst wenn er in Sicht kommt)
 func _aufstellen(i: int) -> void:
@@ -65,7 +71,7 @@ func stream(cam: Vector3) -> void:
 	if _i < 0:
 		if cam.distance_squared_to(_alt) < 9.0: return
 		_i = 0; _pos = cam; _alt = cam; _nl_neu.clear()
-	var bis := n if _erst else mini(n, _i + JE_BILD); var stellen := 100000 if _erst else 24; var rf := R_FERN * _mal; var bild: bool = leben.bilder
+	var bis := n if _erst else mini(n, _i + JE_BILD); var stellen := 100000 if _erst else 24; var rf := float(_r[2]) * _mal; var rn: float = _r[0]; var rm: float = _r[1]; var bild: bool = leben.bilder
 	while _i < bis:
 		var i := _i; _i += 1; var s := 0
 		if da[i] != 0:
@@ -74,7 +80,7 @@ func stream(cam: Vector3) -> void:
 				if bereit[i] == 0:
 					_aufstellen(i); stellen -= 1
 					if stellen <= 0: bis = _i
-				s = 3 if d < pow(R_NAH + (4.0 if st == 3 else 0.0), 2.0) else (1 if d < pow(R_MITTE + (5.0 if st == 1 else 0.0), 2.0) else 2)
+				s = 3 if d < pow(rn + (4.0 if st == 3 else 0.0), 2.0) else (1 if d < pow(rm + (5.0 if st == 1 else 0.0), 2.0) else 2)
 		if s == 3: _nl_neu.append(i)
 		if s == _stuf[i] or not bild: continue
 		if s == 3:

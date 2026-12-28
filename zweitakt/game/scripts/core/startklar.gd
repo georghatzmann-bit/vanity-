@@ -7,9 +7,12 @@ extends Node
 ##   Bildtakt      bildtakt(): VSync und Bildgrenze aus den Einstellungen
 ##   kein Vulkan   hindernis() sagt warum, meldung() zeigt eine verstaendliche Seite statt eines leeren Fensters
 ##   Protokoll     user://logs/godot.log (Godot schreibt es selbst, die letzten 5 bleiben): Kopf mit Rechnerdaten, danach alle Fehler. ordner() zeigt es im Explorer
+##   Startweg      --weg=normal|sicher|d3d12|einfach kommt vom Launcher (installer/setup/Startweg.cs), --frisch = erster Versuch auf diesem Weg: niedrig, kleines Bild, Fenster.
+##                 user://startbericht.json sagt dem Launcher, wie weit dieser Start kam, mit welcher Grafik und warum es nicht ging. Es bleibt liegen, der Launcher loescht es vor dem Start
 ##   Absturzmerker user://lauf.json lebt nur, solange das Spiel laeuft. Liegt es beim Start noch da, war das letzte Ende keins. Ging schon das Laden schief: abgesicherter Start
 ##   Fenster       fenster(voll) passt die Groesse an den Bildschirm an, F11 oder Alt+Eingabe schaltet um; schirm() holt es auf den Bildschirm vom letzten Mal
 const MERKER := "user://lauf.json"
+const BERICHT := "user://startbericht.json"
 const NAMEN := {niedrig = "Niedrig", mittel = "Mittel", hoch = "Hoch", ultra = "Ultra"}
 const Regler := preload("res://scripts/core/regler.gd")
 const FENSTER_S := 1.0                     ## so lange wird je Messung gesammelt
@@ -48,6 +51,8 @@ static func arg(n: String) -> bool: return OS.get_cmdline_user_args().has(n)
 static func wert(n: String, def := "") -> String:
 	for a in OS.get_cmdline_user_args(): if a.begins_with(n + "="): return a.trim_prefix(n + "=")
 	return def
+## Grafikspeicher der staerksten Karte in MB, 0 = unbekannt (dann gilt die Liste in regler.gd). Der Launcher liest ihn aus Windows und gibt ihn mit: --grafikspeicher=<MB>
+static func grafikspeicher() -> int: var mb := wert("--grafikspeicher", "0"); return clampi(int(mb), 0, 262144) if mb.is_valid_int() and int(mb) >= 64 else 0
 static func selbsttest() -> bool: return arg("--selbsttest") or wert("--selbsttest") != ""
 static func version() -> String: return str(ProjectSettings.get_setting("application/config/version_anzeige", ProjectSettings.get_setting("application/config/version", "1.0")))
 
@@ -66,7 +71,7 @@ static func rechner() -> PackedStringArray:
 	l.append("System: %s %s" % [OS.get_distribution_name(), OS.get_version()])
 	l.append("Prozessor: %s, %d Kerne, %.1f GB Speicher" % [OS.get_processor_name(), OS.get_processor_count(), float(m.get("physical", 0)) / 1e9])
 	if not ohne_bild():
-		var t := OS.get_video_adapter_driver_info(); l.append("Grafikkarte: %s (%s), Treiber %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_vendor(), " ".join(t) if t.size() > 0 else "unbekannt"])
+		var t := OS.get_video_adapter_driver_info(); l.append("Grafikkarte: %s (%s), Treiber %s%s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_vendor(), " ".join(t) if t.size() > 0 else "unbekannt", ", %d MB" % grafikspeicher() if grafikspeicher() > 0 else ""])
 		l.append("Grafikart: %s, %s, %s" % [RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_api_version()])
 		var b := DisplayServer.window_get_current_screen(); l.append("Bildschirm: %d x %d, %.0f Hz, %d Bildschirme" % [DisplayServer.screen_get_size(b).x, DisplayServer.screen_get_size(b).y, _hertz(), DisplayServer.get_screen_count()])
 	l.append("Einstellung: Grafik %s%s, Auflösung %d %%, %s, VSync %s, Bildgrenze %s" % ["automatisch, gerade " if auto() else "", s.get("preset", "?"), roundi(innen() * 100.0), "Vollbild" if s.get("fullscreen", true) else "Fenster", "an" if s.get("vsync", true) else "aus", s.get("fps_grenze", 0)])
@@ -81,17 +86,34 @@ static func anfang() -> void:
 	if FileAccess.file_exists(MERKER) and not selbsttest():
 		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(MERKER)); letztes_ende = str(d.get("ort", "start")) if d is Dictionary else "start"
 	if not ohne_bild() and hindernis() == "" and not arg("--fenster") and (not selbsttest() or auto()): _einrichten(s, RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_type(), DisplayServer.screen_get_size(DisplayServer.window_get_current_screen()), _hertz())
-	if letztes_ende in ["start", "laden"] and not arg("--fenster"):                              # letztes Mal nicht bis ins Menue gekommen: so sparsam wie moeglich
+	if (letztes_ende in ["start", "laden"] or arg("--frisch")) and not arg("--fenster"):         # letztes Mal nicht bis ins Menue gekommen: so sparsam wie moeglich
 		s.preset = "niedrig"; s.render_scale = minf(float(s.get("render_scale", 1.0)), .67); s.fullscreen = false; bild = .67; spar = 0
 		s.sicher_starts = int(s.get("sicher_starts", 0)) + 1; if s.get("auto_stand") is Dictionary: s.auto_stand.merge({stufe = "niedrig", hoechste = "mittel", bild = .67, spar = 0, welt = 0}, true)
 	if not ohne_bild(): g.save_settings()
 	print("\n".join(rechner())); if letztes_ende != "": print("Letztes Mal nicht sauber beendet (%s)" % letztes_ende)
+	if weg() != "": print("Startweg: %s%s" % [weg(), ", erster Versuch" if arg("--frisch") else ""])
 	ort("start")
 
+## Zwei misslungene Starts deckeln die Grafik auf "mittel". Lag es nur an einem Overlay oder am Treiber, waere das auf einer starken Karte fuer immer zu wenig:
+## Nach drei guten Starts darf sie EINMAL wieder hoeher. Geht es dann noch einmal schief, bleibt der Deckel.
+static func _bewaehrt(s: Dictionary, sparsam: bool) -> void:
+	if int(s.get("sicher_starts", 0)) < 2 or sparsam or s.get("deckel_fest", false): s.gute_starts = 0; return
+	s.gute_starts = int(s.get("gute_starts", 0)) + 1
+	if s.gute_starts >= 3: s.sicher_starts = 1; s.gute_starts = 0; s.deckel_fest = true
+
+static func weg() -> String: var w := wert("--weg"); return w if w in ["normal", "sicher", "d3d12", "einfach"] else ""
+static var hindernis_grund := ""          ## kein_vulkan | ohne_karte, solange die Seite dazu steht
+static var _im_menue := false
+static func _berichte(o: String) -> void:
+	_im_menue = _im_menue or o == "menue"; if o in ["laden", "menue"]: hindernis_grund = ""
+	var f := FileAccess.open(BERICHT, FileAccess.WRITE); if f == null: return
+	f.store_string(JSON.stringify({ort = o, menue = _im_menue, weg = weg(), grund = hindernis_grund, version = version(), grafik = "" if ohne_bild() else RenderingServer.get_current_rendering_driver_name(), sekunden = Time.get_ticks_msec() / 1000})); f.close()
 static var merker_immer := false          ## nur fuer dev/test_startklar.gd
 ## Merkt sich, wie weit das Spiel ist. "" = sauber beendet
 static func ort(o: String) -> void:
 	if selbsttest() or arg("--fenster") or ohne_bild() and not merker_immer: return          # Pruefungen ohne Bild hinterlassen keinen Merker
+	if o == "menue" and not _im_menue: _bewaehrt(_spiel().settings, letztes_ende in ["start", "laden"] or arg("--frisch")); _spiel().save_settings()
+	_berichte(o if o != "" else "ende")
 	if o == "":
 		if FileAccess.file_exists(MERKER): DirAccess.remove_absolute(ProjectSettings.globalize_path(MERKER))
 		return
@@ -101,7 +123,7 @@ static func ort(o: String) -> void:
 # ------------------------------------------------------------------ Automatik: Startwerte
 static func _spiel() -> Node: return (Engine.get_main_loop() as SceneTree).root.get_node("Game")
 static func auto() -> bool: return bool(_spiel().settings.get("stufe_auto", false))
-## Kleine Karte (nie ueber "niedrig") oder "niedrig" von Hand: Bilder der Stadt beim Laden halbieren (core/bilder_klein.gd). Schwankt die Automatik nur gerade unten, bleiben sie gross
+## Kleine Karte (nie ueber "niedrig") oder "niedrig" von Hand: Bilder der Stadt kleiner laden (core/bilder_lader.gd). Schwankt die Automatik nur gerade unten, bleiben sie gross
 static func knapp() -> bool: var s: Dictionary = _spiel().settings; return str((s.get("auto_stand", {}) as Dictionary).get("hoechste", "")) == "niedrig" if auto() else str(s.get("preset", "")) == "niedrig"
 ## Innere Aufloesung, mit der gerade gerechnet wird
 static func innen() -> float: return bild if auto() else clampf(float(_spiel().settings.get("render_scale", 1.0)), .4, 1.5)
@@ -112,13 +134,16 @@ static func _einrichten(s: Dictionary, karte: String, art: int, px: Vector2i, he
 	if not s.stufe_auto: s.karte = karte; return
 	var d: Variant = s.get("auto_stand"); if not d is Dictionary or str(d.get("karte", "")) != karte or str(d.get("schirm", "")) != "%dx%d" % [px.x, px.y]: s.auto_stand = neuer_stand(karte, art, px, hertz)
 	else:                                                                # war die Karte letztes Mal nur gestoert (Aufnahme, Download), darf das nicht haengen bleiben: Ziel und Deckel kommen immer frisch von der Karte
-		var n := Regler.schaetzen(karte, art, px, hertz); d.mp = n.mp; if Regler.STUFEN.find(str(d.get("heim", ""))) < Regler.STUFEN.find(n.heim): d.heim = n.heim
+		var n := Regler.schaetzen(karte, art, px, hertz, grafikspeicher()); d.mp = n.mp; if Regler.STUFEN.find(str(d.get("heim", ""))) < Regler.STUFEN.find(n.heim): d.heim = n.heim
 		if int(s.get("sicher_starts", 0)) < 2: d.hoechste = n.hoechste          # zweimal beim Laden abgestuerzt: der Deckel vom abgesicherten Start bleibt
 	s.karte = karte; _uebernehme(s)
 static func neuer_stand(karte: String, art: int, px: Vector2i, hertz: float) -> Dictionary:
-	var d := Regler.schaetzen(karte, art, px, hertz); d.karte = karte; d.schirm = "%dx%d" % [px.x, px.y]; d.spar = 0; d.welt = 0; return d
+	var d := Regler.schaetzen(karte, art, px, hertz, grafikspeicher()); d.karte = karte; d.schirm = "%dx%d" % [px.x, px.y]; d.welt = 0; return d
+## Weg "einfach" des Launchers: Godot zeichnet mit "mobile". Dem fehlen FSR 2, Eckenschatten, automatische Belichtung und Rechenschritte im Bild, darum bleibt es dort bei "niedrig"
+static func mobil() -> bool: return RenderingServer.get_current_rendering_method() == "mobile"
 static func _uebernehme(s: Dictionary) -> void:
-	var d: Dictionary = s.auto_stand; s.preset = str(d.get("stufe", "mittel")); bild = clampf(float(d.get("bild", .77)), Regler.BILD_MIN, 1.0); spar = int(d.get("spar", 0)); _stadtwerte(int(d.get("welt", 0)))
+	var d: Dictionary = s.auto_stand; if mobil(): d.merge({stufe = "niedrig", hoechste = "niedrig"}, true)
+	s.preset = str(d.get("stufe", "mittel")); bild = clampf(float(d.get("bild", .77)), Regler.BILD_TIEF if d.get("ruhig", false) else Regler.BILD_MIN, 1.0); spar = int(d.get("spar", 0)); _stadtwerte(int(d.get("welt", 0)))
 static func _stadtwerte(w: int) -> void: var q: Array = Regler.WELT[clampi(w, 0, Regler.WELT.size() - 1)]; verkehr = q[0]; schatten = q[1]
 
 # ------------------------------------------------------------------ Fenster
@@ -154,9 +179,12 @@ static func fenster(voll: bool) -> void:
 ## die Bildrate auf die Haelfte fallen zu lassen (60 -> 30). Kann ein Treiber das nicht, nimmt Godot normales VSync. Grenze -1 = passend zum Bildschirm: knapp unter seiner
 ## Frequenz (G-Sync, FreeSync), bei VSync an einem Bildschirm bis 75 Hz knapp darueber: Der kann das fast nie, 58 Bilder auf 60 Hz waeren dort zwei Ruckler pro Sekunde.
 static var _grenze := 0
+static var _wunsch := 0                    ## Bildgrenze ohne ruhe
+static var ruhe := 0                       ## schwache Karte: gleichmaessig so viele Bilder (regler.gd ruhig), 0 = aus. Gilt erst ab dem Menue, das Laden soll nicht warten
 static var hinten := false                 ## das Spiel ist gerade nicht vorn (core/fokus.gd)
 static func bildtakt() -> void:
 	var s: Dictionary = _spiel().settings; _grenze = grenze(int(s.get("fps_grenze", -1)), 60.0 if ohne_bild() else _hertz(), bool(s.get("vsync", true))); if _grenze == 0: _grenze = 400          # "Keine Grenze": ueber 400 sieht niemand etwas, der Tonserver bekaeme zu wenig Luft (audio/waechter.gd)
+	_wunsch = _grenze; if ruhe > 0 and auto(): _grenze = mini(_grenze, ruhe)
 	Engine.max_fps = _grenze; if hinten: bildtakt_weg(false)
 	if ohne_bild(): return
 	var v := DisplayServer.VSYNC_ADAPTIVE if bool(s.get("vsync", true)) else DisplayServer.VSYNC_DISABLED; if DisplayServer.window_get_vsync_mode() != v: DisplayServer.window_set_vsync_mode(v)
@@ -174,7 +202,7 @@ func _input(e: InputEvent) -> void:
 func _ready() -> void:
 	im_menue.nur_bild = true; tree_exiting.connect(_fahrt_ende); if ohne_bild(): return
 	if not arg("--ohne-vorbereiten"): Events.graphics_changed.connect(func(_p: String) -> void: _bereit = true; _vorzeichnen(), CONNECT_ONE_SHOT)          # main.gd meldet die Stufe einmal, sobald die Stadt steht
-	Events.graphics_changed.connect(func(_p: String) -> void: if _bereit and not nur_welt and not knapp(): load("res://scripts/core/bilder_klein.gd").voll(get_tree()))
+	Events.graphics_changed.connect(func(_p: String) -> void: if _bereit and not nur_welt: load("res://scripts/core/bilder_lader.gd").umstellen(get_tree()))
 	_rid = get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(_rid, true)
 	get_tree().physics_frame.connect(_los); get_tree().process_frame.connect(_los); RenderingServer.frame_pre_draw.connect(func() -> void: _t1 = Time.get_ticks_usec())
 ## Erster Aufruf in einem Bild (Physik oder Bildschritt): ab hier rechnet der Prozessor, bis das Zeichnen beginnt
@@ -185,7 +213,8 @@ func _process(_d: float) -> void:
 	if not _reihe.is_empty(): _reihe.pop_front().call()
 	if ohne_bild() or not an: return
 	if not _takt_da:                                                     # erstes Bild im Menue: Regler auf den geschaetzten oder gelernten Stand
-		_takt_da = true; bildtakt(); if auto() and Game.settings.has("auto_stand"): regler.setze(Game.settings.auto_stand); im_menue.setze(Game.settings.auto_stand)
+		_takt_da = true; if auto() and Game.settings.has("auto_stand"): regler.setze(Game.settings.auto_stand); im_menue.setze(Game.settings.auto_stand); ruhe = Regler.ruhezahl(_hertz()) if regler.ruhig else 0
+		bildtakt()
 	if Engine.max_fps != _grenze: bildtakt()                             # andere Einstellungen setzen die Bildgrenze roh, ohne "passend zum Bildschirm"
 	if is_instance_valid(_vor): _neu(3.0); return
 	var jetzt := Time.get_ticks_usec(); var ms := (jetzt - _tb) * .001 if _tb > 0 else 0.0; _tb = jetzt; if Game.in_menu != _menue: _wechsel()
@@ -233,14 +262,16 @@ static func uebersetzt() -> int:
 
 ## Eine Messung auswerten (vom Test auch direkt aufgerufen): mittlere Bild-, Grafik- und Prozessorzeit in ms
 func messen(sek: float, ms: float, gpu: float, cpu: float, hertz := 0.0) -> void:
-	var r := im_menue if _menue else regler; r.ziel = Regler.zielbild(hertz if hertz > 0.0 else _hertz(), Engine.max_fps)
+	var r := im_menue if _menue else regler; r.hertz = hertz if hertz > 0.0 else _hertz(); r.ziel = Regler.zielbild(r.hertz, _wunsch if ruhe > 0 else Engine.max_fps)
 	if not ohne_bild(): var w := get_tree().root.size; r.mp = maxf(.2, w.x * w.y / 1e6)
 	if not auto(): r.engpass = "" if ms < 1070.0 / r.ziel else ("grafik" if gpu >= cpu else "prozessor"); return
 	var was := r.takt(sek, ms, gpu, cpu); if was != Regler.NICHTS: _umsetzen(was, r)
 func _umsetzen(was: int, r: Regler) -> void:
 	bild = r.bild; if r == im_menue: _himmel("schaerfe"); return
+	if was & Regler.RUHE: ruhe = Regler.ruhezahl(r.hertz) if r.ruhig else 0; bildtakt()
 	spar = r.spar; _stadtwerte(r.welt); var s: Dictionary = Game.settings; var st := r.stand(); s.preset = st.stufe; var alt: Dictionary = s.get("auto_stand", {}); st.karte = alt.get("karte", ""); st.schirm = alt.get("schirm", ""); s.auto_stand = st
-	print("[Automatik] %s: Stufe %s, Auflösung %d %%, gespart %d, Stadt %d" % [r.grund, s.preset, roundi(bild * 100.0), spar, r.welt])
+	print("[Automatik] %s: Stufe %s, Auflösung %d %%, gespart %d, Stadt %d%s" % [r.grund, s.preset, roundi(bild * 100.0), spar, r.welt, ", ruhig mit %d Bildern" % ruhe if ruhe > 0 else ""])
+	if was == Regler.RUHE: return
 	if was == Regler.BILD: _himmel("schaerfe"); return
 	var h := get_tree().get_first_node_in_group("himmel"); if h: h.preset = s.preset; h.umstellen()
 	if _stadt == "": _stadt = str(alt.get("stufe", ""))
@@ -257,12 +288,12 @@ func automatik(b: bool) -> void:
 	var s: Dictionary = Game.settings; s.stufe_auto = b; s.auto_02 = true
 	if b:
 		var p := Vector2i(1920, 1080) if ohne_bild() else DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
-		s.auto_stand = neuer_stand(RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_type(), p, 60.0 if ohne_bild() else _hertz()); _uebernehme(s); regler = Regler.new(); regler.setze(s.auto_stand); im_menue.setze(s.auto_stand)
+		s.auto_stand = neuer_stand(RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_type(), p, 60.0 if ohne_bild() else _hertz()); _uebernehme(s); regler = Regler.new(); regler.setze(s.auto_stand); im_menue.setze(s.auto_stand); ruhe = Regler.ruhezahl(60.0 if ohne_bild() else _hertz()) if regler.ruhig else 0; bildtakt()
 	else: aus(); return
 	_stadt = str(s.preset); _reihe.clear(); Events.graphics_changed.emit(_stadt); _neu(4.0)
 
 ## Automatik weg: alles, was sie weggelassen hat, kommt wieder. Stufe und Aufloesung stehen in den Einstellungen
-func aus() -> void: spar = 0; _stadtwerte(0); regler.welt = 0; _stadt = str(Game.settings.preset); _reihe.clear(); Events.graphics_changed.emit(_stadt); _neu(4.0)
+func aus() -> void: ruhe = 0; bildtakt(); spar = 0; _stadtwerte(0); regler.welt = 0; _stadt = str(Game.settings.preset); _reihe.clear(); Events.graphics_changed.emit(_stadt); _neu(4.0)
 
 # ------------------------------------------------------------------ Leistung: Zeile im Protokoll, kleine Anzeige
 func _zaehle(ms: float, g: float, c: float) -> void:
@@ -301,19 +332,19 @@ class Tafel extends Control:
 # ------------------------------------------------------------------ Grafik geht nicht
 static func hindernis() -> String:
 	if ohne_bild(): return ""
-	if RenderingServer.get_current_rendering_method() != "forward_plus": return "kein_vulkan"
+	if not RenderingServer.get_current_rendering_method() in ["forward_plus", "mobile"]: return "kein_vulkan"          # mobile = Weg "einfach" des Launchers
 	if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU and not arg("--fenster") and not selbsttest(): return "ohne_karte"
 	return ""
 
 ## Schlichte Seite nur aus Grundbausteinen: laeuft auch, wenn Shader und Vorschau nicht gehen. weiter = "Trotzdem starten" (nur wenn es ueberhaupt geht)
 static func meldung(eltern: Node, grund: String, weiter := Callable()) -> void:
 	const Stil := preload("res://scripts/ui/stil.gd")
-	print("Start angehalten: ", grund); var cl := CanvasLayer.new(); cl.layer = 90; eltern.add_child(cl); var w := Control.new(); w.theme = Stil.thema(); w.set_anchors_preset(Control.PRESET_FULL_RECT); cl.add_child(w)
+	print("Start angehalten: ", grund); hindernis_grund = grund; ort("start"); var cl := CanvasLayer.new(); cl.layer = 90; eltern.add_child(cl); var w := Control.new(); w.theme = Stil.thema(); w.set_anchors_preset(Control.PRESET_FULL_RECT); cl.add_child(w)
 	var f := ColorRect.new(); f.color = Color("#0b0d11"); f.set_anchors_preset(Control.PRESET_FULL_RECT); w.add_child(f); var kante := ColorRect.new(); kante.color = Stil.AKZENT; kante.set_anchors_preset(Control.PRESET_LEFT_WIDE); kante.custom_minimum_size.x = 10; w.add_child(kante)
 	var m := CenterContainer.new(); m.set_anchors_preset(Control.PRESET_FULL_RECT); w.add_child(m); var v := VBoxContainer.new(); v.custom_minimum_size.x = 980; v.add_theme_constant_override("separation", 14); m.add_child(v)
 	var karte := RenderingServer.get_video_adapter_name(); v.add_child(Stil.label("Deine Grafikkarte macht hier noch nicht mit" if grund == "kein_vulkan" else "Windows benutzt deine Grafikkarte nicht", "titel"))
 	v.add_child(Stil.label("ZWEITAKT braucht eine Grafikkarte, die Vulkan kann. Das können fast alle Karten seit 2016. Meistens fehlt nur ein neuer Treiber." if grund == "kein_vulkan" else "Das Bild würde gerade vom Prozessor gemalt, das ruckelt viel zu stark. Fast immer fehlt nur der richtige Treiber für deine Grafikkarte.", "text", Stil.TEXT2, true))
-	for t: String in ["Hol dir den neuesten Treiber direkt von NVIDIA, AMD oder Intel und starte den Rechner neu.", "Hat dein Laptop zwei Grafikkarten? Stell in Windows unter System > Bildschirm > Grafik für ZWEITAKT „Hohe Leistung“ ein.", "Klappt es dann immer noch nicht, schick uns die Protokolldatei. Der Knopf unten zeigt sie dir."]:
+	for t: String in (["Schließ das Spiel und klick im Launcher noch einmal auf den Knopf. Er startet es dann von selbst auf eine andere Art."] if weg() in ["normal", "sicher", "d3d12"] else []) + ["Hol dir den neuesten Treiber direkt von NVIDIA, AMD oder Intel und starte den Rechner neu.", "Hat dein Laptop zwei Grafikkarten? Stell in Windows unter System > Bildschirm > Grafik für ZWEITAKT „Hohe Leistung“ ein.", "Klappt es dann immer noch nicht, schick uns die Protokolldatei. Der Knopf unten zeigt sie dir."]:
 		var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 16); var n := Stil.label(str(v.get_child_count() - 1), "kopf", Stil.AKZENT); n.custom_minimum_size.x = 28; n.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; r.add_child(n); var l := Stil.label(t, "text", null, true); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l); v.add_child(r)
 	v.add_child(Stil.label("Gefunden wurde: " + (karte if karte != "" else "keine Grafikkarte"), "hinweis", Stil.TEXT3)); var kn := HBoxContainer.new(); kn.add_theme_constant_override("separation", 12); v.add_child(kn)
 	var knoepfe := [["Spiel schließen", func() -> void: ort(""); (Engine.get_main_loop() as SceneTree).quit()], ["Protokoll zeigen", func() -> void: ordner()]]; if weiter.is_valid(): knoepfe.append(["Trotzdem starten", func() -> void: cl.queue_free(); weiter.call()])

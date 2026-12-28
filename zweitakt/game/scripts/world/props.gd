@@ -8,7 +8,10 @@ const ROT := 0
 const ROTGELB := 1
 const GRUEN := 2
 const GELB := 3
-const PRESET := {niedrig = [.55, 6, 0, 26.0], mittel = [.8, 10, 0, 32.0], hoch = [1.0, 16, 2, 38.0], ultra = [1.45, 22, 4, 44.0]}  ## Sichtweite, Lichter, davon mit Schatten, Radius loser Teile
+const PRESET := {niedrig = [.38, 4, 0, 26.0], mittel = [.8, 10, 0, 32.0], hoch = [1.0, 16, 2, 38.0], ultra = [1.45, 22, 4, 44.0]}  ## Sichtweite, Lichter, davon mit Schatten, Radius loser Teile
+const Himmel := preload("res://scripts/world/sky.gd")
+const KARG := [.38, .30, .24, .18]         ## Sichtweite auf "niedrig" je Sparschritt der Automatik (sky.gd karg())
+const GROSS := 100.0                       ## auf "niedrig" werfen nur Teile ab dieser Schattenweite Schatten (Laternen, Masten, Buswartehaus), Schilder und Zaeune nicht
 const LAMPEN_EBENE := 1 << 19
 const STEIN := ["mauer_putz", "mauer_stein", "mauer_quader", "mauer_beton", "mauer_sockel", "gabione", "betonwand", "steinblock", "blumenkuebel", "stromkasten", "poller_alt", "wegkreuz", "grenzstein"]
 
@@ -119,7 +122,7 @@ func build(_world) -> void:
 		arten.append(o); art[t] = o
 	_lampen_bauen(); _lichter_bauen()
 	Events.time_changed.connect(_zeit); Events.weather_changed.connect(_wetter); Events.graphics_changed.connect(_grafik)
-	_grafik(str(Game.settings.get("preset", "hoch"))); _zeit(_hour)
+	add_to_group("spart"); _grafik(str(Game.settings.get("preset", "hoch"))); _zeit(_hour)
 	var ca := get_viewport().get_camera_3d(); _cam = ca.global_position if ca else Vector3.ZERO
 
 func _exit_tree() -> void:
@@ -228,16 +231,19 @@ func _verstecken(o: Art, t: int) -> void:
 	var x := _xf(o.buf, t); _xf_set(o, t, Transform3D(Basis.from_scale(Vector3.ONE * .0001), x.origin - Vector3(0, 2, 0)))
 
 func _grafik(p: String) -> void:
-	_preset = p if PRESET.has(p) else "hoch"; var f: float = PRESET[_preset][0]
+	_preset = p if PRESET.has(p) else "hoch"; var f: float = PRESET[_preset][0]; var tief := _preset == "niedrig"; if tief: f = KARG[clampi(Himmel.karg(), 0, KARG.size() - 1)]
 	for o in arten:
-		var l: Array = o.meta.lod; o.r = [float(l[0]) * lerpf(1.0, f, .7), float(l[1]) * f, float(l[2]) * f, float(o.meta.get("schatten", 0)) * f]
-		if o.name.begins_with("lamp_"): o.r[2] = maxf(o.r[2], 500.0)
+		var sch := float(o.meta.get("schatten", 0)); if tief and sch < GROSS: sch = 0.0
+		var l: Array = o.meta.lod; o.r = [float(l[0]) * lerpf(1.0, f, .7), float(l[1]) * f, float(l[2]) * f, sch * f]
+		for q: RID in [o.inst[0], o.inst2[0]]: RenderingServer.instance_geometry_set_cast_shadows_setting(q, RenderingServer.SHADOW_CASTING_SETTING_ON if sch > 0.0 else RenderingServer.SHADOW_CASTING_SETTING_OFF)
+		if o.name.begins_with("lamp_"): o.r[2] = maxf(o.r[2], 700.0 * f if tief else 500.0)
 		# Am Rand der Sichtweite waechst das Teil auf den letzten 30 m aus dem Boden, statt zellenweise (32 m) auf einen Schlag dazustehen. 12 m Luft: so weit faehrt man, bis die Art wieder neu gefuellt ist
 		var weich: bool = o.r[2] - o.r[1] > 60.0
 		if weich: o.r[2] += 15.0
 		for q: RID in [o.inst[2], o.inst2[2]]: RenderingServer.instance_geometry_set_shader_parameter(q, "weit", o.r[2] - 12.0 if weich else 0.0)
 	_cam_alt = Vector3(1e9, 0, 0); _lichter_bauen()
 	if _vol: _vol.visible = _preset != "niedrig" and _nacht > .01; _vol.material_override.set_shader_parameter("fern", {mittel = 240.0, hoch = 380.0, ultra = 560.0}.get(_preset, 240.0))
+func sparen() -> void: if _preset == "niedrig": _grafik(_preset)
 func _wetter(k: String) -> void: _nass = {regen = 1.0, gewitter = 1.0, nebel = .25}.get(k, 0.0); _param("naesse", _nass); _mat.netz.set_shader_parameter("naesse", _nass); _zeit(_hour)
 func _zeit(h: float) -> void:
 	_hour = fposmod(h, 24.0); var n := maxf(1.0 - smoothstep(5.6, 6.6, _hour), smoothstep(19.4, 20.3, _hour)); _nacht = maxf(n, .75 if _nass >= 1.0 and (_hour < 8.5 or _hour > 17.0) else 0.0); _param("nacht", _nacht)

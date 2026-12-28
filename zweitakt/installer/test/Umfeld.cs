@@ -33,6 +33,7 @@ namespace ZweitaktSetup.Test
         public void Eintragen(Eintrag e) => Eingetragen = e;
         public void Austragen() { Ausgetragen++; Eingetragen = null; }
         public string EingetragenerOrdner() => Eingetragen?.Ordner;
+        public PcDaten Daten = new PcDaten(); public PcDaten Pc() => Daten;
         public void Protokoll(string t) { lock (Zeilen) Zeilen.Add(t); }
         public string Alles { get { lock (Zeilen) return string.Join("\n", Zeilen); } }
     }

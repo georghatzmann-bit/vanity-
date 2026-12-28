@@ -43,6 +43,14 @@ namespace ZweitaktSetup
             return l.Where(n => !new[] { "desktop", "user", "admin", "windows", "launcher", "spiel" }.Contains(n.ToLowerInvariant())).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
+        /// <summary>Aus dem Protokoll des Spiels nur Zeilen, die etwas über den Rechner und das Laden sagen. Alles andere bleibt weg, so kann nichts Persönliches und kein Freundescode mitkommen.</summary>
+        static readonly Regex Spielzeile = new Regex(@"^(\[(Bild|Welt|Grafik|Start|Leistung|Automatik|Ende|Version)\] |(USER |SCRIPT )?(ERROR|WARNING): |\s+at: |Godot Engine v|Vulkan |D3D12 |OpenGL |ZWEITAKT: HEIMSHEIM, Version|System: |Prozessor: |Grafikkarte: |Grafikart: |Bildschirm: |Einstellung: |Letztes Mal nicht sauber|Start angehalten|Startweg: )", RegexOptions.CultureInvariant);
+        static readonly Regex Verbindung = new Regex(@"(?i)code|freund|runde|lobby|adresse|chat|name", RegexOptions.CultureInvariant);
+        public static string Spiel(string datei, int zeilen)
+        {
+            var l = Ende(datei, 2000).Replace("\r", "").Split('\n').Where(z => Spielzeile.IsMatch(z) && !(z.StartsWith("[Version]") && Verbindung.IsMatch(z))).Select(z => z.Length > 300 ? z.Substring(0, 300) + " …" : z).ToList(); return string.Join("\n", l.Skip(Math.Max(0, l.Count - zeilen)));
+        }
+
         /// <summary>Die letzten Zeilen einer Datei, ohne sie ganz zu laden.</summary>
         public static string Ende(string datei, int zeilen)
         {
