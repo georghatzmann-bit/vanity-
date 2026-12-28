@@ -10,7 +10,7 @@ const SURF := {asphalt = "rollen_asphalt", concrete = "rollen_asphalt", metal = 
 const SURF_DB := {asphalt = -7.0, concrete = -5.0, metal = 0.0, cobble = -1.0, gravel = -3.0, dirt = -6.0, grass = -4.0, forest = -1.0}
 const Raum := preload("res://scripts/audio/raum.gd")
 const HUPE := {ente = "hupe_ente", mehrklang = "hupe_mehrklang", lkw = "lkw_hupe", sirene = "hupe_sirene"}      ## Slot "hupe", sonst Serie
-const HUPE_SERIE := {schwalbe = "hupe_schwalbe", star = "hupe_schwalbe", habicht = "hupe_schwalbe"}              ## Hupe im Blechkleid: tiefer
+const HUPE_SERIE := {rocks = "auto_hupe", schwalbe = "hupe_schwalbe", star = "hupe_schwalbe", habicht = "hupe_schwalbe"}              ## Hupe im Blechkleid: tiefer
 const HARD := ["asphalt", "concrete", "cobble", "metal"]
 const HUPE_50 := ["beta", "fantic"]                                                                              ## Enduro: helle Schnarre
 const SCHEIBE_V := ["bre_scheibe", "bre_260", "bre_sr50", "bre_race", "bre_rundum"]; const SCHEIBE_H := ["bre_race", "bre_rundum"]      ## bei den Simson-Mopeds, sonst Trommel. Alle anderen haben ab Werk Scheiben

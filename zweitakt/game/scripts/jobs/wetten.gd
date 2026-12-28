@@ -92,6 +92,7 @@ func orte() -> Array[Dictionary]:
 func _grund(id: String) -> String:
 	var f := _heute(); if f.sieg.get(id, false): return "%s hat heute genug verloren. Morgen gibt es Revanche." % PLAETZE[id].wer
 	if int(f.nieder.get(id, 0)) >= 3: return "%s will dir heute nicht noch mehr Geld abnehmen. Komm morgen wieder." % PLAETZE[id].wer
+	if str(PLAETZE[id].art) == "wheelie" and (load("res://scripts/bike/fahrzeug.gd") as GDScript).ist_auto(Game.player): return "Mit dem Auto? Komm wieder, wenn du ein Moped dabei hast."
 	if str(PLAETZE[id].art) == "wheelie" and Dyno.wh_kraft(Game.config()) < Dyno.HAELT: return "Dein Moped hält noch keinen Wheelie. Es braucht mehr Kraft, am meisten bringt ein größerer Zylinder."
 	return ""
 
@@ -272,12 +273,12 @@ func _ort_gegner(id: String) -> Vector2: var n: Node3D = _g[id].n; return Vector
 var _geladen := {}
 func _vorladen(id: String) -> void:
 	if _geladen.has(id): return
-	var p := "res://assets/models/mopeds/%s.glb" % str(_cfg(id).bike); _geladen[id] = p; if ResourceLoader.exists(p) and not ResourceLoader.has_cached(p): ResourceLoader.load_threaded_request(p)
+	var p: String = load("res://scripts/bike/fahrzeug.gd").datei(str(_cfg(id).bike)); _geladen[id] = p; if ResourceLoader.exists(p) and not ResourceLoader.has_cached(p): ResourceLoader.load_threaded_request(p)
 ## Fertige Gegner stehen unsichtbar und angehalten bereit (main.gd baut sie beim Laden): Hinfahren und Wegfahren kosten dann kein Bild
 var _lager := {}
 func vorbauen(id: String) -> Node3D:
 	if _lager.has(id) and is_instance_valid(_lager[id]): return _lager[id]
-	var n: Node3D = load("res://scripts/bike/bike.gd").new(); n.name = "Gegner_" + id; add_child(n); n.set_remote(true); n.setup(_cfg(id)); n.visible = false; n.process_mode = Node.PROCESS_MODE_DISABLED; _lager[id] = n
+	var n: Node3D = load("res://scripts/bike/fahrzeug.gd").neu(str(_cfg(id).bike)); n.name = "Gegner_" + id; add_child(n); n.set_remote(true); n.setup(_cfg(id)); n.visible = false; n.process_mode = Node.PROCESS_MODE_DISABLED; _lager[id] = n
 	return n
 func _gegner_da(id: String) -> void:
 	var wo := warteplatz(id); var d := _richtung(id); if PLAETZE[id].art == "donut": d = Vector2(-1, -.3).normalized()

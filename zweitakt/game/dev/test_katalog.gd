@@ -3,7 +3,7 @@ extends "res://dev/test_physik.gd"
 ##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_katalog.gd -- [--only=schema,dominanz] [--moped=star] [--liste]
 ## Rueckgabewert = Zahl der Fehler. --liste druckt je Moped den besten Aufbau.
 const Motor := preload("res://scripts/bike/engine.gd")
-var Halt: GDScript = load("res://scripts/bike/verschleiss.gd")
+var Halt: GDScript = load("res://scripts/bike/verschleiss.gd"); const Vierrad := preload("res://scripts/bike/vierrad.gd")
 const KAUF := ["zylinder", "kolben", "kurbelwelle", "kopf", "gehaeuse", "zuendung", "kerze", "vergaser", "membran", "luftfilter", "kruemmer", "auspuff", "kupplung", "primaer", "getriebe", "ritzel", "kette"]
 const LOOK := ["design", "deko", "unterlicht", "hupe"]                 ## hier zaehlt nur Geschmack
 ## Echte Eckdaten der Serie: [PS, Drehzahl, Nm]  (Werksangaben, siehe "daten" im Katalog)
@@ -22,8 +22,10 @@ const NEUE := {
 		["jt_dro_offen", "jt_zyl_95", "jt_kw_renn", "jt_zue_prog", "jt_ver_28", "jt_mem_doppel", "jt_luf_carbon", "jt_aus_95", "jt_kup_renn", "jt_gew_24", "jt_rie_breit", "jt_var_giga", "jt_fed_cnc", "jt_pri_renn2", "jt_kue_gross"]],
 	ninja = [[], ["ni_aus_ohne", "bli_ohne", "ni_spi_fluegel", "ni_sit_hoecker"], ["ni_aus_sport", "ni_ecu_kit", "ni_luf_dauer", "ni_krm_sport", "ni_rit_15"],
 		["ni_zyl_183", "ni_ecu_race", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_port", "ni_kol_schmiede", "ni_kw_verst", "ni_ver_46", "ni_kup_anti", "ni_get_quick", "ni_kra_50"],
-		["ni_zyl_450", "ni_ecu_race", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_port", "ni_kol_schmiede", "ni_kw_renn", "ni_ver_46", "ni_kup_renn", "ni_get_renn", "ni_kra_36", "ni_kue_gross", "ni_ket_renn", "ni_schw_alu", "ni_rit_17"]]}
-const NEUE_GRENZE := {beta = [28.0, 128.0], eride = [90.0, 175.0], ninja = [66.0, 200.0], jet = [33.0, 150.0]}      # hoeher als bis 0.2.1: Auftraggeber wollte am 26.12. je Fahrzeug eine Reihe "voellig uebertrieben" (95er Rennmotor, 450er Cross-Motor)
+		["ni_zyl_450", "ni_ecu_race", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_port", "ni_kol_schmiede", "ni_kw_renn", "ni_ver_46", "ni_kup_renn", "ni_get_renn", "ni_kra_36", "ni_kue_gross", "ni_ket_renn", "ni_schw_alu", "ni_rit_17"]],
+	r125 = [[], ["yr_aus_sport", "yr_luf_dauer"], ["yr_krm_renn", "yr_aus_race", "yr_ecu_race", "yr_luf_renn"], ["yr_zyl_155", "yr_kpf_nocke", "yr_krm_renn", "yr_aus_race", "yr_ecu_race", "yr_luf_renn", "yr_kup_satz"],
+		["yr_zyl_195", "yr_kpf_port", "yr_ecu_race", "yr_luf_renn", "yr_krm_renn", "yr_aus_titan", "yr_kw_verst", "yr_kup_kera", "yr_get_quick2", "yr_ket_verst", "yr_kue_zusatz"]]}
+const NEUE_GRENZE := {beta = [28.0, 128.0], eride = [90.0, 175.0], ninja = [66.0, 200.0], jet = [33.0, 150.0], r125 = [26.0, 160.0]}      # hoeher als bis 0.2.1: Auftraggeber wollte am 26.12. je Fahrzeug eine Reihe "voellig uebertrieben" (95er Rennmotor, 450er Cross-Motor)
 const HALB := {
 	neu = ["zyl_70", "ver_21", "luf_sport", "aus_reso", "krm_32", "zue_vape", "kol_einring", "kup_5", "kw_verst", "geh_ueber", "ket_verst", "bre_scheibe", "rei_sport"],
 	alt = ["zyl_75", "ver_21", "luf_sport", "aus_reso", "krm_32", "zue_vape", "kol_einring", "kup_5", "kw_verst", "geh_ueber", "ket_verst", "bre_scheibe", "rei_sport"]}
@@ -111,7 +113,7 @@ func p_schema() -> void:
 		for f in t.fits: if not c.bikes.has(f): bad.append(t.id + ": Moped " + f)
 		for k: String in t.mods:
 			var kk := k if Motor.DEF.has(k) else k.trim_suffix("_x").trim_suffix("_p")
-			if not Motor.DEF.has(kk): bad.append(t.id + ": Wert " + k)
+			if not Motor.DEF.has(kk) and not (t.fits == ["rocks"] and (Vierrad.GRUND.has(kk) or Vierrad.GRUND.has(k) or k in ["lade_x", "laden"])): bad.append(t.id + ": Wert " + k)          # das Auto rechnet mit vierrad.gd, geprueft in test_rocks_teile.gd
 			if k.ends_with("_x") and not Motor.SETZT.has(k) and (float(t.mods[k]) < 0.4 or float(t.mods[k]) > 4.0): bad.append("%s: %s = %s" % [t.id, k, t.mods[k]])
 		if t.has("klang"): for k in ["laut", "hell", "knall"]: if not t.klang.has(k): bad.append(t.id + ": Klang")
 		if t.slot == "auspuff" and not str(t.get("klang", {}).get("basis", "")) in ["stock", "sport", "resonanz", "doppel"]: bad.append(t.id + ": Klangbasis")
@@ -120,11 +122,12 @@ func p_schema() -> void:
 		for k in ["name", "year", "price", "desc", "base", "stock", "colors", "daten", "plus", "minus"]: if not m.has(k): bad.append("%s ohne %s" % [bk, k])
 		for k in ["motor", "ps", "nm", "vmax", "gaenge", "gewicht", "radstand", "reifen", "bauzeit"]: if not m.daten.has(k): bad.append("%s: Daten ohne %s" % [bk, k])
 		for k in ["lack", "lack2", "felge", "sitz"]: if not Color.html_is_valid(str(m.colors.get(k, ""))): bad.append("%s: Farbe %s" % [bk, k])
-		for k: String in m.base: if not Motor.DEF.has(k): bad.append("%s: Wert %s" % [bk, k])
+		for k: String in m.base: if not Motor.DEF.has(k) and not (bk == "rocks" and Vierrad.GRUND.has(k)): bad.append("%s: Wert %s" % [bk, k])
 		for s: String in slots:
 			var t: Dictionary = nach_id.get(m.stock.get(s, ""), {})
 			if not m.stock.has(s) and im_slot(s, bk).is_empty() and (NEUE.has(bk) or s in ["drossel", "akku", "kettenrad", "variomatik", "gewichte", "gegenfeder", "riemen", "kuehlung", "motordeckel", "schwinge", "faltenbalg", "armaturen", "tankdeckel", "seitendeckel", "staender", "endtopf", "controller", "motor", "ladegeraet"]): continue                 # so ein Teil hat dieses Moped nicht
 			if s == "membran" and t.is_empty(): continue            # ab Werk ohne Membran (Star, Habicht, S50)
+			if t.is_empty() and not m.stock.has(s) and (bk == "rocks" or im_slot(s, bk).is_empty() and not im_slot(s, "rocks").is_empty()): continue          # Plaetze, die es nur am Auto gibt, und umgekehrt
 			if t.is_empty() or t.slot != s or not passt(t, bk): bad.append("%s/%s Serie falsch" % [bk, s])
 			elif float(t.price) > 0.0 or int(t.level) != 0 or not (t.needs as Array).is_empty(): bad.append("%s/%s Serie kostet oder braucht etwas" % [bk, s])
 			if not NEUE.has(bk) and im_slot(s, bk).size() < 2 and s not in ["buegel", "verkleidung", "kotfluegel", "membran"]: bad.append("%s/%s keine Auswahl" % [bk, s])
@@ -133,7 +136,7 @@ func p_schema() -> void:
 	for t: Dictionary in alle: if float(t.price) == 0.0 and not t.visual == "ohne" and not t.has("groesse_von") and not c.bikes.values().any(func(m): return m.stock.get(t.slot) == t.id): bad.append(t.id + ": geschenkt")
 	for t: Dictionary in alle: if float(t.price) == 0.0 and t.visual != "ohne" and not (t.fits as Array).all(func(f): return c.bikes[f].stock.get(t.slot) == t.id or int(t.level) == 0): bad.append(t.id + ": gratis, aber nicht Serie")
 	ok("Aufbau der Datei", bad.is_empty(), "%s" % [bad.slice(0, 12)])
-	ok("Umfang", alle.size() >= 200 and slots.size() >= 38 and c.bikes.size() == SERIE.size() + NEUE.size(), "%d Teile, %d Slots in %d Gruppen, %d Mopeds" % [alle.size(), slots.size(), gruppen.size(), c.bikes.size()])
+	ok("Umfang", alle.size() >= 200 and slots.size() >= 38 and c.bikes.size() == SERIE.size() + NEUE.size() + 1, "%d Teile, %d Slots in %d Gruppen, %d Mopeds" % [alle.size(), slots.size(), gruppen.size(), c.bikes.size()])
 	var sicht := {}; for s: Dictionary in c.slots: if s.sichtbar: sicht[s.id] = 1
 	ok("Sichtbare Teile", alle.filter(func(t): return sicht.has(t.slot)).size() >= 120, "%d" % alle.filter(func(t): return sicht.has(t.slot)).size())
 	var preise: Array = SERIE.keys().map(func(k): return float(c.bikes[k].price)); preise.sort(); var steigt := preises_ok(preise)

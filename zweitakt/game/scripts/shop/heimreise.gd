@@ -32,6 +32,7 @@ static func grund() -> String:
 	if not hat(): return "Die Werkstatt musst du erst finden."
 	if _schicht() and (_schicht().get("_haelt") or _schicht().zustand != 0 and p.global_position.y < 0.0): return "Fahr erst aus dem Schuppen raus." if Zuhause.da() else "Du bist schon da."
 	if p.st.crashed: return "Steh erst wieder auf."
+	if Game.faehrt_mit(): return "Steig erst ab."
 	if Game.zu_fuss(): return "Steig erst auf dein Moped."
 	var pa := panne(); if pa != "": return pa
 	var h := _baum().get_first_node_in_group("hud"); var w: Variant = Game.world; var pol: Variant = w.sys.get("police") if is_instance_valid(w) and w.get("sys") is Dictionary else null

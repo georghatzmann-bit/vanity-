@@ -77,12 +77,13 @@ func _process(dt: float) -> void:
 	if Game.in_menu and ziel != Vector2.INF: setze_ziel(Vector2.INF)
 	if not visible: return
 	dt = minf(dt / maxf(Engine.time_scale, .05), .1); _t += dt; var art := str(Game.settings.get("hud", "voll")); var b: Node3D = Game.player; var da: bool = is_instance_valid(b) and b.is_inside_tree() and b.get("st") != null; var zf := Game.zu_fuss(); var st: RefCounted = b.st if da else null
-	mini.visible = da and art == "voll"; tacho.visible = da and not zf and art != "aus"; _sturz = maxf(0.0, _sturz - dt * .16)
+	var hinten: Node3D = null; if zf and Game.faehrt_mit(): var so := get_tree().get_first_node_in_group("sozius"); hinten = so.moped_von(so.fahrer_von(so.ich())) if so else null          # Mitfahrer sehen den Tacho des Fahrers
+	mini.visible = da and art == "voll"; tacho.visible = da and (not zf or hinten != null) and art != "aus"; _sturz = maxf(0.0, _sturz - dt * .16)
 	_hinweis_takt(dt, st, zf); var fl := Fuss.takt(self, dt); if da: _umgebung(Game.ich(), dt); _kunst_takt(dt, st)
 	var soll := float(Game.state.get("money", 0)); _geld_z = minf(1.0, _geld_z + dt / .4); _geld = lerpf(_geld_von, soll, Stil.sanft(_geld_z)) if _geld_z < 1.0 else soll; _geld_t = maxf(0.0, _geld_t - dt); _delta_t = maxf(0.0, _delta_t - dt)
 	_pol_t = maxf(0.0, _pol_t - dt) if _polizei <= 0.0 else 1.2; _aa = move_toward(_aa, 1.0 if not auftrag.is_empty() else 0.0, dt * 7.0); _ziel_a = move_toward(_ziel_a, 1.0 if ziel_ort() != Vector2.INF else 0.0, dt / Stil.MITTEL)
 	if da and art != "aus":
-		if tacho.visible: tacho.modulate.a = _ta; if _ta > .01: tacho.aktualisiere(b, dt)
+		if tacho.visible: tacho.modulate.a = _ta; if _ta > .01: tacho.aktualisiere(hinten if hinten else b, dt)
 		_ziel_worte()
 		mini.streif = _ziel_a if Stil.ruhig else Stil.sanft(_ziel_a); if mini.visible: mini.aktualisiere(Game.ich(), dt)
 	if zf or art == "aus": tipps.bild.modulate.a = 0.0          # die Tipps gehoeren zum Fahren

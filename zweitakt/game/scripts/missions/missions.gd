@@ -59,6 +59,7 @@ func grund(id: String) -> String:
 	if not Katalog.hat(id): return "Diese Mission gibt es nicht."
 	var d: Dictionary = Katalog.M[id]
 	for v: String in d.get("nach", []): if not geschafft(v): return "Schaffe erst „%s“." % Katalog.M[v].name
+	if str(d.art) in ["wheelie", "ziel_wheelie", "kupplung", "mix"] and (load("res://scripts/bike/fahrzeug.gd") as GDScript).ist_auto(Game.player): return "Das geht nur mit dem Moped. Beim Auto bleiben die Räder unten."
 	if str(d.art) in ["wheelie", "ziel_wheelie", "kupplung"] and Geschichte.gedrosselt(Game.player): return "Dein Moped ist gedrosselt, das Vorderrad hebt nicht. Erst muss die Drossel raus."
 	return Katalog.fehlt(d, kann())
 func offen(id: String) -> bool: return grund(id) == ""

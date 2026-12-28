@@ -10,7 +10,7 @@ const P := {
 	cam = "res://scripts/camera/camera_rig.gd", sfx = "res://scripts/audio/sfx.gd", music = "res://scripts/audio/music.gd", ambience = "res://scripts/audio/ambience.gd",
 	missions = "res://scripts/missions/missions.gd", net = "res://scripts/net/net.gd", economy = "res://scripts/career/economy.gd", bestellung = "res://scripts/career/bestellung.gd",
 	schau = "res://scripts/camera/mopedschau.gd", jobs = "res://scripts/jobs/jobs.gd", freunde = "res://scripts/life/freunde.gd", laden = "res://scripts/bike/laden.gd",
-	admin = "res://scripts/net/admin.gd",
+	admin = "res://scripts/net/admin.gd", sozius = "res://scripts/net/sozius.gd",
 }
 const START := Vector2(15, 975)            ## Marktplatz
 ## Kamerafahrten hinter dem Hauptmenue: [von, nach, Blickziel von, Blickziel nach, Sekunden]; y = Meter ueber Gelaende
@@ -75,6 +75,7 @@ func _start() -> void:
 	await Zeitlinie.lies(self, "freunde"); _mk("freunde", true); await Zeitlinie.atmen(self)          # Maxi, Mert, Fabian und Najib (life/freunde.gd)
 	await Zeitlinie.lies(self, "net"); await get_tree().process_frame; mod.net = _mk("net"); if mod.net: mod.net.geaendert.connect(_online_neu)
 	await Zeitlinie.lies(self, "admin"); _mk("admin", true); await Zeitlinie.atmen(self)          # Admin-Panel und Show (net/admin.gd). Nur wer den Code hat, darf etwas
+	await Zeitlinie.lies(self, "sozius"); _mk("sozius", true); await Zeitlinie.atmen(self)          # hinten mitfahren
 	_mk("laden"); await get_tree().process_frame; await Zeitlinie.lies(self, "fahrt")          # laden: Strom fuer die E Ride. fahrt: sonst steht das Bild beim Losfahren
 	Events.graphics_changed.emit(Game.settings.preset)
 	if not Startklar.arg("--ohne-vorbereiten"): await _aufwaermen()          # Schalter nur fuer Pruefungen mit Software-Grafik (Speicher)
@@ -165,7 +166,7 @@ func _show_bike() -> void:
 	if _show: _show.queue_free(); _show = null
 	if not ResourceLoader.exists(P.visual): return
 	var cfg: Dictionary = Game.config() if Game.has_save() else Game.stock_config("s51")
-	_show = load(P.visual).new(); add_child(_show); _show.setup(cfg.bike, cfg)
+	_show = load("res://scripts/bike/fahrzeug.gd").sicht(cfg.bike); add_child(_show); _show.setup(cfg.bike, cfg)
 	_show.global_transform = Transform3D(Basis(Vector3.UP, -.6), Vector3(START.x, ground_y(START.x, START.y), START.y))
 
 ## Menue-Hintergrund: -1 = eigenes Moped im Werbefilm, sonst Kamerafahrt durch die Stadt
@@ -244,7 +245,7 @@ func _begin(fresh: bool) -> void:
 	if not fresh and pos.size() == 3: at = Vector2(pos[0], pos[1]); yaw = pos[2]
 	if _online() and Zuhause.da(): var heim := Zuhause.platz(Zuhause.andere()); at = heim[0]; yaw = heim[1]          # online beginnt jeder vor seiner Garage
 	await _boden_vor(at)
-	bike = load(P.bike).new(); bike.name = "Moped"; bike.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(bike); bike.setup(Game.config()); Game.player = bike
+	bike = load("res://scripts/bike/fahrzeug.gd").neu(str(Game.config().get("bike", "s51"))); bike.name = "Moped"; bike.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(bike); bike.setup(Game.config()); Game.player = bike
 	bike.teleport(Vector3(at.x, ground_y(at.x, at.y) + .05, at.y), yaw)
 	_zu_fuss_an(fresh); Zuhause.anmelden()
 	cam = _mk("cam", true)

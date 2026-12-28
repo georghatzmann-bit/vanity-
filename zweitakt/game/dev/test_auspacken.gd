@@ -107,7 +107,7 @@ func _sicht() -> Dictionary:
 	return o
 func _run() -> void:
 	laut = "--laut" in OS.get_cmdline_user_args(); var kurz := "--kurz" in OS.get_cmdline_user_args(); g = root.get_node("Game"); g.state = g.new_state(); g.settings = g.default_settings(); g.in_menu = true
-	var ms := _opt("mopeds"); if ms.is_empty(): ms = ["s51", "schwalbe", "jet", "ninja", "eride"] if kurz else ["s51", "s50", "s51e", "sr50", "schwalbe", "star", "habicht", "jet", "ninja", "eride", "beta", "fantic"].filter(func(x: String) -> bool: return not g.stock_config(x).is_empty())
+	var ms := _opt("mopeds"); if ms.is_empty(): ms = ["s51", "schwalbe", "jet", "ninja", "r125", "eride"] if kurz else ["s51", "s50", "s51e", "sr50", "schwalbe", "star", "habicht", "jet", "ninja", "r125", "eride", "beta", "fantic"].filter(func(x: String) -> bool: return not g.stock_config(x).is_empty())
 	var nur := _opt("slots"); var v: Node = V.new(); v.stumm = true; v.process_mode = Node.PROCESS_MODE_DISABLED; root.add_child(v)
 	for m: String in ms:
 		if not await _laden(m): ok("Moped laedt " + m, false); continue

@@ -41,7 +41,7 @@ func contacts(b: RigidBody3D, s: PhysicsDirectBodyState3D, hitv: Vector3, dt: fl
 		return
 	_touch = 0.15; var imp := hitv.length(); var head := false; var car: Object = null
 	for i in n:
-		if s.get_contact_local_shape(i) == rider_shape: head = true
+		if s.get_contact_local_shape(i) in [rider_shape, 6] and rider_shape == 5 or s.get_contact_local_shape(i) == rider_shape: head = true
 		var o := s.get_contact_collider_object(i)
 		if o is CollisionObject3D and o.collision_layer & 8: car = o
 		_scrape_pos = s.get_contact_collider_position(i); _scrape_n = s.get_contact_local_normal(i)
@@ -94,6 +94,7 @@ func fall(b: RigidBody3D, impact: float, why: String) -> void:
 		var vh := _vorher(v, why); vh.y = 0.0; var fl := Vector3.UP.cross(b._B.x); fl.y = 0.0
 		if vh.length() > 7.0 and fl.length() > 0.5 and fl.normalized().dot(vh.normalized()) > 0.8: _front = vh.normalized(); _front_v = clampf(PRALL * vh.length(), 0.6, 2.4); _heb = minf(_heb, 0.8 + 0.065 * vh.length())
 	if b._shapes.size() > rider_shape: b._shapes[rider_shape].set_deferred("disabled", true)
+	if b._shapes.size() > 6 and rider_shape == 5: b._shapes[6].set_deferred("disabled", true)
 	b._emit("crash", [impact, b.global_position]); shake(b, clampf(0.35 + impact * 0.06, 0.0, 1.0)); b.rumble(1.0)
 	var s: Variant = b._game("state"); if s is Dictionary and s.has("stats") and mine(b): s.stats.crashes = int(s.stats.get("crashes", 0)) + 1
 

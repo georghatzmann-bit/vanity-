@@ -1,7 +1,7 @@
 extends RefCounted
 ## Tacho am Moped. Hier entsteht die Zahl, die ueberall steht: Zeiger, Displays, Tuning-Tachos und die Anzeige im Bild (ui/tacho.gd) lesen alle von hier.
 ##   tempo(st)         wahres Tempo ueber Grund in m/s, auch im Wheelie (bike_state.speed misst entlang des gekippten Rahmens und liest sich dort zu niedrig)
-##   radtempo(st, v)   Tempo des Hinterrads. Simson: Tachowelle sitzt am Getriebe, E Ride: Drehzahl des Motors. Beta und Ninja: Fuehler vorn, zeigt immer das Fahrtempo
+##   radtempo(st, v)   Tempo des Hinterrads. Simson: Tachowelle sitzt am Getriebe, E Ride: Drehzahl des Motors. Beta, Ninja und R125: Fuehler vorn, zeigt immer das Fahrtempo
 ##   skala(cfg, ..)    Ende der Skala, passend zur Hoechstgeschwindigkeit des umgebauten Mopeds, Lachgas und Fahrt bergab eingerechnet
 ##   blick             Ziel der Lenker- und Helmansicht, wenn sie den Tacho sonst nicht frei sieht (BLICK), abgefragt ueber bike_visual.marker("speedo")
 ## Neues Moped mit Display: ein Eintrag in DISPLAY genuegt, Material "tacho" im Modell (UV = ganzes Glas). Werte gehen nur bei Aenderung an die Grafikkarte.
@@ -9,15 +9,15 @@ const Dyno := preload("res://scripts/bike/dyno.gd")
 const Motor := preload("res://scripts/bike/engine.gd")
 const Verschleiss := preload("res://scripts/bike/verschleiss.gd")
 const Strom := preload("res://scripts/bike/strom.gd")
-const DISPLAY := {eride = "tft", beta = "lcd", ninja = "lcdn"}
+const DISPLAY := {eride = "tft", beta = "lcd", ninja = "lcdn", r125 = "tftr"}
 const HELL := ["schwalbe"]                                                  ## elfenbeinfarbenes Zifferblatt
-const START_KM := {s51 = 7129.6, s50 = 18344.2, s51e = 5210.8, schwalbe = 23871.4, star = 31406.7, habicht = 27650.3, sr50 = 12093.5, eride = 1742.0, beta = 2310.0, ninja = 3180.0, jet = 14260.0}
+const START_KM := {s51 = 7129.6, s50 = 18344.2, s51e = 5210.8, schwalbe = 23871.4, star = 31406.7, habicht = 27650.3, sr50 = 12093.5, eride = 1742.0, beta = 2310.0, ninja = 3180.0, r125 = 860.0, jet = 14260.0}
 const SKALEN := [60.0, 80.0, 100.0, 120.0, 140.0, 160.0, 200.0, 260.0, 320.0]
 const MPH := .621371
 const RESERVE := 1.3                                                        ## so viel weiter als das Hoechsttempo auf der Ebene geht das Blatt, damit die Nadel auch bergab nicht am Anschlag steht
 ## Moped__Lenker: so weit liegt das Kameraziel neben der Tachomitte (Meter, x rechts, y hoch, z nach hinten). camera_rig.gd setzt das Auge in festem Abstand dahinter, ein tieferes Ziel laesst es steiler von oben schauen.
 ## Zwei Gruende: Querstrebe des Enduro-Lenkers vor dem Blatt (S51 Enduro, S51) oder das Auge steckt in der Jacke, sobald der Fahrer sich nach vorn legt (alle anderen). Nachmessen mit dev/tacho_sicht.gd --lenker=alle --haltung=alle
-const BLICK := {s51e__stock = Vector3(0, -.08, -.06), s51__enduro = Vector3(0, -.08, -.09), eride__stock = Vector3(0, -.04, -.11), beta__stock = Vector3(0, -.06, -.07), ninja__stock = Vector3(0, -.03, -.05), s51__stummel = Vector3(0, 0, -.07), s51e__stummel = Vector3(0, 0, -.07), s50__stummel = Vector3(0, 0, -.06),
+const BLICK := {s51e__stock = Vector3(0, -.08, -.06), s51__enduro = Vector3(0, -.08, -.09), eride__stock = Vector3(0, -.04, -.11), beta__stock = Vector3(0, -.06, -.07), ninja__stock = Vector3(0, -.03, -.05), r125__stock = Vector3(0, -.03, -.05), r125__yr_len_hoch = Vector3(0, -.05, -.05), r125__yr_len_race = Vector3(0, -.03, -.05), s51__stummel = Vector3(0, 0, -.07), s51e__stummel = Vector3(0, 0, -.07), s50__stummel = Vector3(0, 0, -.06),
 	jet__stock = Vector3(0, -.045, -.115), sr50__stock = Vector3(0, -.06, -.02), sr50__enduro = Vector3(0, -.06, -.02), sr50__stummel = Vector3(0, -.05, -.08),
 	beta__bt_len_cross = Vector3(0, -.06, -.09), eride__er_len_70 = Vector3(0, -.05, -.14), eride__er_len_hoch = Vector3(0, -.04, -.11), jet__jt_len_nackt = Vector3(0, -.045, -.125), jet__jt_len_carbon = Vector3(0, -.045, -.125), s51e__enduro = Vector3(0, -.08, -.09),
 	s51__len_enduro = Vector3(0, -.08, -.09), s51__len_polster = Vector3(0, -.07, -.12), s50__len_polster = Vector3(0, -.06, -.10), sr50__len_stummel = Vector3(0, -.05, -.08), s51__len_strebe = Vector3(0, -.08, -.09), s51e__len_strebe = Vector3(0, -.08, -.09), s51__len_stummel = Vector3(0, 0, -.07), s51e__len_stummel = Vector3(0, 0, -.07), s50__len_stummel = Vector3(0, 0, -.06), s51e__len_evo = Vector3(0, -.08, -.06), s51e__len_tief = Vector3(0, 0, -.07), s51__len_tief = Vector3(0, 0, -.07), s50__len_tief = Vector3(0, 0, -.06)}
@@ -46,7 +46,7 @@ static func skala(cfg: Dictionary, mindest := 100.0) -> float:
 	return SKALEN[-1]
 static func material(bike: String, laden: Callable) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = laden.call("res://shaders/moped_%s.gdshader" % DISPLAY.get(bike, "zeigertacho")); m.set_shader_parameter("zeichen", laden.call("res://assets/models/mopeds/tex/tacho_zeichen.png"))
-	if bike == "ninja": m.set_shader_parameter("grund", laden.call("res://assets/models/mopeds/tex/tacho_ninja.png"))
+	if bike in ["ninja", "r125"]: m.set_shader_parameter("grund", laden.call("res://assets/models/mopeds/tex/tacho_%s.png" % bike))
 	if not DISPLAY.has(bike): m.set_shader_parameter("hellblatt", bike in HELL); m.set_shader_parameter("schein", Color(.95, .74, .44) if bike in HELL else Color(1.0, .80, .50))
 	return m
 
@@ -72,7 +72,7 @@ func winkel(x: float) -> float: return 130.0 - 260.0 * clampf(x / ende, 0.0, 1.0
 
 func update(st: Variant, dt: float) -> void:
 	if v == null: return
-	_t += dt; _seit += dt; var f := faktor(); var fahrt := tempo(st); var rad := fahrt if art in ["beta", "ninja"] else radtempo(st, fahrt); km += fahrt * dt * .001
+	_t += dt; _seit += dt; var f := faktor(); var fahrt := tempo(st); var rad := fahrt if art in ["beta", "ninja", "r125"] else radtempo(st, fahrt); km += fahrt * dt * .001
 	if not DISPLAY.has(art) and v.kn.has("speedo_nadel"):
 		var x := rad * f; _zeiger = lerpf(_zeiger, x + (sin(_t * 31.0) * .30 + sin(_t * 17.0) * .25) * clampf(x * .05, 0.0, 1.0), 1.0 - exp(-dt * 13.0)); v._dreh("speedo_nadel", Vector3.UP, deg_to_rad(winkel(_zeiger)))
 		var eigen := "tacho__%s__nadel_v" % v.varianten.get("tacho", "stock"); if v.kn.has(eigen): v._dreh(eigen, Vector3.UP, deg_to_rad(winkel(_zeiger)))      # Uhr aus dem Zubehoer
@@ -88,6 +88,7 @@ func update(st: Variant, dt: float) -> void:
 		"tft": _tft(m, st, std, e)
 		"lcd": _lcd(m, st, std, e, dunkel)
 		"lcdn": _lcdn(m, st, std, e)
+		"tftr": _tftr(m, st, std, e)
 		_: var z := km * 10.0 * e; _setz(m, "zehntel", int(z) % 1000000); _setz(m, "rolle", snappedf(fposmod(z, 1.0), .04)); _setz(m, "fern", 1.0 if bool(st.headlight) and dunkel else 0.0)
 	_tuning(st, e)
 
@@ -108,6 +109,10 @@ func _lcdn(m: ShaderMaterial, st: Variant, std: float, e: float) -> void:
 	var lauf := bool(st.engine_on); _setz(m, "zahl", zahl); _setz(m, "an", 1.0 if lauf or bool(st.headlight) else 0.0); _setz(m, "licht", 1.0 if bool(st.headlight) else 0.0); _setz(m, "drehzahl", snappedf((float(st.rpm) if lauf else 0.0) / 12000.0, 1.0 / 48.0)); _setz(m, "minute", int(std * 60.0))
 	_setz(m, "rot_ab", snappedf(float(st.rpm_max) / 12000.0, .01)); _setz(m, "blitz", 1.0 if bool(st.limiter) and not _drossel and fmod(_t, .16) < .08 else 0.0); _setz(m, "odo", int(km * e) % 1000000)
 	_n_lampe(lauf and int(st.gear) == 0)
+## R125: Farbdisplay mit Bogen bis 13 000, Gang, Tank und Uhr. TCS blinkt, wenn das Hinterrad unter Gas durchrutscht
+func _tftr(m: ShaderMaterial, st: Variant, std: float, e: float) -> void:
+	var lauf := bool(st.engine_on); _setz(m, "zahl", zahl); _setz(m, "an", 1.0 if lauf or bool(st.headlight) else 0.0); _setz(m, "drehzahl", snappedf((float(st.rpm) if lauf else 0.0) * .001, .1)); _setz(m, "gang", maxi(0, int(st.gear))); _setz(m, "minute", int(std * 60.0)); _setz(m, "odo", int(km * e) % 1000000)
+	_setz(m, "blitz", 1.0 if bool(st.limiter) and not _drossel and fmod(_t, .16) < .08 else 0.0); _setz(m, "tank", snappedf(float(st.tank), .01) if float(st.tank) >= 0.0 else .8); _setz(m, "regelt", bool(st.contact_r) and float(st.spin_r) > 2.0 and fmod(_t, .3) < .15)
 ## Leerlauf-Lampe der Ninja: Das gruene N steht fest im Modell, mit eingelegtem Gang liegt ein dunkles Plaettchen darueber (Mass aus dem Modell)
 func _n_lampe(an: bool) -> void:
 	if not is_instance_valid(_n_deckel):

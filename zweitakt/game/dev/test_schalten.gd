@@ -3,7 +3,7 @@ extends "res://dev/test_physik.gd"
 ##   godot --headless --fixed-fps 60 --path . --script res://dev/test_schalten.gd -- [--moped=s51,ninja] [--zeig=1 (Verlauf aus dem 1. Gang)]
 func liste() -> Array: return ["mess"]
 func t_mess() -> void:
-	for id: String in str(args.get("moped", "s51,beta,ninja")).split(","):
+	for id: String in str(args.get("moped", "s51,beta,ninja,r125")).split(","):
 		var teile := id.split("+"); await mount(teile[1] if teile.size() > 1 else "serie", teile[0]); await place(0, 0)
 		var log := []; var z := [0, 0.0, 0.0, 0]
 		z[1] = b._v.length(); z[3] = b.motor.gear; b.drive = {gas = 1.0}

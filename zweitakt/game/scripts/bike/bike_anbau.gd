@@ -19,11 +19,11 @@ const ERSATZ := {anb_kennzeichen = ["light_tail", Vector3(0, -.230, -.069), fals
 	anb_deko = ["light_tail", Vector3(0, .104, -.012), false], anb_extra = ["light_tail", Vector3(0, .108, -.088), false], anb_spiegel_l = ["light_head", Vector3(-.233, .143, .226), true], anb_tacho = ["speedo", Vector3.ZERO, true]}
 const NOTFALL := {light_tail = Vector3(0, .564, 1.014), light_head = Vector3(0, .842, -.46), wheel_r = Vector3(0, .27, .605), wheel_f = Vector3(0, .27, -.605), ik_foot_l = Vector3(-.138, .259, .123), ik_foot_r = Vector3(.138, .259, .123), speedo = Vector3(.074, .978, -.331)}
 ## Rauchglas: Leuchten und Blinker mit dunklem Glas. Ein neues dunkles Teil MUSS hier stehen, sonst leuchtet sein Glas bei Tag in der Farbe der Lampe
-const RAUCH: Array[String] = ["rue_rauch", "bli_rauch", "jt_bli_rauch", "jt_rue_led", "ni_rue_dunkel"]
+const RAUCH: Array[String] = ["rue_rauch", "bli_rauch", "jt_bli_rauch", "jt_rue_led", "ni_rue_dunkel", "yr_rue_dunkel", "yr_bli_rauch"]
 ## Antenne auf dem Gepaeck: Nullpunkt = Oberflaeche + 5,5 mm, aussen auf einer waagrechten Stelle des Deckels (gemessen am Netz). Ohne diese Teile steht sie auf dem Halter ihres Modells (Marke anb_deko__dek_antenne), an der Jetforce auf dem Heckblech.
 const ANT := {s51 = {gep_koffer = Vector3(.088, 1.105, 1.0), gep_box = Vector3(.15, 1.2255, 1.05)}, schwalbe = {gep_koffer = Vector3(.05, 1.1025, .955), gep_box = Vector3(.15, 1.1995, 1.05)}, star = {gep_koffer = Vector3(.05, 1.0535, .955), gep_box = Vector3(.15, 1.1505, 1.05)},
 	habicht = {gep_koffer = Vector3(.06, 1.0535, .967), gep_box = Vector3(.15, 1.1505, 1.05)}, sr50 = {gep_koffer = Vector3(.05, 1.1385, .955), gep_box = Vector3(.15, 1.2355, 1.05)}, beta = {gep_koffer = Vector3(.074, 1.2735, .818), gep_box = Vector3(.15, 1.4025, .95)},
-	eride = {gep_koffer = Vector3(.08, 1.2155, .863), gep_box = Vector3(.15, 1.3065, .95), er_gep_heck = Vector3(0, .9555, .842)}, jet = {"" = Vector3(0, .910, .70), jt_gep_koffer = Vector3(.076, 1.2405, .904)}, ninja = {koffer = Vector3(.116, 1.2845, .92), lieferbox = Vector3(.15, 1.4125, 1.0)}}
+	eride = {gep_koffer = Vector3(.08, 1.2155, .863), gep_box = Vector3(.15, 1.3065, .95), er_gep_heck = Vector3(0, .9555, .842)}, jet = {"" = Vector3(0, .910, .70), jt_gep_koffer = Vector3(.076, 1.2405, .904)}, ninja = {koffer = Vector3(.116, 1.2845, .92), lieferbox = Vector3(.15, 1.4125, 1.0)}, r125 = {gep_koffer = Vector3(.074, 1.3095, .818), gep_box = Vector3(.15, 1.4105, .95)}}
 const FARBE := {blau = Color(.030, .115, .42), gruen = Color(.015, .27, .13), schwarz = Color(.025, .025, .03)}
 const ZEICHEN := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-."
 ## Laufweiten je Versalhoehe (Ausgabe von blender/moped_teile_tex.py glyphen)
@@ -418,7 +418,7 @@ func design(name_: String, werte: Dictionary = {}) -> void:
 		m.set_shader_parameter("dsg_rost", _bild("teile_rost") if d[0] == 5 else null); m.set_shader_parameter("dsg_f1", _farbe(werte.get("farbe", d[2]), d[2])); m.set_shader_parameter("dsg_f2", _farbe(werte.get("farbe2", d[3]), d[3]))
 		m.set_shader_parameter("dsg_glanz", Vector2(float(werte.get("glanz", .42)), float(werte.get("glanz2", .42)))); m.set_shader_parameter("dsg_rolle", d[4]); m.set_shader_parameter("dsg_spiegel", Vector4(88, 128, 178, 38) if name_ == "heimsheim" else Vector4())
 	if name_ == "heimsheim": (ma[0] as ShaderMaterial).set_shader_parameter("dekor_an", 0.0)
-	elif (ma[0] as ShaderMaterial).get_shader_parameter("dekor") != null and (name_ == "eigen" and not (v.has_method("_plastiksatz") and not v._plastiksatz().is_empty()) or not str(v.get("bike")) in ["beta", "ninja"]): (ma[0] as ShaderMaterial).set_shader_parameter("dekor_an", 1.0)
+	elif (ma[0] as ShaderMaterial).get_shader_parameter("dekor") != null and (name_ == "eigen" and not (v.has_method("_plastiksatz") and not v._plastiksatz().is_empty()) or not str(v.get("bike")) in ["beta", "ninja", "r125"]): (ma[0] as ShaderMaterial).set_shader_parameter("dekor_an", 1.0)
 
 func _einrichten() -> void:
 	var mess := _vermessen(false)

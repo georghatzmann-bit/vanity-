@@ -1,6 +1,6 @@
 extends SceneTree
 ## Macht aus game/baked/bld_raw/* (tools/bake_buildings.py, blender/fenster.py) die Laufzeitdateien game/baked/buildings_*.res
-## Aufruf: godot --headless --path game --script res://dev/bake_buildings.gd [-- nur=tex|atlas|netze|teile]
+## Aufruf: godot --headless --path game --script res://dev/bake_buildings.gd [-- nur=tex|atlas|netze|teile|umfeld]
 const RAW := "res://baked/bld_raw/"
 const OUT := "res://baked/buildings_"
 func _initialize() -> void:
@@ -8,6 +8,7 @@ func _initialize() -> void:
 	if nur == "" or nur == "tex" or nur == "atlas": texturen(nur == "atlas")
 	if nur == "" or nur == "teile": teile()
 	if nur == "" or nur == "netze": netze()
+	if nur == "" or nur == "umfeld": umfeld()
 	quit()
 func ladbild(f: String) -> Image:
 	return Image.load_from_file(ProjectSettings.globalize_path(RAW + f))
@@ -28,6 +29,10 @@ func texturen(nur_atlas := false) -> void:
 		else: im.convert(Image.FORMAT_RGB8); im.generate_mipmaps(); im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB)
 		ResourceSaver.save(ImageTexture.create_from_image(im), OUT + n + ".res", ResourceSaver.FLAG_COMPRESS)
 	print("Texturen %d ms" % (Time.get_ticks_msec() - t))
+## Umfeldkarte fuer Spiegelungen (tools/bake_buildings_umfeld.py): Hoehe als halbe Kommazahl, Farbe + Art gepackt
+func umfeld() -> void:
+	var B := FileAccess.get_file_as_bytes(RAW + "umfeld_h.f16"); var h := Image.create_from_data(1536, 2048, false, Image.FORMAT_RH, B); var f := ladbild("umfeld_f.png"); f.convert(Image.FORMAT_RGBA8); f.generate_mipmaps(); f.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB)
+	var r := Resource.new(); r.set_meta("hoch", ImageTexture.create_from_image(h)); r.set_meta("farbe", ImageTexture.create_from_image(f)); ResourceSaver.save(r, OUT + "umfeld.res", ResourceSaver.FLAG_COMPRESS); print("Umfeldkarte ", h.get_size())
 func teile() -> void:
 	var B := FileAccess.get_file_as_bytes(RAW + "teile.bin"); var M: Array = JSON.parse_string(FileAccess.get_file_as_string(RAW + "teile.json")); var D := {}
 	for m in M:

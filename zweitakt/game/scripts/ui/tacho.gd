@@ -49,7 +49,7 @@ func aktualisiere(b: Node3D, dt: float) -> void:
 	else: _dreh = clampf(float(st.rpm) / ende, 0.0, 1.0); gang = st.gear; _hoch = float(st.shift_hint); _kupp = clampf(float(st.clutch), 0.0, 1.0); _druck = float(b.get("nitro_fill")) if _extra != "" and b.get("nitro_fill") != null else -1.0; _tank = float(st.tank); _knapp = bool(st.reserve) and _tank >= 0.0
 	var voll: bool = st.limiter and not (b.get("p") is Dictionary and Verschleiss.werksdrossel(b.p)); _zeiger(_dreh, voll, dt); _setz(S_NADEL, nadel + _zitter); _setz(S_VOLL, 1.0 if voll and (Stil.ruhig or fmod(_blink, .12) < .07) else 0.0); _setz(S_TANK, snappedf(_tank, .005)); _setz(S_KNAPP, 1.0 if _knapp else 0.0); _setz(S_DRUCK, _druck)
 	if zahl != _alt and _uhr <= 0.0: _alt = zahl; _uhr = .08; _t.queue_redraw()
-	var neu := hash([_cfg, gang, roundi(_kupp * 6.0), _blitz(), _tank >= 0.0, _knapp, Strom.prozent(_tank) if _e else 0, st.fahrstufe if _e else "", st.laedt if _e else false, Stil.kontrast])
+	var neu := hash([_cfg, gang, roundi(_kupp * 6.0), _blitz(), _tank >= 0.0, _knapp, Strom.prozent(_tank) if _e else 0, st.fahrstufe if _e else "", st.laedt if _e else false, Stil.kontrast, st.get("rueckwaerts")])
 	if neu != _alt_l: _alt_l = neu; _links.queue_redraw(); _t.queue_redraw()
 ## Zeiger mit Masse an einer Feder: in kleinen Schritten gerechnet, damit er auch bei wenig Bildern nicht wegspringt
 func _zeiger(soll: float, grenze: bool, dt: float) -> void:
@@ -73,4 +73,5 @@ func _gang_malen() -> void:
 ## E Ride: was noch im Akku ist und welche Fahrstufe laeuft
 func _akku(f: Color) -> void:
 	var t := "%d %%" % Strom.prozent(float(_st.akku)); var b := Z.breite(t, Stil.schmal(), 32); Sym.male(_links, "akku", M + Vector2(-b * .5 - 3.0, 119), 30.0, f); Z.auf_bild(_links, t, M + Vector2(17, 130), Stil.schmal(), 32, f, 1)
+	if _st.get("rueckwaerts") != null: Z.auf_bild(_links, "Lädt" if _st.laedt else "R" if _st.rueckwaerts else "D", M + Vector2(0, -50), Stil.schmal(), 34 if _st.laedt else 46, Stil.PAPIER, 1); return          # Opel Rocks: vorwaerts oder rueckwaerts
 	Z.auf_bild(_links, "Lädt" if _st.laedt else str(Strom.NAME.get(_st.fahrstufe, "")).capitalize(), M + Vector2(0, -54), Stil.schmal(), 34, Stil.PAPIER, 1)

@@ -139,12 +139,12 @@ func _an_hand(s: String) -> void:
 
 # ---------------------------------------------------------------- Netze: Deckel und offener Stutzen
 func _deckel_netz() -> ArrayMesh:
-	var r := float(_st.r) - .0015; var h := float(_st.h) - .003; var am := ArrayMesh.new(); var st := Saeule.neu(); var kl: bool = _st.art == "klappe"; var simson := id in ["s51", "s51e", "s50", "star", "habicht"]; var c := Color("#c9ccd0") if simson else Color("#1b1c1e") if id != "ninja" else Color("#6d7074")
+	var r := float(_st.r) - .0015; var h := float(_st.h) - .003; var am := ArrayMesh.new(); var st := Saeule.neu(); var kl: bool = _st.art == "klappe"; var simson := id in ["s51", "s51e", "s50", "star", "habicht"]; var c := Color("#c9ccd0") if simson else Color("#1b1c1e") if not id in ["ninja", "r125"] else Color("#6d7074")
 	if kl: h = .010
 	Saeule.haut(st, [[Vector3(0, -h, 0), Vector2(r * .94, r * .94), 2.0], [Vector3(0, -h * .80, 0), Vector2(r, r), 2.0], [Vector3(0, -h * .30, 0), Vector2(r, r), 2.0], [Vector3(0, -h * .10, 0), Vector2(r * .95, r * .95), 2.0], [Vector3(0, 0, 0), Vector2(r * .84, r * .84), 2.0], [Vector3(0, .0012, 0), Vector2(r * .40, r * .40), 2.0]], c, 28)
-	Saeule.fertig(st, am, "metall" if simson or id == "ninja" else "plast"); st = Saeule.neu(); Saeule.haut(st, [[Vector3(0, -h - .012, 0), Vector2(r * .62, r * .62), 2.0], [Vector3(0, -h + .001, 0), Vector2(r * .66, r * .66), 2.0]], Color("#0e0e0f"), 20); Saeule.fertig(st, am, "plast"); return am
+	Saeule.fertig(st, am, "metall" if simson or id in ["ninja", "r125"] else "plast"); st = Saeule.neu(); Saeule.haut(st, [[Vector3(0, -h - .012, 0), Vector2(r * .62, r * .62), 2.0], [Vector3(0, -h + .001, 0), Vector2(r * .66, r * .66), 2.0]], Color("#0e0e0f"), 20); Saeule.fertig(st, am, "plast"); return am
 func _ring_netz() -> ArrayMesh:
-	var r := float(_st.r); var h := float(_st.h); var am := ArrayMesh.new(); var st := Saeule.neu(); var i := r * .72; var metall := id in ["s51", "s51e", "s50", "star", "habicht", "schwalbe", "sr50", "ninja"]
+	var r := float(_st.r); var h := float(_st.h); var am := ArrayMesh.new(); var st := Saeule.neu(); var i := r * .72; var metall := id in ["s51", "s51e", "s50", "star", "habicht", "schwalbe", "sr50", "ninja", "r125"]
 	Saeule.haut(st, [[Vector3(0, -h, 0), Vector2(r, r), 2.0], [Vector3(0, -.003, 0), Vector2(r, r), 2.0], [Vector3(0, .0, 0), Vector2(r * .965, r * .965), 2.0]], Color("#a7abb0") if metall else Color("#1d1e20"), 28, false)
 	st.set_color(Color("#a7abb0") if metall else Color("#1d1e20")); for k in 28: var a := TAU * k / 28; var b := TAU * (k + 1) / 28; var p := Vector3(cos(a), 0, sin(a)); var q := Vector3(cos(b), 0, sin(b)); Saeule._vier(st, p * r * .965, q * r * .965, q * i, p * i, Vector3(0, -1, 0))
 	Saeule.fertig(st, am, "metall" if metall else "plast"); st = Saeule.neu(); for k in 28: var a := TAU * k / 28; var b := TAU * (k + 1) / 28; Saeule._drei(st, Vector3(0, -.0008, 0), Vector3(cos(a) * i, -.0008, sin(a) * i), Vector3(cos(b) * i, -.0008, sin(b) * i), Vector3.UP)

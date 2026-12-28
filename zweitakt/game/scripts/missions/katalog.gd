@@ -59,7 +59,7 @@ const M := {
 ## Womit ein Moped zu genug Kraft kommt: der Reihe nach, was am meisten bringt. Genannt wird nur, was wirklich fehlt, und mit genau diesen Teilen geht die Mission auf (test_missionen: serie)
 const REZEPT := {s51 = ["zyl_70", "aus_reso", "ver_21", "krm_32", "rit_13"], schwalbe = ["zyl_70", "aus_reso", "ver_21", "krm_32", "rit_13"], s51e = ["zyl_70", "aus_reso", "ver_21", "krm_32", "rit_13"], sr50 = ["zyl_70", "aus_reso", "ver_21", "krm_32", "rit_r15"],
 	s50 = ["zyl_75", "aus_reso", "ver_21", "krm_32", "rit_13"], star = ["zyl_75", "aus_reso", "ver_21", "krm_32", "rit_13"], habicht = ["zyl_75", "aus_reso", "ver_21", "krm_32"], beta = ["bt_dro_offen", "bt_aus_renn", "bt_ver_21", "bt_zyl_70"],
-	jet = ["jt_dro_offen", "jt_zyl_80", "jt_gew_29", "jt_aus_tt", "jt_ver_24", "jt_kup_delta", "jt_pri_kurz", "jt_luf_offen", "jt_mem_v"], ninja = ["ni_rit_14", "ni_kra_60", "ni_zyl_183", "ni_aus_sport"]}
+	jet = ["jt_dro_offen", "jt_zyl_80", "jt_gew_29", "jt_aus_tt", "jt_ver_24", "jt_kup_delta", "jt_pri_kurz", "jt_luf_offen", "jt_mem_v"], ninja = ["ni_rit_14", "ni_kra_60", "ni_zyl_183", "ni_aus_sport"], r125 = ["yr_rit_13", "yr_zyl_183", "yr_krm_renn", "yr_aus_sport"]}
 ## Teile, die cfg bis zu so viel Zug (Dyno.hebt) noch braucht, als [id]. Leer = mit dem Rezept nicht zu schaffen
 static func teile_bis(cfg: Dictionary, kraft: float) -> Array:
 	var dy: GDScript = load("res://scripts/bike/dyno.gd"); var mo: GDScript = load("res://scripts/bike/engine.gd"); var c := cfg.duplicate(true); var o := []

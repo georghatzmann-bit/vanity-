@@ -431,6 +431,7 @@ func _gleite(dt: float) -> bool:
 	p.y = lerpf(_von.origin.y, _nach.origin.y, smoothstep(.15, .85, s)); var v := (p - _soll.origin).length() / maxf(dt, .001); _rad = v * vz
 	_soll = Transform3D(Basis(_von.basis.get_rotation_quaternion().slerp(_nach.basis.get_rotation_quaternion(), smoothstep(0.0, .8, s))), p); return _gt >= _gd
 func _fuehre(dt: float) -> void:
+	if _b.has_method("rolle"): _b.rolle(_rad * dt)
 	_b.freeze = true; _b.global_transform = _soll; var st: Variant = _b.st; st.transform = _soll; st.velocity = -_soll.basis.z * _rad; st.angular = Vector3.ZERO; st.speed = _rad; st.horn = Input.is_action_pressed("hupe") if InputMap.has_action("hupe") else false
 	st.wheel_f = fposmod(st.wheel_f + _rad * dt / .28, TAU); st.wheel_r = fposmod(st.wheel_r + _rad * dt / .28, TAU); st.steer = move_toward(st.steer, 0.0, dt * 2.0); st.body_x = move_toward(st.body_x, 0.0, dt * 3.0); st.body_z = move_toward(st.body_z, 0.0, dt * 3.0); st.load = .12 if absf(_rad) > .2 else 0.0
 	st.airborne = false; st.wheelie = false; st.stoppie = false; st.contact_f = true; st.contact_r = true; st.spin_r = 0.0; st.slip_side = 0.0; st.rpm = move_toward(st.rpm, 0.0 if not st.engine_on else 1350.0 + absf(_rad) * 420.0, dt * 6000.0); _rad = move_toward(_rad, 0.0, dt * 8.0)
@@ -490,7 +491,10 @@ func _welt_zeigen(an: bool) -> void:
 		var n: Variant = welt.sys.get(k); if is_instance_valid(n) and n is Node3D and n.visible: n.visible = false; _versteckt_welt.append(n)
 
 # ---------------------------------------------------------------- Unten
-func platz() -> Transform3D: return Transform3D((rahmen.basis * Basis(Vector3.UP, _dreh)).orthonormalized(), rahmen * BUEHNE + Vector3(0, .008 + _hub - TIEFE, 0))
+func platz() -> Transform3D: return Transform3D((rahmen.basis * Basis(Vector3.UP, _dreh)).orthonormalized(), rahmen * BUEHNE + Vector3(0, .008 + (maxf(0.0, _hub - AUTO_FREI) if _ist_auto() else _hub) - TIEFE, 0))
+const EIN_AUTO := 2.7           ## s: Tuer auf, einsteigen, Tuer zu
+const AUTO_FREI := .148          ## Der Opel Rocks steht mit den Raedern neben dem Tisch: erst wenn der den Wagenboden erreicht, geht es hoch
+static func _ist_auto() -> bool: return is_instance_valid(Game.player) and Game.player.get("raeder") is Array
 func _stellplatz() -> Transform3D: _dreh = 0.0; _buehne_stellen(); return platz()
 func _halte_auf_buehne(_dt: float) -> void: if _haelt: _soll = platz()
 func _buehne(dt: float) -> void:
@@ -506,7 +510,9 @@ func _angekommen() -> void:
 	_sag("erstes_mal" if neu else ""); for c: Node3D in crew.values(): c.gruss()
 	if not neu and _uhr - float(get_meta("tipp_t", -999.0)) > 600.0: set_meta("tipp_t", _uhr); Events.toast.emit("Spätschicht", ("Zweimal hupen [%s] bringt dich wieder nach oben." + (" Einmal hupen: Nachtangebote." if nacht() else "")) % Eingabe.label("hupe"), "info")
 	angekommen.emit(); get_tree().create_timer(1.5).timeout.connect(func() -> void: if zustand == Z.DRIN: _hub_ziel = HUB)
-func _klappe(z: float) -> void: var t := create_tween(); t.tween_method(func(v: float) -> void: _klapp = v; _buehne_stellen(), _klapp, z, .5).set_trans(Tween.TRANS_BACK if z > .5 else Tween.TRANS_SINE)
+func _klappe(z: float) -> void:
+	if _ist_auto(): z = 0.0          # die Klemme haelt nur ein Vorderrad vom Moped
+	var t := create_tween(); t.tween_method(func(v: float) -> void: _klapp = v; _buehne_stellen(), _klapp, z, .5).set_trans(Tween.TRANS_BACK if z > .5 else Tween.TRANS_SINE)
 func _abfahren() -> void:
 	if ui_auf: close()
 	_zone_setzen(""); _hub_ziel = 0.0; _klappe(0.0); _sag("tschuess"); _kfrei = false; for c: Node3D in crew.values(): c.platz_machen(true)
@@ -516,16 +522,17 @@ func _rein_unten(dt: float) -> void:
 		0:
 			_soll = platz(); if _hub <= .001 and _zt > .7 and (_zt > 6.0 or crew.values().all(func(c: Node3D) -> bool: return c.weg_frei())): set_meta("phase", 1); _aufsitzen(true); _tor_an("untenb", true); _zt = 0.0; _k_hub.play()
 		1:                                                 # Drehteller
-			_dreh = PI * smoothstep(.1, 2.3, _zt); _buehne_stellen(); _soll = platz(); if _zt > 2.35: _k_hub.stop(); set_meta("phase", 2); _b.st.engine_on = true; _ton("kick"); _fahre(_welt(Vector3.ZERO, rahmen.basis * Basis(Vector3.UP, PI), true), 3.4); _kamera_kabine(-1.0, true, 3.4)
+			var zt := _zt - (EIN_AUTO if _ist_auto() else 0.0); _dreh = PI * smoothstep(.1, 2.3, zt); _buehne_stellen(); _soll = platz(); if zt > 2.35: _k_hub.stop(); set_meta("phase", 2); _b.st.engine_on = true; _ton("kick"); _fahre(_welt(Vector3.ZERO, rahmen.basis * Basis(Vector3.UP, PI), true), 3.4); _kamera_kabine(-1.0, true, 3.4)
 		2: if _gleite(dt) and _kt >= _kd: _neu(Z.SCHLUSS_U); for c: Node3D in crew.values(): c.platz_machen(false)
 func _raus_oben() -> void: _k_raum.stop(); var x := _welt(netz.ausfahrt(), rahmen.basis * Basis(Vector3.UP, PI)); x.origin.y = _boden(x.origin) + .01; _fahre(x, 2.7); _kamera_heim(2.6)
 ## Fahrer absteigen lassen oder wieder draufsetzen
 func _aufsitzen(auf: bool) -> void:
 	if _b == null or auf == not _abgesessen: return
 	_abgesessen = not auf; var r: Node3D = _b.get("rider"); if not is_instance_valid(r) or not r.has_method("absteigen"): return
-	if auf: r.top_level = false; r.aufsteigen(1.0); return
-	r.absteigen(1.3); var pl := _welt(Vector3(-2.15, 0, -4.35), rahmen.basis * Basis(Vector3.UP, -1.05), true)
-	get_tree().create_timer(1.45).timeout.connect(func() -> void: if zustand == Z.DRIN and is_instance_valid(r): r.top_level = true; r.global_transform = pl; r.warte(crew.get("toni", _b)))
+	var auto := _ist_auto()          # ins Auto dauert es laenger: Tuer auf, hinein, Tuer zu
+	if auf: r.top_level = false; r.aufsteigen(EIN_AUTO if auto else 1.0); return
+	r.absteigen(2.6 if auto else 1.3); var pl := _welt(Vector3(-2.15, 0, -4.35), rahmen.basis * Basis(Vector3.UP, -1.05), true)
+	get_tree().create_timer(2.75 if auto else 1.45).timeout.connect(func() -> void: if zustand == Z.DRIN and is_instance_valid(r): r.top_level = true; r.global_transform = pl; r.warte(crew.get("toni", _b)))
 
 # ================================================================ Kamera
 func _kamera_an() -> void:

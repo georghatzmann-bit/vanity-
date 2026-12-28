@@ -44,6 +44,18 @@ FG.stoff("toni"); B.bau("toni")                          # -> toni.glb + tex/ton
 4. **Im Spiel**: `rider.gd` erweitern (`extends "res://scripts/bike/rider.gd"`), `kind = "toni"; _laden(); _stehend = true`. Material kommt aus `tex/<kind>_<name>_{a,n,ns,m}`; `basis` steht in `<kind>.json`.
    Haltungen: `_oberkoerper()`, `_kopf()`, `_hand(seite, Ziel, Finger-Richtung, Handkante, Ellbogen-Pol)`, `_bein_ik()`, danach `_fertig(dt)`.
 
+## Leute im Ort (Passanten, Fahrer, McDonald's-Gäste)
+```
+python3 blender/leute_naehen.py [Namen]       # Kleidung nähen + simulieren -> $ZT_LEUTE (Vorgabe leute_fig), 1 bis 2 min je Person
+python3 blender/passanten.py [Namen]          # Köpfe, Haare, Blätter, drei Netzstufen, Bewegungen, leute.bin; "binden" bindet nur neu
+python3 blender/gaeste.py                     # Gäste aus denselben Netzen, 30 Knochen und Mimik; Zwischendateien in $ZT_GAST
+tools/import.sh
+```
+- `verkleinern(rand=True)` hält Säume und die Naht vorn in der Mitte fest. Ohne das werden Reißverschluss, Knöpfe und Streifen krumm.
+- `schultern()` streicht die Schulter in der Stehhaltung glatt (genäht wird mit abstehenden Armen, sonst sieht sie wie ein Polster aus). Kragen, Säume und Brustmitte bleiben dabei fest, das Futter geht mit.
+- Die Farbblätter kommen mit höchstens 1536 Pixeln ins Paket (Zeile `process/size_limit` in der .import, schreibt `passanten.py`).
+- Ansehen: `dev/leute_studio.gd`, im Auto `dev/insassen_studio.gd`.
+
 ## Regeln, die Ärger sparen
 - Blender: +Y vorwärts, Z hoch. Punktfarbe Kleidung: r = Flattern im Wind. `teile`: rgb = Farbe linear, a = Rauheit/2 (+0,5 ohne Metall).
 - Jacke und Hose haben den Morph `sitz` (Falten im Sitzen); `rider.gd` steuert ihn mit dem Hüftwinkel.

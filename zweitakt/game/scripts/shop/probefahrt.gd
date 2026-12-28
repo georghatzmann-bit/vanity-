@@ -17,7 +17,7 @@ const ENDE_WEIT := 1050.0                            ## ab hier wird gezählt, d
 const FRIST := 12.0
 const NACHSPIEL := 90.0                              ## so lange wartet er höchstens, wenn die Polizei hinter dir her ist
 const WER := "Händler"
-const BV := preload("res://scripts/bike/bike_visual.gd")
+const Fahrzeug := preload("res://scripts/bike/fahrzeug.gd")
 const LOS := ["Zwei Minuten. Und bitte nicht wheelen. Na gut, einmal.", "Schlüssel steckt. Der Sprit reicht genau für zwei Minuten.", "Bring es heil zurück. Oder wenigstens am Stück."]
 const WEIT := ["Ich seh dich noch. Aber nur knapp.", "Die Probefahrt geht ums Dorf, nicht ans Meer.", "Du fährst in die falsche Richtung. Der Laden ist hinten."]
 const HALBZEIT := ["Eine Minute noch. Gefällt es dir?", "Halbzeit. Ich hab die Rechnung schon mal gedruckt."]
@@ -63,7 +63,7 @@ func _strom(t: String) -> String:
 ## Darf man gerade? Leerer Text = ja (fürs Menü, um den Knopf auszugrauen)
 func geht(id: String) -> String:
 	if not (Game.catalog.get("bikes", {}) as Dictionary).has(id): return "Dieses Moped gibt es nicht."
-	if not ResourceLoader.exists("res://assets/models/mopeds/%s.glb" % id): return "Das Moped ist noch nicht geliefert."
+	if Fahrzeug.datei(id) == "": return "Das %s ist noch nicht geliefert." % Fahrzeug.wort(id)
 	if laeuft() or _wechselt: return "Du fährst doch schon Probe."
 	if _moped() == null: return "Du musst erst auf deinem Moped sitzen."
 	if bool(Game.player.get("st").crashed) if Game.player.get("st") else false: return "Steh erst mal wieder auf."
@@ -115,7 +115,7 @@ func _parken(an: bool) -> void:
 	if not an or DisplayServer.get_name() == "headless": return
 	var x := Transform3D(); if is_instance_valid(showroom) and showroom.has_method("warte_platz"): x = showroom.warte_platz()
 	else: x = _platz.translated_local(Vector3(2.4, 0, 1.5))
-	_parkt = BV.new(); get_tree().root.add_child(_parkt); _parkt.setup(str(Game.config().get("bike", "s51")), Game.config()); _parkt.global_transform = x; if _parkt.has_method("parken"): _parkt.parken(true)
+	_parkt = Fahrzeug.sicht(str(Game.config().get("bike", "s51"))); get_tree().root.add_child(_parkt); _parkt.setup(str(Game.config().get("bike", "s51")), Game.config()); _parkt.global_transform = x; if _parkt.has_method("parken"): _parkt.parken(true)
 
 ## Verschleiss rechnet solange auf einem losen Zettel: am eigenen Moped geht nichts kaputt und nichts wird heimlich heil
 func _verschleiss(b: Node3D, id: String) -> void:

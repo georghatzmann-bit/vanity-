@@ -160,7 +160,7 @@ func t_katalog() -> void:
 	ok("alle %d Mopeds sind in Serie mit ihrem Kennzeichen legal (125er: das große)" % G.catalog.bikes.size(), schlecht.is_empty(), schlecht); schlecht.clear()
 	for p: Dictionary in G.catalog.parts:
 		neu(100000); var b := str((p.get("fits", ["s51"]) as Array)[0]) if p.get("fits", ["s51"]) is Array and not (p.get("fits", ["s51"]) as Array).is_empty() else "s51"; if not G.catalog.bikes.has(b): b = "s51"
-		G.state.bikes[b] = G.stock_config(b); Z.anmelden(b, "gross"); G.state.bikes[b].parts[p.slot] = p.id; var r: String = Z.regel(p, G.catalog.bikes[b].stock); arten[r] += 1; n += 1
+		G.state.bikes[b] = G.stock_config(b); Z.anmelden(b, "versicherung" if b == "rocks" else "gross"); G.state.bikes[b].parts[p.slot] = p.id; var r: String = Z.regel(p, G.catalog.bikes[b].stock); arten[r] += 1; n += 1
 		var ohne := str(p.slot) == "kennzeichen" and str(p.get("visual", "")) == "ohne"; var kann: bool = Z.eintragen(b)
 		if kann != (r != "nie") or Z.status(b).legal != (r != "nie" and not ohne): schlecht.append([p.id, r, Z.status(b).gruende])
 	ok("alle %d Teile einzeln geprüft" % n, schlecht.is_empty(), schlecht if not schlecht.is_empty() else arten)
@@ -170,6 +170,9 @@ func t_katalog() -> void:
 	ok("Ninja ohne Topf und Blinker: nicht erlaubt", not nj.legal and "Ohne Endtopf" in gr and "Blinker" in gr, nj.gruende); ok("Ninja: nie wegen 50 cm³ oder Tempo", not "cm³" in gr and not "km/h" in gr and not "Zu s" in gr, nj.gruende)
 	for q: Array in [["auspuff", "ni_aus_stock"], ["blinker", "bli_stock"], ["spiegel", "ni_spi_stock"]]: G.state.bikes.ninja.parts[q[0]] = q[1]
 	ok("Ninja mit Originalteilen: erlaubt", Z.status("ninja").legal, Z.status("ninja").gruende)
+	# Die R125 kommt ganz in Serie: großes Schild, erlaubt. Topf ab ist verboten
+	neu(500); G._startmoped("r125", false); var yr: Dictionary = Z.status("r125"); ok("R125 am Start: großes Kennzeichen, angemeldet, erlaubt", yr.art == "gross" and yr.kennzeichen != "" and yr.tage > 0 and yr.legal, [yr.kennzeichen, yr.gruende])
+	G.state.bikes.r125.parts.auspuff = "yr_aus_ohne"; yr = Z.status("r125"); ok("R125 ohne Endtopf: nicht erlaubt", not yr.legal and "Ohne Endtopf" in " ".join(yr.gruende), yr.gruende)
 
 func t_abmelden() -> void:
 	Z.abmelden("s51"); var s: Dictionary = Z.status("s51"); ok("abgemeldet", s.art == "keine" and not s.legal and G.config().kennzeichen.text == "" and G.state.money == 150); Z.abmelden("s51"); Z.abmelden("gibtsnicht")

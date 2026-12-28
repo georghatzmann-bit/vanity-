@@ -20,6 +20,7 @@ const REIHE := [
 	["sr50", "SR50", "Roller mit richtiger Schaltung. Kleine Räder, sehr wendig.", "Lenkt am schnellsten"],
 	["beta", "Beta", "Kleine Supermoto mit sechs Gängen. In der Werkstatt wird sie schneller.", "Bremst am besten"],
 	["ninja", "Ninja", "Echte 125er mit sechs Gängen. Ohne Topf und sehr laut.", "Die Lauteste von allen"],
+	["r125", "R125", "Die Sportliche. Dreht hoch und liegt satt in der Kurve.", "Die Schnellste ab Werk"],
 	["eride", "E Ride", "Fährt mit Strom, ganz ohne Schalten. In der Werkstatt wird sie schneller.", "Volle Kraft ab dem ersten Meter"],
 ]
 var raum: Node3D; var id := ""; var _gerechnet := {}

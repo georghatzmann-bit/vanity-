@@ -49,7 +49,8 @@ func nimm(d: Dictionary) -> void:
 	var nn := int(_zahl(d, "n", 0, 1e9, 0)); var neu: bool = nn != n or str(d.l) != lage or str(d.h) != h or _erste and not kern.fuehrt(); var s2 := _zahl(d, "s", 0, 1e5, s); var p := Vector2(_zahl(d, "x", -1500, 1500, hp.x), _zahl(d, "z", -2000, 2000, hp.y)); mut = _zahl(d, "m", 0, 1, mut); t = _zahl(d, "t", 0, 1e5, t)
 	if not kern.fuehrt() or neu:
 		var ab := wrapf(s2 - s, -wege.lang * .5, wege.lang * .5); s = fposmod(s + (ab if neu and absf(ab) > .8 or absf(ab) > 5.0 else ab * .25), wege.lang)
-		if h != "leine" and hp.distance_to(p) > 2.5 and not neu: hp = p; if h in ["rennt", "heim"]: _weg_neu()
+		if h != "leine" and hp.distance_to(p) > 2.5 and not neu:
+			hp = p; if h in ["rennt", "heim"]: _weg_neu()
 		elif h in ["rennt", "heim"] and not neu:          # auf demselben Weg: weich nachziehen statt springen
 			var r := Wege.auf(_weg, _ws + .4) - Wege.auf(_weg, maxf(_ws - .4, 0.0)); if r.length() > .05: _ws = maxf(0.0, _ws + (p - hp).dot(r.normalized()) * .6)
 	if not neu: return

@@ -118,7 +118,7 @@ func stueck(slot: String, moped: String) -> String:
 	var gross := 0.0; var n := ""; for d: Dictionary in ver().defekte(moped):
 		if d.slot != slot: continue
 		var t := float((load(VER) as GDScript).def(d.id).get("reparatur", {}).get("teil", 0.0)); if t > gross: gross = t; n = str(STUECK.get(d.art_id, ""))
-	if n.begins_with("Schlauch") and moped in ["ninja", "jet"]: n = "Reifen-Flickzeug"
+	if n.begins_with("Schlauch") and moped in ["ninja", "jet", "r125"]: n = "Reifen-Flickzeug"
 	return n if n != "" else str((load(VER) as GDScript).slot_name(slot))
 
 # ------------------------------------------------------------------------------------------------ Bestellen

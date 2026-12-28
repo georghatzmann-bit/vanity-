@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """HIMMEL: Streuungstabellen der Atmosphaere, Wolkenrauschen, Mond, Farb-LUTs -> game/baked/himmel_*.bin (+ himmel.json).
-Reine Eigenrechnung (numpy/scipy), keine Fremddaten. Aufruf: python3 tools/bake_sky.py   (~2 min)
+Reine Eigenrechnung (numpy/scipy), keine Fremddaten. Aufruf: python3 tools/bake_sky.py   (~2 min), python3 tools/bake_sky.py lut   (nur die Farben, 1 s)
 Verfahren: Einfach- und Mehrfachstreuung nach Bruneton/Hillaire (Rayleigh, Mie, Ozon), Sonnenbestrahlung = 1.
 """
 import json, os, sys, time
@@ -11,14 +11,28 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game", "ba
 META = {}
 def save(name, a, fmt, mips=False):
     if mips:                                        # 3D-Verkleinerungen (Mittel aus 2x2x2) hintereinander anhaengen
-        with open(os.path.join(OUT, "himmel_%s.bin" % name), "wb") as f:
+        ziel = os.path.join(OUT, "himmel_%s.bin" % name)
+        with open(ziel + ".neu", "wb") as f:                  # erst daneben, dann umbenennen: Arbeitskopien teilen sich die Dateien
             b = a.astype(np.float32)
             while True:
                 f.write((b + .5).astype(np.uint8).tobytes())
                 if b.shape[0] == 1: break
                 b = b.reshape(b.shape[0] // 2, 2, b.shape[1] // 2, 2, b.shape[2] // 2, 2, -1).mean((1, 3, 5))
-        print("  himmel_%s.bin" % name, a.shape, "mit Verkleinerungen"); return
-    a.tofile(os.path.join(OUT, "himmel_%s.bin" % name)); META[name] = dict(size=list(a.shape[:-1][::-1]), ch=int(a.shape[-1]), fmt=fmt); print("  himmel_%s.bin" % name, a.shape, a.dtype, "%.0f KB" % (a.nbytes / 1024))
+        os.replace(ziel + ".neu", ziel); print("  himmel_%s.bin" % name, a.shape, "mit Verkleinerungen"); return
+    ziel = os.path.join(OUT, "himmel_%s.bin" % name); a.tofile(ziel + ".neu"); os.replace(ziel + ".neu", ziel); META[name] = dict(size=list(a.shape[:-1][::-1]), ch=int(a.shape[-1]), fmt=fmt); print("  himmel_%s.bin" % name, a.shape, a.dtype, "%.0f KB" % (a.nbytes / 1024))
+
+# ------------------------------------------------------------------ Farb-LUTs 24^3 (Eingang/Ausgang sRGB nach AgX)
+# sh = Toenung der Schatten, hi = Toenung der Lichter. Am Tag kuehler Schatten gegen warme Sonne (nur ein Hauch: grauer Asphalt darf nicht blau werden), lift 0 = Schwarz bleibt schwarz (sonst liegt ein grauer Schleier ueber allem)
+def lut(sat, con, piv, sh, hi, gam=1.0, lift=0.0, vib=0.0, gruen=0.0):
+    n = 24; g = np.linspace(0, 1, n); b_, g_, r_ = np.meshgrid(g, g, g, indexing="ij"); c = np.stack([r_, g_, b_], -1); L = (c * [.2126, .7152, .0722]).sum(-1, keepdims=True)
+    mx = c.max(-1, keepdims=True); mn = c.min(-1, keepdims=True); s0 = (mx - mn) / (mx + 1e-4); hue_g = np.clip((c[..., 1:2] - np.maximum(c[..., 0:1], c[..., 2:3])) / (mx - mn + 1e-4), 0, 1)
+    c = L + (c - L) * (sat + vib * (1 - s0)) * (1 - gruen * hue_g * s0)                                        # kuenstliches Gruen daempfen
+    c = np.clip(c, 1e-5, None) ** gam; t = c / piv; c = np.where(c < piv, piv * t ** con, 1 - (1 - piv) * ((1 - c).clip(0) / (1 - piv)) ** con)
+    L = (c * [.2126, .7152, .0722]).sum(-1, keepdims=True).clip(0, 1); ws = (1 - L) ** 2.2 * (L * 6).clip(0, 1); wh = L ** 1.6 * ((1 - L) * 5).clip(0, 1)
+    c = c * (1 + ws * (np.array(sh) - 1) + wh * (np.array(hi) - 1)); c = lift + c * (1 - lift); return np.clip(c, 0, 1)
+L_ = dict(tag=lut(1.17, 1.16, .43, (.98, .995, 1.03), (1.040, 1.005, .945), 1.0, .0, .13, .22), gold=lut(1.13, 1.11, .40, (.97, 1.005, 1.045), (1.07, 1.0, .91), 1.0, .001, .08, .22), nacht=lut(1.05, 1.08, .34, (.84, .97, 1.18), (1.04, 1.0, .95), .96, .003, .05, .10), nass=lut(.98, 1.08, .41, (.985, 1.0, 1.02), (1.0, 1.0, 1.0), 1.0, .001, .08, .24))
+save("lut", (np.stack([L_[k] for k in ("tag", "gold", "nacht", "nass")]) * 255 + .5).astype(np.uint8), "rgb8")
+if "lut" in sys.argv[1:]: sys.exit(0)
 
 # ------------------------------------------------------------------ Atmosphaere (km)
 RG, RT = 6371.0, 6471.0; H0 = 0.5; CLOUD_H = 2.0
@@ -132,15 +146,4 @@ for i in range(340):
 for cx, cy, s in ((.08, .72, .30), (-.33, -.12, .20), (-.62, -.05, .12)): dd = np.hypot(x - cx, y - cy); an = np.arctan2(y - cy, x - cx); alb += .16 * np.exp(-dd / s) * (.6 + .4 * np.cos(an * 9 + np.sin(an * 23) * 2)).clip(0)
 gx, gy = np.gradient(gaussian_filter(hm, .6), axis=1) * 90, np.gradient(gaussian_filter(hm, .6), axis=0) * 90; save("mond", (np.clip(np.stack([alb, .5 + gx * .5, .5 + gy * .5, rr < .997], -1), 0, 1) * 255).astype(np.uint8), "rgba8")
 
-# ------------------------------------------------------------------ Farb-LUTs 24^3 (Eingang/Ausgang sRGB nach AgX)
-# Toenung der Schatten (vierter Wert): am Tag keine, sonst wird grauer Asphalt im Schatten blau; abends und bei Regen nur ein Hauch
-def lut(sat, con, piv, sh, hi, gam=1.0, lift=0.0, vib=0.0, gruen=0.0):
-    n = 24; g = np.linspace(0, 1, n); b_, g_, r_ = np.meshgrid(g, g, g, indexing="ij"); c = np.stack([r_, g_, b_], -1); L = (c * [.2126, .7152, .0722]).sum(-1, keepdims=True)
-    mx = c.max(-1, keepdims=True); mn = c.min(-1, keepdims=True); s0 = (mx - mn) / (mx + 1e-4); hue_g = np.clip((c[..., 1:2] - np.maximum(c[..., 0:1], c[..., 2:3])) / (mx - mn + 1e-4), 0, 1)
-    c = L + (c - L) * (sat + vib * (1 - s0)) * (1 - gruen * hue_g * s0)                                        # kuenstliches Gruen daempfen
-    c = np.clip(c, 1e-5, None) ** gam; t = c / piv; c = np.where(c < piv, piv * t ** con, 1 - (1 - piv) * ((1 - c).clip(0) / (1 - piv)) ** con)
-    L = (c * [.2126, .7152, .0722]).sum(-1, keepdims=True).clip(0, 1); ws = (1 - L) ** 2.2 * (L * 6).clip(0, 1); wh = L ** 1.6 * ((1 - L) * 5).clip(0, 1)
-    c = c * (1 + ws * (np.array(sh) - 1) + wh * (np.array(hi) - 1)); c = lift + c * (1 - lift); return np.clip(c, 0, 1)
-L_ = dict(tag=lut(1.12, 1.10, .42, (1.0, 1.0, 1.0), (1.035, 1.005, .955), 1.0, .004, .10, .16), gold=lut(1.10, 1.08, .40, (.97, 1.0, 1.04), (1.08, 1.0, .90), 1.0, .006, .08, .14), nacht=lut(1.05, 1.06, .36, (.86, .97, 1.16), (1.04, 1.0, .95), .98, .006, .05, .10), nass=lut(.94, 1.09, .42, (.99, 1.0, 1.02), (.99, 1.0, 1.01), 1.0, .006, .06, .18))
-save("lut", (np.stack([L_[k] for k in ("tag", "gold", "nacht", "nass")]) * 255 + .5).astype(np.uint8), "rgb8")
-json.dump(META, open(os.path.join(OUT, "himmel.json"), "w")); print("fertig")
+_j = os.path.join(OUT, "himmel.json"); json.dump(META, open(_j + ".neu", "w")); os.replace(_j + ".neu", _j); print("fertig")

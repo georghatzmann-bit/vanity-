@@ -61,11 +61,11 @@ func _umgebaut(id: String, z: Dictionary) -> void:
 	ok(id + " ist angemeldet, so umgebaut aber nicht erlaubt", str(z.art) != "" and int(z.tage) > 0 and not bool(z.legal) and not (z.gruende as Array).is_empty(), str(z).left(300))
 	var c: Dictionary = g.state.bikes[id]; var alt: Dictionary = c.parts; c.parts = (g.catalog.bikes[id].stock as Dictionary).duplicate(); z = load("res://scripts/law/zulassung.gd").status(id); ok(id + " ist mit Serienteilen legal", bool(z.legal), str(z).left(300)); c.parts = alt
 ## Update 0.2.2: Spielstand aus 0.2.1 (Startmoped steht schon fest). Genau eine Frage, genau eins geschenkt, alles andere bleibt
-func _stand021() -> void: g.start_new({moped = "s50"}); g.state.erase("angebot_022"); g.state.money = 777; g.state.bikes.s50.parts.zylinder = "zyl_60"; g.state.owned.s50 = {zyl_60 = true}; g.settings.hilfe_gefragt = true; g.save()
+func _stand021() -> void: g.start_new({moped = "s50"}); g.state.erase("angebot_022"); g.state.erase("angebot_025"); g.state.money = 777; g.state.bikes.s50.parts.zylinder = "zyl_60"; g.state.owned.s50 = {zyl_60 = true}; g.settings.hilfe_gefragt = true; g.save()
 func _angebot() -> void:
-	print("== Einmaliges Angebot fuer Spielstaende aus 0.2.1"); var neue: Array = g.angebot_liste()
+	print("== Einmaliges Angebot fuer Spielstaende aus 0.2.1"); _stand021(); var neue: Array = g.angebot_liste(); ok("Aus 0.2.1 fehlen drei", neue == ["jet", "ninja", "r125"], str(neue))      # haengt am Spielstand: erst laden, dann fragen
 	g.start_new({moped = "s51"}); ok("Neues Spiel: keine Frage", g.angebot().is_empty())
-	for fall: String in ["jet", "ninja", "keins"]:
+	for fall: String in ["jet", "ninja", "r125", "keins"]:
 		_stand021(); var vor: Dictionary = g.state.duplicate(true); ok("Das Angebot steht aus", g.angebot() == neue, str(g.angebot())); var m := await _menue(); weiter.clear(); m._los("continue_game"); await b.warte(.3); var s: Control = b.ui.oberster()
 		ok("Frage kommt (%s)" % fall, s.name == "startwahl" and s._keins.visible and s._l.map(func(q: Array) -> String: return q[0]) == neue, str(s.name))
 		await taste(KEY_ESCAPE); await b.warte(.3); ok("Zurueck aendert nichts, die Frage bleibt offen", b.ui.oberster().name == "menue" and g.angebot() == neue and g.state.bikes.size() == 1); m._los("continue_game"); await b.warte(.3); s = b.ui.oberster()
@@ -82,7 +82,8 @@ func _angebot() -> void:
 		b.ui.start_game(); await b.warte(.4); m = await _menue(); weiter.clear(); m._los("continue_game"); for k in 40: if weiter.is_empty(): await b.warte(.05)
 		ok("Naechster Start: keine Frage (%s)" % fall, weiter.size() == 1 and not b.ui.offen("startwahl")); b.ui.start_game(); await b.warte(.4)
 	_stand01(); g.start_dazu("star"); ok("Stand aus 0.1 wird nur einmal gefragt", g.angebot().is_empty())
-	_stand021(); g.state.bikes.ninja = g.stock_config("ninja"); ok("Was man schon hat, wird nicht angeboten", g.angebot() == ["jet"], str(g.angebot()))
+	_stand021(); g.state.bikes.ninja = g.stock_config("ninja"); ok("Was man schon hat, wird nicht angeboten", g.angebot() == ["jet", "r125"], str(g.angebot()))
+	_stand021(); g.state.angebot_022 = true; ok("Wer bei 0.2.2 schon geantwortet hat, wird nur noch nach der R125 gefragt", g.angebot() == ["r125"], str(g.angebot())); ok("und bekommt sie", g.angebot_nehmen("r125") and g.state.bikes.has("r125") and g.angebot().is_empty() and int(g.state.money) in [777, 827])
 	var hd: Script = load("res://scripts/ui/dealer.gd"); g.start_new({moped = "s51"}); g.state.money = 99999; ok("Alleine stehen beide beim Haendler", neue.all(func(x: String) -> bool: return x in hd.sortiment()))
 	g.setze_runde({traffic = .3}, true); ok("Im Mehrspieler nicht", neue.all(func(x: String) -> bool: return not x in hd.sortiment()) and "beta" in hd.sortiment()); ok("Auch nicht hintenherum", not b.eco.moped_kaufen("jet") and not g.state.bikes.has("jet") and int(g.state.money) == 99999)
 	g.setze_runde({}); ok("Alleine geht der Kauf", b.eco.moped_kaufen("jet") and g.state.bikes.jet.parts.zylinder == "jt_zyl_stock", str(g.state.bikes.keys()))

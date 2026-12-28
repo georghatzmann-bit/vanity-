@@ -9,6 +9,10 @@ const STUFEN := [
 const RATE := [11.0, 14.5, 18.5, 23.0, 28.0]          ## Euro je Minute Aufwand, je Ruf-Stufe (seit 0.2.1 rund ein Drittel: voller Umbau 6 bis 8 Stunden)
 const MENSCH := 1.12                                    ## echte Fahrer brauchen laenger als die Streckenschaetzung
 const ANFAHRT := 38.0                                   ## Sekunden bis zum ersten Halt, im Schnitt
+const RENN_EINSATZ := [0, 20, 50, 100]                   ## Rennen gegen Freunde: Einsatz je Fahrer in Euro
+const RENN_GRENZE := 300                                ## mehr verliert niemand an einem Spieltag
+const RENN_PRAEMIE := {drag = [15], rennen = [40, 25, 15, 10]}          ## Praemie fuers Mitfahren bis ins Ziel, nach Platz
+const FREI_PLUS := 1.5                                  ## freie Missionen beim ersten Mal
 const HALT := 6.0                                       ## Sekunden je Stopp (anhalten, einladen, losfahren)
 const SERIE_PLUS := 0.04                                ## je guter Fahrt in Folge, hoechstens 5
 const TRINK := [0.0, 0.0, 0.0, 0.04, 0.10, 0.20]        ## Trinkgeld-Anteil nach Sternen 0..5
@@ -57,7 +61,7 @@ static func moped_neu(bike: String) -> float:
 	var p := float(game().catalog.get("bikes", {}).get(bike, {}).get("price", 0)); return p if p > 0.0 else S51_NEU
 static func moped_name(bike: String) -> String: return str(game().catalog.get("bikes", {}).get(bike, {}).get("name", bike.capitalize()))
 static func moped_da(bike: String) -> bool:
-	return game().catalog.get("bikes", {}).has(bike) and (ResourceLoader.exists("res://assets/models/mopeds/%s.glb" % bike) or bike == "s51")
+	return game().catalog.get("bikes", {}).has(bike) and (load("res://scripts/bike/fahrzeug.gd").datei(bike) != "" or bike == "s51")
 ## Mopeds fuer Kunden, Wracks, Wetten und Leihauftraege. Die E Ride nicht: Dort dreht sich alles um Vergaser, Zylinder und Auspuff
 static func mopeds() -> Array:
 	var o := []; for b: String in game().catalog.get("bikes", {}): if moped_da(b) and not game().elektrisch(b): o.append(b)

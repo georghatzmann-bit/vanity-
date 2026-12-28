@@ -423,7 +423,7 @@ class Schau:
 		if v != null and (not is_instance_valid(v) or v != vv):
 			if is_instance_valid(v): v.transform = vt
 			v = null
-		if v == null and is_instance_valid(vv): v = vv; vt = v.transform
+		if v == null and is_instance_valid(vv): v = vv; vt = rr.gerade() if is_instance_valid(rr) and rr.has_method("gerade") and rr.get("visual") == vv else v.transform
 		if r == null and is_instance_valid(rr) and rr.get("skel") != null: r = rr
 		var zu_fuss: bool = r != null and (r.get("gang") != null); var x := Transform3D(); var da := false
 		if k: var ort: Vector3 = k.ort(); da = ort.is_finite() and int(k.halle) == 0 and bool(k.visible); x = r.get_global_transform_interpolated() if zu_fuss else (b as Node3D).get_global_transform_interpolated() if b else Transform3D(Basis(), ort)

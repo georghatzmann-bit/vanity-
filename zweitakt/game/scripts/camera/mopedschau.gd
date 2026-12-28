@@ -38,7 +38,8 @@ func zeige(m: Node3D) -> void:
 	set_process(true); cam.make_current(); Game.camera = cam; _setze(1.0); _process(0.0)
 func film(an := true) -> void: _film = an; _ft = 0.0; if not an: blick("ganz")
 func blick(n: String) -> void:
-	_film = false; _name = n if BLICKE.has(n) else str(SLOT.get(n, "ganz")); var b: Array = BLICKE[_name]; _zg = _gier + wrapf(float(b[0]) - _gier, -PI, PI); _zn = b[1]; _za = b[2]; _zf = b[3]; _zp = b[4]; _da = false; _ruhe = 0.0
+	var eig: Array = ziel.blick(n) if is_instance_valid(ziel) and ziel.has_method("blick") else []          # das Auto bringt seine eigenen Blicke mit (vierrad_teile.gd)
+	_film = false; _name = n if BLICKE.has(n) else str(SLOT.get(n, "ganz")); var b: Array = BLICKE[_name] if eig.is_empty() else eig + [""]; _zg = _gier + wrapf(float(b[0]) - _gier, -PI, PI); _zn = b[1]; _za = b[2]; _zf = b[3]; _zp = b[4]; _da = false; _ruhe = 0.0
 	if fahrer and _name == "lenker": _zg = _gier + wrapf(.62 - _gier, -PI, PI); _zn = .30      # von hinten saesse der Fahrer im Bild
 	if b[5] != "" and ziel and is_instance_valid(ziel):
 		var m: Node3D = ziel.marker(b[5]) if ziel.has_method("marker") else null
@@ -63,7 +64,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: _greif(); _za = maxf(_za * .9, .9)
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _greif(); _za = minf(_za * 1.11, 6.0)
 	elif e is InputEventMouseMotion and _zieht: _greif(); _zg += e.relative.x * .0065; _zn = clampf(_zn + e.relative.y * .0045, -.12, 1.25)
-func _greif() -> void: _ruhe = 0.0; if _film: _film = false; _zg = _gier; _zn = _nei; _za = _ab; _zf = 32.0; _zp = Vector3(0, .56, 0)
+func _greif() -> void: _ruhe = 0.0; if _film: _film = false; _zg = _gier; _zn = _nei; _za = _ab; _zf = 32.0; _zp = Vector3(0, .56, 0) if not is_instance_valid(ziel) or not ziel.has_method("blick") else ziel.blick("ganz")[4]
 
 func _process(dt: float) -> void:
 	if ziel == null or not is_instance_valid(ziel) or not ziel.is_inside_tree() or not cam.current: return

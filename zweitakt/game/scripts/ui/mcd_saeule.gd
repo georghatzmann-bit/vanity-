@@ -2,7 +2,7 @@ extends Node
 ## BESTELLSAEULE im Schnellrestaurant: Die Kamera geht an den Bildschirm, man bestellt wie in echt. Alle Bilder sind eigene Bilder unseres Essens (blender/mcd_essen.py), kein Firmenzeichen.
 ##   oeffne(s)      s = mcd.saeule(nr): {nr, schirm Node3D (Bildmitte, +Z zum Gast), schirm_gr Vector2 (m)} · schliesse(grund) · offen()
 ##   Maus: zeigen, klicken, rollen, ziehen · Pfeile/WASD/Steuerkreuz/Stick + Enter/Leertaste/F/A · zurueck = Ruecktaste/Esc/B/rechte Maustaste
-##   Ablauf: start -> wo -> karte -> gericht -> (groesse, beilage, getraenk, sosse) -> korb -> nummer -> zahlen -> fertig. Nummer und Geld laufen ueber net/mcd_netz.gd (Gruppe "mcd_netz")
+##   Ablauf: start (hier essen, mitnehmen, wie letztes Mal) -> karte -> gericht (alles auf einer Seite: Menue, Groesse, Beilage, Getraenk, Sosse) -> nummer -> zahlen -> fertig. Fuer mehrere Sachen ueber den Warenkorb. Nummer und Geld laufen ueber net/mcd_netz.gd (Gruppe "mcd_netz")
 ##   Gezeichnet wird auf 900 x 1600 in einen SubViewport, nur wenn sich etwas aendert. Die drei anderen Saeulen zeigen startbild().
 signal bestellt(sachen: Array, summe_ct: int, hier: bool)
 signal geschlossen(grund: String)          ## "fertig" | "weg" | "zeit" | "abbruch" (Sturz, Festnahme, Menue ...)
@@ -188,7 +188,7 @@ class Schirm extends Control:
 		schirm = s; _t = 0.0; _y = 0.0; _yz = 0.0; _ein = 0.0; _i = -1; _druck = -1; _tu = Callable(); meldung = "" if s != "korb" else meldung; _warte = ""; _zieh = Vector2.INF
 		match s:
 			"start": korb.clear(); wahl = {}; n = 0; rubrik = ""
-			"karte": if rubrik == "": rubrik = Karte.rubriken()[0]
+			"karte": if rubrik == "": rubrik = BELIEBT
 		_baue(); _vorwahl(); neu()
 	func summe() -> int: return korb.reduce(func(a: int, p: Dictionary) -> int: return a + int(p.ct) * int(p.n), 0)
 	func sachen() -> Array:
@@ -196,19 +196,25 @@ class Schirm extends Control:
 		return o
 	func anzahl() -> int: return korb.reduce(func(a: int, p: Dictionary) -> int: return a + int(p.n), 0)
 	func passt(nrs: Array) -> bool: var l := sachen(); l.append_array(nrs); return Karte.passt(l)
-	func dazu(nrs: Array, gross := false) -> void:
-		if not passt(nrs): voll(); return
-		for p: Dictionary in korb: if p.nrs == nrs and p.gross == gross: p.n += 1; _nach_dazu(); return
-		korb.append({nrs = nrs, ct = Karte.preis(nrs, gross), n = 1, gross = gross}); _nach_dazu()
-	func _los_gehts() -> void:
-		if _netz() and _netz().has_method("verfolgt") and _netz().verfolgt(): sag("Im Moment nicht möglich."); return
-		zeige("wo"); if _heiss(): sag("Deine Lieferung wird kalt.")
+	func dazu(nrs: Array, gross := false) -> void: if _rein(nrs, gross): _nach_dazu()
+	func _rein(nrs: Array, gross := false) -> bool:
+		if not passt(nrs): voll(); return false
+		for p: Dictionary in korb: if p.nrs == nrs and p.gross == gross: p.n += 1; return true
+		korb.append({nrs = nrs, ct = Karte.preis(nrs, gross), n = 1, gross = gross}); return true
+	func _darf() -> bool:
+		if _netz() and _netz().has_method("verfolgt") and _netz().verfolgt(): sag("Im Moment nicht möglich."); return false
+		return true
+	func _los_gehts(h: bool) -> void:
+		if not _darf(): return
+		hier = h; zeige("karte"); if _heiss(): sag("Deine Lieferung wird kalt.")
 	## Warme Lieferung im Gepaeck: einmal je Auftrag erinnern, bestellen darf er trotzdem
 	static var _erinnert := ""
 	func _heiss() -> bool:
 		var j := wer.get_tree().get_first_node_in_group("jobs") as Node; var c: Variant = j.get("current") if j else null; if not c is Dictionary or float(c.get("waerme", -1.0)) < 0.0 or c.get("kalt") == true or str(c.get("id", "")) == _erinnert: return false
 		_erinnert = str(c.get("id", "")); return true
-	func _nach_dazu() -> void: zeige("karte"); sag("Liegt im Warenkorb.")
+	func _nach_dazu() -> void:
+		zeige("karte"); if _mit_tasten: _i = _rubs().size() + 1          # mit den Tasten steht man gleich auf dem Warenkorb
+		sag("Liegt im Warenkorb.")
 	func voll() -> void: sag("Mehr passt nicht auf ein Tablett.")
 	func sag(t: String) -> void: meldung = t; _md = 2.6; neu()
 	func letztes() -> Array:
@@ -221,11 +227,34 @@ class Schirm extends Control:
 		elif s.has("teile") and w.has("trank"): o[-1] = int(w.trank)
 		if int(w.get("sosse", 0)) > 0: o.append(int(w.sosse))
 		return o
-	func gericht(nr: int) -> void: wahl = {nr = nr, menue = false, gross = false, beilage = 0, trank = 44}; zeige("gericht")
-	func _weiter() -> void:          # naechster Schritt der Auswahl
-		var s := Karte.sache(wahl.nr); var folge: Array = ["groesse", "beilage", "getraenk", "sosse"] if wahl.menue else (["getraenk"] if s.has("teile") else (["sosse"] if _tunkt(wahl.nr) else [])); var i := folge.find(schirm)
-		if i + 1 < folge.size(): zeige(folge[i + 1])
-		else: dazu(_liste(wahl), wahl.menue and wahl.gross)
+	## Alles auf einer Seite, vorbelegt mit dem letzten Mal
+	func gericht(nr: int) -> void:
+		wahl = {nr = nr, menue = Karte.sache(nr).has("menue_ct"), gross = false, beilage = 0, trank = 44, sosse = 0}; var m: Variant = Game.state.get("mcd_wahl")
+		if m is Dictionary:
+			wahl.menue = wahl.menue and m.get("menue", true) == true; wahl.gross = m.get("gross", false) == true
+			for z: String in ["beilage", "getraenk", "sosse"]:
+				var k: String = "trank" if z == "getraenk" else z; var v: Variant = m.get(k); if (v is int or v is float) and int(v) in _moeglich(z): wahl[k] = int(v)
+		zeige("gericht")
+	func _zeilen() -> Array: return ["groesse", "beilage", "getraenk", "sosse"] if wahl.menue else ["getraenk"] if Karte.sache(wahl.nr).has("teile") else ["sosse"] if _tunkt(wahl.nr) else []
+	func _moeglich(z: String) -> Array:
+		match z:
+			"groesse": return [false, true]
+			"beilage": return range((Karte.daten().menue.beilagen as Array).size())
+			"getraenk": return _getraenke().map(func(q: Variant) -> int: return int(q))
+		return [0] + _sossen().map(func(q: Variant) -> int: return int(q))
+	func _dreh(z: String, d: int) -> void:
+		var k: String = {groesse = "gross", getraenk = "trank"}.get(z, z); var l := _moeglich(z); wahl[k] = l[posmod(l.find(wahl[k]) + d, l.size())]; neu()
+	func _menue(an: bool) -> void: wahl.menue = an; var i := _i; _baue(); _i = clampi(i, 0, _f.size() - 1); neu()
+	## Was wirklich in den Korb kommt: nur, was auf der Seite auch als Zeile zu sehen ist
+	func _fuer_mich() -> Array:
+		var z := _zeilen(); var w := {nr = wahl.nr, menue = wahl.menue, gross = wahl.gross, beilage = wahl.beilage, sosse = wahl.sosse if "sosse" in z else 0}; if "getraenk" in z: w.trank = wahl.trank
+		return _liste(w)
+	func _merk() -> void:
+		if _zeilen().is_empty(): return
+		var a: Variant = Game.state.get("mcd_wahl"); var m: Dictionary = a if a is Dictionary else {}; m.merge({beilage = wahl.beilage, trank = wahl.trank, sosse = wahl.sosse, gross = wahl.gross}, true); Game.state.mcd_wahl = m
+		if Karte.sache(wahl.nr).has("menue_ct"): m.menue = wahl.menue
+	func _noch() -> void: _merk(); dazu(_fuer_mich(), wahl.menue and wahl.gross)
+	func _jetzt() -> void: _merk(); if _rein(_fuer_mich(), wahl.menue and wahl.gross): bezahlen()
 	func _tunkt(nr: int) -> bool: return Karte.form(nr) in ["schachtel_nuggets", "schachtel_gross", "schachtel_snack"]
 	func bezahlen() -> void:
 		var ct := summe(); if ct <= 0: return
@@ -242,7 +271,7 @@ class Schirm extends Control:
 			if ja: n = int(d.get("n", 0)); _t = 0.0; _baue(); neu(); wer.nimmt_nummer.emit(n)
 			else: zeige("korb"); sag({voll = "Gerade ist kein Aufsteller frei.", offen = "Du hast schon bestellt."}.get(str(d.get("grund", "")), "Das hat nicht geklappt. Versuch es nochmal."))
 		elif was == "bezahlt":
-			if ja: n = int(d.get("n", n)); Game.state.mcd_letzt = korb.duplicate(true); var l := sachen(); var s := summe(); zeige("fertig"); wer.bon_da.emit(); wer.bestellt.emit(l, s, hier)
+			if ja: n = int(d.get("n", n)); Game.state.mcd_letzt = korb.duplicate(true); Game.state.mcd_hier = hier; var l := sachen(); var s := summe(); zeige("fertig"); wer.bon_da.emit(); wer.bestellt.emit(l, s, hier)
 			elif d.get("grund") == "geld" and int(d.get("fehlt", 0)) > 0: fehlt = int(d.fehlt); zeige("geld")
 			else: zeige("korb"); sag("Das hat nicht geklappt. Du hast nichts bezahlt.")
 	func schritt(dt: float) -> void:
@@ -293,10 +322,8 @@ class Schirm extends Control:
 		if _druck_t > 0.0: return
 		match schirm:
 			"start": wer.schliesse("weg")
-			"wo": zeige("start")
-			"karte": zeige("wo")          # der Warenkorb bleibt; erst der Startschirm leert ihn
+			"karte": var k := korb.duplicate(true); zeige("start"); korb = k          # der Warenkorb bleibt; erst "Abbrechen" leert ihn
 			"gericht": zeige("karte")
-			"groesse", "beilage", "getraenk", "sosse": var folge: Array = ["groesse", "beilage", "getraenk", "sosse"] if wahl.menue else [schirm]; var i := folge.find(schirm); zeige(folge[i - 1] if i > 0 else "gericht")
 			"korb", "geld", "offen": zeige("karte" if schirm == "korb" else "korb")
 			"nummer", "zahlen":
 				if _warte == "" and not (schirm == "zahlen" and _t > 1.8):
@@ -311,9 +338,10 @@ class Schirm extends Control:
 		if frage > 0 or _f.is_empty(): return
 		if not _mit_tasten: _mit_tasten = true; if _i < 0: _vorwahl(); neu(); return
 		if _i < 0: _vorwahl(); neu(); return
+		if r.x != 0.0 and _f[_i].get("art", "") == "zeile": _dreh(_f[_i].z, int(signf(r.x))); return
 		var a := _wo(_f[_i]); var best := -1; var b := 1e9
 		for i in _f.size():
-			if i == _i: continue
+			if i == _i or _f[i].get("maus", false): continue
 			var q := _wo(_f[i]); var d := q.get_center() - a.get_center(); var vor := d.dot(r); if vor < 8.0: continue
 			var luecke := (maxf(q.position.x - a.end.x, a.position.x - q.end.x) if r.x == 0.0 else maxf(q.position.y - a.end.y, a.position.y - q.end.y)); var k := vor + maxf(0.0, luecke) * 4.0 + absf(d.dot(Vector2(r.y, r.x))) * .6 + (0.0 if bool(_f[i].get("rolle", false)) == bool(_f[_i].get("rolle", false)) else 90.0)
 			if k < b: b = k; best = i
@@ -370,35 +398,21 @@ class Schirm extends Control:
 		_f.clear(); _hoch = 0.0; var b := 900.0
 		match schirm:
 			"start":
-				feld(Rect2(48, 1196, 392, 236), sag.bind("Heute ohne Code.")); feld(Rect2(460, 1196, 392, 236), _los_gehts, {haupt = true})
-			"wo":
-				feld(Rect2(60, 470, 375, 560), func() -> void: hier = true; zeige("karte"), {haupt = true}); feld(Rect2(465, 470, 375, 560), func() -> void: hier = false; zeige("karte")); feld(Rect2(60, 1440, 240, 96), zurueck)
+				feld(Rect2(48, 1016, 392, 296), _los_gehts.bind(true), {haupt = true}); feld(Rect2(460, 1016, 392, 296), _los_gehts.bind(false)); if not letztes().is_empty(): feld(Rect2(48, 1332, 804, 148), _wie_letztes)
 			"karte":
-				var y := KOPF + 12.0
-				for r: String in Karte.rubriken(): feld(Rect2(0, y, LEISTE, 134), func() -> void: rubrik = r; zeige("karte"), {rub = r}); y += 137.0
+				var rub := _rubs(); var y := KOPF + 4.0; var rh := minf(134.0, (1600.0 - FUSS - KOPF - 8.0) / rub.size() - 2.0)
+				for r: String in rub: feld(Rect2(0, y, LEISTE, rh), func() -> void: rubrik = r; zeige("karte"), {rub = r}); y += rh + 2.0
 				feld(Rect2(40, 1450, 220, 96), func() -> void: zeige("start")); feld(Rect2(470, 1450, 390, 96), func() -> void: if not korb.is_empty(): zeige("korb"))
-				var k := 0; var x0 := LEISTE + 24.0; var w := (b - x0 - 36.0 - 18.0) * .5; var h := 336.0
-				y = KOPF + 92
-				if rubrik == Karte.rubriken()[0] and not letztes().is_empty() and korb.is_empty(): feld(Rect2(x0, y, w * 2 + 18, 176), _wie_letztes, {rolle = true, letzt = true}); y += 194
-				for s: Dictionary in Karte.liste(rubrik): feld(Rect2(x0 + (k % 2) * (w + 18), y + (k / 2) * (h + 18), w, h), gericht.bind(int(s.nr)), {rolle = true, nr = int(s.nr), haupt = k == 0 and not _mit_tasten}); k += 1
+				var k := 0; var x0 := LEISTE + 24.0; var w := (b - x0 - 36.0 - 18.0) * .5; var h := 372.0; y = KOPF + 92
+				for s: Dictionary in _sachen(rubrik): feld(Rect2(x0 + (k % 2) * (w + 18), y + (k / 2) * (h + 18), w, h), gericht.bind(int(s.nr)), {rolle = true, nr = int(s.nr), haupt = k == 0 and not _mit_tasten}); k += 1
 				_hoch = maxf(0.0, y + ceilf(k * .5) * (h + 18) - (1600.0 - FUSS) + 20.0)
 				if _mit_tasten:
 					for f: Dictionary in _f: f.haupt = f.get("rub", "") == rubrik
 			"gericht":
-				var s := Karte.sache(wahl.nr)
-				if s.has("menue_ct"): feld(Rect2(60, 1130, 375, 190), func() -> void: wahl.menue = true; _weiter(), {haupt = true}); feld(Rect2(465, 1130, 375, 190), func() -> void: wahl.menue = false; _weiter())
-				else: feld(Rect2(60, 1160, 780, 130), func() -> void: _weiter(), {haupt = true})
-				feld(Rect2(60, 1440, 240, 96), zurueck)
-			"groesse": _wahlfelder([[func() -> void: wahl.gross = false; _weiter()], [func() -> void: wahl.gross = true; _weiter()]], 2, 520.0)
-			"beilage":
-				var l := []; for i in (Karte.daten().menue.beilagen as Array).size(): l.append([func() -> void: wahl.beilage = i; _weiter()])
-				_wahlfelder(l, 2, 430.0)
-			"getraenk":
-				var l := []; for q: Variant in _getraenke(): l.append([func() -> void: wahl.trank = int(q); _weiter()])
-				_wahlfelder(l, 2, 262.0 if _getraenke().size() > 6 else 370.0)
-			"sosse":
-				var l := [[func() -> void: wahl.sosse = 0; _weiter()]]; for q: Variant in _sossen(): l.append([func() -> void: wahl.sosse = int(q); _weiter()])
-				_wahlfelder(l, 2, 360.0)
+				if Karte.sache(wahl.nr).has("menue_ct"): feld(Rect2(60, 640, 380, 96), _menue.bind(true), {art = "menue"}); feld(Rect2(460, 640, 380, 96), _menue.bind(false), {art = "einzeln"})
+				var y0 := 760.0 if Karte.sache(wahl.nr).has("menue_ct") else 640.0; var y := y0; for z: String in _zeilen(): feld(Rect2(60, y, 780, 136), _dreh.bind(z, 1), {art = "zeile", z = z}); y += 150.0
+				feld(Rect2(40, 1446, 210, 100), zurueck, {art = "zurueck"}); feld(Rect2(262, 1440, 240, 112), _noch, {art = "noch"}); feld(Rect2(518, 1440, 322, 112), _jetzt, {art = "zahlen", haupt = true})
+				y = y0; for z: String in _zeilen(): feld(Rect2(634, y + 20, 92, 96), _dreh.bind(z, -1), {art = "pfeil", d = -1, maus = true}); feld(Rect2(736, y + 20, 92, 96), _dreh.bind(z, 1), {art = "pfeil", d = 1, maus = true}); y += 150.0
 			"korb":
 				feld(Rect2(60, 1450, 370, 100), func() -> void: zeige("karte")); feld(Rect2(450, 1450, 390, 100), bezahlen, {haupt = true}); var y := KOPF + 20.0
 				for i in korb.size():
@@ -407,8 +421,12 @@ class Schirm extends Control:
 			"geld": feld(Rect2(250, 1120, 400, 110), zeige.bind("korb"), {haupt = true})
 			"offen": feld(Rect2(250, 1120, 400, 110), wer.schliesse.bind("weg"), {haupt = true})
 			_: pass
+	const BELIEBT := "Beliebt"; const LIEBLING := [11, 15, 29, 16, 23, 35, 44, 58]
+	func _rubs() -> Array: return [BELIEBT] + Karte.rubriken()
+	func _sachen(r: String) -> Array: return LIEBLING.filter(func(q: int) -> bool: return Karte.da(q)).map(func(q: int) -> Dictionary: return Karte.sache(q)) if r == BELIEBT else Karte.liste(r)
 	func _wie_letztes() -> void:
-		korb = []; for p: Dictionary in letztes(): korb.append({nrs = (p.nrs as Array).map(func(q: Variant) -> int: return int(q)), ct = Karte.preis(p.nrs, p.get("gross", false) == true), n = clampi(int(p.get("n", 1)), 1, 6), gross = p.get("gross", false) == true})
+		if not _darf(): return
+		hier = Game.state.get("mcd_hier", true) == true; korb = []; for p: Dictionary in letztes(): korb.append({nrs = (p.nrs as Array).map(func(q: Variant) -> int: return int(q)), ct = Karte.preis(p.nrs, p.get("gross", false) == true), n = clampi(int(p.get("n", 1)), 1, 6), gross = p.get("gross", false) == true})
 		zeige("korb")
 	func _mehr(p: Dictionary, d: int) -> void:
 		if d > 0 and not passt(p.nrs): voll(); return
@@ -417,10 +435,6 @@ class Schirm extends Control:
 		_baue(); _i = clampi(i, 0, _f.size() - 1); _yz = clampf(y, 0.0, _hoch); neu()
 	func _getraenke() -> Array: return Karte.daten().menue.getraenke
 	func _sossen() -> Array: return (Karte.daten().menue.sossen as Array).filter(func(q: Variant) -> bool: return Karte.da(int(q)))
-	func _wahlfelder(l: Array, sp: int, h: float) -> void:
-		var w := (780.0 - 24.0 * (sp - 1)) / sp; for i in l.size(): feld(Rect2(60 + (i % sp) * (w + 24.0), 300 + (i / sp) * (h + 22.0), w, h), l[i][0], {haupt = i == 0})
-		feld(Rect2(60, 1470, 240, 90), zurueck)
-
 	# -------------------------------------------------------------- Malen
 	func _draw() -> void:
 		draw_rect(Rect2(0, 0, 900, 1600), GRUND); var e := 1.0 - pow(1.0 - _ein, 3.0)
@@ -428,46 +442,34 @@ class Schirm extends Control:
 		if _ein < 1.0 and schirm != "start": draw_rect(Rect2(0, 0, 900, 1600), Color(GRUND, (1.0 - e) * .9))
 		if meldung != "" and frage == 0: var w := breite(meldung, 32, 600) + 80.0; flaeche(Rect2(450 - w * .5, 1318, w, 84), TINTE, 14.0); text(meldung, 450, 1340, 32, 600, WEISS, 0, 1)
 		if frage > 0: draw_rect(Rect2(0, 0, 900, 1600), Color(TINTE, .55)); flaeche(Rect2(100, 560, 700, 420), WEISS, 20.0); text("Bist du noch da?", 450, 640, 58, 720, TINTE, 0, 1); text("Sonst fängt die Säule in %d Sekunden von vorn an." % frage, 450, 736, 32, 450, GRAU, 560, 1); flaeche(Rect2(275, 850, 350, 92), GELB, 14.0); text("Ja, weiter", 450, 874, 36, 680, TINTE, 0, 1)
-	func _titel(t: String, u := "") -> void: text(t, 60, 104, 62, 740, TINTE, 780); if u != "": text(u, 60, 190, 32, 450, GRAU, 780)
 	func _m_start() -> void:
-		draw_rect(Rect2(0, 0, 900, 1140), GRUEN); male("held", Vector2(450, 600), 900.0)
-		text("Big Mac", 60, 76, 104, 760, WEISS); text("im Menü %s" % Karte.euro(int(Karte.sache(11).menue_ct)), 64, 204, 44, 560, GELB)
+		draw_rect(Rect2(0, -40, 900, 1000), GRUEN); male("held", Vector2(450, 560), 780.0)
+		text("Big Mac", 60, 60, 104, 760, WEISS); text("im Menü %s" % Karte.euro(int(Karte.sache(11).menue_ct)), 64, 188, 44, 560, GELB)
 		for i in 2:
 			var r := _wo(_f[i]) if i < _f.size() else Rect2(); if _ist(i): r = r.grow(-4.0)
-			flaeche(r, GELB if i == 0 else WEISS, 18.0, 0.0 if i == 0 else 2.0, LINIE.darkened(.12)); text("Code\neinlösen".split("\n")[0] if i == 0 else "Jetzt", r.position.x + 30, r.position.y + 122, 42, 720); text("einlösen" if i == 0 else "bestellen", r.position.x + 30, r.position.y + 170, 42, 720)
-			var c := r.position + Vector2(r.size.x - 84, 76)
-			if i == 0: _handy(c)
-			else: draw_circle(c, 40, TINTE, true, -1.0, true); draw_polyline(PackedVector2Array([c + Vector2(-10, -17), c + Vector2(9, 0), c + Vector2(-10, 17)]), WEISS, 7.0, true)
-			_fokus(i, 18.0)
-		text("Tippe auf den Bildschirm. Bezahlen geht hier mit Karte.", 450, 1494, 28, 450, GRAU, 0, 1)
-	func _handy(c: Vector2) -> void:          # Handy mit Quadratcode
-		flaeche(Rect2(c - Vector2(30, 46), Vector2(60, 92)), TINTE, 10.0); draw_rect(Rect2(c - Vector2(24, 34), Vector2(48, 64)), WEISS); var m := [0b10110, 0b11001, 0b00111, 0b10010, 0b01101]
-		for y in 5: for x in 5: if int(m[y]) >> x & 1: draw_rect(Rect2(c + Vector2(-20 + x * 8, -22 + y * 8), Vector2(8, 8)), TINTE)
-	func _m_wo() -> void:
-		_titel("Wo möchtest du essen?")
-		for i in 2:
-			var r := _wo(_f[i]); if _ist(i): r = r.grow(-4.0)
-			flaeche(r, WEISS, 20.0, 2.0, LINIE); male("tablett" if i == 0 else "tuete", r.position + Vector2(r.size.x * .5, 226), 320.0); text("Hier essen" if i == 0 else "Mitnehmen", r.get_center().x, r.position.y + 410, 46, 720, TINTE, 0, 1); text("Wir bringen es dir an den Tisch." if i == 0 else "Du holst es vorn an der Theke ab.", r.get_center().x, r.position.y + 474, 27, 450, GRAU, 320, 1); _fokus(i, 20.0)
-		knopf(2, "Zurück", "leise")
+			flaeche(r, GELB if i == 0 else WEISS, 18.0, 0.0 if i == 0 else 2.0, LINIE.darkened(.12)); male("tablett" if i == 0 else "tuete", r.position + Vector2(r.size.x * .5, 108), 196.0)
+			text("Hier essen" if i == 0 else "Mitnehmen", r.get_center().x, r.position.y + 214, 44, 740, TINTE, 0, 1); _fokus(i, 18.0)
+		if _f.size() > 2:
+			var r := _wo(_f[2]); if _ist(2): r = r.grow(-4.0)
+			var l := letztes(); var nam := PackedStringArray(); var ct := 0; for p: Dictionary in l: nam.append(_posten(p.nrs)); ct += Karte.preis(p.nrs, p.get("gross", false) == true) * clampi(int(p.get("n", 1)), 1, 6)
+			flaeche(r, HELLGRUEN, 18.0, 2.0, LINIE); speise(int(l[0].nrs[0]), r.position + Vector2(82, r.size.y * .5), 124.0); text("Wie letztes Mal", r.position.x + 164, r.position.y + 28, 38, 740)
+			text(", ".join(nam), r.position.x + 164, r.position.y + 82, 27, 500, GRAU, r.size.x - 370, 0, 1); text(Karte.euro(ct), r.end.x - 28, r.position.y + 48, 42, 740, TINTE, 0, 2); _fokus(2, 18.0)
+		text("Tippe auf den Bildschirm. Bezahlen geht hier mit Karte.", 450, 1518, 28, 450, GRAU, 0, 1)
 	func _m_karte() -> void:
-		var rub := Karte.rubriken(); var nrub := rub.size(); var x0 := LEISTE + 24.0
+		var rub := _rubs(); var nrub := rub.size(); var x0 := LEISTE + 24.0
 		for i in range(nrub + 2, _f.size()):
 			var f: Dictionary = _f[i]; var r := _wo(f); if r.end.y < KOPF or r.position.y > 1600.0 - FUSS: continue
 			if _ist(i): r = r.grow(-4.0)
-			flaeche(r, HELLGRUEN if f.has("letzt") else WEISS, 16.0, 2.0, LINIE)
-			if f.has("letzt"):
-				var l := letztes(); text("Wie letztes Mal", r.position.x + 28, r.position.y + 28, 38, 720); var nam := PackedStringArray(); var ct := 0; for p: Dictionary in l: nam.append(_posten(p.nrs)); ct += Karte.preis(p.nrs, p.get("gross", false) == true) * clampi(int(p.get("n", 1)), 1, 6)
-				text(", ".join(nam), r.position.x + 28, r.position.y + 78, 26, 450, GRAU, r.size.x - 230, 0, 2); text(Karte.euro(ct), r.end.x - 26, r.position.y + 28, 36, 680, TINTE, 0, 2)
-			else:
-				var s := Karte.sache(f.nr); speise(int(f.nr), r.position + Vector2(r.size.x * .5, 112), 196.0); var zz := umbruch(s.name, r.size.x - 40, 29, 650).size(); text(s.name, r.position.x + 20, r.position.y + (222 if zz > 1 else 240), 29, 650, TINTE, r.size.x - 40, 0, 2); text(Karte.euro(s.ct), r.position.x + 20, r.position.y + 294, 27, 450, GRAU)
-				if s.get("aktion", false): flaeche(Rect2(r.position + Vector2(14, 14), Vector2(78, 38)), GELB, 8.0); text("Neu", r.position.x + 53, r.position.y + 20, 24, 680, TINTE, 0, 1)
+			flaeche(r, WEISS, 16.0, 2.0, LINIE)
+			var s := Karte.sache(f.nr); speise(int(f.nr), r.position + Vector2(r.size.x * .5, 128), 226.0); var zz := umbruch(s.name, r.size.x - 40, 31, 680).size(); text(s.name, r.position.x + 20, r.position.y + (244 if zz > 1 else 262), 31, 680, TINTE, r.size.x - 40, 0, 2); text(Karte.euro(s.ct), r.position.x + 20, r.position.y + 322, 32, 620, TINTE)
+			if s.get("aktion", false): flaeche(Rect2(r.position + Vector2(14, 14), Vector2(78, 38)), GELB, 8.0); text("Neu", r.position.x + 53, r.position.y + 20, 24, 680, TINTE, 0, 1)
 			_fokus(i, 16.0)
 		if _y < 60.0: text(rubrik, x0, KOPF + 20 - _y, 46, 740)
 		draw_rect(Rect2(0, -40, 900, KOPF + 40), GRUND); text("Was darf es sein?", 40, 62, 54, 740); var wo := "Hier essen" if hier else "Mitnehmen"; text(wo, 860, 80, 30, 560, GRAU, 0, 2); draw_rect(Rect2(0, KOPF - 2, 900, 2), LINIE)
 		draw_rect(Rect2(0, KOPF, LEISTE, 1600 - KOPF - FUSS), WEISS); draw_rect(Rect2(LEISTE - 2, KOPF, 2, 1600 - KOPF - FUSS), LINIE)
 		for i in nrub:
 			var r := _wo(_f[i]); var an: bool = rub[i] == rubrik; if an: draw_rect(r, GRUND); draw_rect(Rect2(r.position, Vector2(8, r.size.y)), GELB)
-			speise(int(Karte.liste(rub[i])[0].nr), r.position + Vector2(LEISTE * .5, 42), 78.0); text(rub[i], LEISTE * .5 + 3, r.position.y + (92 if breite(rub[i], 21, 700) < 186 else 74), 21, 700 if an else 560, TINTE, 190, 1, 2)
+			speise(int(_sachen(rub[i])[0].nr), r.position + Vector2(LEISTE * .5, 36), 66.0); text(rub[i], LEISTE * .5 + 3, r.position.y + (80 if breite(rub[i], 20, 700) < 186 else 64), 20, 700 if an else 560, TINTE, 190, 1, 2)
 			if i == _i and _mit_tasten: draw_style_box(kasten(Color(1, 1, 1, 0), 10.0, 5.0, TINTE), r.grow(-5.0))
 		draw_rect(Rect2(0, 1600 - FUSS, 900, FUSS + 40), WEISS); draw_rect(Rect2(0, 1600 - FUSS, 900, 2), LINIE); knopf(nrub, "Abbrechen", "leise", 30)
 		if korb.is_empty():
@@ -476,31 +478,42 @@ class Schirm extends Control:
 	func _posten(nrs: Array) -> String:          # "Big Mac Menü" oder nur der Name
 		var a := int(nrs[0]); for s: Dictionary in Karte.daten().sachen: if s.has("teile") and nrs.size() == (s.teile as Array).size() and nrs.slice(0, -1).map(func(x: Variant) -> int: return int(x)) == (s.teile as Array).slice(0, -1): return s.name
 		return Karte.name_(a) + (" Menü" if nrs.size() > 2 and Karte.sache(a).has("menue_ct") else "")
+	## Eine Seite fuer alles: oben das Essen, wie es aufs Tablett kommt, darunter je Frage eine Zeile mit Pfeilen
 	func _m_gericht() -> void:
-		var s := Karte.sache(wahl.nr); speise(int(wahl.nr), Vector2(450, 470), 620.0); var y := text(s.name, 450, 810, 60, 740, TINTE, 780, 1); text(str(s.get("satz", "")), 450, y + 10, 32, 450, GRAU, 720, 1)
-		if s.has("menue_ct"):
-			for i in 2:
-				var r := _wo(_f[i]); if _ist(i): r = r.grow(-4.0)
-				flaeche(r, GELB if i == 0 else WEISS, 18.0, 0.0 if i == 0 else 2.0, LINIE.darkened(.12)); text("Als Menü" if i == 0 else "Einzeln", r.get_center().x, r.position.y + 34, 44, 720, TINTE, 0, 1); text(Karte.euro(int(s.menue_ct if i == 0 else s.ct)), r.get_center().x, r.position.y + 104, 36, 520, TINTE, 0, 1); _fokus(i, 18.0)
-			knopf(2, "Zurück", "leise")
-		else: knopf(0, "%s  %s" % ["Weiter" if s.has("teile") or _tunkt(wahl.nr) else "In den Warenkorb", Karte.euro(s.ct)], "gelb", 42); knopf(1, "Zurück", "leise")
-	func _wahlkarte(i: int, bnr: Variant, t: String, u := "", gr := 210.0) -> void:
-		var r := _wo(_f[i]); if _ist(i): r = r.grow(-4.0)
-		flaeche(r, WEISS, 18.0, 2.0, LINIE); var zz := umbruch(t, r.size.x - 30, 31, 680).size(); var th := 26.0 + zz * 38.0 + (34.0 if u != "" else 0.0); if str(bnr) != "": speise(int(bnr), r.position + Vector2(r.size.x * .5, (r.size.y - th) * .5 + 2.0), minf(gr, r.size.y - th - 16.0))
-		else: th = r.size.y * .5 + 26.0
-		text(t, r.get_center().x, r.end.y - th + 2.0, 31, 680, TINTE, r.size.x - 30, 1, 2); if u != "": text(u, r.get_center().x, r.end.y - 50, 27, 450, GRAU, 0, 1)
-		_fokus(i, 18.0)
-	func _m_groesse() -> void:
-		_titel("Wie groß?", "%s Menü" % Karte.name_(wahl.nr)); var m := int(Karte.sache(wahl.nr).menue_ct); _wahlkarte(0, 35, "Mittel", Karte.euro(m), 330.0); _wahlkarte(1, 36, "Groß", Karte.euro(m + 100), 400.0); knopf(2, "Zurück", "leise")
-	func _m_beilage() -> void:
-		_titel("Welche Beilage?"); var l: Array = Karte.daten().menue.beilagen; for i in l.size(): var nr := int(l[i][1 if wahl.gross else 0]); _wahlkarte(i, nr, Karte.name_(nr).trim_suffix(" mittel").trim_suffix(" groß"), "", 320.0)
-		knopf(l.size(), "Zurück", "leise")
-	func _m_getraenk() -> void:
-		_titel("Was willst du trinken?"); var l := _getraenke(); for i in l.size(): _wahlkarte(i, int(l[i]), Karte.name_(int(l[i])).trim_suffix(" Classic").trim_suffix(" 0,5l").trim_suffix(" 0,4l"), "", 236.0)
-		knopf(l.size(), "Zurück", "leise")
-	func _m_sosse() -> void:
-		_titel("Eine Soße dazu?"); _wahlkarte(0, "", "Ohne Soße"); var l := _sossen(); for i in l.size(): var s := Karte.sache(int(l[i])); _wahlkarte(i + 1, int(l[i]), str(s.name).trim_suffix(" 20ml").trim_suffix(" 25ml"), "+ " + Karte.euro(s.ct), 230.0)
-		knopf(l.size() + 1, "Zurück", "leise")
+		var s := Karte.sache(wahl.nr); var zz := umbruch(s.name, 780, 52, 740).size(); text(s.name, 450, 52 if zz > 1 else 76, 52, 740, TINTE, 780, 1, 2); var nur: bool = _zeilen().is_empty() and not s.has("menue_ct"); flaeche(Rect2(60, 188, 780, 1180.0 if nur else 424.0), WEISS, 20.0, 2.0, LINIE)
+		var l := _fuer_mich(); var haupt: Array = l.filter(func(q: int) -> bool: return Karte.form(q) != "schale_dip" or l.size() == 1); var dip: Array = l.filter(func(q: int) -> bool: return Karte.form(q) == "schale_dip" and l.size() > 1)
+		match haupt.size():
+			1:
+				speise(haupt[0], Vector2(450, 700 if nur else 400), 720.0 if nur else 400.0); if nur: text(str(s.get("satz", "")), 450, 1130, 34, 450, GRAU, 660, 1); text(Karte.euro(s.ct), 450, 1262, 46, 720, TINTE, 0, 1)
+			2: speise(haupt[0], Vector2(300, 400), 330.0); speise(haupt[1], Vector2(600, 400), 300.0)
+			_:
+				var n_ := haupt.size() - 2; for i in range(n_ - 1, -1, -1): speise(haupt[i], Vector2(248 + i * 110, 430 - i * 60), 330.0 if n_ == 1 else 270.0)
+				speise(haupt[-1], Vector2(696, 384), 250.0 if haupt[-1] < 100 else 280.0); speise(haupt[-2], Vector2(486, 424), 270.0 if not wahl.gross else 310.0)
+		for q: int in dip: speise(q, Vector2(646, 536), 110.0)
+		for i in _f.size():
+			var f: Dictionary = _f[i]; var r := _wo(f); if _ist(i): r = r.grow(-4.0)
+			match str(f.art):
+				"menue", "einzeln":
+					var an: bool = wahl.menue == (f.art == "menue"); flaeche(r, HELLGRUEN if an else WEISS, 14.0, 5.0 if an else 2.0, GRUEN if an else LINIE.darkened(.12)); text("Menü" if f.art == "menue" else "Einzeln", r.position.x + 28, r.position.y + 27, 34, 720); text(Karte.euro(int(s.menue_ct if f.art == "menue" else s.ct)), r.end.x - 28, r.position.y + 29, 32, 620, TINTE, 0, 2); _fokus(i, 14.0)
+				"zeile":
+					var w := _wert(f.z); flaeche(r, WEISS, 16.0, 2.0, LINIE); var m := Vector2(r.position.x + 78, r.get_center().y); if int(w[0]) > 0: speise(int(w[0]), m, 116.0)
+					elif f.z == "groesse": male("tablett", m, 124.0 if wahl.gross else 96.0)
+					else: draw_arc(m, 26.0, 0, TAU, 40, LINIE.darkened(.12), 5.0, true); draw_line(m - Vector2(18, -18), m + Vector2(18, -18), LINIE.darkened(.12), 5.0, true)
+					text(w[1], r.position.x + 152, r.position.y + 24, 25, 520, GRAU); text(w[2], r.position.x + 152, r.position.y + 56, 34, 700, TINTE, 400, 0, 1); if w[3] > 0: text("+ " + Karte.euro(w[3]), 560, r.position.y + 24, 26, 620, TINTE, 0, 2)
+					_fokus(i, 16.0)
+				"pfeil":
+					flaeche(r, LINIE if i == _i and zeigt else GRUND, 14.0); var c := r.get_center(); var d := float(f.d); draw_polyline(PackedVector2Array([c + Vector2(-8 * d, -17), c + Vector2(9 * d, 0), c + Vector2(-8 * d, 17)]), TINTE, 7.0, true)
+				"zurueck": knopf(i, "Zurück", "leise", 32)
+				"noch": knopf(i, "Noch etwas", "weiss", 34)
+				"zahlen":
+					flaeche(r, GELB.darkened(.05) if i == _i and zeigt and not _mit_tasten else GELB, 14.0); text("Bezahlen", r.get_center().x, r.position.y + 14, 38, 740, TINTE, 0, 1); text(Karte.euro(summe() + Karte.preis(l, wahl.menue and wahl.gross)), r.get_center().x, r.position.y + 62, 31, 600, TINTE, 0, 1); _fokus(i, 14.0)
+	## Bild, Frage, Antwort, Aufpreis in Cent
+	func _wert(z: String) -> Array:
+		match z:
+			"groesse": return [0, "Größe", "Groß" if wahl.gross else "Mittel", int(Karte.daten().menue.gross_aufpreis_ct) if wahl.gross else 0]
+			"beilage": var nr := int(Karte.daten().menue.beilagen[wahl.beilage][1 if wahl.gross else 0]); return [nr, "Beilage", Karte.name_(nr).trim_suffix(" mittel").trim_suffix(" groß"), 0]
+			"getraenk": return [wahl.trank, "Getränk", Karte.name_(wahl.trank).trim_suffix(" Classic").trim_suffix(" 0,5l").trim_suffix(" 0,4l"), 0]
+		return [wahl.sosse, "Soße", "Ohne Soße" if wahl.sosse == 0 else Karte.name_(wahl.sosse).trim_suffix(" 20ml").trim_suffix(" 25ml"), 0 if wahl.sosse == 0 else int(Karte.sache(wahl.sosse).ct)]
 	func _m_korb() -> void:
 		var y := KOPF + 20.0 - _y
 		for i in korb.size():

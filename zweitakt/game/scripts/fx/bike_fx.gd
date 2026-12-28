@@ -8,7 +8,7 @@ const BLEND := preload("res://shaders/fx_leuchten.gdshader")
 const HART := ["asphalt", "cobble", "concrete", "metal"]
 var bike: Node; var fx: Node; var qualm := 1.0; var farbe := Color(.66, .72, .82)
 var _id := ""; var _rohr: Array[Node3D] = []; var _rak: Node3D; var _flam: Array[MeshInstance3D] = []; var _fl := Color(0, 0, 0); var _licht: OmniLight3D; var _kopf: MeshInstance3D; var _heck: MeshInstance3D
-var _r := RandomNumberGenerator.new(); var _z := {}; var _alt := {}; var _puff := 0.0; var _gas := 0.0; var _bf := 0.0; var _bf_z := 0.0; var _luft := false; var _luft_v := 0.0; var _crash := false; var _t := 0.0; var _ton := false; var _nitro := 0.0; var _na := false; var _abl := 0.0; var _duese_da := false; var v_licht: OmniLight3D
+var _r := RandomNumberGenerator.new(); var _z := {}; var _alt := {}; var _puff := 0.0; var _gas := 0.0; var _bf := 0.0; var _bf_z := 0.0; var _luft := false; var _luft_v := 0.0; var _crash := false; var _t := 0.0; var _ton := false; var _nitro := 0.0; var _na := false; var _abl := 0.0; var _duese_da := false; var v_licht: Light3D
 
 var _klein := 1.0                          ## Groesse der Fehlzuendungsflamme. Viertakter mit offenem Rohr: nur ein kurzes Zuengeln, dafuer oefter (ninja_audio.gd)
 func setup(id: String, cfg: Dictionary) -> void:

@@ -114,4 +114,10 @@ const SOLL := {
 		["ohne Endtopf, ohne Blinker", ["ni_aus_ohne", "bli_ohne", "ni_spi_fluegel", "ni_sit_hoecker"], 14.5, 11.8, [107, 114], 0.42, 0.08],
 		["Ritzel 14", ["ni_rit_14"], 15.0, 11.7, [104, 112], 0.46, 0.08],
 	],
+	r125 = [      # 125er Viertakter mit 15 PS und 141 kg, variable Ventilsteuerung (belegt: Datenblatt, Tests 117 bis 124 km/h, uebergabe echtwerte/r125.md). Zug: dort 55 %, das Spiel rechnet die Schwungmasse mit ab (geteilt durch 1,23)
+		["serie", [], 15.0, 11.5, [117, 124], 0.44, 0.08],
+		["Sportauspuff", ["yr_aus_sport"], 15.35, 11.8, [117, 125], 0.45, 0.08],
+		["Krümmer, Auspuff und Steuergerät", ["yr_krm_renn", "yr_aus_sport", "yr_ecu_race"], 16.4, 12.15, [118, 128], 0.46, 0.08],
+		["Ritzel 13", ["yr_rit_13"], 15.0, 11.5, [112, 122], 0.46, 0.08],
+	],
 }

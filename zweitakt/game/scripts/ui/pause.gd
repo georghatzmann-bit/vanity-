@@ -1,6 +1,7 @@
 extends "res://scripts/ui/schirm.gd"
 ## PAUSE: links die Punkte, rechts die lebende Karte (klick = Ziel, X = hinreisen). "Fortschritt" zeigt rechts statt der Karte deinen Stand: du, heute, Meilensteine.
 const Api := preload("res://scripts/jobs/handy_api.gd")
+const Fahrzeug := preload("res://scripts/bike/fahrzeug.gd")
 const Karte := preload("res://scripts/ui/karte.gd")
 const Heim := preload("res://scripts/shop/heimreise.gd")
 var _karte: Control; var _stand: Control; var _pf: B.MenueZeile
@@ -45,7 +46,7 @@ func _titel(v: Node, t: String) -> void:
 func _wert(v: Node, a: String, b: String) -> void: var r := B.reihe(16); r.add_child(Stil.label(a, "satz")); r.add_child(B.fuell()); var l := Stil.label(b, "satz"); l.add_theme_font_override("font", Stil.schmal()); r.add_child(l); v.add_child(r)
 func _du(v: Node) -> void:
 	_titel(v, "Du"); var s: Dictionary = Game.state.get("stats", {}); var j := get_tree().get_first_node_in_group("jobs"); if j and j.has_method("stufe_name"): _wert(v, "Ruf", "%s, Stufe %d" % [j.stufe_name(), j.level])
-	_wert(v, "Moped", str(Game.catalog.get("bikes", {}).get(Game.state.get("current", ""), {}).get("name", "–"))); _wert(v, "Gefahren", Stil.komma(float(Game.state.get("km", 0.0))) + " km"); _wert(v, "Auf dem Hinterrad", Stil.strecke(float(s.get("wheelie_m", 0.0))))
+	_wert(v, Fahrzeug.wort(), str(Game.catalog.get("bikes", {}).get(Game.state.get("current", ""), {}).get("name", "–"))); _wert(v, "Gefahren", Stil.komma(float(Game.state.get("km", 0.0))) + " km"); _wert(v, "Auf dem Hinterrad", Stil.strecke(float(s.get("wheelie_m", 0.0))))
 	_wert(v, "Schnellste Fahrt", "%d km/h" % roundi(float(s.get("top", 0.0)))); _wert(v, "Beste Kombo", Stil.tausender(int(s.get("kombo", 0))))
 func _fortschritt(v: Node, t: String, stand: float, ziel: float, lohn: int, fertig: bool, einheit := "") -> void:
 	var r := B.reihe(14); var l := Stil.label(t, "satz", Stil.TEXT2 if fertig else Stil.TEXT, true); l.size_flags_horizontal = SIZE_EXPAND_FILL; r.add_child(l); var w := Stil.label("Fertig" if fertig else Stil.plus(lohn), "satz", Stil.TEXT2 if fertig else Stil.TEXT); w.add_theme_font_override("font", Stil.schmal()); r.add_child(w); v.add_child(r); if fertig: return

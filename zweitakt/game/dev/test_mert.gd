@@ -51,7 +51,7 @@ func fahre(reak: float, bis := "") -> Dictionary:
 		if bis != "" and z > 1.5: return {}
 	b.drive = {gas = 0.0, bremse = 1.0}; return {spur = spur, t = ziel}
 func t_rennen() -> void:
-	for x: String in str(a.get("moped", "s51,schwalbe,beta,eride,ninja")).split(","):
+	for x: String in str(a.get("moped", "s51,schwalbe,beta,eride,ninja,r125")).split(","):
 		var erg := []; for r: String in str(a.get("reak", ".25,1.4")).split(","):
 			await neu(x); if not await an_die_linie(): ok(false, "%s: Rennen beginnt nicht (%s %s)" % [x, m._ich, m.ph]); continue
 			var p: Dictionary = m._plan; var f: Dictionary = await fahre(float(r)); var sieg: bool = ende.size() > 0 and ende[-1][1]; var soll := float(r) < .8

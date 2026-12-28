@@ -12,7 +12,7 @@ func takt(b: RigidBody3D, slot: String, dt: float) -> bool:
 	_t += dt
 	match phase:
 		P.AUS, P.FERTIG:
-			var z: Node3D = b.get("zufuss"); if z == null or not is_instance_valid(z) or not z.is_inside_tree() or z.geht_ab() != "" or not z.absteigen(): return b.get("abgestiegen") != true
+			var z: Node3D = b.get("zufuss"); if z == null or not is_instance_valid(z) or not z.is_inside_tree() or not z.absteigen(): return b.get("abgestiegen") != true
 			_z = z; z._f_nehmen(); phase = P.STEIGT_AB; _t = 0.0; return false
 		P.STEIGT_AB:
 			if not _da(): return false

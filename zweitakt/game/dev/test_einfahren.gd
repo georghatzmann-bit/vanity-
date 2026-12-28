@@ -74,7 +74,7 @@ func t_baustelle() -> void:
 		game.state.money = 500; b.teleport(Vector3.ZERO, 0.0); Um.baue_ein(eco, "s51", ["zyl_70"]); eco.kaufen("kol_stock_45"); r = Um.baue_ein(eco, "s51", ["kol_stock_45"]); ok(w + "Einer weniger", r.fehlt.size() == 1, str(r).left(160)); eco.kaufen("kpf_stock_45"); r = Um.baue_ein(eco, "s51", ["kpf_stock_45"]); b.setup(game.config()); await sim(0.5); ok(w + "Alles drin", r.fehlt.is_empty() and not game.config().has("baustelle")); await sim(6.0, {gas = 1.0}); ok(w + "... faehrt mit dem 70er", b.st.speed > 5.0 and game.config().parts.zylinder == "zyl_70", "%.1f km/h" % (b.st.speed * 3.6)); game.runden_regeln = {}
 ## Jedes Moped mit neuem Zylinder: 50 km/h im letzten Gang ist immer in Ordnung
 func t_mopeds() -> void:
-	for q: Array in [["s51", "zyl_70"], ["schwalbe", "zyl_70"], ["star", "zyl_70"], ["sr50", "zyl_70"], ["beta", "bt_zyl_70"], ["ninja", "ni_zyl_150"], ["jet", "jt_zyl_70"]]:
+	for q: Array in [["s51", "zyl_70"], ["schwalbe", "zyl_70"], ["star", "zyl_70"], ["sr50", "zyl_70"], ["beta", "bt_zyl_70"], ["ninja", "ni_zyl_150"], ["r125", "yr_zyl_155"], ["jet", "jt_zyl_70"]]:
 		if not game.catalog.bikes.has(q[0]): continue
 		var z: String = q[1]; if not z in Um.passende("zylinder", q[0]): z = Um.passende("zylinder", q[0]).filter(func(i: String) -> bool: return int(Um.teil(i).price) > 0)[0]
 		await _satz(q[0], z); rufe.clear(); var mx := 0.0; var t := 0.0; while t < 25.0: b.drive = _tempo(50.0); await physics_frame; t += TICK; if t > 12.0: mx = maxf(mx, _x())

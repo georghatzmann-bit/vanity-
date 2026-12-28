@@ -3,7 +3,7 @@ extends "res://scripts/ui/schirm.gd"
 ## Alles wirkt sofort und wird beim Verlassen gespeichert. ergaenzen()/anwenden() ruft ui.gd beim Start.
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 ## Werte, die Game.default_settings() noch nicht kennt
-const STANDARD := {fps_grenze = -1, lenkung = "normal", wheelie_gas = true, wheelie_selbst = false, auto_shift = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, fov_innen = 72.0, zeitlupe = true, kamera_umkehren = false, tipps = "selten",
+const STANDARD := {fps_grenze = -1, lenkung = "normal", wheelie_gas = true, wheelie_selbst = false, auto_shift = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, fov_innen = 72.0, zeitlupe = true, kamera_umkehren = false, tipps = "selten", mitnehmen = true,
 	hud = "voll", karte_dreht = true, untertitel = true, untertitel_g = "normal", ui_skala = 1.0, farben = "normal", kontrast = false, ruhig = false}
 const REITER := ["Grafik", "Ton", "Steuerung", "Fahren", "Anzeige", "Kamera", "So geht’s", "Sprechen"]          ## die ersten sechs Nummern benutzen andere (Tests, Handy), Neues hinten anhaengen
 ## Fahrhilfe in drei Stufen: Wert fuer Game.settings.assist, Name, was dann passiert, Symbol (auch fahrhilfe.gd)
@@ -12,6 +12,7 @@ const Reden := preload("res://scripts/ui/einst_sprechen.gd")
 const TON := [["vol_master", "Gesamt", "Alles zusammen."], ["vol_music", "Musik", "Radio beim Fahren und die Musik im Menü."], ["vol_engine", "Motor", "Dein Moped: Motor, Auspuff und Nitro."], ["vol_umgebung", "Umgebung", "Autos, Wind, Regen, Vögel und Glocken."], ["vol_fx", "Geräusche", "Reifen, Stürze und Funken."], ["vol_reden", "Stimmen", "So laut hörst du die anderen, wenn sie mit dir reden."], ["vol_stimmen", "Hinweise und Funk", "Töne bei Meldungen, Polizeifunk und Publikum."], ["vol_ui", "Menü", "Klicks in den Menüs."]]
 const GASTGEBER := "Das legt der Gastgeber fest."
 ## Ansichten wie in camera_rig.gd (F1 bis F7)
+const Fahrzeug := preload("res://scripts/bike/fahrzeug.gd"); const Wagen := preload("res://scripts/camera/wagen_sicht.gd")
 const ANSICHTEN := [["verfolger", "Verfolger", "Hinter dir. Beim Wheelie geht sie runter und wird weiter."], ["nah", "Nah dran", "Dicht hinter dir, wirkt schneller."], ["tief", "Tief am Hinterrad", "Knapp über dem Boden: Reifen, Qualm und Funken ganz groß."], ["seite", "Von der Seite", "Fährt neben dir her. So siehst du den Wheelie-Winkel am besten."], ["lenker", "Am Lenker", "Tacho und Vorderrad im Blick."], ["helm", "Helmkamera", "Durch deine eigenen Augen."], ["kino", "Kino", "Kameras am Straßenrand, wie im Film."]]
 ## Die ersten sechs braucht man wirklich, alles andere steht unter "Mehr"
 const WICHTIG := ["gas", "bremse", "links", "rechts", "kupplung", "springen"]
@@ -110,6 +111,7 @@ func _zeige(i: int) -> void:
 			if not Game.elektrisch(str(Game.state.get("current", ""))) and not Game.stufenlos(str(Game.state.get("current", ""))): _wahl("schaltung", "Schalten", "", [["auto", "Automatik", "Die Gänge wechseln von selbst."], ["hand", "Von Hand", "Du wechselst die Gänge selbst: %s hoch, %s runter." % [Belegung.name_von("hoch", 0), Belegung.name_von("runter", 0)]], ["echt", "Wie in echt", "Von Hand und mit Kupplung (%s). Ohne Kupplung kratzt es oder der Motor geht aus." % Belegung.name_von("kupplung", 0)]], func(v: Variant) -> void: S.auto_shift = v == "auto"; S.kupplung_echt = v == "echt"; _merken = .6, "auto" if S.auto_shift else ("echt" if S.kupplung_echt else "hand"))
 			if not Game.elektrisch(str(Game.state.get("current", ""))) and not Game.stufenlos(str(Game.state.get("current", ""))): _wahl("wheelie_selbst", "Kupplung beim Wheelie", "", [[false, "Selbst", "%s halten, Gas geben, loslassen. Je stärker das Moped, desto kürzer." % Belegung.name_von("kupplung", 0)], [true, "Macht der Fahrer", "%s nur antippen, dann Gas. Kuppeln tut er allein." % Belegung.name_von("kupplung", 0)]])
 			if not Game.elektrisch(str(Game.state.get("current", ""))): _wahl("wheelie_gas", "Wheelie nur mit Gas", "", [[true, "Starke Mopeds", "Mit sehr viel Kraft kommt es im ersten Gang bei Vollgas von allein vorn hoch."], [false, "Nie", "Ohne %s bleibt das Vorderrad unten." % Belegung.name_von("kupplung", 0)]])
+			_an("mitnehmen", "Freunde mitnehmen", "Online dürfen Freunde hinten bei dir aufsteigen, wenn du stehst.")
 			_titel("Was im Ort los ist")
 			_regel("polizei", "Polizei", [["aus", "Aus", "Es gibt keine Streife."], ["locker", "Locker", "Die Streife ermahnt dich erst und gibt bald auf."], ["normal", "Normal", "Die Streife schaut genau hin, bleibt dran und holt Verstärkung."], ["hart", "Hart", "Die Streife lässt kaum locker. Es kommen immer mehr Autos."]])
 			_regel("verschleiss", "Teile gehen kaputt", [["locker", "Locker", "Es geht nur sehr selten etwas kaputt."], ["normal", "Normal", "Kaputt geht nur etwas, wenn du es übertreibst oder dein Moped nie pflegst."], ["realistisch", "Wie in echt", "Motor, Kette und Reifen brauchen Gefühl und Pflege."]])
@@ -133,12 +135,15 @@ func _zeige(i: int) -> void:
 func _kamera() -> void:
 	load("res://scripts/camera/camera_rig.gd").vorgaben_heben()
 	var grad := func(v: float) -> String: return "%d°" % roundi(v)
-	_wahl("kamera_abstand", "Abstand", "Wie weit die Kamera hinter dir fährt.", [["nah", "Nah"], ["normal", "Normal"], ["weit", "Weit"]]); _regl("fov", "Sichtfeld", "Größer = du siehst mehr vom Rand und es wirkt schneller.", 55, 100, 1, grad); _regl("shake", "Kamerawackeln", "Wie stark Stürze und harte Schläge das Bild schütteln.", 0, 1, .05)
+	_wahl("kamera_abstand", "Abstand", "Wie weit die Kamera hinter dir fährt.", [["nah", "Nah"], ["normal", "Normal"], ["weit", "Weit"]]); _regl("fov", "Sichtfeld", "Größer = du siehst mehr vom Rand und es wirkt schneller.", 55, 100, 1, grad); _regl("shake", "Kamerawackeln", "Wie stark die Straße, harte Schläge und Stürze das Bild bewegen. 0 = ganz ruhig.", 0, 1, .05)
 	_regl("kamera_mitlegen", "Mitlegen in Kurven", "Wie stark sich das Bild mit in die Kurve legt. 0 = immer gerade.", 0, 1, .05); _regl("kamera_empf", "Maus beim Umsehen", "Wie schnell der Blick deiner Maus oder dem rechten Stick folgt.", .3, 2.5, .1)
 	# Seltenes bleibt zu, bis man es braucht
 	_mehr("Welche Ansichten es gibt, Blick vom Lenker, Stuntkamera.")
 	_titel("Diese Ansichten schaltet die Kamerataste durch"); var l: Array = Game.settings.get("kamera_ansichten", []); var alle := l.is_empty()
-	for i in ANSICHTEN.size(): var a: Array = ANSICHTEN[i]; var z := B.schalter(a[1], a[2], alle or a[0] in l, _ansicht.bind(a[0])); z.set_meta("ansicht", a[0]); _dazu(z)
+	for i in ANSICHTEN.size():
+		var a: Array = ANSICHTEN[i]
+		if Fahrzeug.wort() == "Auto": a = [a[0], Wagen.NAMEN.get(a[0], a[1]), Wagen.SAETZE.get(a[0], a[2])]
+		var z := B.schalter(a[1], a[2], alle or a[0] in l, _ansicht.bind(a[0])); z.set_meta("ansicht", a[0]); _dazu(z)
 	_titel("Am Lenker und im Helm"); _regl("fov_innen", "Sichtfeld am Lenker und im Helm", "Eigener Wert, damit Tacho und Straße zusammen ins Bild passen.", 55, 100, 1, grad); _an("ruhiger_horizont", "Ruhiger Horizont", "Lenker und Helm bleiben in Kurven gerade. Hilft, wenn dir schlecht wird.")
 	_titel("Sonstiges"); _an("stuntkamera", "Stuntkamera", "Wechselt bei langen Wheelies von selbst zur Seite und wieder zurück."); _an("kamera_umkehren", "Hoch und runter tauschen", "Maus nach oben schaut nach unten.")
 ## Ansicht in die Runde nehmen oder herausnehmen. Eine bleibt immer an, sonst haette die Kamerataste nichts zu tun

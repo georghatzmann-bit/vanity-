@@ -39,6 +39,7 @@ const VORAB := {
 	missions = ["jobs/strecke", "missions/katalog", "jobs/marker", "missions/lauf", "missions/geschichte", "missions/chaos", "missions/anzeige"], jobs = ["jobs/wirtschaft", "jobs/arten", "jobs/weg", "bike/dyno", "jobs/konto", "jobs/kunden", "jobs/sammeln", "jobs/markt", "jobs/sponsoren", "jobs/wetten", "jobs/tagesauftrag", "jobs/betrieb", "jobs/spaet", "jobs/fracht"],
 	net = ["net/code", "net/paket", "net/leitung", "net/vermittler", "net/bruecke", "net/weg", "net/freunde", "ui/lobby_teile", "net/mitfuss", "bike/crash", "net/mitfahrer", "net/modus", "net/umzug", "net/verteiler", "net/regeln", "net/lan", "net/anzeige", "net/net"],
 	admin = ["net/admin_liste", "net/admin_schloss", "fx/admin_spieler", "fx/admin_show", "net/admin"],
+	sozius = ["bike/sozius_platz", "bike/sozius_aufab", "bike/sozius_haltung", "net/sozius"],
 	fahrt = ["audio/engine_audio", "fx/bike_fx", "bike/zufuss", "camera/fuss_kamera", "camera/camera_rig", "camera/mopedschau"]}
 static var _halt: Array = []
 static func lies(n: Node, k: String) -> void:

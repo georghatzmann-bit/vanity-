@@ -83,7 +83,7 @@ func _knall() -> void:
 	for i in 5: await bis(40, func() -> bool: return fab.h == "sitzt"); var e: Vector2 = fab.ziel; kern.melde_knall(fab.hund.global_position + Vector3(2, 0, 0), .55, "mert"); await takte(3); if fab.h == "rennt" and fab.ziel.distance_to(e) > 5.0: gut += 1
 	ok("Boeller direkt daneben: er laeuft jedes Mal ein Stueck", gut == 5, "%d von 5, Flucht %d" % [gut, fab.flucht])
 	print("== Geschenk"); var e2: Node = get_first_node_in_group("economy"); g.state.money = 0
-	for m: String in ["s51", "beta", "eride", "ninja", "jet"]:
+	for m: String in ["s51", "beta", "eride", "ninja", "r125", "jet"]:
 		g.state.current = m; if not g.state.bikes.has(m): g.state.bikes[m] = g.state.bikes.s51.duplicate(true); g.state.bikes[m].parts = {}
 		var d := {}; for i in 60: var p: Dictionary = fab._teil(); if not p.is_empty(): d[p.id] = p
 		ok("Teil fuer " + m, d.size() > 5 and d.values().all(func(p: Dictionary) -> bool: return (p.fits.is_empty() or m in p.fits) and int(p.price) <= 60 and not e2.besitzt(p.id)), "%d verschiedene, z. B. %s" % [d.size(), d.values()[0].name if d.size() else "-"])

@@ -245,7 +245,7 @@ func t_burnout() -> void:
 
 ## W und S im Stand (Nacht-Vorgabe 2d): Reihenfolge egal, kein Zucken, A/D schwenkt, S los = losfahren. Die Serien-S51 schafft es nur mit der Kupplung, in Fahrt bremst S wie immer
 func t_burnout_tasten() -> void:
-	for x: Array in [["neunz", "s51"], ["serie", "eride"], ["serie", "ninja"]]:
+	for x: Array in [["neunz", "s51"], ["serie", "eride"], ["serie", "ninja"], ["serie", "r125"]]:
 		for erst: String in ["gas", "bremse"]:
 			mount(x[0], x[1]); b.motor.auto = true; await place(0, 0); var o := {t = 0.0, d = 0.0, y = 0.0, los = 0.0}
 			b.drive = {erst: 1.0}; await sim(0.1, func(_t): return false); b.drive = {gas = 1.0, bremse = 1.0}; await sim(3.0, func(_t): o.t += 1.0 / HZ if b.st.spin_r > 3.0 else 0.0; o.d = maxf(o.d, b.global_position.length()); return false)
@@ -260,14 +260,14 @@ func t_burnout_tasten() -> void:
 
 ## Im Stand dreht A/D nur den Lenker (Nacht-Vorgabe Teil 1, Stand und Luft)
 func t_lenken_stand() -> void:
-	for bk: String in ["s51", "eride", "ninja", "jet"]:
+	for bk: String in ["s51", "eride", "ninja", "r125", "jet"]:
 		mount("serie", bk); await place(0, 0); await sim(0.8, func(_t): return false); var p0 := b.global_position; var y0 := b.global_rotation.y; var o := {w = 0.0, d = 0.0, l = 0.0}
 		await sim(3.0, func(t: float): b.drive = {lenk = 1.0 if t < 1.5 else -1.0}; o.w = maxf(o.w, absf(wrapf(b.global_rotation.y - y0, -PI, PI))); o.d = maxf(o.d, (b.global_position - p0).length()); o.l = maxf(o.l, absf(b.st.steer)); return false)
 		ok(bk, deg(o.w) < 0.5 and o.d < 0.04 and deg(o.l) > 20.0, "dreht sich %.2f°, wandert %.1f cm, Lenker bis %.0f°" % [deg(o.w), o.d * 100.0, deg(o.l)])
 
 ## Huepfen auf der Stelle bringt weder vorwaerts noch herum, auch nicht mit Gas in der Luft
 func t_huepf_stelle() -> void:
-	for bk: String in ["s51", "eride", "ninja"]:
+	for bk: String in ["s51", "eride", "ninja", "r125"]:
 		for f: Array in [["nur Leertaste", false, 0.0], ["mit D", false, 1.0], ["mit W in der Luft", true, 0.0]]:
 			mount("serie", bk); await place(0, 0); await sim(0.4, func(_t): return false); var p0 := b.global_position; var y0 := b.global_rotation.y
 			await sim(4.0, func(t: float): b.drive = {sprung = fmod(t, 0.8) < 0.3, lenk = f[2], gas = 1.0 if f[1] and b._air_t > 0.0 else 0.0}; return false)
@@ -406,7 +406,7 @@ func t_backflip() -> void:
 
 ## Lenktaste in der Luft gehalten oder nur dort gedrueckt: sie dreht ruhig, faengt sich vor dem Boden und faehrt weiter (Fund vom 27.12.: jedes Mal Sturz mit 53 Grad)
 func t_whip_taste() -> void:
-	for id: String in ["s51", "schwalbe", "eride", "beta", "jet", "ninja"]:
+	for id: String in ["s51", "schwalbe", "eride", "beta", "jet", "ninja", "r125"]:
 		var aus := []; var gut := true; var schnell := 0.0
 		for v: int in [25, 35, 50]:
 			for weiter: bool in [false, true]:

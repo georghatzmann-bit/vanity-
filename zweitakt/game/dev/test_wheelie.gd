@@ -17,6 +17,7 @@ func t_serie() -> void:
 		if not game.elektrisch(bk): for v: float in [0.0, 12.0]: await bau(bk, []); var r := await lauf({v0 = v, art = "gas", dauer = 3.0}); g = maxf(g, r.max)
 		if game.elektrisch(bk): ok("E Ride ab Werk: Gas allein hebt 20 bis 42 Grad, kippt nicht", a > 20.0 and a < 42.0 and z > 1.5 and not s, "%.0f°, %.1f s" % [a, z])
 		elif bk in ["beta", "jet"]: ok("%s Serie: kein Wheelie, egal wie" % bk, a < 7.0 and g < 7.0 and z < 0.1 and not s, "%.0f°, %.1f s" % [a, z])
+		elif bk == "r125": ok("R125 Serie: nur mit der Kupplung, kurz bis mittel", a > 15.0 and a < 50.0 and z > .8 and z < 4.8 and g < 5.0 and not s, "Kupplung %.0f°, %.1f s, nur Gas %.0f°" % [a, z, g])
 		elif bk == "ninja": ok("Ninja Serie: nur mit der Kupplung, kurz bis mittel", a > 20.0 and a < 48.0 and z > 1.0 and z < 4.5 and g < 5.0 and not s, "Kupplung %.0f°, %.1f s, nur Gas %.0f°" % [a, z, g])          # 0.2.2: 15 PS und 149 kg, "mittel" (Vorgabe F und I): Gas allein hebt nie, ein Schnalzer bringt sie kurz bis mittel hoch
 		else: ok("%s Serie: kurzer Hopser" % bk, a > 7.0 and a < 21.0 and z > 0.2 and z < 1.5 and g < 5.0 and not s, "Kupplung %.0f°, %.1f s, nur Gas %.0f°" % [a, z, g])
 
@@ -32,7 +33,7 @@ func t_teile() -> void:
 		ok("%s: Serie < 1 < 2 < 3 Teile" % bk, (h[1] > h[0] or bk == "habicht") and h[2] > h[1] and h[3] > h[2] and l[1] > l[0] * (0.5 if bk == "s50" else 0.9) and l[2] > l[0] * 1.15 and l[3] > l[0] * 1.4 and l[3] > l[1] * 0.7, "%.1f  %.1f  %.1f  %.1f s" % l + ", hebt %.2f  %.2f  %.2f  %.2f" % h)
 		var w := 0.0; var g := 1
 		for i in 6:                                              # der beste von hoechstens sechs Versuchen
-			await bau(bk, teile(bk, "70er" if bk != "ninja" else "250")); var r := await lauf({v0 = 8.0 + (i % 3) * 4.0, dann = "mensch", dauer = 20.0, samen = i + 1}); w = maxf(w, r.lang); g = maxi(g, r.gang)
+			await bau(bk, teile(bk, "70er" if not bk in ["ninja", "r125"] else "250" if bk == "ninja" else "183")); var r := await lauf({v0 = 8.0 + (i % 3) * 4.0, dann = "mensch", dauer = 20.0, samen = i + 1}); w = maxf(w, r.lang); g = maxi(g, r.gang)
 			if w > 5.0: break
 		ok("%s 70er: haelt mit Gefuehl" % bk, w > 5.0, "%.1f s, bis Gang %d" % [w, g])
 
@@ -47,7 +48,7 @@ func t_kippt() -> void:
 
 ## Ueber die Senkrechte hinaus und heil wieder herunter (Klasse Weit: Tasten, 250 ms Verzug, zielt auf 100 Grad), und wer mal nicht aufpasst (0,4 bis 0,9 s zu lange W), faellt bei Normal nicht
 func t_ueber90() -> void:
-	for x: Array in [["s51", "voll"], ["beta", "voll"], ["eride", "serie"], ["eride", "krass"], ["ninja", "voll"], ["jet", "voll"]]:      # krass = 60 kW, Ninja mit 450er, Jetforce mit 95er: auch das Verrueckteste bleibt fahrbar
+	for x: Array in [["s51", "voll"], ["beta", "voll"], ["eride", "serie"], ["eride", "krass"], ["ninja", "voll"], ["r125", "voll"], ["jet", "voll"]]:      # krass = 60 kW, Ninja mit 450er, Jetforce mit 95er: auch das Verrueckteste bleibt fahrbar
 		var gut := 0; var s := 0; var mx := 0.0
 		for i in 4: await bau(x[0], teile(x[0], x[1])); await sim(0.3, func(_t): return false); var r := await ein_ueber(0.25, i + 1); gut += int(r.ueber90 >= 2.0 and r.unten); s += int(r.sturz != ""); mx = maxf(mx, r.max)
 		ok("%s %s: ueber 90 Grad halten und wieder herunter" % x, gut >= 3 and s == 0 and mx > 95.0, "%d/4, %d Stuerze, bis %.0f°" % [gut, s, mx])
@@ -363,7 +364,7 @@ func t_stoppie_halten() -> void:
 ## Nach der Ecke W: jeder volle Umbau muss sofort schneller werden (27.12.: S51, Schwalbe, SR50 und Jetforce hingen eine Sekunde lang bei 20 km/h, die staerkste S51 kam schlechter weg als die Serie). Die Serien-S51 ist der Massstab
 func t_nach_ecke() -> void:
 	mount("serie", "s51"); var serie: Array = await _aus_ecke(); ok("s51 serie zieht nach der Ecke", serie[1] - serie[0] > 3.0, "nach 1 s +%.1f km/h" % (serie[1] - serie[0]))
-	for bk: String in ["s51", "schwalbe", "sr50", "jet", "ninja", "beta"]:
+	for bk: String in ["s51", "schwalbe", "sr50", "jet", "ninja", "r125", "beta"]:
 		await bau(bk, leiter(bk)[-1][1]); var o: Array = await _aus_ecke()
 		ok(bk + " voll umgebaut zieht nach der Ecke sofort", o[2] - o[0] > 1.0 and o[1] - o[0] > maxf(6.0, serie[1] - serie[0]), "nach 0,5 s +%.1f, nach 1 s +%.1f km/h (Serien-S51 +%.1f), Tempo alle 0,25 s: %s" % [o[2] - o[0], o[1] - o[0], serie[1] - serie[0], o[3]])
 	# E Ride: richtige Ecke = die Kraft kommt weich, aber nach gut einer Sekunde ist sie da. Kurze Korrektur auf der Geraden = sie zieht einfach weiter

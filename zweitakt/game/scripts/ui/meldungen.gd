@@ -58,10 +58,15 @@ func leeren() -> void: B.leeren(_liste); B.leeren(_sagt); B.leeren(_mitte); _war
 # ------------------------------------------------------------------ Meldungen
 func _besetzt() -> bool: return _liste.get_child_count() > 0 or _mitte.get_children().any(func(c: Node) -> bool: return (c as Control).visible)
 func toast(titel: String, text: String, art: String, rest := 0.0) -> void:
+	if "Moped" in titel or "Moped" in text: titel = _auto_wort(titel); text = _auto_wort(text)
 	var k := titel + "|" + text; if k == _letzt and _liste.get_child_count() > 0: return
 	if not _besetzt(): _toast_neu(titel, text, art, rest); return
 	for w: Array in _warte: if w[0] == titel and w[1] == text: return
 	_warte.append([titel, text, art, rest]); if _warte.size() > 6: _warte.erase(_naechste(true))
+## Wer gerade im Auto sitzt, liest "dein Auto" statt "dein Moped". Mehrzahl und "ein zweites Moped" bleiben
+static func _auto_wort(t: String) -> String:
+	var F: GDScript = load("res://scripts/bike/fahrzeug.gd"); if F.wort() != "Auto": return t
+	var r := RegEx.create_from_string("(?i)\\b(dein|deinem|deines|das|dem|am|vom|im|ins|zum|aufs|ans) Moped\\b"); return r.sub(t, "$1 Auto", true)
 ## Rechte Kante davon, damit Wheelie und Meter oben in der Mitte nicht darauf liegen
 func rechtskante() -> float:
 	var x := 0.0; for c: Control in _liste.get_children() + _mitte.get_children(): if c.visible and c.position.x < 200.0: x = maxf(x, c.position.x + c.size.x)

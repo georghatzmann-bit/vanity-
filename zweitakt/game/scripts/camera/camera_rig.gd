@@ -29,6 +29,7 @@ const SITZ := {
 	nah = {abst = 2.55, hoehe = 1.34, ziel = .85, schau = 1.12, fov = .88, gier = 0.0, vor = .9, roll = 1.0, luft = .30, tempo = .30, w = [.35, -.36, .46, -.12], s = [.35, .10, .32, .05]},
 	tief = {abst = 2.45, hoehe = .36, ziel = .58, schau = .66, fov = .86, gier = .62, vor = .35, roll = 1.0, luft = .16, tempo = .30, w = [.20, -.06, .10, .26], s = [.40, .05, .0, .20]},
 	seite = {abst = 3.35, hoehe = .90, ziel = .74, schau = .74, fov = .66, gier = -1.42, vor = 0.0, roll = 0.0, luft = .24, tempo = .30, w = [.45, -.10, .0, .20], s = [.45, .0, .0, .20]}}
+const Wagen := preload("res://scripts/camera/wagen_sicht.gd")          ## Opel Rocks: weiter weg, eigene Sicht von innen und auf der Haube
 const ABSTAND := {nah = .84, normal = 1.0, weit = 1.26}
 const WEICH := .32                        ## Sekunden fuer den Uebergang zwischen zwei Ansichten
 const FOLGE := 5.6                        ## Drehen: so schnell (1/s) zieht die Kamera nach, weich und ohne Nachpendeln. Verzug in Sekunden = 2 / FOLGE. Weniger = traeger. In der Ecke bis FOLGE_ZU mal so zuegig
@@ -38,8 +39,9 @@ const FOLGE_AB := .22; const FOLGE_MEHR := 3.0      ## rad, 1/s: steht die Nase 
 const FOLGE_VOR := .65                    ## rad: haelt man die Lenktaste, schaut sie bis hierher voraus in die Kurve: so ist die Strasse nach der Ecke frueh im Bild. Nur in langsamen Ecken (voll bis 23, gar nicht mehr ab 36 km/h): in schnellen Kurven wuerde sie sonst schneller schwenken als das Moped und danach zurueckpendeln
 const KURVE_BLICK := .07                  ## rad: so weit schaut sie hoechstens in die Kurve hinein, erst nach KURVE_AB Sekunden Halten und ganz langsam
 const KURVE_AB := .6
-const MITLEGEN := .05                     ## so viel der Schraeglage macht der Horizont mit (Regler auf voll) ...
-const ROLL_MAX := .08                     ## ... aber nie mehr als 4,6 Grad
+const MITLEGEN := .16                     ## so viel der Schraeglage macht der Horizont mit (Regler auf voll, Standard ist die Haelfte) ...
+const ROLL_MAX := .12                     ## ... aber nie mehr als 6,9 Grad
+const ZUG := [.070, .34, -.26]            ## Gas laesst die Kamera etwas zurueckfallen, Bremsen holt sie heran: m je m/s2, hoechstens weiter weg, hoechstens naeher. Der Regler „Kamerawackeln“ auf 0 schaltet es ab
 const TEMPO_FOV := 12.0                   ## Grad mehr Sichtfeld bei vollem Tempo (90 km/h)
 const WHEELIE_SEITE := -1.0               ## immer dieselbe Seite: links, da liegt in Deutschland die freie Gegenspur
 const SCHRITT := 1.0 / 240.0
@@ -62,7 +64,7 @@ var _y := 0.0; var _yv := 0.0; var _y_z := 0.0
 const HUEPF := .60                        ## Springt der Fahrer selbst (Taste springen), geht das Bild nur den Rest mit: So sieht man den Sprung, und das Bild bleibt ruhig
 var _hub := 0.0; var _hub_y := 0.0; var _hub_an := false
 var _hang := 0.0; var _hang_s := Vector2.ZERO; var _schlupf := 0.0; var _gier_a := 0.0; var _gier_r := 0.0; var _platz_v := 0.0
-var _roll := Vector2.ZERO; var _weitw := Vector2.ZERO; var _whe := Vector2.ZERO; var _sto := Vector2.ZERO; var _luftz := Vector2.ZERO; var _wandz := Vector2(1, 0); var _wand_t := 0.0; var _schw_s := WHEELIE_SEITE; var _schw_f := Vector2(1, 0); var _schw_t := 0.0; var _whe_t := 0.0; var _eng := Vector2.ZERO; var _eng_t := 0.0; var _seit := 1.0; var _nah := .06; var _hochz := Vector2.ZERO; var _heb := 0.0; var _wand := 1.0
+var _zug := Vector2.ZERO; var _zug_x := Vector2.ZERO; var _roll := Vector2.ZERO; var _weitw := Vector2.ZERO; var _whe := Vector2.ZERO; var _sto := Vector2.ZERO; var _luftz := Vector2.ZERO; var _wandz := Vector2(1, 0); var _wand_t := 0.0; var _schw_s := WHEELIE_SEITE; var _schw_f := Vector2(1, 0); var _schw_t := 0.0; var _whe_t := 0.0; var _eng := Vector2.ZERO; var _eng_t := 0.0; var _seit := 1.0; var _nah := .06; var _hochz := Vector2.ZERO; var _heb := 0.0; var _wand := 1.0
 var _fov := 60.0; var _flach_y := 0.0; var _pos_alt := Vector3.ZERO; var _v := Vector3.ZERO; var _vz := Vector3.ZERO; var _acc := Vector3.ZERO; var _blick := Vector2.ZERO
 var _frei := Vector2.ZERO; var _frei_v := Vector2.ZERO; var _frei_t := -1.0; var _stups := 0.0
 var _taste_t := -1.0; var _rueck := 0.0; var _rueck_an := false; var _ueb := 0.0; var _ueb_x := Transform3D(); var _ueb_fov := 60.0; var _ueb_kurz := false; var _kick := 0.0; var _kickv := 0.0; var _stunt_t := 0.0; var _stunt_zu := false; var _stunt := ""; var _pit := 0.0; var _pitv := 0.0; var _vorn := true; var _hoch_t := 0.0; var _k_erst := false; var _bu: Array[Array] = []; var _lb: Array[Array] = []; var _bu_p := Vector3.INF; var _auge := Vector3.INF; var _skel: Skeleton3D; var _skel_k := -1; var _rau := 0.0; var _trau := 0.0
@@ -78,6 +80,10 @@ func _ready() -> void:
 	vorgaben_heben(); mode = str(Game.settings.get("camera", "verfolger"))
 	for s in [["crash", _auf_sturz], ["stunt", _auf_stunt]]: Events.connect(s[0], s[1])
 	Events.respawned.connect(func() -> void: schnitt())
+## Hinten bei einem Freund: dieselben Ansichten, nur um sein Moped herum. fig = die eigene Figur, durch deren Augen man im Helm schaut. mitfahren(null, null) = zurueck
+var gast: Node3D = null; var _gast_e := Vector3.ZERO
+func mitfahren(b: Node3D, fig: Node3D) -> void:
+	_kopf_weg(false); gast = fig; if is_instance_valid(b): follow(b); _kopf_weg(mode == "helm" and fig != null)
 func follow(b: Node3D) -> void:
 	bike = b; _st = b.get("st"); _neu = true; cam.make_current(); Game.camera = cam; _anmelden()
 func _anmelden() -> void: var p := _post(); if p: p.moped = bike
@@ -97,7 +103,7 @@ func naechste() -> void:
 func waehle(m: String) -> void:
 	if not m in MODI: return
 	_stunt = ""; _stunt_zu = true; mode = m; Game.settings.camera = mode; if Game.has_method("save_settings"): Game.save_settings()
-	Events.toast.emit("Kamera", NAMEN[mode], "info")
+	Events.toast.emit("Kamera", (Wagen.NAMEN if Wagen.ist(bike) else NAMEN)[mode], "info")
 func _setze_modus(m: String) -> void:
 	if m == "frei": foto(true); return
 	var alt := mode; mode = m if m in MODI else "verfolger"
@@ -106,6 +112,7 @@ func _setze_modus(m: String) -> void:
 		else: _ueb_kurz = false; _ueb = 1.0; _ueb_x = _flach(bike.get_global_transform_interpolated() if bike.is_inside_tree() else bike.global_transform).affine_inverse() * cam.global_transform; _ueb_fov = cam.fov
 	_neu = true; _k = {}; _k_erst = mode == "kino"; _kopf_weg(mode == "helm")
 func _kopf_weg(an: bool) -> void:
+	if is_instance_valid(gast): gast.first_person(an); return
 	if bike and bike.get("rider") and bike.rider.has_method("first_person"): bike.rider.first_person(an)
 func _exit_tree() -> void:
 	if _zl_an: Engine.time_scale = 1.0
@@ -172,6 +179,9 @@ func _process(dt_: float) -> void:
 	if float(st.air_time) > .62 and not _zl_gut and not bool(st.crashed) and p.y - _boden(p) > 1.8 and v.y < 1.5: _zl_gut = true; zeitlupe(.5, .55)
 	elif not bool(st.airborne): _zl_gut = false
 	match mode:
+		"helm" when Wagen.ist(bike): Wagen.innen(self, x, st, dt_, dt)
+		"lenker" when Wagen.ist(bike): Wagen.haube(self, x, st, dt_, dt)
+		"helm" when is_instance_valid(gast) and not gast.get("_puppe"): _helm_hinten(x, st, dt_, dt)
 		"helm": _helm(x, st, dt_, dt)
 		"lenker": _lenker(x, st, dt_, dt)
 		"kino": _kino(x, st, dt_, dt)
@@ -268,8 +278,8 @@ func _sturz_tempo(z: Vector3, g: float) -> Vector3:
 	elif g > .0005: _sturz_t = _sturz_t.lerp(((z - _sturz_z) / g).limit_length(40.0), 1.0 - exp(-g * 10.0))
 	_sturz_z = z; return _sturz_t
 func _verfolger(x: Transform3D, st: Variant, g: float, _dt: float) -> void:
-	var c: Dictionary = SITZ.get(mode, SITZ.verfolger); var v: Vector3 = st.velocity; var sp := Vector2(v.x, v.z).length(); var p := _ank; var weit: float = ABSTAND.get(str(Game.settings.get("kamera_abstand", "normal")), 1.0) if mode in ["verfolger", "nah", "kino"] else 1.0
-	if _neu: _roll = Vector2.ZERO; _frei = Vector2.ZERO; _frei_v = Vector2.ZERO; _frei_t = -1.0; _weitw = Vector2(clampf(sp / 25.0, 0.0, 1.0), 0); _heb = 0.0; _wand_t = 0.0; _nah = .06; _schw_f = Vector2(1, 0); _seit = 1.0; _eng = Vector2.ZERO; _eng_t = 0.0
+	var sitz: Dictionary = Wagen.SITZ if Wagen.ist(bike) else SITZ; var c: Dictionary = sitz.get(mode, sitz.verfolger); var v: Vector3 = st.velocity; var sp := Vector2(v.x, v.z).length(); var p := _ank; var weit: float = ABSTAND.get(str(Game.settings.get("kamera_abstand", "normal")), 1.0) if mode in ["verfolger", "nah", "kino"] else 1.0
+	if _neu: _roll = Vector2.ZERO; _frei = Vector2.ZERO; _frei_v = Vector2.ZERO; _frei_t = -1.0; _weitw = Vector2(clampf(sp / 25.0, 0.0, 1.0), 0); _zug = Vector2(sp, 0); _zug_x = Vector2.ZERO; _heb = 0.0; _wand_t = 0.0; _nah = .06; _schw_f = Vector2(1, 0); _seit = 1.0; _eng = Vector2.ZERO; _eng_t = 0.0
 	# Sturz: Sie bleibt ruhig hinter dem FAHRER (weiche Feder, startet mit seinem Tempo) und geht etwas zurueck, damit das Moped moeglichst mit im Bild ist
 	if bool(st.crashed) and bike.get("rider") is Node3D and bike.rider.get("_puppe"):
 		var zr: Vector3 = bike.rider.get_global_transform_interpolated().origin; var zi := Vector3(zr.x, p.y, zr.z).lerp(p, .12); if _sturz_v == Vector3.INF or _neu: _sturz_p = p + _sturz_m; _sturz_v = Vector3(v.x, 0, v.z)
@@ -280,7 +290,8 @@ func _verfolger(x: Transform3D, st: Variant, g: float, _dt: float) -> void:
 	# 2) Was der Spieler gerade macht: Tempo, Wheelie, Stoppie
 	var t01 := clampf(sp / 25.0 + .3 * float(st.nitro), 0.0, 1.0); _weitw = _zieh(_weitw, t01, 2.2, g); var tw := _weitw.x * sqrt(maxf(_weitw.x, 0.0))
 	var wh := clampf(_whe.x, 0.0, 1.0); var so := clampf(_sto.x, 0.0, 1.0) * (1.0 - wh); var cw: Array = c.w; var cs: Array = c.s
-	var ab := float(c.abst) * weit + float(c.tempo) * tw + float(cw[0]) * wh + float(cs[0]) * so + _sturz_a; var ho := (float(c.hoehe) - float(c.ziel)) * lerpf(weit, 1.0, .35) + float(c.ziel) + float(cw[1]) * wh + float(cs[1]) * so; var zh := float(c.ziel)
+	_zug = _zieh(_zug, sp, 2.6, g); var zz := clampf((sp - _zug.x) * 1.3 * float(ZUG[0]), float(ZUG[2]), float(ZUG[1])) * clampf(_wackeln() * 4.0, 0.0, 1.0) * (0.0 if st.crashed or bool(Game.settings.get("ruhig", false)) or mode in ["seite", "kino"] else 1.0); _zug_x = _zieh(_zug_x, zz, 6.0, g)          # gemessen wird, wie weit das Tempo einem traegen Mitlaeufer davonzieht: weich, ohne Zittern
+	var ab := float(c.abst) * weit + _zug_x.x + float(c.tempo) * tw + float(cw[0]) * wh + float(cs[0]) * so + _sturz_a; var ho := (float(c.hoehe) - float(c.ziel)) * lerpf(weit, 1.0, .35) + float(c.ziel) + float(cw[1]) * wh + float(cs[1]) * so; var zh := float(c.ziel)
 	# 3) Seitenwinkel: fest je Ansicht. Im Wheelie ein Stueck zur Seite, immer dieselbe, solange dort Platz ist
 	var gi := float(c.gier)
 	if gi == 0.0: _schwenk(p, g, ab, wh + so); gi = (float(cw[2]) * wh + float(cs[2]) * so) * _schw_s * _schw_f.x
@@ -463,6 +474,12 @@ func _tacho_nick(auge: Vector3, g: float) -> float:
 	var soll := 0.0; if m: var t: Vector3 = bike.global_transform.affine_inverse() * m.global_position; soll = clampf(atan2(auge.y - t.y, maxf(auge.z - t.z, .05)) - .285 - atan(.86 * tan(deg_to_rad(_fov * .5))), 0.0, .16)
 	_tacho_n = soll if _neu else lerpf(_tacho_n, soll, 1.0 - exp(-g * 2.0)); return _tacho_n
 var _hb_z := Quaternion.IDENTITY
+## Durch die eigenen Augen, hinten sitzend: am Helm des Fahrers vorbei, Maus und Stick schauen frei herum
+func _helm_hinten(x: Transform3D, st: Variant, g: float, dt: float) -> void:
+	var f := gast; var k: Vector3 = x.affine_inverse() * (f.global_transform * (f.P[f.bi.head] as Vector3)); k += Vector3(signf(k.x if absf(k.x) > .01 else 1.0) * .07, .10, -.10); _gast_e = k if _neu else _gast_e.lerp(k, 1.0 - exp(-g * 9.0)); if _neu: _hb = x.basis.orthonormalized(); _fov = _weit(true)
+	var e := x.basis.orthonormalized().get_euler(EULER_ORDER_YXZ); var roll := e.z * (.08 if bool(Game.settings.get("ruhiger_horizont", false)) else clampf(float(Game.settings.get("kamera_mitlegen", .5)), 0.0, 1.0) * .8); _nachdrehen(Basis.from_euler(Vector3((e.x * .58 if absf(e.x) < 1.2 else e.x * .9) - .10, e.y - float(st.lean) * .20, roll), EULER_ORDER_YXZ), 12.0, g)
+	var dreh := clampf(_frei.x, -2.3, 2.3) * (1.0 - _rueck) + 2.75 * smoothstep(0.0, 1.0, _rueck)
+	cam.global_transform = Transform3D(_hb * Basis(Vector3.UP, dreh) * Basis(Vector3.RIGHT, -_frei.y * .8), x * _gast_e + _ruhig(x, .8)); _fov = lerpf(_fov, _weit(true), 1.0 - exp(-dt * 3.0)); cam.fov = _fov; cam.near = .035; _tiefe(0, 0, 0, 0, 0)
 ## Blick weich nachfuehren, in kleinen festen Schritten zum mitwandernden Ziel (gleich bei jeder Bildrate)
 func _nachdrehen(ziel: Basis, k: float, g: float) -> void:
 	var z := Quaternion(ziel.orthonormalized()); if _neu: _hb = ziel.orthonormalized(); _hb_z = z; return
@@ -523,20 +540,20 @@ func _verdeckt(a: Vector3, b: Vector3) -> bool:
 	return r
 func _kino_neu(p: Vector3, x: Transform3D, v: Vector3, sp: float, trick: bool) -> void:
 	if trick or sp < 1.5:
-		_k = {art = "kreis", t = 0.0, w = _r.randf() * TAU, tempo = (.9 if trick else .22) * (1.0 if _r.randf() > .5 else -1.0), r = _r.randf_range(3.4, 4.8), h = _r.randf_range(-.35, .8), dauer = 2.2 if trick else 11.0, pos = p}
+		_k = {art = "kreis", t = 0.0, w = _r.randf() * TAU, tempo = (.9 if trick else .22) * (1.0 if _r.randf() > .5 else -1.0), r = _r.randf_range(3.4, 4.8) + (1.1 if Wagen.ist(bike) else 0.0), h = _r.randf_range(-.35, .8), dauer = 2.2 if trick else 11.0, pos = p}
 		if not trick and not _rundum(p, 3.0): _k = {art = "hinten", t = 0.0, pos = p}
 		return
 	var vor := v.normalized(); var sei := vor.cross(Vector3.UP).normalized(); var erst := _k_erst; _k_erst = false      # nach dem Umschalten zuerst eine Mitfahrt: kein harter Sprung
 	if erst or _r.randf() < .36:
 		var s := 1.0 if _r.randf() > .5 else -1.0; if erst and cam: var q := _flach(x).affine_inverse() * cam.global_position; s = signf(q.x) if absf(q.x) > .4 else s      # auf der Seite bleiben, auf der die Kamera schon ist
-		var wahl: Array = [[Vector3(s * 2.3, -.25, -.7), 44.0], [Vector3(s * 1.5, -.42, 1.7), 50.0], [Vector3(s * .9, .1, -2.6), 42.0], [Vector3(s * 3.4, .9, .6), 38.0]][_r.randi() % 4]; _k = {art = "seite", t = 0.0, weg = wahl[0], fov = wahl[1], dauer = _r.randf_range(3.5, 6.0), pos = p}
+		var wahl: Array = [[Vector3(s * 2.3, -.25, -.7), 44.0], [Vector3(s * 1.5, -.42, 1.7), 50.0], [Vector3(s * .9, .1, -2.6), 42.0], [Vector3(s * 3.4, .9, .6), 38.0]][_r.randi() % 4]; _k = {art = "seite", t = 0.0, weg = (wahl[0] as Vector3) * (Vector3(1.55, 1, 1.4) if Wagen.ist(bike) else Vector3.ONE), fov = wahl[1], dauer = _r.randf_range(3.5, 6.0), pos = p}
 		if not _verdeckt(p + Basis(Vector3.UP, atan2(-v.x, -v.z)) * (wahl[0] as Vector3), p): return
 		if erst: _k = {art = "hinten", t = 0.0, pos = p}; return
 	for i in 14:
 		var w := clampf(sp * _r.randf_range(1.1, 2.1), 9.0, 46.0); var q := p + vor * w; var ri := Geo.road_near(Vector2(q.x, q.z), 26.0); var br := 3.2
 		if not ri.is_empty(): q = Vector3(ri.pos.x, q.y, ri.pos.y); br = 3.4
 		var s := 1.0 if _r.randf() > .5 else -1.0; var ho: float = [.28, .55, 1.5, 3.8][_r.randi() % 4]; q += sei * s * (br + _r.randf_range(.3, 4.5)); q.y = _boden(q) + ho; if absf(q.y - p.y) > 14.0: continue
-		_k = {art = "strecke", t = 0.0, pos = q, max = maxf(w * 1.35, 24.0), gross = _r.randf_range(1.2, 2.5), fahrt = vor * _r.randf_range(-.4, .8) + Vector3.UP * _r.randf_range(-.03, .10)}; if _platz_da(q) and not _verdeckt(q, p): return
+		_k = {art = "strecke", t = 0.0, pos = q, max = maxf(w * 1.35, 24.0), gross = _r.randf_range(1.2, 2.5) * (1.35 if Wagen.ist(bike) else 1.0), fahrt = vor * _r.randf_range(-.4, .8) + Vector3.UP * _r.randf_range(-.03, .10)}; if _platz_da(q) and not _verdeckt(q, p): return
 	_k = {art = "hinten", t = 0.0, pos = p}
 
 ## Ist ringsum so viel Platz?
@@ -550,14 +567,14 @@ func _platz_da(p: Vector3) -> bool:
 
 # ---------------------------------------------------------------- Ruetteln
 func _wackeln() -> float: return clampf(float(Game.settings.get("shake", .25)), 0.0, 1.0)
-## Von aussen wackelt das Bild nur bei echten Schlaegen (Sturz, harter Aufprall). Belag und Fahrtwind spuert man allein am Lenker und im Helm, der Motor ruettelt nirgends
+## Von aussen: echte Schlaege (Sturz, harter Aufprall) und ab 30 km/h ein ganz feines Zittern der Strasse, auf Asphalt bei 50 etwa ein Bildpunkt, bei 80 zwei bis drei. Fast nur hoch und runter, wie eine echte Strasse: seitlich gedreht wuerde es das ruhige Nachziehen in der Kurve stoeren. Am Lenker und im Helm mehr. Der Motor ruettelt nirgends
 func _ruetteln(st: Variant, sp: float, dt: float) -> void:
 	var stark := _wackeln(); if stark <= .01: return
-	var innen := mode in ["helm", "lenker"]; var rau: float = {cobble = .55, gravel = .42, dirt = .34, forest = .42, grass = .30, asphalt = .03, concrete = .05}.get(str(st.surface_r), .05) if innen and bool(st.contact_r) else 0.0
+	var innen := mode in ["helm", "lenker"]; var bo := str(st.surface_r); var da := bool(st.contact_r); var rau: float = 0.0 if not da else float({cobble = .55, gravel = .42, dirt = .34, forest = .42, grass = .30, asphalt = .03, concrete = .05}.get(bo, .05)) if innen else 0.0 if bool(Game.settings.get("ruhig", false)) else float({cobble = 1.9, gravel = 1.7, dirt = 1.6, forest = 1.8, grass = 1.5, asphalt = 1.0, concrete = 1.1}.get(bo, 1.0))
 	_rau = lerpf(_rau, rau, 1.0 - exp(-dt * 6.0)); _trau = lerpf(_trau, _trauma, 1.0 - exp(-dt * (24.0 if _trauma > _trau else 60.0)))
-	var k := {helm = .55, lenker = 1.1, kino = .12, nah = .7, tief = .8, seite = .22}.get(mode, .6) as float; var s := (_trau * _trau + (_rau * clampf(sp / 16.0, 0.0, 1.0) * .10 + pow(clampf(sp / 30.0, 0.0, 1.2), 3.0) * .03 if innen else 0.0)) * stark * k; if s < .0008: return
-	var t := _t * 13.0; var n := func(i: float) -> float: return _rausch.get_noise_2d(t, i * 57.0) * 1.6
-	cam.global_transform = Transform3D(cam.global_basis * Basis.from_euler(Vector3(n.call(1.0) * .060, n.call(2.0) * .045, n.call(3.0) * .060) * s), cam.global_position + cam.global_basis * Vector3(n.call(4.0), n.call(5.0), 0.0) * s * .11)
+	var k := {helm = .55, lenker = 1.1, kino = .12, nah = .7, tief = .8, seite = .22}.get(mode, .6) as float; var fahrt := _rau * clampf(sp / 16.0, 0.0, 1.0) * .10 + pow(clampf(sp / 30.0, 0.0, 1.2), 3.0) * .03 if innen else _rau * .16 * pow(clampf((sp - 7.0) / 18.0, 0.0, 1.3), 1.3); var s := (_trau * _trau + fahrt) * stark * k; if s < .0008: return
+	var hart := innen or _trau > .15; var t := _t * (13.0 if hart else 7.5); var n := func(i: float) -> float: return _rausch.get_noise_2d(t, i * 57.0) * 1.6
+	cam.global_transform = Transform3D(cam.global_basis * Basis.from_euler(Vector3(n.call(1.0) * .060, n.call(2.0) * (.045 if hart else .008), n.call(3.0) * .060) * s), cam.global_position + cam.global_basis * Vector3(n.call(4.0), n.call(5.0), 0.0) * s * .11)
 
 ## Schaerfentiefe ueber die gemeinsame Belichtung. staerke 0 = aus
 func _tiefe(fern: float, fern_weich: float, nah: float, nah_weich: float, staerke: float) -> void:

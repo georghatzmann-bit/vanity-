@@ -11,7 +11,7 @@ uniform float dunst = 0.0;                 // 0 klar .. 1 Nebel: Himmel verschwi
 uniform float nacht = 0.0;
 uniform float schleier = 0.4;
 uniform float decke = 0.0;                 // geschlossene Schichtwolke (Regen): 1 = kein Blau, keine Sonnenscheibe
-uniform float zeile = .5;                  // Spiegelbild: Haeuser und Baeume verdecken den Himmel dicht ueber dem Horizont
+uniform sampler2D umriss : filter_linear, repeat_enable, hint_default_transparent;     // Rundbild: Haeuser, Daecher und Baeume ringsum (scripts/world/sky_umriss.gd). Zeile 1 Wand/Laub + Oberkante, Zeile 2 Dach + Traufe
 uniform float sterne_an = 0.0;
 global uniform vec4 himmel_zeit;           // xy Wolkenversatz km, z Sekunden, w Anteil des Bildes B
 global uniform vec4 himmel_bild;           // xy Versatz bei Aufnahme von Bild A, zw von Bild B
@@ -82,7 +82,10 @@ vec3 himmel(vec3 d, float px, float cam_h, bool cube, bool scharf) {
 	c += vec3(.55, .66, 1.0) * himmel_blitz.w * (.05 + .5 * exp(-7.0 * (1.0 - dot(d, himmel_blitz.xyz))));
 	// Dunst am Horizont / Nebel
 	float du = sat(dunst * (exp(-max(d.y, 0.0) * mix(9.0, .25, dunst * dunst)) + .15 * dunst)); c = mix(c, dunst_farbe * (1.0 + .35 * dunst * max(d.y, 0.0) + .42 * dunst * dunst * pow(max(dot(d, sonne), 0.0), 5.0) * sat(sonne.y * 8.0)), du);      // im Nebel ahnt man, wo die Sonne steht
-	if (cube) { float z = smoothstep(.34, .03, d.y) * zeile; c = mix(c, boden * 1.15 + c * .16, z); }
+	if (cube) {
+		float u = atan(d.z, d.x) / 6.2831853 + .5, w = max(px * 1.2, .008); vec4 o = textureLod(umriss, vec2(u, .25), 0.0), t = textureLod(umriss, vec2(u, .75), 0.0);
+		c = mix(c, mix(o.rgb, t.rgb, smoothstep(t.a - w, t.a + w, d.y)), smoothstep(o.a + w, o.a - w, d.y));
+	}
 	if (cube) c = mix(vec3(dot(c, vec3(.3333))), c, fuell_satt);
 	if (d.y < 0.0) { vec3 b = mix(boden, dunst_farbe, dunst * .5); c = mix(c, b, cube ? smoothstep(.04, .50, unten) : smoothstep(.0, .25, unten) * .7); }
 	return max(c, vec3(0.0));

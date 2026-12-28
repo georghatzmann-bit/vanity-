@@ -9,10 +9,10 @@ func _run() -> void:
 	so.rotation_degrees = Vector3(-38, 30, 0); var n: Array = L.namen(); var c := Camera3D.new(); w.add_child(c); c.fov = float(a.get("fov", 24)); c.position = Vector3(0, 1.5, float(a.get("z", 13.0))); c.look_at(Vector3(0, .92, 0)); c.make_current(); var nr := 0
 	# reihen: "alle:gehen,stehen,handy:155;opa:sprung:90" = Wer : Bewegungen : Drehung, je Reihe ein Bild <aus>_<nr>.png
 	for r in str(a.get("reihen", "alle:gehen,stehen,handy,reden,schimpfen,rennen:155")).split(";"):
-		var q := r.split(":"); var clips := q[1].split(","); var alle := q[0].begins_with("alle"); var z := n.size() if alle else 10; var l: Array = []; var ab := float(q[4]) if q.size() > 4 else (.95 if alle else 1.15); var hy := float(q[5]) if q.size() > 5 else .92
+		var q := r.split(":"); var clips := q[1].split(","); var alle := q[0].begins_with("alle"); var z := n.size() if alle else (q[0].split("+").size() if "+" in q[0] else 10); var l: Array = []; var ab := float(q[4]) if q.size() > 4 else (.95 if alle else 1.15); var hy := float(q[5]) if q.size() > 5 else .92
 		c.position = Vector3(0, hy + .1 * float(q[3] if q.size() > 3 else "6") * .9, float(q[3]) if q.size() > 3 else float(a.get("z", 13.0))); c.look_at(Vector3(0, hy, 0))
 		for i in z:
-			var f: Node3D = L.bringe(n[i] if alle else q[0].split("+")[i % q[0].split("+").size()], w); f.position = Vector3((i - (z - 1) * .5) * ab, 0, 0); f.rotation.y = deg_to_rad(float(q[2])); f.clip(clips[i % clips.size()], .01); f.misch = 0.0; f.t = float(i) / z if not alle else .12; f.weiter(0.0); l.append(f)
+			var f: Node3D = L.bringe(n[i] if alle else q[0].split("+")[i % q[0].split("+").size()], w); f.anziehen(i); f.position = Vector3((i - (z - 1) * .5) * ab, 0, 0); f.rotation.y = deg_to_rad(float(q[2])); f.clip(clips[i % clips.size()], .01); f.misch = 0.0; f.t = float(i) / z if not alle else .12; f.weiter(0.0); l.append(f)
 			if q[0] == "alle_fern": f.g0.visible = false; f.g1.visibility_range_begin = 0.0
 		for i in 5: await process_frame
 		await RenderingServer.frame_post_draw

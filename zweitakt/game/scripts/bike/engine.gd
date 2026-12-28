@@ -125,6 +125,7 @@ static func params(cfg: Dictionary) -> Dictionary:
 ## Elektro: Akku, Controller und Motor haengen hintereinander. Das schwaechste Glied bestimmt die Leistung, wie in echt. Die Drossel gilt nur fuer ECO und SPORT (dro_kw, dro_v), RACE ist ab Werk frei
 const E_MOTOR := 1.2                     ## so viel mehr haelt der Motor ab Werk aus, als Akku und Controller liefern
 static func _strecke(p: Dictionary, werk: float) -> void:
+	if int(p.get("raeder", 2)) == 4: p.kw = minf(minf(float(p.kw), float(p.kw_ctrl)), minf(float(p.kw_motor), float(p.kw_akku))); p.dro_v = float(p.v_grenze); p.dro_kw = float(p.kw); p.kw_dauer = minf(float(p.kw_dauer), float(p.kw)); return      # vier Raeder (Rocks): der Chip ist ein Glied mehr, seine Tempogrenze gilt immer
 	p.dro_v = float(p.v_grenze); p.dro_kw = float(p.kw); p.v_grenze = 0.0
 	var a := float(p.kw_akku) if float(p.kw_akku) < 900.0 else werk; var c := float(p.kw_ctrl) if float(p.kw_ctrl) < 900.0 else werk; var m := float(p.kw_motor) if float(p.kw_motor) < 900.0 else werk * E_MOTOR
 	p.kw = minf(minf(a, c), m)

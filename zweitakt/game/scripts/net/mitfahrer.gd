@@ -7,6 +7,7 @@ const Zustand := preload("res://scripts/bike/bike_state.gd")
 const Wiedergabe := preload("res://scripts/net/wiedergabe.gd")
 const Crash := preload("res://scripts/bike/crash.gd")
 const MOPEDS := "res://assets/models/mopeds/"
+const Fahrzeug := preload("res://scripts/bike/fahrzeug.gd")
 const FIGUR := "res://assets/models/figuren/fahrer.glb"
 var id := 0; var name_ := ""; var farbe := Color.WHITE; var cfg := {}
 var n: Node3D                                ## bike.gd oder null (Tests ohne Bild, Modell laedt noch)
@@ -23,22 +24,34 @@ static var auch_ohne_bild := false          ## Pruefstand: Modelle auch ohne Bil
 static var _lager := {}; static var _bau_ms := 0          ## fertig geladene Modelle bleiben da
 var _jetzt := 0.0; var _luecke := 0.0; var _lag := false; var _frisch := 1.5; var _schild: Label3D; var redet := 0.0; var _ton: Sprite3D; var _rolle := ""; var _rauch_t := 0.0; var _teile := ""; var _laedt: Array = []; var _echt := 0.0; var _e := 0.0; var _stufe := 0; var _geist := false; var _stehend_war: Node3D = null
 
+## Wer bestimmt, ob und wo man ihn sieht (Werkstatt, Garage, Szene, Rennen): jeder traegt nur seinen Wunsch ein, der wichtigste gilt. halle und lage nie direkt schreiben
+const HALLE_VOR := {szene = 60, heim = 50, spaet = 50, rennen = 20}
+var _hallen := {}
+func halle_setze(wer: StringName, wert: int, x := Transform3D(), v := Vector3.ZERO, keller := false) -> void: _hallen[wer] = [wert, x, v, keller]; _halle_neu()
+func halle_frei(wer: StringName) -> void: if _hallen.erase(wer): _halle_neu()
+func _halle_neu() -> void:
+	var best := -1; var e: Array = [0, Transform3D(), Vector3.ZERO, false]
+	for k: StringName in _hallen: var r: int = HALLE_VOR.get(str(k), 10); if int(_hallen[k][0]) != 0 and r > best: best = r; e = _hallen[k]
+	halle = e[0]; lage = e[1]; lage_v = e[2]; unten = e[3]
 func setup(id_: int, nm: String, f: Color, c: Dictionary) -> void:
 	id = id_; name_ = nm; farbe = f; cfg = c; process_mode = Node.PROCESS_MODE_ALWAYS; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; visible = false; w.boden = _boden
 	_schild = Label3D.new(); _schild.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _schild.fixed_size = true; _schild.pixel_size = .00072; _schild.font_size = 56; _schild.outline_size = 12; _schild.outline_modulate = Color(.047, .043, .031, .85); _schild.line_spacing = -6.0; _schild.no_depth_test = false; _schild.render_priority = 5; _schild.outline_render_priority = 4
 	if ResourceLoader.exists("res://scripts/ui/stil.gd") and DisplayServer.get_name() != "headless": _schild.font = (load("res://scripts/ui/stil.gd") as GDScript).liste()
 	add_child(_schild); _schild.top_level = true; _beschrifte()
 func _beschrifte() -> void:
-	_schild.text = ("Fänger\n" if _rolle == "faenger" else "") + name_ + ("\ngleich wieder da" if fehlt else "\nPanne" if _panne else ""); _schild.modulate = Color("#c0bcae") if fehlt else (Color("#ff5a41") if _rolle == "faenger" else farbe.lerp(Color("#f6f3ea"), .6))
+	_schild.text = ("Fänger\n" if _rolle == "faenger" else "") + name_ + ("\ngleich wieder da" if fehlt else "\nPanne" if _panne else "\n" + _wunsch if _wunsch != "" else ""); _schild.modulate = Color("#c0bcae") if fehlt else (Color("#ff5a41") if _rolle == "faenger" else farbe.lerp(Color("#f6f3ea"), .6))
 func zeige_rolle(r: String) -> void: if r != _rolle: _rolle = r; _beschrifte()
 func wartet(an: bool) -> void: if an != fehlt: fehlt = an; _beschrifte()
 var _panne := false                                    ## liegt mit einer Panne: steht unter dem Namen
-func ort() -> Vector3: return fuss.ort if fuss and fuss.an else st.transform.origin
+## Sitzt er hinten bei jemandem (net/sozius.gd), ist er dort, wo dessen Moped ist
+var sitz_bei: Node3D = null; var _wunsch := ""
+func zeige_wunsch(t: String) -> void: if t != _wunsch: _wunsch = t; _beschrifte()
+func ort() -> Vector3: return sitz_bei.global_position if is_instance_valid(sitz_bei) and sitz_bei.is_inside_tree() else fuss.ort if fuss and fuss.an else st.transform.origin
 func hinter() -> float: return (_uhr() - w.versatz - w.t) if is_finite(w.t) and is_finite(w.versatz) else 0.0
 func _uhr() -> float: return probe_ms if probe_ms >= 0.0 else Time.get_ticks_usec() * .001
 
 # ------------------------------------------------------------------ Modell
-static func _wege(c: Dictionary) -> Array: var p := MOPEDS + str(c.get("bike", "s51")) + ".glb"; return [p if ResourceLoader.exists(p) else MOPEDS + "s51.glb", MOPEDS + "teile.glb", FIGUR].filter(func(x: String) -> bool: return ResourceLoader.exists(x))
+static func _wege(c: Dictionary) -> Array: var p := Fahrzeug.datei(str(c.get("bike", "s51"))); return [p if p != "" else MOPEDS + "s51.glb", MOPEDS + "teile.glb", FIGUR].filter(func(x: String) -> bool: return ResourceLoader.exists(x))
 ## Erst im Hintergrund laden, dann aufbauen
 func _bestelle() -> void:
 	_laedt = _wege(cfg); for p: String in _laedt: if not _lager.has(p) and ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_IN_PROGRESS: ResourceLoader.load_threaded_request(p)
@@ -52,8 +65,13 @@ func _lade_weiter() -> void:
 	if Time.get_ticks_msec() - _bau_ms < 250: return
 	_bau_ms = Time.get_ticks_msec(); _laedt = []; _lag = false; _modell()
 func _modell() -> void:
-	if n == null: n = (load("res://scripts/bike/bike.gd") as GDScript).new(); n.name = "Moped"; add_child(n); n.set_remote(true)
+	var art := str(cfg.get("bike", "s51")); if n and not Fahrzeug.passt(n, art): _wegwerfen()                # vom Moped ins Auto umgestiegen
+	if n == null: n = Fahrzeug.neu(art); n.name = "Moped"; add_child(n); n.set_remote(true)
 	n.setup(cfg); _teile = ""; var f: Variant = n.get("rider"); if is_instance_valid(f) and f.has_method("aussehen"): f.aussehen(cfg.figur if cfg.get("figur") is Dictionary else {jacke = "#" + farbe.lerp(Color("#262a30"), .35).to_html(false), helm = "#" + farbe.to_html(false), helm_art = "integral", visier = "dunkel"})
+func _wegwerfen() -> void:
+	sitz_bei = null
+	if fuss and fuss.an: fuss.weg()
+	fuss = null; n.name = "Altes"; n.visible = false; n.process_mode = Node.PROCESS_MODE_DISABLED; n.collision_layer = 0; n.queue_free(); n = null; _stehend_war = null
 func neu_cfg(c: Dictionary) -> void:
 	var nur := n != null and _ohne(cfg) == _ohne(c); cfg = c
 	if n == null:

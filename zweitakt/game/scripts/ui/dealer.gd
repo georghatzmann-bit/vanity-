@@ -16,7 +16,7 @@ var seite := "Neu"; var moped := ""; var farbe := ""; var tausch := ""; var raum
 var _reiter: B.Reiter; var _tafel: Tafel; var _ll: VBoxContainer; var _rr: ScrollContainer; var _rv: VBoxContainer; var _ru: VBoxContainer; var _rm: VBoxContainer; var _farben: Control; var _fr: GridContainer; var _fn: Label; var _text: Label; var _mt := 0.0; var _ziel: Control; var _neu := true; var _wagen := {}; var _vt := 0.0; var _mehr := false
 var _blatt := Callable(); var _bt := 0          ## Datenblatt, das beim Oeffnen erst zwei Bilder spaeter gebaut wird: alles auf einmal hielte das Bild an
 
-static func _da(id: String) -> bool: return ResourceLoader.exists("res://assets/models/mopeds/%s.glb" % id)
+static func _da(id: String) -> bool: return load("res://scripts/bike/fahrzeug.gd").datei(id) != ""
 ## alle Katalog-Mopeds mit Modell, billigstes zuerst. Online fehlen die, die es nur alleine gibt (Game.kaufbar)
 static func sortiment() -> Array:
 	var l: Array = (Game.catalog.get("bikes", {}) as Dictionary).keys().filter(func(i: String) -> bool: return _da(i) and (Game.kaufbar(i) or Game.state.bikes.has(i))); l.sort_custom(func(x: String, y: String) -> bool: return Wirt.moped_neu(x) < Wirt.moped_neu(y)); return l
@@ -161,7 +161,7 @@ func _fahren(id: String) -> void:
 	ui.schliesse_alle(); p.start(id)
 func _kaufen(id: String, g: Dictionary) -> void:
 	var k := int(g.preis) if not g.is_empty() else preis(id); var w := _tauschwert(); var f := {lack = farbe if g.is_empty() else g.farbe}; var t := tausch
-	ui.frage("%s kaufen?" % _name(id), "%s%s. Danach musst du es anmelden, wenn du legal fahren willst." % [Stil.geld(maxi(0, k - w)), "" if t == "" else ", dafür behält der Händler deine " + _name(t)], [["Kaufen", "haupt", _gekauft.bind(id, k, w, f, t, g)], ["Noch überlegen", "normal", Callable()]])
+	ui.frage("%s kaufen?" % _name(id), "%s%s. Danach musst du es anmelden, wenn du legal fahren willst." % [Stil.geld(maxi(0, k - w)), "" if t == "" else ", dafür behält der Händler " + ("deinen " if load("res://scripts/bike/fahrzeug.gd").auto(t) else "deine ") + _name(t)], [["Kaufen", "haupt", _gekauft.bind(id, k, w, f, t, g)], ["Noch überlegen", "normal", Callable()]])
 func _gekauft(id: String, k: int, w: int, f: Dictionary, t: String, g: Dictionary) -> void:
 	if t != "" and Game.ist_original(t): _melde("Dein Original nimmt dir kein Händler ab.", "ui_fehler"); return
 	if not eco.moped_kaufen(id, f, maxi(0, k - w)): _melde(eco.letzter_grund, "ui_fehler"); return
@@ -172,7 +172,7 @@ func _gekauft(id: String, k: int, w: int, f: Dictionary, t: String, g: Dictionar
 		Game.state.bikes.erase(t); Game.state.owned.erase(t); if Game.state.get("looks") is Dictionary: Game.state.looks.erase(t)
 		if jobs and jobs.get("markt"): for q: String in jobs.markt.fach().zustand.keys(): if q.begins_with(t + "/") or q == "moped/" + t: jobs.markt.fach().zustand.erase(q)
 	else: eco.wechseln(id)
-	Game.save(); tausch = ""; _melde("Die %s gehört jetzt dir." % _name(id), "kasse"); moped = id; _reiter.setze(3, false); _seite("Anmelden")
+	Game.save(); tausch = ""; _melde(("Der %s gehört jetzt dir." if load("res://scripts/bike/fahrzeug.gd").auto(id) else "Die %s gehört jetzt dir.") % _name(id), "kasse"); moped = id; _reiter.setze(3, false); _seite("Anmelden")
 
 # ------------------------------------------------------------------ Gebrauchte
 func _s_gebraucht() -> void:

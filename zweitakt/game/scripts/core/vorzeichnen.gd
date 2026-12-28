@@ -48,7 +48,9 @@ func _lichter() -> void:
 	var l: Array[Node3D] = []; for i in 4: var x: Light3D = OmniLight3D.new() if i < 2 else SpotLight3D.new(); x.shadow_enabled = i % 2 == 0; x.light_energy = .01; x.set("omni_range" if i < 2 else "spot_range", 3.0); l.append(x)
 	if str(Game.settings.preset) != "niedrig" or Startklar.auto(): var r := ReflectionProbe.new(); r.size = Vector3.ONE * 2.0; r.update_mode = ReflectionProbe.UPDATE_ONCE; r.cull_mask = 0; l.append(r)
 	var c := get_viewport().get_camera_3d(); for x in l: add_child(x); if c: x.global_position = c.global_position - c.global_basis.z * 1.5
-	for k in 8: await get_tree().process_frame
+	for k in 8:
+		if _himmel and int(_himmel._p.ssr) > 0: _himmel.env.ssr_enabled = true          # Spiegelung der nassen Strasse: sonst haengt es beim ersten Regen (sky.gd schaltet sie im Trockenen gleich wieder aus)
+		await get_tree().process_frame
 	for x in l: x.queue_free()
 
 func _dateien() -> Array:
@@ -58,7 +60,7 @@ func _liste() -> Array[Callable]:
 	var l: Array[Callable] = []; var dateien := _dateien()
 	for i in range(0, dateien.size(), 6): l.append(_tafeln.bind(dateien.slice(i, i + 6)))
 	l.append(_teilchen); l.append(_teilchen); l.append(_teilchen); l.append(_wetter)
-	for id: String in Game.catalog.get("bikes", {}): if ResourceLoader.exists("res://assets/models/mopeds/%s.glb" % id): l.append(_moped.bind(id))
+	for id: String in Game.catalog.get("bikes", {}): if load("res://scripts/bike/fahrzeug.gd").datei(id) != "": l.append(_moped.bind(id))
 	for k: String in ["fahrer", "beamter", "crew_toni"]: if ResourceLoader.exists("res://assets/models/figuren/%s.glb" % k): l.append(_fahrer.bind(k))
 	var Kat: Script = load("res://scripts/life/auto_katalog.gd"); Kat.info("klein"); for a: String in Kat._info: l.append(_auto.bind(a))
 	var Leute: Script = load("res://scripts/life/leute.gd"); if Leute.da(): for n: String in Leute.namen(): l.append(func() -> Node: return Leute.bringe(n, _kiste))
@@ -84,7 +86,7 @@ func _wetter() -> Node:
 	_himmel.wfx.vor = 4; _himmel.wfx.blitzstrahl(Vector3(0, .3, -1), 900.0); if _himmel.wfx._blitz: _merke(_himmel.wfx._blitz)
 	return null
 func _moped(id: String) -> Node:
-	var n: Node3D = load("res://scripts/bike/bike_visual.gd").new(); _kiste.add_child(n); var c: Dictionary = Game.stock_config(id); n.setup(id, c); return n
+	var n: Node3D = load("res://scripts/bike/fahrzeug.gd").sicht(id); _kiste.add_child(n); var c: Dictionary = Game.stock_config(id); n.setup(id, c); return n
 func _fahrer(k: String) -> Node:
 	var n: Node3D = load("res://scripts/bike/rider.gd").new(); _kiste.add_child(n); n.setup(k, null); return n
 func _auto(a: String) -> Node:

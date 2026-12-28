@@ -75,6 +75,7 @@ const Eingabe := preload("res://scripts/core/input_setup.gd")
 const Crash := preload("res://scripts/bike/crash.gd")
 const Kunst := preload("res://scripts/bike/kunst.gd")
 const Heck := preload("res://scripts/bike/heck.gd")
+const Fahrzeug := preload("res://scripts/bike/fahrzeug.gd")
 const Waerme := preload("res://scripts/bike/waerme.gd")
 const Lenkung := preload("res://scripts/bike/lenkung.gd")
 const Blick := preload("res://scripts/bike/strassenblick.gd")
@@ -327,7 +328,13 @@ func _init() -> void:
 func _ready() -> void:
 	_q.exclude = [get_rid()]
 	var ev := get_node_or_null("/root/Events")
-	if ev: ev.bike_config_changed.connect(func(): if not remote and is_same(_game("player"), self): setup(get_node("/root/Game").config()))
+	if ev: ev.bike_config_changed.connect(_neu_eingestellt)
+
+## Anderes Fahrzeug, Teil oder Farbe. Vom Moped ins Auto (oder zurueck) wechselt das ganze Skript (fahrzeug.gd)
+func _neu_eingestellt() -> void:
+	if remote or not is_same(_game("player"), self): return
+	var c: Dictionary = get_node("/root/Game").config(); if Fahrzeug.passt(self, str(c.get("bike", "s51"))): setup(c)
+	else: Fahrzeug.tausche(self)
 
 func _game(k: String) -> Variant:
 	var g := get_node_or_null("/root/Game"); return g.get(k) if g else null
@@ -406,8 +413,21 @@ func _mass_props(with_rider: bool) -> void:
 	var cb := Vector3(0, p.sp_hoehe, L2 - float(p.sp_hinten)); var cr := Vector3(0, p.fahrer_hoehe, L2 - float(p.fahrer_hinten))
 	com0 = (cb * mb + cr * mr) / M; com = com0
 	I = Vector3(p.i_nick, p.i_gier, p.i_roll) * (1.0 if with_rider else 0.55)
+	if with_rider and _soz > 0.0: _soz_dazu()
 	mass = M; center_of_mass = com0; inertia = I
 	_flink = clampf(1.0 + 0.8 * (float(p.wendig) - 1.0), 0.90, 1.12); lenk.rege = smoothstep(2.2, 3.0, (float(p.bremse_v) + float(p.bremse_h)) / maxf(M, 60.0))
+
+## HINTEN SITZT JEMAND (net/sozius.gd): kg und Sitzpunkt. Gewicht, Schwerpunkt und Traegheit wandern in einer halben Sekunde hinueber, damit nichts springt. Ohne Mitfahrer rechnet alles genau wie vorher
+var sozius_ziel := 0.0; var _soz := 0.0; var _soz_p := Vector3(0, .8, .6)
+func sozius(kg: float, sitz: Vector3) -> void:
+	sozius_ziel = kg; if kg > 0.0: _soz_p = sitz
+	sleeping = false
+func _soz_dazu() -> void:
+	var c := _soz_p + Vector3(0, .28, -.05); var d := c - com0; var red := M * _soz / (M + _soz); com0 = (com0 * M + c * _soz) / (M + _soz); com = com0; M += _soz
+	I += Vector3(d.y * d.y + d.z * d.z, d.z * d.z, d.y * d.y) * red + Vector3(6.0, 2.0, 5.0) * (_soz / 65.0)
+func _soz_takt(dt: float) -> void:
+	if st.crashed: _soz = 0.0; return          # crash.gd rechnet ohne Fahrer und ohne Mitfahrer
+	_soz = move_toward(_soz, sozius_ziel, 130.0 * dt); _mass_props(true); if _shapes.size() > 6: (_shapes[6] as CollisionShape3D).disabled = _soz < 40.0
 
 func _build_shapes() -> void:
 	for s in _shapes: s.queue_free()
@@ -421,6 +441,7 @@ func _build_shapes() -> void:
 	var top := CapsuleShape3D.new(); top.radius = 0.13; top.height = 0.72; add.call(top, Vector3(0, 0.74, 0.30), Vector3(PI * 0.5, 0, 0)) # 4 Tank/Sitz/Heck
 	var body := CapsuleShape3D.new(); body.radius = 0.19; body.height = 0.86; add.call(body, Vector3(0, 1.24, 0.14), Vector3(-0.12, 0, 0)) # 5 Fahrer
 	crash.rider_shape = 5
+	var hinten := CapsuleShape3D.new(); hinten.radius = 0.19; hinten.height = 0.80; (add.call(hinten, Vector3(0, 1.20, 0.60), Vector3(-0.12, 0, 0)) as CollisionShape3D).disabled = _soz < 40.0          # 6 Mitfahrer, nur wenn einer da ist
 
 func _attach(new_bike: bool) -> void:
 	var id: String = cfg.get("bike", "s51")
@@ -584,6 +605,7 @@ func _takt(state: PhysicsDirectBodyState3D) -> void:
 	var cj := _B * center_of_mass
 	_env_t -= dt
 	if _env_t <= 0.0: _env_t = 0.5; _env()
+	if _soz != sozius_ziel: _soz_takt(dt)
 	crash.contacts(self, state, hitv, dt)
 	if hitv.length_squared() > 0.6: _kurs_ok = false                          # Rempler: der neue Kurs gilt
 	if crash.prallt: crash.prallt = false; vj = crash.neu_v; _w = _w_set + _dw; _kurs_ok = false      # Wand gestreift: abprallen statt haengen bleiben
@@ -906,7 +928,7 @@ func _assists(dt: float) -> void:
 	wf.aid = 1.0; wr.aid = 1.0
 	_boost(dt, fwd, front or rear)
 	_waerme(dt); _feuer(dt)
-	var drag := 0.6 * float(p.cda) * (0.80 if _lean_z < -0.3 and v > 8.0 and not _sto else 1.0) * (1.25 if st.trick == "superman" else 1.0)
+	var drag := 0.6 * float(p.cda) * (0.80 if _lean_z < -0.3 and v > 8.0 and not _sto else 1.0) * (1.25 if st.trick == "superman" else 1.0) * (1.0 + 0.12 * _soz / 65.0)
 	if vf > 6.0 and (_ab_v > 0.0 or _ab_h > 0.0):                                # Bugspoiler und Heckfluegel druecken die Raeder auf die Strasse
 		var stau := 0.6 * vf * vf * (0.4 if air else 1.0); var dv := stau * _ab_v; var dh := stau * _ab_h
 		_F -= _B.y * (dv + dh); _T += X * (dh * (_L2 + 0.10 - com.z) - dv * (_L2 - 0.05 + com.z))

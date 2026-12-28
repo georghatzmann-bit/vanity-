@@ -11,6 +11,12 @@ uniform vec4 layer_mean[16];                                                    
 uniform float detail_near = 55.0;
 uniform float detail_far = 230.0;
 global uniform float wetness;
+// Senkrechte Stirnflaechen (Gelaende oder Belag neben einem Bordstein): Alles hier legt die Texturen von oben auf, dort wurden daraus senkrecht gezogene Streifen. Jetzt Beton laengs der Kante
+void stirn(vec3 q, float wo, inout vec3 alb, inout vec2 dn, inout float ro) {
+	vec3 dx = dFdx(q), dy = dFdy(q), g = cross(dx, dy); float l = length(g); if (l < 1e-9 || wo < .5) return; g /= l; float k = 1.0 - smoothstep(.35, .55, abs(g.y)); if (k <= 0.0) return;
+	vec2 t = normalize(vec2(-g.z, g.x) + 1e-5); float sz = layer_mean[15].a; vec4 a = textureGrad(tex_a, vec3(vec2(dot(q.xz, t), q.y) / sz, 15.0), vec2(dot(dx.xz, t), dx.y) / sz, vec2(dot(dy.xz, t), dy.y) / sz);
+	alb = mix(alb, a.rgb / max(layer_mean[15].rgb, vec3(.01)) * vec3(.118, .112, .102), k); dn *= 1.0 - k; ro = mix(ro, .92, k);
+}
 
 const vec2 WORLD = vec2(3072.0, 4096.0);
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }

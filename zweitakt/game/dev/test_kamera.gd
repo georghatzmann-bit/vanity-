@@ -225,7 +225,8 @@ func schlicht(n: Node) -> void:
 func _stoff(alt: Material) -> Material:
 	if alt in _schlicht: return _schlicht[alt]
 	var m := StandardMaterial3D.new(); m.roughness = .6; m.albedo_color = Color(.35, .35, .37); m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.albedo_texture = _weiss()
-	if alt is BaseMaterial3D: m.albedo_color = alt.albedo_color; m.albedo_color.a = 1.0; if alt.albedo_texture: m.albedo_texture = alt.albedo_texture
+	if alt is BaseMaterial3D:
+		m.albedo_color = alt.albedo_color; m.albedo_color.a = 1.0; if alt.albedo_texture: m.albedo_texture = alt.albedo_texture
 	elif alt is ShaderMaterial and alt.shader:
 		for u: Dictionary in alt.shader.get_shader_uniform_list():
 			var w1: Variant = alt.get_shader_parameter(u.name); w1 = RenderingServer.shader_get_parameter_default(alt.shader.get_rid(), u.name) if w1 == null else w1

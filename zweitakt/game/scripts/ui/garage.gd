@@ -98,7 +98,7 @@ class Wort extends B.Druck:
 
 # ================================================================== Rahmen
 func _init() -> void: super(); vorhang = -1.0
-func hinweise() -> Array: return [["ui_cancel", "Zurück"], ["schieben", "Moped drehen"]]
+func hinweise() -> Array: return [["ui_cancel", "Zurück"], ["schieben", _wort("Moped drehen")]]
 func bauen() -> void:
 	eco = get_tree().get_first_node_in_group("economy"); jobs = get_tree().get_first_node_in_group("jobs"); frei = not Game.has_save() and not ui.im_spiel; moped = str(Game.state.get("current", "s51"))
 	if eco == null: eco = load("res://scripts/career/economy.gd").new(); add_child(eco); eco.process_mode = Node.PROCESS_MODE_DISABLED
@@ -283,7 +283,7 @@ func _process(dt: float) -> void:
 	if not frei: _paket_takt(dt)
 func ruhig() -> bool: return (raum == null or raum._vor == null) and _warte.is_empty() and _task < 0 and _vt <= 0.0 and _ziel == null          ## alles gebaut, gerechnet und gezeigt (fuer Pruefung und Bilder)
 func _sichtbar(c: Control) -> void: if is_instance_valid(c) and c.is_inside_tree() and _lr.is_ancestor_of(c) and not _maus: _lr.ensure_control_visible(c)
-func _melde(t: String, ton := "") -> void: _text.text = t; _text.modulate.a = 1.0; _mt = 4.5; if ton != "": Stil.ton(ton)
+func _melde(t: String, ton := "") -> void: _text.text = _wort(t); _text.modulate.a = 1.0; _mt = 4.5; if ton != "": Stil.ton(ton)
 func _kann() -> bool:
 	if frei: _melde("Starte zuerst ein Spiel. Dann gehört dir das Moped.", "ui_fehler"); return false
 	return true
@@ -296,14 +296,18 @@ func _raum_neu() -> void:
 	if kunde == "" and not frei: _pan().umgebaut(moped)
 	_vorschau = ""; if raum: raum.moped(_bike(), _cfg_vor())
 const BLICK := {motor = "motor", auspuff = "auspuff", getriebe = "kette", raeder = "vorderrad", bremsen = "bremsen", fahrwerk = "gabel", haltung = "lenker", aussehen = "licht", akku = "motor", controller = "motor"}
-func _blick_von(g: String) -> String: return BLICK.get(g, "ganz")
+## Beim Auto (Opel Rocks) heisst alles etwas anders: "Moped" wird "Auto", eigene Lackflaechen und Kameraorte (umbau_auto.gd)
+func _wagen() -> bool: return U.Fahrzeug.auto(_bike())
+func _wort(t: String) -> String: return U.Fahrzeug.text(t, _bike())
+func _flaechen() -> Array: return U.Wagen.FLAECHEN if _wagen() else BEREICHE
+func _blick_von(g: String) -> String: return U.Wagen.blick(g) if _wagen() else BLICK.get(g, "ganz")
 
 # ================================================================== Linke Spalte
 func _add(z: Zeile, k: String, tu: Callable) -> Zeile: z.schluessel = k; z.pressed.connect(tu); _ll.add_child(z); return z
 func _finde(k: String) -> Control:
 	for v: Node in [_ll, _rv, _t_zeilen]: for c in v.get_children(): if c.get("schluessel") is String and c.schluessel == k: return c
 	return null
-func _kopf_links(t: String, u := "") -> void: _titel.text = t; _titel.add_theme_font_size_override("font_size", Z.passend(t, Stil.titel(), 56, SPALTE - 64 - 110 * Stil.SCHRAEGE - 26, 32)); _unter.text = u
+func _kopf_links(t: String, u := "") -> void: u = _wort(u); _titel.text = t; _titel.add_theme_font_size_override("font_size", Z.passend(t, Stil.titel(), 56, SPALTE - 64 - 110 * Stil.SCHRAEGE - 26, 32)); _unter.text = u
 ## Seite (neu) zeigen. merke = Zeile, auf der man danach steht ("g:motor", "s:vergaser", "t:ver_19")
 ## Reiter, die es gerade gibt: In einer Runde, in der nichts kaputtgeht, faellt "Pflege" weg
 func _meine_seiten() -> Array: return SEITEN if _schaden_an() else SEITEN.filter(func(n: String) -> bool: return n != "Pflege")
@@ -355,7 +359,7 @@ func _baugruppen() -> void:
 	if not bau.is_empty(): _bau_info()
 	if seite == "Laden" and kunde == "" and _schaden_an(): _add(Zeile.new("Pflege und Ersatzteile", "", "", 34, 52), "g:ersatz", _gruppe_an.bind("ersatz"))
 	if kunde == "" and seite == "Werkstatt":
-		var n: int = Game.state.bikes.size(); if n > 1: _add(Zeile.new("Anderes Moped", "", "%d von %d" % [(Game.state.bikes as Dictionary).keys().find(moped) + 1, n], 26, 46), "moped", _naechstes)
+		var n: int = Game.state.bikes.size(); if n > 1: _add(Zeile.new("Anderes Fahrzeug" if (Game.state.bikes as Dictionary).keys().any(func(i: String) -> bool: return U.Fahrzeug.auto(i)) else "Anderes Moped", "", "%d von %d" % [(Game.state.bikes as Dictionary).keys().find(moped) + 1, n], 26, 46), "moped", _naechstes)
 		if moped != str(Game.state.current): _add(Zeile.new("Damit fahren", "", "", 26, 46), "fahren", _damit_fahren)
 func _gruppe_an(id: String) -> void:
 	klicks += 1; gruppe = id; offen = ""; teil = ""; _mischen = false; _suche_weg(); if not _vor.is_empty(): _vor.clear(); _raum_neu()
@@ -373,7 +377,7 @@ func _plaetze() -> void:
 		if seite == "Laden":
 			var w := _ware(s); if w.is_empty(): continue
 			satz = "%d Teile, ab %s" % [w.size(), Stil.geld(w.map(func(i: String) -> int: return _preis_von(i)).min())] if w.size() > 1 else "Ein Teil, %s" % Stil.geld(_preis_von(w[0]))
-		var z := _add(Zeile.new(U.slot_name(s), satz, "", 32), "s:" + s, _platz_an.bind(s)); if kaputt.has(s): z.rechts = "kaputt"; z.rot = true
+		var z := _add(Zeile.new(U.platz_name(s, _bike()), satz, "", 32), "s:" + s, _platz_an.bind(s)); if kaputt.has(s): z.rechts = "kaputt"; z.rot = true
 		if weg.has(s): z.unter = "Es fehlt: " + str(weg[s].name); z.rechts = ""; z.rot = true
 	if gruppe == "motor" and kunde == "" and not frei and seite == "Werkstatt" and not U.motor_original(_cfg()): _wahl(Zeile.new("Zurück auf Original", "Der alte Motor kommt wieder rein", "", 28), "original", _original_info)
 	if gruppe == "aussehen" and kunde == "" and seite == "Werkstatt" and not U.klein(_cfg()).is_empty(): _add(Zeile.new("Alles an oder ab", "Blinker, Spiegel, Kennzeichen", "", 32), "s:klein", _platz_an.bind("klein"))
@@ -398,7 +402,7 @@ func _durch(id: String) -> bool:
 	return true
 func _preis_von(id: String) -> int: return roundi(float(U.teil(id).get("price", 0)) * (1.0 - _rabatt())) if kunde == "" else _kundenpreis(id)
 func _teile(s: String) -> void:
-	var da := _drin(s); _kopf_links(U.slot_name(s) if s != "design" else "Muster", U.HILFE.get(s, "")); var l: Array
+	var da := _drin(s); _kopf_links(U.platz_name(s, _bike()) if s != "design" else "Folie" if _wagen() else "Muster", U.hilfe(s, _bike())); var l: Array
 	if seite == "Laden": l = _ware(s)
 	else: l = _karten(s).filter(func(id: String) -> bool: return id == da or _habe(id)); if da != "" and not da in l and not U.teil(da).is_empty(): l.append(da)
 	for id: String in l: _teilzeile(id)
@@ -406,7 +410,7 @@ func _teile(s: String) -> void:
 		var n := _karten(s).filter(func(id: String) -> bool: return not _habe(id) and int(U.teil(id).get("price", 0)) > 0).size()
 		if n > 0: _add(Zeile.new("Im Laden", "%d weitere Teile, die passen" % n if n > 1 else "Ein weiteres Teil, das passt", "", 28), "laden", _in_laden.bind(s))
 	if l.is_empty(): _tafel_aus(); _t_leer("Gerade nichts dabei. Nimm einen Filter weg." if seite == "Laden" and not filter.values().all(func(b: Variant) -> bool: return not b) else "Hier gibt es gerade nichts.")
-func _t_leer(t: String) -> void: var n := Stil.label(t, "satz", Stil.TEXT2, true); var m := B.rand(64, 12, 130, 0); m.add_child(n); _ll.add_child(m)
+func _t_leer(t: String) -> void: var n := Stil.label(_wort(t), "satz", Stil.TEXT2, true); var m := B.rand(64, 12, 130, 0); m.add_child(n); _ll.add_child(m)
 func _in_laden(s: String) -> void: klicks += 1; offen = s; teil = ""; _zeige_echt(); _reiter.setze(_seiten.find("Laden"), false); _seite("Laden")
 func _teilzeile(id: String) -> void:
 	var p := U.teil(id); var da: bool = _drin(p.slot) == id; var hab := _habe(id); var z := Zeile.new(p.name, "", "", 30); z.folgt_maus = false; z.hier = id == teil; _zeile_text(z, id, da, hab)
@@ -448,7 +452,7 @@ func _treffer() -> void:
 func _tafel_aus() -> void: _tafel.visible = false; _tv.visible = false; _tu.visible = false; _haupt = Callable(); teil = ""
 ## Tafel beschriften. breit = Textbreite; balken = die vier Vergleichsbalken zeigen
 func _tafel_an(t: String, satz_: String, balken := false, breit := TAFEL) -> void:
-	var neu := not _tafel.visible; if breit != _tb_breit: _tb_breit = breit; neu = true
+	satz_ = _wort(satz_); var neu := not _tafel.visible; if breit != _tb_breit: _tb_breit = breit; neu = true
 	_tafel.visible = true; _tv.visible = true; _tu.visible = true; _t_name.text = t; _t_name.add_theme_font_size_override("font_size", Z.passend(t, Stil.titel(), 40, breit * (1.0 if t.length() < 18 else 1.7), 28)); _t_satz.text = satz_; _t_satz.visible = satz_ != ""; _t_balken.visible = balken; B.leeren(_t_zeilen); B.leeren(_rv); _rr.scroll_vertical = 0; _tun("")
 	if neu: _ordne()
 func _tun(wort: String, tu := Callable(), preis := "", an := true) -> void:
@@ -458,7 +462,7 @@ func _tu_es() -> void:
 	elif seite == "Laden" and teil != "" and not _habe(teil): Stil.ton("ui_fehler")
 ## Ein Satz auf der Tafel. art: "" ruhig, "schlecht" rot, "wichtig" hell
 func _satz(t: String, art := "", ziel: Node = null) -> Label:
-	var l := Stil.label(t, "satz", Stil.schlecht() if art == "schlecht" else Stil.TEXT if art == "wichtig" else Stil.TEXT2, true); l.add_theme_font_size_override("font_size", 25); l.custom_minimum_size.x = _tb_breit - (12.0 if ziel == _rv else 0.0); (ziel if ziel else _t_zeilen).add_child(l); return l
+	var l := Stil.label(_wort(t), "satz", Stil.schlecht() if art == "schlecht" else Stil.TEXT if art == "wichtig" else Stil.TEXT2, true); l.add_theme_font_size_override("font_size", 25); l.custom_minimum_size.x = _tb_breit - (12.0 if ziel == _rv else 0.0); (ziel if ziel else _t_zeilen).add_child(l); return l
 func _knopf(ziel: Node, t: String, art: String, tu: Callable, preis := "") -> B.Knopf: var k := B.Knopf.new(t, art); k.preis = preis; k.messen(); k.size_flags_horizontal = SIZE_SHRINK_BEGIN; k.pressed.connect(tu); ziel.add_child(k); return k
 
 # ------------------------------------------------------------------ Ein Teil ist gewaehlt
@@ -627,10 +631,10 @@ func _zylinder_fuer(id: String) -> String:
 ## Diese Teile fehlen am unfertigen Moped: das passende aus dem Regal, sonst das guenstigste
 func _bau_teile() -> Array: return Satz.baustelle(_cfg()).map(func(q: Dictionary) -> String: return U._nimm(q, _cfg(), _habe))
 func _bau_zeile(l: Array) -> void:
-	var n := U.und(l.map(func(q: Dictionary) -> String: return str(q.name))); var z := Rat.new("Es fehlt ein Teil" if l.size() == 1 else "Es fehlen %d Teile" % l.size(), n + ". Vorher springt dein Moped nicht an."); z.schild = "Noch nicht fertig"; _wahl(z, "bau", _bau_info)
+	var n := U.und(l.map(func(q: Dictionary) -> String: return str(q.name))); var z := Rat.new("Es fehlt ein Teil" if l.size() == 1 else "Es fehlen %d Teile" % l.size(), n + (". Vorher fährt dein Auto nicht." if _wagen() else ". Vorher springt dein Moped nicht an.")); z.schild = "Noch nicht fertig"; _wahl(z, "bau", _bau_info)
 func _bau_info() -> void:
 	var ids := _bau_teile(); if ids.is_empty(): return
-	raum.blick("motor"); _tafel_an("Das fehlt noch", "So springt dein Moped nicht an."); _t_zeilen.add_child(B.luft(0, 4))
+	raum.blick("motor"); _tafel_an("Das fehlt noch", "So fährt dein Auto nicht." if _wagen() else "So springt dein Moped nicht an."); _t_zeilen.add_child(B.luft(0, 4))
 	for i: String in ids: _satz("%s: %s" % [U.name_von(i), "liegt im Regal" if _habe(i) else Stil.geld(_preis_von(i))], "wichtig")
 	if ids.any(_habe) and not ids.all(_habe): _knopf(_t_zeilen, "Einbauen, was da ist", "normal", _bau_ein.bind(ids.filter(_habe)))
 	if ids.all(_habe): _tun("Einbauen", _bau_ein.bind(ids), "Gehört dir")
@@ -707,7 +711,7 @@ func _rat_da() -> void:
 		else: _rat_los(k)
 func _rat_bauen() -> void:
 	var z := _finde("rat") as Rat; if z == null: z = Rat.new("", ""); _add(z, "rat", _rat_an); _ll.move_child(z, 0)
-	if _rat.is_empty(): z.titel = "Ich schaue kurz ..." if _rtask >= 0 or not _raete.has(_rat_schl()) else "Dein Moped ist gut so"; z.unter = "Was dir am meisten bringt." if not _raete.has(_rat_schl()) else "Kein Teil macht es noch spürbar schneller."
+	if _rat.is_empty(): z.titel = "Ich schaue kurz ..." if _rtask >= 0 or not _raete.has(_rat_schl()) else _wort("Dein Moped ist gut so"); z.unter = "Was dir am meisten bringt." if not _raete.has(_rat_schl()) else "Kein Teil macht es noch spürbar schneller."
 	else: z.titel = _rat.titel; z.unter = _rat.satz + ("" if _zum_kaufen(_rat.teile).is_empty() else " Liegt schon im Regal." if _rat.art == "einbauen" else " Dir fehlen %s." % Stil.geld(_rat.fehlt) if _rat.art == "sparen" else "")
 	z.rechts = Stil.geld(_rat.preis) if int(_rat.get("preis", 0)) > 0 else ""; z.accessibility_name = "Als Nächstes sinnvoll: " + z.titel; z.accessibility_description = z.unter + (" Kostet %s." % z.rechts if z.rechts != "" else ""); z.queue_redraw()
 func _rat_an() -> void:
@@ -842,7 +846,7 @@ func _lack() -> void:
 	_kopf_links("Lack", "Erst ausprobieren, dann bezahlen."); var c := _cfg_vor(); var kz: Dictionary = c.kennzeichen if c.get("kennzeichen") is Dictionary else {}; var hat_muster: bool = _drin("design") != "" and _drin("design") != U.ohne("design", _bike())
 	var unter := {farbe = _farbname(_farbwert("lack")), design = U.name_von(_drin("design")) if hat_muster else "Ohne", musterfarbe = "Zwei Farben", schild = str(kz.get("text", "")) if str(kz.get("text", "")) != "" else "Keins", nummer = str(c.get("startnummer", "")) if str(c.get("startnummer", "")) != "" else "Keine", looks = "%d gemerkt" % _looks().filter(func(x: Variant) -> bool: return x is Dictionary).size()}
 	for q: Array in LACK_TEILE:
-		if q[0] == "design" and U.karten("design", _bike()).is_empty() or q[0] == "musterfarbe" and not hat_muster: continue
+		if q[0] == "design" and U.karten("design", _bike()).is_empty() or q[0] == "musterfarbe" and not hat_muster or _wagen() and q[0] in ["musterfarbe", "nummer"]: continue
 		var z := _add(Zeile.new(q[1], unter[q[0]], "", 32), "s:" + q[0], _platz_an.bind(q[0])); z.hier = offen == q[0]
 	match offen:
 		"schild": _schild()
@@ -851,12 +855,12 @@ func _lack() -> void:
 		_: _tafel_aus()
 	if offen != "": _zuletzt = "s:" + offen
 func _lack_farben() -> void:
-	_kopf_links("Farbe", "Was willst du lackieren?"); var l := BEREICHE.filter(func(b: Array) -> bool: return kunde == "" or b[0] in ["lack", "lack2", "felge", "sitz"])
+	_kopf_links("Farbe", "Was willst du lackieren?"); var l := _flaechen().filter(func(b: Array) -> bool: return kunde == "" or b[0] in ["lack", "lack2", "felge", "sitz"])
 	for b: Array in l: var z := _wahl(Zeile.new(b[1], "", Stil.geld(b[2] if kunde == "" else 15), 30, 56), "b:" + b[0], _bereich_an.bind(b[0])); z.farbe = Color(_farbwert(b[0])); z.hier = b[0] == bereich
 	if kunde == "": _add(Zeile.new("Zufall", "", "", 28, 50), "zufall", _zufall); _add(Zeile.new("Wie ab Werk", "", Stil.geld(60), 28, 50), "werk", _serienlack)
 	_zuletzt = "b:" + bereich
 func _bereich_an(b: String) -> void:
-	bereich = b; var q: Array = BEREICHE.filter(func(x: Array) -> bool: return x[0] == b)[0]; raum.blick(q[3]); _tafel_an(q[1], "")
+	bereich = b; var q: Array = _flaechen().filter(func(x: Array) -> bool: return x[0] == b)[0]; raum.blick(q[3]); _tafel_an(q[1], "")
 	_palette(_farbwert(b), func(f: String) -> void: _probier("colors", bereich, f))
 	if b == "lack" and kunde == "": var fi := B.auswahl("Glanz", "", str(_cfg_vor().colors.get("finish", "uni")), FINISH, func(w: String) -> void: _probier("colors", "finish", w)); fi.custom_minimum_size = Vector2(300, 58); _rv.add_child(fi)
 	_lack_kasse()
@@ -885,7 +889,7 @@ func _kosten_vor() -> int:
 	if kunde != "":
 		for k: String in _vor.get("colors", {}): x += 15
 		return x
-	for k: String in _vor.get("colors", {}): x += PREIS_FINISH if k == "finish" else int(BEREICHE.filter(func(q: Array) -> bool: return q[0] == k)[0][2])
+	for k: String in _vor.get("colors", {}): x += PREIS_FINISH if k == "finish" else int(_flaechen().filter(func(q: Array) -> bool: return q[0] == k)[0][2])
 	return x + (_vor.get("design", {}) as Dictionary).size() * PREIS_DESIGN + (PREIS_NUMMER if _vor.has("startnummer") else 0)
 func _lack_kasse() -> void:
 	if not _tafel.visible: return
@@ -948,7 +952,7 @@ func _gemerkte() -> void:
 	_tafel_an("Gemerkte Looks", "Merke dir Farbe, Muster und Nummer. Später ziehst du den Look mit einem Klick wieder an."); var l := _looks()
 	for i in l.size():
 		if not l[i] is Dictionary: continue
-		var da: Dictionary = l[i]; var k := _look_preis(da); var fr := B.reihe(2); for b: Array in BEREICHE: if (da.get("colors", {}) as Dictionary).has(b[0]): var q := ColorRect.new(); q.color = Color(str(da.colors[b[0]])); q.custom_minimum_size = Vector2(34, 22); fr.add_child(q)
+		var da: Dictionary = l[i]; var k := _look_preis(da); var fr := B.reihe(2); for b: Array in _flaechen(): if (da.get("colors", {}) as Dictionary).has(b[0]): var q := ColorRect.new(); q.color = Color(str(da.colors[b[0]])); q.custom_minimum_size = Vector2(34, 22); fr.add_child(q)
 		_satz("%s%s" % [str(da.get("name", "Look %d" % (i + 1))), ", hast du an" if k == 0 else ""], "wichtig", _rv); _rv.add_child(fr); var r := B.reihe(6); _rv.add_child(r)
 		if k > 0: var an := _knopf(r, "Anziehen", "haupt", _look_an.bind(i), Stil.geld(k)); an.disabled = _geld_da() < k
 		_knopf(r, "Löschen", "leise", func() -> void: _looks()[i] = null; Game.save(); _seite(seite, "s:looks"))

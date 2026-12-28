@@ -20,7 +20,10 @@ const FEST := {jet = {
 	vollgas = ["jt_dro_offen", "jt_zyl_95", "jt_kw_renn", "jt_zue_prog", "jt_ver_28", "jt_mem_doppel", "jt_luf_carbon", "jt_aus_95", "jt_kup_renn", "jt_gew_24", "jt_fed_wandler", "jt_var_giga", "jt_rie_breit", "jt_pri_renn2", "jt_kue_gross", "jt_bre_renn", "jt_fel_carbon"]}, ninja = {
 	schneller = ["ni_zyl_150", "ni_ecu_kit", "ni_luf_race", "ni_krm_sport", "ni_aus_sport", "ni_kpf_port", "ni_kol_schmiede", "ni_kup_verst"],
 	wheelie = ["ni_zyl_250", "ni_ecu_race", "ni_ver_46", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_port", "ni_kup_anti", "ni_kue_gross", "ni_rit_15", "ni_ket_verst", "ni_bre_wave"],
-	vollgas = ["ni_zyl_450", "ni_ecu_race", "ni_ver_46", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_port", "ni_kol_schmiede", "ni_kw_renn", "ni_kup_renn", "ni_get_renn", "ni_kra_36", "ni_rit_17", "ni_ket_renn", "ni_schw_alu", "ni_kue_gross", "ni_bre_doppel", "ni_fel_carbon"]}}
+	vollgas = ["ni_zyl_450", "ni_ecu_race", "ni_ver_46", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_port", "ni_kol_schmiede", "ni_kw_renn", "ni_kup_renn", "ni_get_renn", "ni_kra_36", "ni_rit_17", "ni_ket_renn", "ni_schw_alu", "ni_kue_gross", "ni_bre_doppel", "ni_fel_carbon"]}, r125 = {
+	schneller = ["yr_ecu_kit", "yr_luf_renn", "yr_krm_renn", "yr_aus_race", "yr_kpf_nocke", "yr_kup_satz"],
+	wheelie = ["yr_zyl_183", "yr_ecu_race", "yr_luf_renn", "yr_krm_renn", "yr_aus_race", "yr_kpf_port", "yr_kup_verst", "yr_kue_zusatz", "yr_rit_13", "yr_ket_verst", "yr_bre_wave"],
+	vollgas = ["yr_zyl_195", "yr_ecu_race", "yr_luf_renn", "yr_krm_renn", "yr_aus_titan", "yr_kpf_port", "yr_kw_verst", "yr_kup_kera", "yr_get_quick2", "yr_rit_15", "yr_ket_verst", "yr_kue_zusatz", "yr_fel_schmiede"]}}
 static var _pak := {}
 
 static func paket(bike: String, art: String) -> Array:

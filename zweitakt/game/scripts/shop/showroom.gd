@@ -12,6 +12,7 @@ extends Node3D
 ##   dreh(id, an) · fertig() -> bool · geladen() -> bool · frei_platz() -> Transform3D  Platz im Hof für das neue Moped
 signal ready_to_show
 const BV := preload("res://scripts/bike/bike_visual.gd")
+const Fahrzeug := preload("res://scripts/bike/fahrzeug.gd")
 const Wirt := preload("res://scripts/jobs/wirtschaft.gd")
 const DIR := "res://assets/models/wahrzeichen/"
 const MOPED := "res://assets/models/mopeds/%s.glb"
@@ -36,6 +37,8 @@ var _vor_soll := {}                                  ## Ausstattung für _vor_id
 var _vor_alt := {}                                   ## id -> zuletzt gezeigte Vorschau, versteckt: beim nächsten Mal sofort da (höchstens VOR_MAX)
 var _vor_holt := {}                                  ## Modelldateien, die ein Nebenfaden gerade für die Vorschau liest
 const VOR_MAX := 2
+## Freie Stellen rechts in der Halle (blender/wz_shop.py kennt sie nicht): seit R125 und Rocks reichen die elf Podeste nicht
+const MEHR := [{p = [14.004, 0.0, -14.14], w = 178.03, g = 0}, {p = [16.002, 0.0, -11.237], w = 178.03, g = 0}]
 var _fokus := ""
 var probe: Node                                      ## scripts/shop/probefahrt.gd: showroom.probe.start(id)
 var _dreht := {}
@@ -60,7 +63,9 @@ func build(w: Node3D) -> void:
 	daten = JSON.parse_string(FileAccess.get_file_as_string(DIR + "shop.daten.txt")); position = _v(daten.o)
 	var lm: Node = w.sys.get("landmarks") if w and "sys" in w else null
 	if lm and "mats" in lm: _mats = lm.mats
-	var ids := katalog(); var P: Array = daten.platz.duplicate(); P.append_array(daten.mehr)
+	var ids := katalog(); var P: Array = daten.platz.duplicate(); P.append_array(daten.mehr); P.append_array(MEHR)
+	for id: String in ids.duplicate():                  # das Auto braucht den großen Teller
+		if Fahrzeug.auto(id) and P.size() > 6 and int(P[6].g) == 1: plaetze.append({id = id, pos = _v(P[6].p), w = float(P[6].w), gross = true, da = false, mi = null}); ids.erase(id); P.remove_at(6)
 	# Der größte Teller ist fürs teuerste Moped: er steht hinten in der Liste
 	for i in mini(ids.size(), P.size()): plaetze.append({id = ids[i], pos = _v(P[i].p), w = float(P[i].w), gross = int(P[i].g) == 1, da = false, mi = null})
 	if ids.size() < int(daten.platz.size()) and not ids.is_empty():
@@ -85,7 +90,7 @@ func slots() -> Array:
 func _platz(id: String) -> Dictionary:
 	for p in plaetze: if p.id == id: return p
 	return {}
-func _gibt(id: String) -> bool: return ResourceLoader.exists(MOPED % id) or probe_ersatz != ""
+func _gibt(id: String) -> bool: return Fahrzeug.datei(id) != "" or probe_ersatz != ""
 
 # ---------------------------------------------------------------- Podeste, Licht
 func _podest(p: Dictionary) -> void:
@@ -175,12 +180,12 @@ func _verhuellt(p: Dictionary) -> void:
 ## Ein Moped zu wenigen Flächen verschmelzen (im Hintergrund, mit Fernstufen)
 func _netz(id: String, mit_wand := false) -> Dictionary:
 	if _netze.has(id): return _netze[id]
-	var q := id if ResourceLoader.exists(MOPED % id) else probe_ersatz
+	var q := id if Fahrzeug.datei(id) != "" else probe_ersatz
 	if q == "": return {}
-	var pf := MOPED % q; ResourceLoader.load_threaded_request(pf)
+	var pf := Fahrzeug.datei(q); ResourceLoader.load_threaded_request(pf)
 	while ResourceLoader.load_threaded_get_status(pf) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: await get_tree().process_frame
 	var halt := ResourceLoader.load_threaded_get(pf); if halt == null: return {}
-	var v: Node3D = BV.new(); v.visible = false; add_child(v); var cfg: Dictionary = Game.stock_config(id); v.setup(q, cfg); await get_tree().process_frame
+	var v: Node3D = Fahrzeug.sicht(q); v.visible = false; add_child(v); var cfg: Dictionary = Game.stock_config(id); v.setup(q, cfg); await get_tree().process_frame
 	if v.has_method("parken"): v.parken(true)
 	var teile := _sammeln(v, v.global_transform.affine_inverse()); var st := teile.size()
 	var auf := {}
@@ -345,7 +350,7 @@ func _halb(p: Dictionary) -> Array:
 func camera_for(id: String) -> Transform3D:
 	var p := _platz(id); if p.is_empty(): return camera_total()
 	if _fokus != id: _dreht.erase(_fokus); _fokus = id; _dreht[id] = true
-	var a := _halb(p); var x: Vector3 = a[0]; var y: Vector3 = a[1]; var d := 3.05 if p.gross else 2.7; var lx := (p.pos - _v(daten.achse.o) as Vector3).dot(x); var ly := (p.pos - _v(daten.achse.o) as Vector3).dot(y); var s := -1.0 if lx > 4.0 else 1.0
+	var a := _halb(p); var x: Vector3 = a[0]; var y: Vector3 = a[1]; var d := 4.0 if Fahrzeug.auto(id) else 3.05 if p.gross else 2.7; var lx := (p.pos - _v(daten.achse.o) as Vector3).dot(x); var ly := (p.pos - _v(daten.achse.o) as Vector3).dot(y); var s := -1.0 if lx > 4.0 else 1.0
 	var weg := (x * s * .80 - y * .60).normalized() * d; var tief: float = (weg.dot(y) + ly); if tief < .62: weg += y * (.62 - tief)
 	var von: Vector3 = p.pos + weg + Vector3(0, float(p.h) + 1.02, 0); var auf: Vector3 = p.pos + Vector3(0, float(p.h) + .52, 0)
 	return global_transform * Transform3D(Basis(), von).looking_at(auf)
@@ -363,7 +368,7 @@ func show_bike(id: String, cfg := {}) -> void:
 		elif not ResourceLoader.has_cached(pf):          # solange steht das Serienmoped auf dem Podest
 			_vor_soll = cfg; if not _vor_holt.has(pf): _vor_holt[pf] = true; ResourceLoader.load_threaded_request(pf)
 			return
-		else: _vorschau = BV.new(); (p.teller as Node3D).add_child(_vorschau)
+		else: _vorschau = Fahrzeug.sicht(q); (p.teller as Node3D).add_child(_vorschau)
 	_vorschau.setup(q, cfg); if is_instance_valid(p.mi): (p.mi as Node3D).visible = false
 ## Modell der Vorschau ist da (24 bis 36 MB, auf dem Hauptfaden stand dafür das Bild)
 func _vor_geholt() -> void:
@@ -372,7 +377,7 @@ func _vor_geholt() -> void:
 		var halt := ResourceLoader.load_threaded_get(pf); _vor_holt.erase(pf)
 		if halt and not _vor_soll.is_empty() and _vor_datei(_vor_id) == pf: var c := _vor_soll; var id := _vor_id; _vor_soll = {}; _vor_id = ""; show_bike(id, c)
 		return
-func _vor_datei(id: String) -> String: return MOPED % (id if ResourceLoader.exists(MOPED % id) else probe_ersatz)
+func _vor_datei(id: String) -> String: return Fahrzeug.datei(id if Fahrzeug.datei(id) != "" else probe_ersatz)
 func _vor_leeren() -> void:
 	for v: Variant in _vor_alt.values(): if is_instance_valid(v): (v as Node).queue_free()
 	_vor_alt.clear()

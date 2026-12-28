@@ -12,4 +12,5 @@ func _initialize():
 	print("geprueft: ", OS.get_cmdline_user_args().size(), " fehlerhaft: ", bad); quit(1 if bad else 0)
 G
 F="$*"; [ -z "$F" ] && F=$(find scripts -name '*.gd' | sed 's#^#res://#')
+python3 ../tools/falle.py > /tmp/zt_falle_$$.txt || cat /tmp/zt_falle_$$.txt; rm -f /tmp/zt_falle_$$.txt
 timeout 120 godot --headless --path . --script /tmp/zt_check_$$.gd -- $F 2>&1 | grep -v '^$' | tail -60; r=${PIPESTATUS[0]}; rm -f /tmp/zt_check_$$.gd; exit $r

@@ -7,11 +7,13 @@ extends Node
 ## Maus und rechter Stick drehen frei. Ohne Maus dreht sie sich beim Laufen langsam von selbst hinter die Figur.
 const ABST := 2.75; const HOCH := 1.48; const SCHULTER := .40
 const RAUM_AB := 2.0                      ## Abstand in einem Raum
+const ESS_AB := 1.12                      ## beim Bissen und kurz danach: Mund und Tablett im Bild
 const TISCH_AB := 1.95; const TISCH_UEBER := .25          ## im Sitzen: Abstand zur Tischmitte, Punkt ueber der Platte
 var ich := false                          ## durch die eigenen Augen
 var _an := false; var _yaw := 0.0; var _nick := .10; var _ziel := Vector3.ZERO; var _ab := ABST; var _hand := 0.0; var _ueb := 0.0; var _ueb_d := .7; var _ueb_x := Transform3D(); var _ueb_f := 60.0; var _neu := false; var _kopf := Vector3.ZERO; var _kp := Vector3.INF; var _taste := -1.0; var _fov := 60.0; var _wipp := 0.0; var _zv := Vector3.ZERO; var _dw := 0.0
 var _st := 0.0                            ## 0..1: er stuerzt, liegt oder steht gerade auf: Auge tiefer und weiter weg, damit man den ganzen Sturz sieht. Geht weich hinein und hinaus
 var _q := PhysicsShapeQueryParameters3D.new();
+var _ess := 0.0; var _ess_t := 0.0        ## 0..1 beim Essen naeher heran, bleibt 5 s nach dem Bissen
 var _nah := 0.0; var _sk := 0.0; var _sm := Vector3.ZERO; var _hub := 0.0; var _saf := false; var _sg := 0.0; var _sn := .33; var _isst := false; var _dreht := 0.0; var _raum_t := 0.0; var _innen := false; var _weg := false          ## 0..1 im Raum, 0..1 am Tisch, Punkt ueber dem Tisch, so viel hoeher schaut sie ueber ein Hindernis
 func _init() -> void:
 	name = "FussKamera"; add_to_group("kamera_zufuss"); var k := SphereShape3D.new(); k.radius = .18; _q.shape = k; _q.collision_mask = 3
@@ -73,7 +75,7 @@ func bild(rig: Node, dt: float) -> bool:
 	else:
 		_folge(p, dt, float(f._luft) > 0.0 or f.zustand == f.Z.GESTUERZT, f.velocity.y, float(f._luft)); _wipp = lerpf(_wipp, clampf((v - 2.0) / 3.0, 0.0, 1.0), 1.0 - exp(-dt * 2.5)); var q := Basis.from_euler(Vector3(-_nick, _yaw, 0)); var ho := lerpf(HOCH, .70, _st); var mitte := (_ziel + Vector3.UP * ho).lerp(_sm, _sk); var auge := mitte + Basis(Vector3.UP, _yaw) * Vector3(SCHULTER * (1.0 - _st) * (1.0 - _sk) * (1.0 - .25 * _nah), 0, 0); var raum: PhysicsDirectSpaceState3D = rig.bike.get_world_3d().direct_space_state
 		_q.transform = Transform3D(Basis(), mitte); _q.motion = auge - mitte; var ts := raum.cast_motion(_q); if ts.size() == 2: auge = mitte + (auge - mitte) * float(ts[0])          # die Kugel, nicht nur ein Strahl: sonst steckt sie dicht an der Wand schon drin und sieht hindurch
-		var lang := lerpf(lerpf(ABST, RAUM_AB, _nah), TISCH_AB, _sk) + .55 * _wipp * (1.0 - _nah) + 1.55 * _st; lang = _hoeher(raum, auge, lang, dt); if _hub > .001: q = Basis.from_euler(Vector3(-minf(_nick + _hub, 1.25), _yaw, 0))
+		var lang := lerpf(lerpf(ABST, RAUM_AB, _nah), lerpf(TISCH_AB, ESS_AB, _ess), _sk) + .55 * _wipp * (1.0 - _nah) + 1.55 * _st; lang = _hoeher(raum, auge, lang, dt); if _hub > .001: q = Basis.from_euler(Vector3(-minf(_nick + _hub, 1.25), _yaw, 0))
 		var hin := q * Vector3(0, 0, lang); _q.transform = Transform3D(Basis(), auge); _q.motion = hin; var t := raum.cast_motion(_q); var frei := hin.length() * (float(t[0]) if t.size() == 2 else 1.0); frei = maxf(frei, .45 if _nah < .5 else .06); _dicht(f, auge + q * Vector3(0, 0, minf(_ab, frei))); _ab = frei if frei < _ab else lerpf(_ab, frei, 1.0 - exp(-dt * 4.0))
 		var o := auge + q * Vector3(0, 0, _ab); var b: float = rig._boden(o); if o.y < b + .16 and o.y > b - 3.0: o.y = b + .16
 		cam.near = .06; cam.global_transform = Transform3D(q, o); _fov = grund * lerpf(.80, .86, _wipp)
@@ -91,8 +93,9 @@ func _sitzend(f: Node3D, dt: float) -> void:
 	_nah = lerpf(_nah, 1.0 if _innen else 0.0, 1.0 - exp(-dt * 2.2)); var s: Node = f.sitz; var am: bool = f.zustand == f.Z.SITZT and s != null and s.phase in ["setzt", "sitzt"] and s.p.has("tisch_ort")
 	if am:
 		var t: Vector3 = s.p.tisch_ort; var z := Vector3(t.x, float(s.p.ort.y) + float(s.p.get("tisch_hoch", .75)) + TISCH_UEBER, t.z); var o: Vector3 = s.p.ort; var weit := Vector2(z.x - o.x, z.z - o.z); if weit.length() > .62: weit = weit.normalized() * .62
-		z.x = o.x + weit.x; z.z = o.z + weit.y; _sm = z if _sk < .01 else _sm.lerp(z, 1.0 - exp(-dt * 6.0))
+		z.x = o.x + weit.x; z.z = o.z + weit.y; var bei: bool = s.mahl != null and is_instance_valid(s.mahl) and s.isst(); _ess_t = 5.0 if bei else _ess_t - dt; _ess = lerpf(_ess, 1.0 if _ess_t > 0.0 else 0.0, 1.0 - exp(-dt * 1.9)); z = z.lerp(f.kopf() + Vector3(0, -.10, 0), .5 * _ess); _sm = z if _sk < .01 else _sm.lerp(z, 1.0 - exp(-dt * 6.0))
 		if not _saf: _dreht = 1.6; _sn = .33; var r := wrapf(_yaw - float(s.p.gier), -PI, PI); _sg = wrapf(float(s.p.gier) + (0.0 if ich else .52 if r >= 0.0 else -.52), -PI, PI)          # durch die eigenen Augen dreht der Blick mit zum Tisch
+	else: _ess = lerpf(_ess, 0.0, 1.0 - exp(-dt * 3.0)); _ess_t = 0.0
 	var isst: bool = am and s.mahl != null and is_instance_valid(s.mahl); if isst and not _isst and ich and _hand < 0.0: _dreht = 1.8; _sn = .80          # das Tablett ist da: durch die eigenen Augen schaut er einmal hin
 	_isst = isst; _saf = am; _sk = lerpf(_sk, 1.0 if am else 0.0, 1.0 - exp(-dt * (2.6 if am else 3.4)))
 	if _dreht > 0.0 and am: _dreht -= dt; _yaw = lerp_angle(_yaw, _sg, 1.0 - exp(-dt * 2.4)); _nick = lerpf(_nick, _sn, 1.0 - exp(-dt * 2.4)); _hand = maxf(_hand, .1)

@@ -17,6 +17,8 @@ const Motor := preload("res://scripts/bike/engine.gd")
 const Dyno := preload("res://scripts/bike/dyno.gd")
 const Satz := preload("res://scripts/bike/motorsatz.gd")
 const Zul := preload("res://scripts/law/zulassung.gd")
+const Fahrzeug := preload("res://scripts/bike/fahrzeug.gd")
+const Wagen := preload("res://scripts/ui/umbau_auto.gd")                     ## Baugruppen und Woerter fuer das Auto
 
 ## Baugruppen, wie man sie am Moped sieht (Vorgabe 0.2.2: jemand ohne Ahnung findet sich zurecht). Reihenfolge der Plaetze = was am meisten bringt, zuerst
 const GRUPPEN := [
@@ -76,8 +78,8 @@ const LEISTUNG := ["zylinder", "kolben", "kurbelwelle", "kopf", "gehaeuse", "zue
 ## E Ride: haengen hintereinander, das schwaechste bestimmt die Kraft (engine.gd _strecke)
 const STROM := {akku = "kw_akku", controller = "kw_ctrl", motor = "kw_motor"}
 ## Plaetze, die nur Aussehen, Klang oder Platz bringen: ohne Balken
-const OHNE_WERTE := ["lenker", "sitzbank", "verkleidung", "scheinwerfer", "unterlicht", "hupe", "kotfluegel", "spiegel", "blinker", "ruecklicht", "kennzeichen", "gepaeck", "spoiler", "buegel", "deko", "tacho", "griffe", "fussrasten", "design", "motordeckel", "faltenbalg", "armaturen", "staender", "tankdeckel"]
-const FAHREN := ["reifen", "felgen", "gabel", "daempfer", "bremsen"]
+const OHNE_WERTE := ["lenker", "sitzbank", "verkleidung", "scheinwerfer", "unterlicht", "hupe", "kotfluegel", "spiegel", "blinker", "ruecklicht", "kennzeichen", "gepaeck", "spoiler", "buegel", "deko", "tacho", "griffe", "fussrasten", "design", "motordeckel", "faltenbalg", "armaturen", "staender", "tankdeckel", "musik", "innen", "scheiben", "unterboden"]
+const FAHREN := ["reifen", "felgen", "gabel", "daempfer", "bremsen", "stabi", "handbremse"]
 const KLEIN := ["blinker", "spiegel", "kennzeichen", "gepaeck"]
 static var _pass := {}; static var _rat := {}; static var _rat_schloss := Mutex.new(); static var _pass_schloss := Mutex.new()
 static var _nach_platz := {}; static var _katalog_n := 0
@@ -125,13 +127,18 @@ static func abnehmbar(cfg: Dictionary, slot: String) -> bool: var o := ohne(slot
 static func ist_leistung(slot: String) -> bool:
 	if slot in LEISTUNG or slot in FAHREN: return true
 	return not slot in OHNE_WERTE                                                                              # was wir nicht kennen, zeigt lieber Balken
+## Ein Satz zum Platz und sein Name, je nachdem ob Moped oder Auto
+static func hilfe(slot: String, bike: String) -> String: var h := Wagen.hilfe(slot) if Fahrzeug.auto(bike) else ""; return h if h != "" else str(HILFE.get(slot, ""))
+static func platz_name(slot: String, bike: String) -> String: var n := Wagen.name_(slot) if Fahrzeug.auto(bike) else ""; return n if n != "" else slot_name(slot)
 static func gruppen(bike: String) -> Array:
-	var o := []; var bekannt := {}
+	var o := []; var bekannt := {}; var liste: Array = Wagen.GRUPPEN if Fahrzeug.auto(bike) else GRUPPEN
 	for g: Dictionary in GRUPPEN: for s: String in g.slots: bekannt[s] = true
-	for g: Dictionary in GRUPPEN:
+	if liste != GRUPPEN: for g: Dictionary in liste: for s: String in g.slots: bekannt[s] = true
+	for g: Dictionary in liste:
 		var l: Array = (g.slots as Array).duplicate(); for s: Dictionary in Game.catalog.get("slots", []): if not bekannt.has(s.id) and SONST.get(str(s.get("group", "")), "aussehen") == g.id: l.append(str(s.id))
 		l = l.filter(func(s: String) -> bool: return karten(s, bike).size() > 1 or (ohne(s, bike) != "" and not karten(s, bike).is_empty()))
 		if not l.is_empty() or g.id == "lack": var q := g.duplicate(); q.slots = l; o.append(q)
+	if liste != GRUPPEN: return o
 	if not Game.elektrisch(bike): return o.filter(func(g: Dictionary) -> bool: return not (g.id == "akku" or g.id == "controller"))
 	for g: Dictionary in o:
 		if g.id == "motor": g.text = "Tempo und Kraft"

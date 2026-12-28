@@ -154,4 +154,4 @@ static func hole(topf: String, werte := {}) -> String:
 	var i := randi() % l.size()
 	if l.size() > 1 and i == int(_letzter.get(topf, -1)): i = (i + 1 + randi() % (l.size() - 1)) % l.size()
 	_letzter[topf] = i
-	return str(l[i]).format(werte)
+	return preload("res://scripts/bike/fahrzeug.gd").text(str(l[i]).format(werte))

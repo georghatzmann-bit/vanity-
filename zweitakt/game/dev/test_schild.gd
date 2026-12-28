@@ -15,7 +15,7 @@ func _initialize() -> void: _los.call_deferred()
 func _los() -> void:
 	var a := {}; for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	_mm = a.has("mm"); var t0 := Time.get_ticks_msec(); var g: Node = root.get_node("Game"); var n := 0
-	var liste: PackedStringArray = str(a.get("bike", "s51,s50,s51e,schwalbe,star,habicht,sr50,beta,eride,jet,ninja")).split(",")
+	var liste: PackedStringArray = str(a.get("bike", "s51,s50,s51e,schwalbe,star,habicht,sr50,beta,eride,jet,ninja,r125")).split(",")
 	for id: String in liste:
 		var v: Node3D = load("res://scripts/bike/bike_visual.gd").new(); root.add_child(v); var c0: Dictionary = g.stock_config(id); var halter := []; var lampen := []; var last := []; var blinker := []; var rohre := []
 		for p: Dictionary in g.catalog.parts:
@@ -57,9 +57,14 @@ func _los() -> void:
 					var d := INF
 					for p: Vector3 in la.p: d = minf(d, _zum_schild(p, s))
 					if d < ABSTAND: _melde("%s mit %s: BERUEHRT, Abstand %.1f mm" % [wo, l, d])
-				for l: String in K:
+				var KH := K                                                           # R125: die hinteren Blinker sitzen am Halter und wandern mit ihm, also am echten Halter messen
+				if (v.get_script() as Script).get_script_constant_map().get("HECKBLINKER", {}).has(id) and h != str(c0.parts.kennzeichen):
+					KH = {}
+					for l: String in blinker: c.parts.blinker = l; v.setup(id, c); await process_frame; var q := _blinker(v); if not q.is_empty(): KH[l] = q
+					c.parts.blinker = c0.parts.blinker; v.setup(id, c); await process_frame; s = _schild(v)
+				for l: String in KH:
 					n += 1
-					for la: Dictionary in K[l]:
+					for la: Dictionary in KH[l]:
 						var f := 0; for i: int in s.bild: if la.bild.has(i): f += 1
 						if f > .2 * la.bild.size() and s.hi.z > la.lo.z: _melde("%s mit %s: BLINKER %s zu %.0f Prozent verdeckt" % [wo, l, "links" if la.mi.x < 0.0 else "rechts", 100.0 * f / maxf(1.0, la.bild.size())])
 						var d := INF

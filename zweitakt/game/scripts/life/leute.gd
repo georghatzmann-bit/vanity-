@@ -9,6 +9,28 @@ static var _js := {}                           ## Name -> Angaben (Menschen und 
 static var _menschen: Array = []
 static var _bis: Array = []
 static var _fertig := {}
+static var _einfach := false                   ## niedrig: auch aus der Naehe ohne Falten und Streuung (leute_fern)
+## Kleiderfarben (linear, mal hellem Stoff): gedeckt wie im Ort, selten kraeftig. Je Person [Oberteil], [Hose]; fehlt sie, bleibt die Farbe aus dem Bild
+const OB := {grau = Color(.36, .37, .385), dunkel = Color(.075, .08, .09), marine = Color(.055, .085, .16), oliv = Color(.17, .185, .10), wein = Color(.24, .05, .06), sand = Color(.50, .39, .26), creme = Color(.80, .74, .63), petrol = Color(.055, .16, .185), wald = Color(.065, .14, .09), rost = Color(.40, .15, .065), hellblau = Color(.28, .40, .58), braun = Color(.20, .12, .07), rosa = Color(.58, .33, .32), rot = Color(.42, .055, .05), senf = Color(.50, .30, .06)}
+const FARBEN := {
+	jeans = [["rot", "marine", "wald", "grau", "braun"], [1, 2, 3]], pulli = [["grau", "dunkel", "marine", "oliv", "wein", "creme"], [1, 2, 3, 4]], opa = [["sand", "marine", "oliv", "braun"], ["sand", "dunkel", "grau", "braun"]], shirt = [["creme", "grau", "dunkel", "hellblau", "oliv"], [1, 2, 3]],
+	studentin = [["creme", "rosa", "grau", "senf", "petrol", "wein"], [0, 1, 2]], oma = [["petrol", "wein", "sand", "marine", "braun"], ["dunkel", "grau", "marine"]], laeuferin = [["petrol", "rosa", "hellblau", "dunkel"], ["dunkel", "marine"]], kundin = [["sand", "senf", "marine", "oliv", "dunkel"], [1, 2, 3, 4]],
+	handwerker = [["grau", "marine", "wald"], ["grau", "marine", "wald"]], stepp = [["marine", "dunkel", "oliv", "rost"], ["sand", "dunkel", "braun", "grau"]], cargo = [["grau", "rost", "creme", "petrol"], ["oliv", "sand", "dunkel"]], bomber = [["dunkel", "oliv", "marine"], [3, 4]], wanderin = [["petrol", "wein", "hellblau", "rost"], ["grau", "braun", "dunkel"]], mutter = [["wein", "marine", "sand", "dunkel", "wald"], [1, 2, 3]], dicker = [["marine", "grau", "dunkel", "rot", "creme"], [1, 2, 0]]}
+const JEANS := [Color(.92, .90, .85), Color(.68, .69, .70), Color(.44, .46, .51), Color(.26, .28, .34), Color(.15, .15, .16)]
+## Aufloesung der Leute umstellen (Grafikstufe): wirkt sofort auf alle
+static func guete(stufe: String) -> void:
+	var e := stufe == "niedrig"
+	if e == _einfach: return
+	_einfach = e
+	for n: String in _fertig: if int(_fertig[n].get("stufen", 0)) > 2: for k in int(_fertig[n].stufen) - 1: for j in (_fertig[n]["m%d" % k] as ArrayMesh).get_surface_count(): (_fertig[n]["m%d" % k] as ArrayMesh).surface_set_material(j, _fertig[n].mat[j + (2 if e else 0)])
+
+static func einfach() -> bool: return _einfach
+## Wer am Steuer sitzen kann. Schwere Wagen fahren Leute in Arbeitskleidung
+static func fahrer(wagen: String) -> Array:
+	_lies()
+	if _am_steuer.is_empty(): _am_steuer = {alle = _menschen.filter(func(n: String) -> bool: return n != "laeuferin"), arbeit = _menschen.filter(func(n: String) -> bool: return n in ["handwerker", "latzhose", "dicker", "stepp", "jeans", "cargo"])}
+	return _am_steuer.arbeit if wagen in ["zugmaschine", "bus", "traktor", "transporter"] else _am_steuer.alle
+static var _am_steuer := {}
 
 static func _lies() -> void:
 	if not _js.is_empty(): return
@@ -25,70 +47,26 @@ static func person(n: String) -> Dictionary:
 	if _fertig.has(n): return _fertig[n]
 	_lies()
 	if not _js.has(n): return {}
-	var d: Dictionary = _js[n]; var _bi: PackedByteArray = _bis[int(d.b)]; var o := {hoehe = float(d.hoehe), frau = bool(d.frau), clips = d.clips}
+	var d: Dictionary = _js[n]; var _bi: PackedByteArray = _bis[int(d.b)]; if d.has("ab"): _bi = _bi.slice(int(d.ab[0]), int(d.ab[0]) + int(d.ab[1])).decompress(int(d.roh), FileAccess.COMPRESSION_DEFLATE)          # Leute: je Person ein gepacktes Stueck
+	var o := {hoehe = float(d.hoehe), frau = bool(d.frau), clips = d.clips}
 	var kb: Array = d.bild; var roh := _bi.slice(int(kb[0]), int(kb[0]) + int(kb[1]) * 2)
-	if n in _menschen: o.clips = (d.clips as Dictionary).duplicate(); roh = _sitzen(o.clips, roh, int(kb[2]) * 8)
-	var im := Image.create_from_data(int(kb[2]), roh.size() / (int(kb[2]) * 8), false, Image.FORMAT_RGBAH, roh); var kt := ImageTexture.create_from_image(im); var tx: Texture2D = load(ORT + n + ".png"); var mat: Array = []
-	for s: String in ["leute", "leute_haar"]: var m := ShaderMaterial.new(); m.shader = load("res://shaders/" + s + ".gdshader"); m.set_shader_parameter("knochen", kt); m.set_shader_parameter("farbe", tx); mat.append(m)
-	for k in 2:
-		var s: Dictionary = d.stufen[k]; var p := _bi.slice(int(s.p[0]), int(s.p[0]) + int(s.p[1]) * 4).to_float32_array(); var q := _bi.slice(int(s.n[0]), int(s.n[0]) + int(s.n[1]) * 4).to_float32_array(); var u := _bi.slice(int(s.uv[0]), int(s.uv[0]) + int(s.uv[1]) * 4).to_float32_array(); var z := p.size() / 3; var pv := PackedVector3Array(); var nv := PackedVector3Array(); var uv := PackedVector2Array(); pv.resize(z); nv.resize(z); uv.resize(z)
-		for i in z: pv[i] = Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); nv[i] = Vector3(q[i * 3], q[i * 3 + 1], q[i * 3 + 2]); uv[i] = Vector2(u[i * 2], u[i * 2 + 1])
-		var am := ArrayMesh.new(); var c0 := _bi.slice(int(s.kn[0]), int(s.kn[0]) + int(s.kn[1])); var c1 := _bi.slice(int(s.gw[0]), int(s.gw[0]) + int(s.gw[1]))
+	var im := Image.create_from_data(int(kb[2]), roh.size() / (int(kb[2]) * 8), false, Image.FORMAT_RGBAH, roh); var kt := ImageTexture.create_from_image(im); var tx: Texture2D = load(ORT + n + ".png"); var rt: Texture2D = load(ORT + n + "_r.png") if n in _menschen else null; var mat: Array = []; o.stufen = d.stufen.size()
+	for s: String in ["leute", "leute_haar", "leute_fern", "leute_haar_fern"]:
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/" + s + ".gdshader"); m.set_shader_parameter("knochen", kt); m.set_shader_parameter("farbe", tx); mat.append(m)
+		if rt: m.set_shader_parameter("zone" if s == "leute_fern" else "relief", rt)
+	o.mat = mat
+	for k: int in o.stufen:
+		var s: Dictionary = d.stufen[k]; var am := ArrayMesh.new(); var fern := rt == null or _einfach or k == int(o.stufen) - 1
+		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = _bi.slice(int(s.p[0]), int(s.p[0]) + int(s.p[1]) * 4).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = _bi.slice(int(s.n[0]), int(s.n[0]) + int(s.n[1]) * 4).to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = _bi.slice(int(s.uv[0]), int(s.uv[0]) + int(s.uv[1]) * 4).to_vector2_array()
+		a[Mesh.ARRAY_CUSTOM0] = _bi.slice(int(s.kn[0]), int(s.kn[0]) + int(s.kn[1])); a[Mesh.ARRAY_CUSTOM1] = _bi.slice(int(s.gw[0]), int(s.gw[0]) + int(s.gw[1]))
 		for j in 2:
 			var ix := _bi.slice(int(s["i%d" % j][0]), int(s["i%d" % j][0]) + int(s["i%d" % j][1]) * 4).to_int32_array()
 			if ix.is_empty(): continue
-			var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = pv; a[Mesh.ARRAY_NORMAL] = nv; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_CUSTOM0] = c0; a[Mesh.ARRAY_CUSTOM1] = c1; a[Mesh.ARRAY_INDEX] = ix
-			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); am.surface_set_material(am.get_surface_count() - 1, mat[j])
-		if k == 0 and n in _menschen: var hals := _hals(pv, c0, c1); for m: ShaderMaterial in mat: m.set_shader_parameter("hals", hals)
+			a[Mesh.ARRAY_INDEX] = ix
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); am.surface_set_material(am.get_surface_count() - 1, mat[j + (2 if fern else 0)])
+		if k == 0 and n in _menschen: var hals := _hals(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_CUSTOM0], a[Mesh.ARRAY_CUSTOM1]); for m: ShaderMaterial in mat: m.set_shader_parameter("hals", hals)
 		am.custom_aabb = AABB(Vector3(-1.1, -.4, -1.1), Vector3(2.2, 2.9, 2.2)); o["m%d" % k] = am
 	_fertig[n] = o; return o
-## SITZEN aus den vorhandenen Bewegungen rechnen (sitzen, sitzen_handy, sitzen_reden): Oberkoerper wie im Stehen, Oberschenkel nach vorn, Fuesse am Boden, Haende auf den Beinen
-const LINKS := [14, 15, [15, 16, 17]]; const RECHTS := [18, 19, [19, 20, 21]]
-static func _lage(b: PackedByteArray, o: int) -> Transform3D:
-	var h := func(k: int) -> float: return b.decode_half(o + k * 2)
-	return Transform3D(Vector3(h.call(0), h.call(4), h.call(8)), Vector3(h.call(1), h.call(5), h.call(9)), Vector3(h.call(2), h.call(6), h.call(10)), Vector3(h.call(3), h.call(7), h.call(11)))
-## Wo sitzt das Gelenk zwischen zwei Knochen (Ruhehaltung)? Der Punkt, den beide in jedem Bild gleich bewegen
-static func _gelenk(b: PackedByteArray, zeile: int, bilder: Array, a: int, c: int, nahe: Vector3) -> Vector3:
-	var q := Basis.from_scale(Vector3.ONE * .002); var v := nahe * .002
-	for i: int in bilder:
-		var x := _lage(b, i * zeile + a * 24); var y := _lage(b, i * zeile + c * 24); var d := Basis(x.basis.x - y.basis.x, x.basis.y - y.basis.y, x.basis.z - y.basis.z); var e := y.origin - x.origin; var t := d.transposed(); var tt := t * d
-		q = Basis(q.x + tt.x, q.y + tt.y, q.z + tt.z); v += t * e
-	return q.inverse() * v
-static func _um(p: Vector3, w: float) -> Transform3D: return Transform3D(Basis(), p) * Transform3D(Basis(Vector3.RIGHT, w), Vector3.ZERO) * Transform3D(Basis(), -p)
-## Arm so beugen, dass das Handgelenk am Ziel liegt (Schulter a, Ellbogen e, Gelenk h, pol = wohin der Ellbogen zeigt, dreh = Handflaeche nach unten). Zurueck: Bewegung fuer Oberarm, Unterarm, Hand
-static func _hand_auf(a: Vector3, e: Vector3, h: Vector3, ziel: Vector3, pol: Vector3, dreh: float) -> Array:
-	var l1 := a.distance_to(e); var l2 := e.distance_to(h); var u := (ziel - a).normalized(); var d := clampf(a.distance_to(ziel), absf(l1 - l2) + .01, (l1 + l2) * .995); var x := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
-	var e2 := a + u * x + (pol - u * pol.dot(u)).normalized() * sqrt(maxf(0.0, l1 * l1 - x * x)); var h2 := a + u * d; var v := (h2 - e2).normalized(); var ob := Basis(Quaternion((e - a).normalized(), (e2 - a).normalized())); var un := Basis(Quaternion((h - e).normalized(), v))
-	return [Transform3D(ob, a - ob * a), Transform3D(Basis(v, dreh * .5) * un, e2 - Basis(v, dreh * .5) * un * e), Transform3D(Basis(v, dreh) * un, h2 - Basis(v, dreh) * un * h)]
-static func _sitzen(clips: Dictionary, b: PackedByteArray, zeile: int) -> PackedByteArray:
-	if zeile != 552 or not clips.has("gehen") or not clips.has("stehen") or not clips.has("handy") or not clips.has("reden"): return b
-	var bi: Array = []; for k: String in ["gehen", "rennen", "schimpfen"]: if clips.has(k): bi.append_array(range(int(clips[k].z), int(clips[k].z) + int(clips[k].n), 4))
-	var hu := [_gelenk(b, zeile, bi, 0, 14, Vector3(0, .95, 0)), _gelenk(b, zeile, bi, 0, 18, Vector3(0, .95, 0))]; var kn := [_gelenk(b, zeile, bi, 14, 15, hu[0]), _gelenk(b, zeile, bi, 18, 19, hu[1])]
-	var sc := [_gelenk(b, zeile, bi, 6, 7, Vector3(0, 1.4, 0)), _gelenk(b, zeile, bi, 10, 11, Vector3(0, 1.4, 0))]; var el := [_gelenk(b, zeile, bi, 7, 8, sc[0]), _gelenk(b, zeile, bi, 11, 12, sc[1])]; var hg := [el[0] * 1.98 - sc[0] * .98, el[1] * 1.98 - sc[1] * .98]; var o := b.duplicate(); var z := b.size() / zeile
-	for k: Array in [["sitzen", "stehen", 12], ["sitzen_handy", "handy", 12], ["sitzen_reden", "reden", 24]]:
-		var c: Dictionary = clips[k[1]]; clips[k[0]] = {z = z, n = k[2], rund = 1, weg = 0.0}; z += int(k[2]) + 1
-		for i in int(k[2]) + 1:
-			var ab := (int(c.z) + int(round(float(i) / k[2] * float(c.n)))) * zeile; var m: Array[Transform3D] = []; for q in 23: m.append(_lage(b, ab + q * 24))
-			var hp := [m[0] * hu[0], m[0] * hu[1]]; var kp := [m[14] * kn[0], m[18] * kn[1]]; var tief := 0.0
-			var neu := m.duplicate(); var kz: Array = []
-			for s in 2: kz.append(_um(hp[s], 1.50) * (kp[s] as Vector3)); tief += (kp[s].y - kz[s].y) * .5                    # so weit sinkt das Becken: Knie bleiben auf ihrer Hoehe, Fuesse am Boden
-			var ganz := Transform3D(Basis(), Vector3(0, tief, .12)); var lehn := ganz * _um((hp[0] + hp[1]) * .5, -.10)
-			for q in 23: if q < 14 or q == 22: neu[q] = lehn * m[q]
-			for s in 2:
-				var g: Array = [LINKS, RECHTS][s]; neu[g[0]] = ganz * _um(hp[s], 1.50) * m[g[0]]; var unten := Transform3D(Basis(), ganz * kz[s] - kp[s]) * _um(kp[s], -.10 + .22 * s)
-				for q: int in g[2]: neu[q] = unten * m[q]
-				if s == 0 or k[1] == "stehen":                       # freie Hand liegt auf dem Oberschenkel
-					var ar := [[7, 8, [9]], [11, 12, [13, 22]]][s] as Array; var sp: Vector3 = lehn * (m[ar[0]] * sc[s]); var ep: Vector3 = lehn * (m[ar[0]] * el[s]); var gp: Vector3 = lehn * (m[ar[1]] * hg[s]); var au := signf(hp[s].x)
-					var arm := _hand_auf(sp, ep, gp, (ganz * (hp[s] as Vector3)).lerp(ganz * (kz[s] as Vector3), .60) + Vector3(-au * .01, .105, 0), Vector3(au * .45, -.6, .6), -au * 1.1)
-					neu[ar[0]] = arm[0] * lehn * m[ar[0]]; neu[ar[1]] = arm[1] * lehn * m[ar[1]]
-					for q: int in ar[2]: neu[q] = arm[2] * lehn * m[q]
-			var r := PackedByteArray(); r.resize(zeile)
-			for q in 23:
-				var t: Transform3D = neu[q]; var e := [t.basis.x.x, t.basis.y.x, t.basis.z.x, t.origin.x, t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y, t.basis.x.z, t.basis.y.z, t.basis.z.z, t.origin.z]
-				for u in 12: r.encode_half(q * 24 + u * 2, e[u])
-			o.append_array(r)
-	return o
-
 ## Mitte des Halses in Ruhehaltung (Knochen 4): darum dreht sich der Kopf. w = 1 schaltet das Drehen ein
 static func _hals(pv: PackedVector3Array, kn: PackedByteArray, gw: PackedByteArray) -> Vector4:
 	var s := Vector3.ZERO; var g := 0.0
@@ -101,29 +79,52 @@ static func bringe(n: String, eltern: Node, nah := 26.0, fern := 190.0) -> Figur
 	var f := Figur.new(); f.art = n; f.p = p; eltern.add_child(f); f.bauen(nah, fern); return f
 
 class Figur extends Node3D:
-	var art := ""; var p := {}; var c := ""; var t := 0.0; var alt_z := 0.0; var misch := 0.0; var dauer := .25; var zufall := .5; var g0: MeshInstance3D; var g1: MeshInstance3D; var fertig := false      ## fertig = einmaliger Ablauf zu Ende
+	var art := ""; var p := {}; var c := ""; var will := ""; var t := 0.0; var alt_z := 0.0; var misch := 0.0; var dauer := .25; var zufall := .5; var g0: MeshInstance3D; var g1: MeshInstance3D; var fertig := false      ## fertig = einmaliger Ablauf zu Ende
 	var _alt := Vector4(-1, 0, 0, 0); var blick := 0.0; var groesse := 1.0; var eile := 1.0
+	var g2: MeshInstance3D; var alle: Array[MeshInstance3D] = []
 	func bauen(nah: float, fern: float) -> void:
-		c = "stehen" if p.clips.has("stehen") else p.clips.keys()[-1]
-		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; zufall = randf(); t = randf()
-		g0 = MeshInstance3D.new(); g0.mesh = p.m0; g0.visibility_range_end = nah; add_child(g0); g1 = MeshInstance3D.new(); g1.mesh = p.m1; g1.visibility_range_begin = nah; g1.visibility_range_end = fern; add_child(g1)
-		for g: MeshInstance3D in [g0, g1]: g.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
+		c = "stehen" if p.clips.has("stehen") else p.clips.keys()[-1]; will = c
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; zufall = randf(); t = randf(); var z := int(p.get("stufen", 2)); var ab: Array = [0.0, nah, fern] if z == 2 else [0.0, nah * .54, nah * 1.25, fern]
+		for k in z: var g := MeshInstance3D.new(); g.mesh = p["m%d" % k]; g.visibility_range_begin = ab[k]; g.visibility_range_end = ab[k + 1]; g.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; add_child(g); alle.append(g)
+		g0 = alle[0]; g1 = alle[1]; g2 = alle[2] if z > 2 else null
+	func schatten(an: bool) -> void: for g: MeshInstance3D in alle: g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if an else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	## Bewegung von Hand stellen (0 bis 1), statt sie laufen zu lassen: die Haende am Lenkrad
+	func stelle(wo: float) -> void: t = wo; misch = 0.0; _alt = Vector4(zeile(), zeile(), 0.0, zufall); setze("gang", _alt)
+	func setze(n: String, w: Variant) -> void: for g: MeshInstance3D in alle: g.set_instance_shader_parameter(n, w)
+	## Bewegung waehlen. "stehen" und "handy" gibt es in mehreren Arten: hier sucht sich jeder selbst eine aus (c = was wirklich laeuft, will = was verlangt wurde)
 	func clip(n: String, ueber := .25) -> void:
-		if n == c and not fertig: return
+		if n == will and not fertig: return
+		will = n; _starte(_art(n), ueber)
+	func _starte(n: String, ueber: float) -> void:
 		alt_z = zeile(); misch = 1.0; dauer = maxf(ueber, .01); c = n; fertig = false; t = 0.0 if not p.clips[n].rund else randf() if n != "gehen" else 0.0
+	func _art(n: String) -> String:
+		if n == "stehen" and p.clips.has("stehen3"): return ["stehen", "stehen2", "stehen3"][randi() % 3]
+		if n == "handy" and p.clips.has("telefon") and randf() < .3: return "telefon"
+		return n
 	func zeile() -> float: var k: Dictionary = p.clips[c]; return float(k.z) + clampf(t, 0.0, .9999) * float(k.n)
-	## tempo in m/s fuer gehen/rennen; sonst laeuft die Bewegung mit fester Dauer (30 Bilder je Sekunde mal schnell)
+	## tempo in m/s fuer gehen/rennen (die Fuesse bleiben am Boden liegen); sonst laeuft die Bewegung mit fester Dauer (fps der Aufnahme, sonst 30 Bilder je Sekunde mal schnell)
 	func weiter(dt: float, tempo := 0.0, schnell := 1.0) -> void:
-		var k: Dictionary = p.clips[c]; var r: float = tempo / maxf(float(k.weg) * groesse * eile, .2) if c in ["gehen", "rennen"] else 30.0 / float(k.n) * (.55 if c in ["stehen", "handy"] else (.12 if c.begins_with("sitzen") else (.72 if c == "reden" else schnell))) * eile; t += dt * r
-		if k.rund: t = fposmod(t, 1.0)
+		var k: Dictionary = p.clips[c]; var r: float
+		if c in ["gehen", "rennen"] and float(k.weg) > 0.0: r = tempo / maxf(float(k.weg) * groesse, .2)
+		elif k.has("fps"): r = float(k.fps) / float(k.n) * schnell * eile
+		else: r = 30.0 / float(k.n) * (.55 if c in ["stehen", "handy"] else (.12 if c.begins_with("sitzen") else (.72 if c == "reden" else schnell))) * eile
+		t += dt * r
+		if k.rund:
+			if t >= 1.0 and will == "stehen" and c != "gehen" and p.clips.has("stehen3") and randf() < .6: _starte(_art("stehen"), .9)          # nach einem Durchgang anders weiterstehen
+			else: t = fposmod(t, 1.0)
 		elif t >= 1.0: t = 1.0; fertig = true
 		misch = maxf(0.0, misch - dt / dauer); var x := Vector4(zeile(), alt_z, misch * misch * (3.0 - 2.0 * misch), zufall)
-		if x != _alt: _alt = x; g0.set_instance_shader_parameter("gang", x); g1.set_instance_shader_parameter("gang", x)
-	func stoff(f: Color) -> void: var v := Vector3(f.r, f.g, f.b); g0.set_instance_shader_parameter("stoff", v); g1.set_instance_shader_parameter("stoff", v)
+		if x != _alt: _alt = x; setze("gang", x)
+	func stoff(f: Color) -> void: setze("stoff", Vector3(f.r, f.g, f.b))
+	## Zufaellige, gedeckte Kleidung und leicht andere Haarfarbe (dieselbe Zahl = dieselbe Kleidung)
+	func anziehen(zahl: int) -> void:
+		var r := RandomNumberGenerator.new(); r.seed = zahl * 7919 + art.hash(); var h := r.randf_range(.72, 1.28); setze("haarf", Vector3(h * r.randf_range(.95, 1.12), h, h * r.randf_range(.86, 1.02)))
+		if not FARBEN.has(art): return
+		var q: Array = FARBEN[art]; var u: Variant = q[1][r.randi() % q[1].size()]; var f: Color = OB[q[0][r.randi() % q[0].size()]]; var w: Color = JEANS[u] if u is int else OB[u]; var k := r.randf_range(.88, 1.10); stoff(f * k); setze("hose", Vector3(w.r, w.g, w.b) * r.randf_range(.9, 1.08))
 	## Kopf (und etwas die Schultern) um die Hochachse drehen, Bogenmass, + = links
 	func sieh(w: float) -> void:
 		if absf(w - blick) < .004: return
-		blick = w; g0.set_instance_shader_parameter("schau", w); g1.set_instance_shader_parameter("schau", w)
+		blick = w; setze("schau", w)
 
 # ================================================================ Gaeste
 const GORT := "res://assets/models/gaeste/"
@@ -147,22 +148,22 @@ static func gaeste_bereit() -> bool:
 	for n: String in gaeste():
 		if _gfertig.has(n): continue
 		var bild := ORT + n + ".png"
-		if not _gjob.has(n): _gjob[n] = []; ResourceLoader.load_threaded_request(bild); return false
+		if not _gjob.has(n): _gjob[n] = []; ResourceLoader.load_threaded_request(bild); ResourceLoader.load_threaded_request(ORT + n + "_r.png"); return false
 		if _gjob[n].is_empty():
-			if ResourceLoader.load_threaded_get_status(bild) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false
-			var d: Dictionary = _gjs[n]; var fach := []; var tx: Texture2D = ResourceLoader.load_threaded_get(bild)
-			_gjob[n] = [WorkerThreadPool.add_task(func() -> void: fach.append(_gast_bau(n, d, tx)), false, "gast"), fach]; return false
+			if ResourceLoader.load_threaded_get_status(bild) == ResourceLoader.THREAD_LOAD_IN_PROGRESS or ResourceLoader.load_threaded_get_status(ORT + n + "_r.png") == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false
+			var d: Dictionary = _gjs[n]; var fach := []; var tx: Texture2D = ResourceLoader.load_threaded_get(bild); var rt: Texture2D = ResourceLoader.load_threaded_get(ORT + n + "_r.png")
+			_gjob[n] = [WorkerThreadPool.add_task(func() -> void: fach.append(_gast_bau(n, d, tx, rt)), false, "gast"), fach]; return false
 		if not WorkerThreadPool.is_task_completed(_gjob[n][0]): return false
 		_gast_holen(n)
 	return true
 static func _gast_holen(n: String) -> void:
 	WorkerThreadPool.wait_for_task_completion(_gjob[n][0]); _gfertig[n] = _gjob[n][1][0] if not _gjob[n][1].is_empty() else {}; _gjob.erase(n)
-static func _gast_bau(n: String, d: Dictionary, bild: Texture2D = null) -> Dictionary:
+static func _gast_bau(n: String, d: Dictionary, bild: Texture2D = null, relief: Texture2D = null) -> Dictionary:
 	var f := FileAccess.open(GORT + "gaeste.bin", FileAccess.READ); if f == null: return {}
 	f.seek(int(d.ab[0])); var b := f.get_buffer(int(d.ab[1])).decompress(int(d.roh), FileAccess.COMPRESSION_DEFLATE); var o := {hoehe = float(d.hoehe), frau = bool(d.frau), clips = d.clips, spur = {}}
 	var teil := func(a: Array) -> PackedByteArray: return b.slice(int(a[0]), int(a[0]) + int(a[1]))
-	var kt := ImageTexture.create_from_image(Image.create_from_data(int(d.bild[2]), int(d.bild[3]), false, Image.FORMAT_RGBAH, teil.call(d.bild))); var tx: Texture2D = bild if bild else load(ORT + n + ".png"); var mat: Array = []
-	for s: String in ["gast", "gast_haar"]: var m := ShaderMaterial.new(); m.shader = _gshader(s); m.set_shader_parameter("knochen", kt); m.set_shader_parameter("farbe", tx); m.set_shader_parameter("hals", Vector4(d.hals[0], d.hals[1], d.hals[2], 1)); mat.append(m)
+	var kt := ImageTexture.create_from_image(Image.create_from_data(int(d.bild[2]), int(d.bild[3]), false, Image.FORMAT_RGBAH, teil.call(d.bild))); var tx: Texture2D = bild if bild else load(ORT + n + ".png"); var rt: Texture2D = relief if relief else load(ORT + n + "_r.png"); var mat: Array = []
+	for s: String in ["gast", "gast_haar"]: var m := ShaderMaterial.new(); m.shader = _gshader(s); m.set_shader_parameter("knochen", kt); m.set_shader_parameter("farbe", tx); m.set_shader_parameter("relief", rt); m.set_shader_parameter("hals", Vector4(d.hals[0], d.hals[1], d.hals[2], 1)); mat.append(m)
 	for k in 2:
 		var s: Dictionary = d.stufen[k]; var am := ArrayMesh.new()
 		for j in 2:
@@ -190,10 +191,10 @@ class Gast extends Figur:
 		if k.rund: t = fposmod(t, 1.0)
 		elif t >= 1.0 or t <= 0.0 and rueck: t = clampf(t, 0.0, 1.0); fertig = true
 		misch = maxf(0.0, misch - dt / dauer); var x := Vector4(zeile(), alt_z, misch * misch * (3.0 - 2.0 * misch), zufall)
-		if x != _alt: _alt = x; g0.set_instance_shader_parameter("gang", x); g1.set_instance_shader_parameter("gang", x)
+		if x != _alt: _alt = x; setze("gang", x)
 		_lid_t -= dt; if _lid_t < -.16: _lid_t = randf_range(1.6, 5.5)
 		var g := Vector4(clampf(1.0 - absf(_lid_t + .08) / .08, 0.0, 1.0) if _lid_t < 0.0 else 0.0, mund, laechle, nick)
-		if not g.is_equal_approx(_g_alt): _g_alt = g; g0.set_instance_shader_parameter("gesicht", g); g1.set_instance_shader_parameter("gesicht", g)
+		if not g.is_equal_approx(_g_alt): _g_alt = g; setze("gesicht", g)
 		if not dinge.is_empty(): _dinge()
 	func _dinge() -> void:
 		var s: Dictionary = p.spur.get(c, {})

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GAESTE im Schnellrestaurant: 11 der 12 erfundenen Leute aus passanten.py (gleiche Farbblaetter), aber feinere Netze mit Fingern, Mund und Lidern und eigene Bewegungen.
+"""GAESTE im Schnellrestaurant: elf der erfundenen Leute aus passanten.py (gleiche Farb- und Reliefblaetter, darum nach einer Aenderung dort auch hier neu bauen), aber feinere Netze mit Fingern, Mund und Lidern und eigene Bewegungen.
 Aufruf: python3 blender/gaeste.py [name ...]        (braucht $ZT_FIG/dl wie passanten.py, rund 25 s je Person; Teilstand bleibt in $ZT_GAST liegen)
 Ergebnis: game/assets/models/gaeste/gaeste.json + gaeste.bin (je Person ein gepacktes Stueck). Gelesen von scripts/life/leute.gd gast(name), genutzt von scripts/shop/mcd_gaeste.gd.
 Alle Haende werden auf das gerechnet, was sie halten (zwei Gelenke, genau geloest); der Weg der Sachen steht als eigene Spur im selben Stueck.
@@ -235,55 +235,29 @@ def _mit_beinen(L,h,R0,p0,co,b):
 MO=[KO.MORPHS['blinzeln'],{'jawOpen':.50,'mouthLowerDownLeft':.15,'mouthLowerDownRight':.15},KO.MORPHS['laecheln']]
 def finger_zu(k):
     f,i,q=k.rsplit('_',2);return ('ta_' if i=='01' else 'tb_')+q if f=='thumb' else ('fa_' if i=='01' else 'fb_')+q
+ZIELG=dict({k:(v[0],(v[1]+2*v[2])//3) for k,v in P.ZIEL.items()},kopf=(4600,500),hand=(2000,120),mund=(260,0),auge=(400,40),jacke_innen=(330,0),hose_innen=(0,0),handy=(0,0))
 def netz(name,m):
-    import glob
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
-    spec,haut,kleid,schuh,haar,hf,farbe=P.LEUTE[name];nk=len(m.order);ab=np.zeros((nk,30))
+    """Koerper, Kleidung und Farbblatt wie auf der Strasse (passanten.oberflaeche), dazu Finger und Gesicht (Lid, Mund, Laecheln) an Kopf und Zaehnen"""
+    from scipy.spatial import cKDTree
+    nk=len(m.order);ab=np.zeros((nk,30))
     for i,k in enumerate(m.order):
         q=k
         if k.split('_')[0] in('index','middle','ring','pinky','thumb'):q=finger_zu(k)
         while q not in BI:q=m.bones[q]['parent']
         ab[i,BI[q]]=1
-    kl=[f'{SYS}/clothes/{x}/{x}.mhclo' for x in(kleid,schuh)];weg=set()
-    for x in kl:weg|=P.lies_weg(x)
-    T,U=P.dreiecke(m.bf,m.bft);T_=np.array(sorted(weg)) if weg else np.array([-1]);T0=~np.isin(T,T_).any(1);T,U=T[T0],U[T0];W=m.W@ab;kw=(W[:,BI['head']]+W[:,BI['neck_01']])[T].min(1)>.5
-    e=np.r_[U[:,[0,1]],U[:,[1,2]]];nv=len(m.base['vt']);ins=connected_components(coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),(nv,nv)),False)[1][U[:,0]];haupt=np.bincount(ins[kw]).argmax();kopf=ins==haupt
-    mu=np.array([i for i in np.unique(ins[kw]) if i!=haupt and kw[ins==i].all() and m.base['vt'][U[ins==i]][...,1].max()<.2],int);mund=np.isin(ins,mu);uv=m.base['vt'];ku=uv[U[kopf]].reshape(-1,2);box=(max(0,ku[:,0].min()-.005),max(0,ku[:,1].min()-.005),min(1,ku[:,0].max()+.005),min(1,ku[:,1].max()+.005))
     def d_(x):
         try:return m.dwelt(m.gesicht(x))
         except Exception:return m.dwelt(m.gesicht({k:v for k,v in x.items() if k=='jawOpen'}))
-    D=np.concatenate([d_(x) for x in MO],1);teile=[];Wk=np.c_[W,D[:len(W)]];null=lambda w:np.c_[w,np.zeros((len(w),9))]
-    def dazu(V,T,UV,W,z0,z1,alpha=0):teile.append((V,T,UV,W,z0,z1,alpha))
-    hand=(W[:,BI['hand_l']]+W[:,BI['hand_r']]+W[:,22:].sum(1))[T].min(1)>.4
-    def stueck(q):i,t=np.unique(T[q],return_inverse=True);return m.V[i],t.reshape(-1,3),Wk[i]
-    a,t,w=stueck(kopf);dazu(a,t,in_feld(uv[U[kopf]],'kopf',box),w,4600,500)
-    if mund.any():a,t,w=stueck(mund);dazu(a,t,np.full((len(t),3,2),(.985,.74)),w,260,0)
-    for q,z0,z1 in((hand,2000,90),(~kopf&~hand&~mund,1000,150)):
-        if q.sum():a,t,w=stueck(q);dazu(a,t,in_feld(uv[U[q]],'haut'),w,z0,z1)
-    def prox(pf,feld,z0,z1,alpha=0,dick=0.,strumpf=False):
-        q=m.proxy(P.glatt(pf));t,u=P.dreiecke(q['f'],q['ft']);v=q['v']
-        if dick or strumpf:
-            no=P.normalen(v,t);v=v+no*dick
-            if strumpf:v=v-no*(.007*np.clip((v[:,2]-.085)/.02,0,1))[:,None]          # Socken: sonst stechen sie durch die Hose
-        dazu(v,t,in_feld(q['vt'][u]%1.0001,feld),null(q['W']@ab),z0,z1,alpha)
-    prox(kl[0],'kleid',6200,900,0,.002);prox(kl[1],'schuh',1100,160,0,.001,kleid not in('female_elegantsuit01',));prox(f'{SYS}/hair/{haar}/{haar}.mhclo','haar',3200,480,1)
-    ey=[p for p in glob.glob(f'{SYS}/eyes/low-poly/*.mhclo')+glob.glob(f'{SYS}/eyes/*/low-poly.mhclo')]
-    if ey:prox(ey[0],'auge',400,40)
-    br=glob.glob(f'{SYS}/eyebrows/eyebrow001/*.mhclo')
-    if br:prox(br[0],'braue',300,30,1)
+    D=np.concatenate([d_(x) for x in MO],1);kb=np.where((m.W@ab)[:,[BI['head'],BI['neck_01']]].sum(1)>.4)[0];B=cKDTree(m.V[kb]);teile,_,_=P.oberflaeche(name,m,True);neu=[]
+    for art,V,T,U,W,N,al in teile:
+        w=W@ab;d=np.zeros((len(V),9))
+        if art in('kopf','mund'):a,i=B.query(V);d=D[kb[i]]*(a<.006)[:,None]
+        neu.append((art,V,T,U,np.c_[w,d],N,al))
+    def gast(w):return w
     st=[]
-    for stufe in(0,1):
-        X=[[] for _ in range(7)];IX=[[],[]];n=0
-        for V,T_,UV,W_,z0,z1,al in teile:
-            z=(z0,z1)[stufe]
-            if z==0:continue
-            v,t,u,w=P.verkleinern(V,T_,np.asarray(UV),W_,z,stufe==0 and not al);no=P.normalen(np.asarray(v,float),t);k=np.c_[t.ravel()[:,None],np.round(u.reshape(-1,2)*8192)];_,erst,inv=np.unique(k,axis=0,return_index=True,return_inverse=True);inv=inv.ravel();vi=t.ravel()[erst];d=w[:,30:];w=w[:,:30]
-            o=np.argsort(-w[vi],1)[:,:4];g=np.take_along_axis(w[vi],o,1);g/=np.maximum(g.sum(1,keepdims=True),1e-9);dd=np.concatenate([G(d[:,i*3:i*3+3]) for i in range(3)],1)[vi]
-            for l,x in zip(X,(G(np.asarray(v)[vi]),G(no[vi]),u.reshape(-1,2)[erst],o,g,dd[:,[1,2,4,5]],np.c_[dd[:,6:9],dd[:,3]])):l.append(x)
-            IX[al].append(inv.reshape(-1,3)[:,::-1]+n);n+=len(vi)
-        p,no,u,wi,wg,c2,c3=[np.concatenate(x) for x in X];g=np.round(wg*255).astype(int);g[:,0]+=255-g.sum(1);st.append([p.astype('<f4'),no.astype('<f4'),u.astype('<f4'),wi.astype('u1'),g.clip(0,255).astype('u1'),c2.astype('<f2'),c3.astype('<f2')]+[np.concatenate(x).astype('<i4') if x else np.zeros((0,3),'<i4') for x in IX])
-    return st
+    for p,no,u,wi,wg,ix,zus in P.stufen(name,neu,gast,ZIELG,2):
+        dd=np.concatenate([G(zus[:,i*3:i*3+3]) for i in range(3)],1);st.append([p,no,u,wi,wg,dd[:,[1,2,4,5]].astype('<f2'),np.c_[dd[:,6:9],dd[:,3]].astype('<f2')]+ix)
+    print(name,'Dreiecke',[sum(len(x) for x in s_[7:]) for s_ in st],flush=True);return st
 
 def person(name,nr):
     m=KO.Mensch(P.LEUTE[name][0]);L=Leib(m,nr);soh=[];fv=G(m.V[:m.nb])
@@ -294,7 +268,7 @@ def person(name,nr):
     js=dict(frau=m.spec['gender']=='female',hoehe=m.spec['height'],stufen=[dict(zip(('p','n','uv','kn','gw','c2','c3','i0','i1'),[ab(a) for a in s])) for s in st]);js['bild']=ab(np.concatenate([B[...,0,:],B[...,1,:],B[...,2,:]],-1).reshape(len(B),90,4).astype('<f2'))+[90,len(B)];js['clips']=info;js['spur']={c:{k:ab(np.asarray(a,'<f4')) for k,a in d.items()} for c,d in sp.items() if d}
     v=fv[m.W[:m.nb,m.bi['neck_01']]>.6];js['hals']=[round(float(x),4) for x in v.mean(0)];js['roh']=len(bi);return js,zlib.compress(bytes(bi),9),len(B)
 if __name__=='__main__':
-    os.makedirs(AUS,exist_ok=True);os.makedirs(ZW,exist_ok=True);alle=[n for n in P.LEUTE if n!='laeuferin']          # im Sportzeug setzt sich hier keiner hin
+    os.makedirs(AUS,exist_ok=True);os.makedirs(ZW,exist_ok=True);alle=['parka','jeans','pulli','opa','latzhose','anzug','shirt','studentin','buero','oma','kundin']          # elf reichen: jeder kostet beim Hereinkommen Ladezeit
     for n in [x for x in sys.argv[1:] if x in alle] or alle:js,b,z=person(n,alle.index(n));json.dump(js,open(f'{ZW}/{n}.json','w'));open(f'{ZW}/{n}.z','wb').write(b);print(n,'Bilder',z,'roh',js['roh']//1024,'KB, gepackt',len(b)//1024,'KB',flush=True)
     bi=bytearray();ges=dict(knochen=30,leute={})
     for n in alle:

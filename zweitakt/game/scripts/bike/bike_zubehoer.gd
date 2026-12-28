@@ -232,7 +232,7 @@ static func _kette(v: Node3D) -> void:
 	var id := str(v.varianten.get("kette", "stock")); var e := eintrag(str(v.bike), "kette", id); var m := v.mats.get("teil") as ShaderMaterial; if m == null: return
 	if e.has("kette"):
 		var n := "teil@kette@" + id
-		if not v.mats.has(n): var q := m.duplicate() as ShaderMaterial; var pl := {13: e.kette[0], 35: e.kette[0], 3: e.kette[1]}; pl.merge({34: e.kette[0]} if str(v.bike) == "ninja" else {}); q.set_meta("plaetze", pl); v.mats[n] = q; palette(q, m)      # Laschen: messing (E-Ride), kette (Beta), bruenier (Ninja)
+		if not v.mats.has(n): var q := m.duplicate() as ShaderMaterial; var pl := {13: e.kette[0], 35: e.kette[0], 3: e.kette[1]}; pl.merge({34: e.kette[0]} if str(v.bike) in ["ninja", "r125"] else {}); q.set_meta("plaetze", pl); v.mats[n] = q; palette(q, m)      # Laschen: messing (E-Ride), kette (Beta), bruenier (Ninja, R125)
 		m = v.mats[n]
 	var br := float(e.get("breit", 1.0))
 	for k: String in v.knoten("kette") + v.knoten("kettenrad"):

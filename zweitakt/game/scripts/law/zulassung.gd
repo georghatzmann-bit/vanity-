@@ -42,8 +42,8 @@ const TEMPO_AUS := 5.0
 const WHEELIE_AB := 12.0                                         ## Meter
 
 # --- Welche Teile brauchen einen Eintrag? Zuerst zaehlt das Feld "eintragung" am Teil, dann diese Tabellen, dann die Wirkung ------
-const PFLICHT_SLOTS := ["zylinder", "kurbelwelle", "kopf", "gehaeuse", "membran", "primaer", "vergaser", "luftfilter", "auspuff", "kruemmer", "zuendung", "getriebe", "ritzel", "bremsen", "gabel", "daempfer", "felgen", "lenker", "extra"]
-const FREI_SLOTS := ["kolben", "kerze", "kupplung", "kette", "reifen", "sitzbank", "scheinwerfer", "spiegel", "kotfluegel", "kennzeichen", "ruecklicht", "blinker", "gepaeck", "verkleidung", "spoiler", "griffe", "fussrasten",
+const PFLICHT_SLOTS := ["zylinder", "kurbelwelle", "kopf", "gehaeuse", "membran", "primaer", "vergaser", "luftfilter", "auspuff", "kruemmer", "zuendung", "getriebe", "ritzel", "bremsen", "gabel", "daempfer", "felgen", "lenker", "extra", "motor", "controller", "stabi", "handbremse"]
+const FREI_SLOTS := ["musik", "innen", "scheiben", "unterboden", "kolben", "kerze", "kupplung", "kette", "reifen", "sitzbank", "scheinwerfer", "spiegel", "kotfluegel", "kennzeichen", "ruecklicht", "blinker", "gepaeck", "verkleidung", "spoiler", "griffe", "fussrasten",
 	"buegel", "tacho", "deko", "design", "hupe", "unterlicht", "lack", "lack2"]
 const NIE := {extra = ["nitro"], reifen = ["slick"], auspuff = ["flammen"], hupe = ["sirene"]}      ## gibt es kein Formular fuer
 const FREI_TEILE := {felgen = ["schwarz"]}                       ## nur Farbe
@@ -108,6 +108,9 @@ static func tag_pruefen() -> void:
 static func moped_name(id: String) -> String: return str((Game.catalog.get("bikes", {}).get(id, {}) as Dictionary).get("name", id.capitalize()))
 ## Eine 125er (Feld gross_kmh im Katalog) hat ab Werk ein großes Kennzeichen; ein kleines gibt es für sie nicht
 static func gross_ab_werk(id: String) -> bool: return (Game.catalog.get("bikes", {}).get(id, {}) as Dictionary).has("gross_kmh")
+## Der Rocks (Feld nur_klein) hat nur das kleine Kennzeichen; ist er schneller, gibt es gar keine Erlaubnis
+static func nur_klein(id: String) -> bool: return bool((Game.catalog.get("bikes", {}).get(id, {}) as Dictionary).get("nur_klein", false))
+const Fahrzeug := preload("res://scripts/bike/fahrzeug.gd")
 static func hat(id: String) -> bool: return Game.state.get("bikes") is Dictionary and Game.state.bikes.get(id) is Dictionary
 
 static func _startmoped(id: String) -> bool:                                             # das Moped, mit dem das Spiel anfing (Game.state.start), ist schon angemeldet
@@ -205,12 +208,13 @@ static func status(id: String) -> Dictionary:
 	if not hat(id): g.append("Dieses Moped gehört dir nicht."); return {art = "keine", legal = false, gruende = g, bis_tag = 0, tage = 0, hinweise = h, offen = [], nie = [], zu_stark = false, kennzeichen = "", ps = 0.0, ccm = 0.0, vmax = 0.0}
 	var z := daten(id); var c: Dictionary = Game.state.bikes[id]; var p := pruefe(c, z.eingetragen); var art := str(z.art); var rest := int(z.bis_tag) - tag()
 	var offen := _namen(p.offen); var nie := _namen(p.nie)
-	if art == "keine": g.append("Das Moped ist nicht angemeldet.")
+	if art == "keine": g.append(Fahrzeug.text("Das Moped ist nicht angemeldet.", id))
 	else:
 		if rest < 0: g.append("Das Kennzeichen ist abgelaufen.")
 		elif rest <= WARNEN: h.append("Das Kennzeichen gilt nur noch heute." if rest == 0 else "Das Kennzeichen gilt nur noch %d Tage." % (rest + 1))
-		if p.ohne_schild: g.append("Am Moped hängt kein Kennzeichen.")
+		if p.ohne_schild: g.append(Fahrzeug.text("Am Moped hängt kein Kennzeichen.", id))
 		if art == "versicherung" and p.zu_stark and Game.stufenlos(id): g.append("Erlaubt ist er nur als Roller mit 50 cm³ und %d km/h. Er hat aber %s cm³, %s PS und fährt %d. Mit Serienteilen ist er legal." % [roundi(_klein_kmh(id)), _komma(p.ccm), _komma(p.ps), roundi(p.vmax)])
+		elif art == "versicherung" and p.zu_stark and nur_klein(id): g.append("Zu schnell: %d km/h, erlaubt sind %d. Stell den Chip auf Serie, dann passt es wieder." % [roundi(p.vmax), roundi(_klein_kmh(id))] if p.vmax > _klein_kmh(id) + 3.0 else "Zu stark: %s PS, das ist kein Leichtfahrzeug mehr." % _komma(p.ps))
 		elif art == "versicherung" and p.zu_stark: g.append("Zu schnell für das kleine Kennzeichen: %d km/h, erlaubt sind %d." % [roundi(p.vmax), roundi(_klein_kmh(id))] if Game.elektrisch(id) else "Zu stark für das kleine Kennzeichen: %s PS, %s cm³, %d km/h." % [_komma(p.ps), _komma(p.ccm), roundi(p.vmax)])
 		if not offen.is_empty(): g.append("Nicht eingetragen: %s." % _kette(offen))
 		if not nie.is_empty(): g.append("Auf der Straße nie erlaubt: %s." % _kette(nie))
@@ -240,14 +244,14 @@ static func angebote(id: String, wo := "rathaus") -> Array[Dictionary]:
 	if not hat(id): return o
 	var z := daten(id); var p := pruefe(Game.state.bikes[id], z.eingetragen); var geld := int(Game.state.get("money", 0)); var sauber: bool = p.offen.is_empty() and p.nie.is_empty() and p.fehlt.is_empty() and not p.ohne_schild
 	var gilt := int(z.bis_tag) >= tag()
-	for art: String in ["gross"] if gross_ab_werk(id) else ["versicherung", "gross"]:
+	for art: String in ["gross"] if gross_ab_werk(id) else ["versicherung"] if nur_klein(id) else ["versicherung", "gross"]:
 		var k := kosten(id, art, wo); var da: bool = z.art == art; var gross := art == "gross"
-		var strom: bool = Game.elektrisch(id); var text := ("Für alles, was schneller ist" if strom else "Für Leichtkrafträder wie dieses" if gross_ab_werk(id) else "Für Umbauten und mehr als 50 cm³") + ". Gilt %d Tage. Umbauten müssen eingetragen sein." % TAGE.gross if gross else ("Für E-Mopeds bis %d km/h" % roundi(_klein_kmh(id)) if strom else "Für Serienmopeds bis 50 cm³") + ". Gilt %d Tage. Günstig und einfach." % TAGE.versicherung
+		var strom: bool = Game.elektrisch(id); var text := ("Für alles, was schneller ist" if strom else "Für Leichtkrafträder wie dieses" if gross_ab_werk(id) else "Für Umbauten und mehr als 50 cm³") + ". Gilt %d Tage. Umbauten müssen eingetragen sein." % TAGE.gross if gross else (Fahrzeug.text("Für E-Mopeds bis %d km/h", id) % roundi(_klein_kmh(id)) if strom else "Für Serienmopeds bis 50 cm³") + ". Gilt %d Tage. Günstig und einfach." % TAGE.versicherung
 		var grund := "" if geld >= k else "Dir fehlen %d €." % (k - geld)
-		if grund == "" and not gross and p.zu_stark: grund = "Dein Moped ist dafür zu %s. Das Schild bekommst du, legal bist du damit nicht." % ("schnell" if strom else "stark")
+		if grund == "" and not gross and p.zu_stark: grund = Fahrzeug.text("Dein Moped", id) + " ist dafür zu %s. Das Schild bekommst du, legal bist du damit nicht." % ("schnell" if strom else "stark")
 		o.append({art = art, titel = NAME[art] + (" verlängern" if da else ""), text = text, kosten = k, aktiv = da and gilt, moeglich = geld >= k, legal_danach = sauber and (gross or not p.zu_stark), grund = grund})
 	if not p.offen.is_empty() or not p.nie.is_empty():
-		var k := kosten(id, "eintragung", wo); var hindernis := "Vorher abbauen: %s." % _kette(_namen(p.nie)) if not p.nie.is_empty() else "Melde dein Moped erst groß an." if z.art == "versicherung" and p.zu_stark else ""
+		var k := kosten(id, "eintragung", wo); var hindernis := "Vorher abbauen: %s." % _kette(_namen(p.nie)) if not p.nie.is_empty() else "Er ist zu schnell. Stell den Chip auf Serie." if nur_klein(id) and p.zu_stark else "Melde dein Moped erst groß an." if z.art == "versicherung" and p.zu_stark else ""
 		o.append({art = "eintragung", titel = "Umbauten eintragen", text = "Prüftermin für %d %s: %s." % [p.offen.size(), "Teil" if p.offen.size() == 1 else "Teile", _kette(_namen(p.offen))] if not p.offen.is_empty() else "Es gibt nichts einzutragen.",
 			kosten = k, aktiv = false, moeglich = hindernis == "" and geld >= k and not p.offen.is_empty(), legal_danach = hindernis == "" and z.art != "keine" and gilt and p.fehlt.is_empty() and not p.ohne_schild, grund = hindernis if hindernis != "" else "" if geld >= k else "Dir fehlen %d €." % (k - geld)})
 	if z.art != "keine": o.append({art = "keine", titel = "Abmelden", text = "Kostet nichts. Danach fährst du ohne Kennzeichen.", kosten = 0, aktiv = false, moeglich = true, legal_danach = false, grund = ""})
@@ -266,6 +270,7 @@ static func anmelden(id: String, art: String, wo := "rathaus", wunsch := "") -> 
 	letzter_grund = ""; letzter_text = ""
 	if not hat(id): return _nein("Dieses Moped gehört dir nicht.")
 	if art == "keine": abmelden(id); return true
+	if art == "gross" and nur_klein(id): return _nein("Ein großes Kennzeichen gibt es für dieses Auto nicht. Mit Serien-Chip reicht das kleine.")
 	if not TAGE.has(art): return _nein("Diese Anmeldung gibt es nicht.")
 	var z := daten(id); var c: Dictionary = Game.state.bikes[id]; var k := kosten(id, art, wo); var text := ""
 	if wunsch.strip_edges() != "":
@@ -310,6 +315,7 @@ static func eintragen(id: String, wo := "rathaus") -> bool:
 	if not hat(id): return _nein("Dieses Moped gehört dir nicht.")
 	var z := daten(id); var p := pruefe(Game.state.bikes[id], z.eingetragen)
 	if not p.nie.is_empty(): return _nein("Vorher abbauen: %s." % _kette(_namen(p.nie)), Texte.hole("tuev_nein", {teil = _namen(p.nie)[0]}))
+	if p.zu_stark and nur_klein(id): return _nein("Er ist zu schnell. Stell den Chip auf Serie, dann trägt der Prüfer den Rest ein.")
 	if z.art == "versicherung" and p.zu_stark: return _nein("Zu stark für das kleine Kennzeichen. Melde dein Moped erst groß an.", Texte.hole("tuev_zu_stark", {ps = _komma(p.ps)}))
 	if p.offen.is_empty(): letzter_text = "Alles schon eingetragen. Heute kostet das nichts."; return true
 	if not _zahlen(kosten(id, "eintragung", wo), "Umbauten eintragen"): return false
