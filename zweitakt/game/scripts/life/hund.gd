@@ -8,7 +8,7 @@ extends Node3D
 ##   renn(ziel)                     flieht im Galopp, danach Signal angekommen (er duckt sich dort)
 ##   beruhigt(0..1)                 1 = ganz ruhig (Schwanz oben, wedelt), 0 = volle Angst (Schwanz eingeklemmt, Ohren hinten, zittert). Bleibt, bis man es aendert
 ##   streichel(an)                  setzt sich hin, schmiegt sich an, hechelt, wedelt. hand_ort() = Stelle auf dem Kopf, auf der die Hand liegen soll (Welt)
-##   meide([[wen, abstand], ...])   laeuft immer aussen um sie herum, nie zwischen den Beinen durch. Hund.herum(...) kann das auch fuer andere
+##   meide([[wen, abstand, lieber], ...])   (lieber = Richtung in der Welt, Vector2, zur Hand mit der Leine: er geht nie ueber die Seite gegenueber) laeuft immer aussen um sie herum, nie zwischen den Beinen durch. Hund.herum(...) kann das auch fuer andere
 ##   dreh(gier)                     dreht sich im Stehen dorthin (INF = egal, gilt bis zum naechsten Befehl)
 ##   schau(ort)                     sieht dorthin (Vector3.INF = schaut von selbst herum)
 ##   kopf() -> Transform3D          Kopf in der Welt (-z = Blick) · halsband() -> Vector3   Oese fuer die Leine (Welt)
@@ -56,13 +56,14 @@ func schau(o: Vector3) -> void: _blick = o
 func meide(l: Array) -> void: _meide = l
 func dreh(g: float) -> void: _richt = g
 ## Aussen herum: liegt der Kreis (mitte, r) auf dem geraden Weg p -> z, kommt der naechste Punkt daneben zurueck, sonst z. seite = -1/1 merkt sich der Aufrufer, 0 = kuerzere Seite nehmen. Gibt [Punkt, seite]
-static func herum(p: Vector2, z: Vector2, mitte: Vector2, r: float, seite := 0.0) -> Array:
+static func herum(p: Vector2, z: Vector2, mitte: Vector2, r: float, seite := 0.0, lieber := Vector2.ZERO) -> Array:
 	var zm := z - mitte; if zm.length() < r: z = mitte + (zm.normalized() if zm.length() > .01 else (p - mitte).normalized()) * r
 	var e := z - p; var d := e.length(); if d < .02: return [z, 0.0]
 	var v := e / d; var m := mitte - p; var l := m.dot(v); var ab := m.length()
 	if ab >= r and (l <= 0.0 or l >= d or absf(m.cross(v)) >= r): return [z, 0.0]
 	if ab < r and l <= 0.0: return [z, 0.0]
-	if seite == 0.0: seite = 1.0 if m.cross(v) > 0.0 else -1.0
+	if lieber != Vector2.ZERO: seite = 1.0 if lieber.angle_to(p - mitte) > lieber.angle_to(z - mitte) else -1.0          # an der Leine: nie ueber die Seite gegenueber der Hand, sonst geht sie zwischen seinen Beinen durch
+	elif seite == 0.0: seite = 1.0 if m.cross(v) > 0.0 else -1.0
 	if ab <= r * 1.02: var t := Vector2(-m.y, m.x) / maxf(ab, .01) * seite; return [p + t * .5 - m / maxf(ab, .01) * (r * 1.06 - ab), seite]          # am Rand: im Kreis weiter, wer drin steht, kommt heraus
 	var w := asin(clampf(r / ab, 0.0, 1.0)) * seite; return [p + (m / ab).rotated(w) * maxf(sqrt(maxf(ab * ab - r * r, 0.0)), .3), seite]
 func kopf() -> Transform3D: return leib.kopf_welt() if bereit() else global_transform * Transform3D(Basis(), G_KOPF)
@@ -111,11 +112,12 @@ func _laufen(dt: float) -> void:
 		"schnueffel", "schuettel": if _t <= 0.0: art = "steh"
 	if _aus_t > 0.0: z = _aus; v = 7.5; halt = .08; fest = true; richt = INF
 	elif v > 0.0 and not _meide.is_empty():
-		var nah := INF
+		var nah := INF; var nase := Vector2(-sin(gier), -cos(gier)); var zz := z
 		for x: Array in _meide:
 			if not is_instance_valid(x[0]): continue
 			var m := Vector2(x[0].global_position.x - p.x, x[0].global_position.z - p.z); var i: int = x[0].get_instance_id(); if m.length() > 3.5 or m.length() > nah: _meide_s.erase(i); continue
-			var q := herum(Vector2.ZERO, Vector2(z.x - p.x, z.z - p.z), m, x[1], float(_meide_s.get(i, 0.0))); _meide_s[i] = q[1]; if q[1] != 0.0: nah = m.length(); z = p + Vector3(q[0].x, 0, q[0].y); halt = minf(halt, .02); v = maxf(v, 1.9 if nah < float(x[1]) * 1.3 else 1.3)
+			var platz: float = x[1] + clampf(Vector2(zz.x - x[0].global_position.x, zz.z - x[0].global_position.z).length() - float(x[1]), 0.0, .30 * maxf(0.0, nase.dot(m.normalized())))          # laeuft er auf jemanden zu, ist die Nase ein ganzes Stueck naeher dran als die Mitte
+			var q := herum(Vector2.ZERO, Vector2(z.x - p.x, z.z - p.z), m, platz, float(_meide_s.get(i, 0.0)), x[2] if x.size() > 2 else Vector2.ZERO); _meide_s[i] = q[1]; if q[1] != 0.0: nah = m.length(); z = p + Vector3(q[0].x, 0, q[0].y); halt = minf(halt, .02); v = maxf(v, 1.9 if nah < float(x[1]) * 1.3 else 1.3)
 			if m.length() < float(x[1]) - .10 and tempo > .2: p -= Vector3(m.x, 0, m.y).normalized() * minf((float(x[1]) - .10 - m.length()), dt * .45)          # zu dicht dran: ein kleiner Schritt zur Seite
 	z += _rand; var e := Vector2(z.x - p.x, z.z - p.z); var d := e.length()
 	if d < halt or (v <= 0.0 and art in ["steh", "sitz", "schnueffel", "schuettel", "duck", "streichel"] and _aus_t <= 0.0):
@@ -127,7 +129,7 @@ func _laufen(dt: float) -> void:
 	var hin := gier
 	if v > 0.0 and d > .02: hin = atan2(-e.x, -e.y)
 	elif is_finite(richt) and absf(wrapf(richt - gier, -PI, PI)) > .5: hin = richt
-	var w2 := wrapf(hin - gier, -PI, PI); var eng := absf(w2); var dv := clampf(w2 * 5.0, -1.0, 1.0) * clampf(2.4 + tempo * .55, 2.4, 5.5) * (1.8 if _aus_t > 0.0 else 1.0); _dreh = move_toward(_dreh, dv if eng > .02 else 0.0, dt * 22.0)
+	var w2 := wrapf(hin - gier, -PI, PI); var eng := absf(w2); var dv := clampf(w2 * 5.0, -1.0, 1.0) * clampf(2.4 + tempo * .55, 2.4, 5.5) * (1.8 if _aus_t > 0.0 else 1.7 if v > 3.0 and eng > .7 else 1.0); _dreh = move_toward(_dreh, dv if eng > .02 else 0.0, dt * 22.0)
 	var dg := _dreh * dt; if absf(dg) > eng: dg = w2; _dreh = dg / maxf(dt, .001)
 	gier = wrapf(gier + dg, -PI, PI)
 	if eng > .6 and _aus_t <= 0.0: v *= clampf(1.5 - eng, .18 if tempo > .5 else 0.0, 1.0)

@@ -60,7 +60,7 @@ func _fuehre(dt: float) -> void:
 		"linie":
 			if weg or _t > 100.0: _setze("heim"); return
 			if _bereit:
-				_warte += dt; if _bahn_frei or not geladen or _warte > 14.0: _bereit = false; _setze("lauf", {w = _w, vor = Rennen.LOS_NACH + randf_range(0.0, .35)})
+				_warte += dt; if _bahn_frei or not geladen or _warte > 5.0: _bereit = false; _setze("lauf", {w = _w, vor = Rennen.LOS_NACH + randf_range(0.0, .35)})
 			elif figur.im_weg > 4.0 and geladen: figur.im_weg = 0.0; sagt("platz")
 		"lauf":
 			if weg or _t > _vor + 80.0: _setze("heim")
@@ -251,7 +251,7 @@ func _buche(e: int, text: String) -> void:
 # ------------------------------------------------------------------ Straße frei halten
 ## Der Verkehr fährt auf jedem Rechner für sich, also hält auch jeder seine eigene Strecke frei, solange Mert an der Linie steht oder fährt:
 ## Neue Autos nehmen eine andere Straße (strasse_frei.gd), wer weit weg oder nicht zu sehen ist, verschwindet, wer zu sehen ist, darf wegfahren. So lange wartet der Start
-var _zu := Strasse.new(); var _bahn_frei := true; var _zu_t := 0.0; var _los := false
+var _zu := Strasse.new(); var _bahn_frei := true; var _strecke_leer := true; var _zu_t := 0.0; var _los := false
 func _strasse(dt: float) -> void:
 	if not ph in ["linie", "lauf"]:
 		if not _zu.zu.is_empty(): _zu.aus()
@@ -260,15 +260,17 @@ func _strasse(dt: float) -> void:
 	_zu_t = .2; var l: Variant = Game.world.sys.get("life") if is_instance_valid(Game.world) and Game.world.get("sys") is Dictionary else null; if not is_instance_valid(l) or not l.has_method("autos"): _bahn_frei = true; return
 	if _zu.zu.is_empty() and l.verkehr is Node:
 		var p := PackedVector2Array(); for s in range(4, 206, 6): p.append(Rennen.punkt(s, Rennen.MITTE))
-		_zu.an(l.verkehr, p, Rennen.vorn())
-	_zu.takt(); _bahn_frei = _strasse_frei(l)
+		_zu.an(l.verkehr, p, Rennen.vorn(), Rennen.START - 4.0)
+	# Erst wenn die Strecke leer ist, wartet auch der Querverkehr. Frei ist sie für mich erst, wenn er in diesem Takt schon wartet: sonst kommt einer noch herüber, den keiner gefragt hat
+	var halten := ph == "lauf" or _strecke_leer and (_still > .4 or _bereit); var ruhig: bool = _zu.takt(halten); _strecke_leer = _strasse_frei(l); _bahn_frei = _strecke_leer and ruhig and (halten or _ich != "linie")
 func _strasse_frei(l: Node) -> bool:
 	var frei := true; var leute: Array = kern.spieler().values()
 	for a: Variant in (l.autos() as Array).duplicate():
 		var q := Rennen.lage(Vector2(a.p.x, a.p.z)); if q.x < -14.0 or q.x > Rennen.HALT + 12.0 or absf(q.y - Rennen.MITTE) > 4.2: continue
 		var e := INF; for p: Vector3 in leute: e = minf(e, p.distance_to(a.p))
-		if e > 55.0 and not (l.verkehr._sichtbar(a.p) and e < 130.0): l.weg(a)
-		elif q.x > Rennen.START - 12.0 or a.v > 1.0: frei = false
+		if e > (55.0 if a.v > .5 else 14.0) and not (l.verkehr._sichtbar(a.p) and e < 130.0): l.weg(a)
+		elif q.x > Rennen.START - 4.0: frei = false
+		elif (_still > .4 or ph == "lauf") and a.get("sperre") != null: a.sperre = maxf(a.sperre, .6)          # wartet hinter uns, statt sich an der Linie vorbeizudrängeln
 	return frei
 
 # ------------------------------------------------------------------ Danach: Belohnung und Handy

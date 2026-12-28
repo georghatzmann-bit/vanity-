@@ -50,9 +50,11 @@ func nimm(d: Dictionary) -> void:
 	if not kern.fuehrt() or neu:
 		var ab := wrapf(s2 - s, -wege.lang * .5, wege.lang * .5); s = fposmod(s + (ab if neu and absf(ab) > .8 or absf(ab) > 5.0 else ab * .25), wege.lang)
 		if h != "leine" and hp.distance_to(p) > 2.5 and not neu: hp = p; if h in ["rennt", "heim"]: _weg_neu()
+		elif h in ["rennt", "heim"] and not neu:          # auf demselben Weg: weich nachziehen statt springen
+			var r := Wege.auf(_weg, _ws + .4) - Wege.auf(_weg, maxf(_ws - .4, 0.0)); if r.length() > .05: _ws = maxf(0.0, _ws + (p - hp).dot(r.normalized()) * .6)
 	if not neu: return
 	var alt := lage; var ah := h; var ad := dank; n = nn; lage = str(d.l); h = str(d.h); nr = int(_zahl(d, "nr", 0, 999, 0)); flucht = int(_zahl(d, "f", 0, 9, 0)); dank = int(_zahl(d, "d", 0, 1e6, 0)); ziel = Vector2(_zahl(d, "zx", -1500, 1500, 0), _zahl(d, "zz", -2000, 2000, 0))
-	if h != "leine" and (ah == "leine" or hp.distance_to(p) > 1.5): hp = p
+	if h != "leine" and (ah == "leine" or hp.distance_to(p) > 1.5 or h in ["sitzt", "ruhig", "wartet"]): hp = p          # wo er sitzt, sitzt er bei allen: der Koerper laeuft den Rest hin
 	_beginn(alt, ah, dank != ad and not _erste and alt == "weg" and lage == "wieder"); _erste = false
 	if d.has("kx") and not kern.fuehrt(): Sfx.go("knall", Vector3(_zahl(d, "kx", -1500, 1500, 0), ort().y + 1.0, _zahl(d, "kz", -2000, 2000, 0)), 6.0, .8)
 ## Nur der Gastgeber (allein: man selbst)
@@ -158,7 +160,7 @@ func takt(dt: float) -> void:
 	_bewege(dt); _saetze_takt(dt)
 	if geladen: _zeige(dt)
 func _denke(dt: float) -> void:
-	_sende -= dt; if _sende <= 0.0 and kern.netz.online() and lage != "pause": _sende = 1.0; kern.netz.alle({w = wer, z = zustand()})
+	_sende -= dt; if _sende <= 0.0 and kern.netz.online() and lage != "pause": _sende = .4 if h in ["rennt", "heim"] else 1.0; kern.netz.alle({w = wer, z = zustand()})
 	var na: Dictionary = kern.naechster(ort()); var st: float = kern.stunde()
 	match lage:
 		"pause":
@@ -283,7 +285,10 @@ func _alle_los() -> void:
 func _baue() -> void:
 	_stufe += 1; var p := wege.punkt(s); var r := wege.richtung(s); var y: float = Hoehe.hoehe(p)
 	match _stufe:
-		1: hund = Hund.baue(self); hund.setze(Vector3(hp.x, y, hp.y), atan2(-r.x, -r.y))
+		1:
+			hund = Hund.baue(self); hund.process_priority = -5
+			if h in ["rennt", "heim"]: r = Wege.auf(_weg, _ws + .6) - hp
+			hund.setze(Vector3(hp.x, y, hp.y), atan2(-r.x, -r.y) if r.length() > .05 else 0.0)
 		3: figur = kern.figur("Fabian", LEUTE_FARBEN, self); figur.stelle(Vector3(p.x, y, p.y), atan2(-r.x, -r.y)); _meine = Haltung.new(figur.g); _meine.hund = hund; hund.meide([[figur, .62]])
 		5: leine = Leine.new(); leine.boden = _boden; add_child(leine); _hund_haltung(); _hinweise()
 const Hoehe := preload("res://scripts/jobs/strecke.gd")
@@ -299,7 +304,7 @@ func _zeige(dt: float) -> void:
 	if dran and not _haende.has(dran): var g := _gang(dran); if g: var q: RefCounted = Haltung.new(g); q.hund = hund; _haende[dran] = q
 	for q: int in _haende.keys():
 		var w: RefCounted = _haende[q]; var g := _gang(q); if g != w.gang or g == null: w.weg(); _haende.erase(q); continue
-		w.kraul = q == dran and h != "folgt" and (q != ich or _hin_t < 0.0) and (q == ich or t > .7); w.leine = "l" if q == dran and h == "folgt" else ""; w.zug = Vector3.ZERO; w.takt(dt); if q != dran and w.frei(): _haende.erase(q)
+		w.kraul = q == dran and h != "folgt" and (q != ich or _hin_t < 0.0) and (q == ich or t > .7 and _bei(q).distance_to(hp) < 1.05); w.leine = "l" if q == dran and h == "folgt" else ""; w.zug = Vector3.ZERO; w.takt(dt); if q != dran and w.frei(): _haende.erase(q)
 	_ich_takt(dt, dran == ich and h != "folgt")
 	var hand := Vector3.INF; var vor := Vector3.DOWN
 	if _meine.leine != "" and _meine._l.r > .5: var x: Transform3D = figur.g.hand_welt("r"); hand = x.origin; vor = -x.basis.x
@@ -318,16 +323,20 @@ func _oese(hand: Vector3, dt: float) -> Vector3:
 	var a: Vector3 = hund.leib.knochen_welt("hals1"); var ax: Vector3 = (hund.leib.knochen_welt("kopf") - a).normalized(); var m: Vector3 = a + ax * (o - a).dot(ax); var weit := m.distance_to(o) - .010
 	var zu: Vector3 = (hand if hand != Vector3.INF else leine._p[leine.N - 2] + Vector3.DOWN * .2) - m; zu = (zu - ax * zu.dot(ax)).normalized(); _zur_hand = zu if _zur_hand == Vector3.ZERO else _zur_hand.slerp(zu, 1.0 - exp(-dt * 6.0)) if _zur_hand.dot(zu) > -.98 else zu; var r := (_zur_hand - ax * _zur_hand.dot(ax)).normalized(); return m + r * weit
 var _zur_hand := Vector3.ZERO
-## Koerper, durch die die Leine nicht geht: [Knochen, Punkt in Ruhelage, Knochen, Punkt, Halbmesser, Glieder am Halsband frei]. Masse aus dem Netz des Hundes
-const HUNDEKAPSELN := [["becken", Vector3(0, .395, .40), "lende", Vector3(0, .400, .18), .092, 1], ["lende", Vector3(0, .400, .18), "brust", Vector3(0, .410, -.03), .096, 1], ["lende", Vector3(0, .345, .15), "brust", Vector3(0, .325, -.01), .090, 1], ["hals1", Vector3(0, .435, -.04), "hals2", Vector3(0, .555, -.150), .078, 2], ["kopf", Vector3(0, .610, -.20), "kopf", Vector3(0, .585, -.34), .062, 1]]
+## Koerper, durch die die Leine nicht geht: [Knochen, Punkt in Ruhelage, Knochen, Punkt, Halbmesser, Glieder am Halsband frei, zweite Achse darunter]. Masse aus dem Netz des Hundes
+const HUNDEKAPSELN := [["becken", Vector3(0, .395, .40), "lende", Vector3(0, .400, .18), .100, 1], ["lende", Vector3(0, .400, .18), "brust", Vector3(0, .412, -.03), .100, 1, Vector3(0, .345, .15), Vector3(0, .325, -.01)], ["hals1", Vector3(0, .435, -.04), "hals2", Vector3(0, .555, -.150), .076, 1], ["kopf", Vector3(0, .610, -.20), "kopf", Vector3(0, .585, -.34), .062, 1]]
 func _kapseln() -> Array:
 	var o := []; if not hund.bereit(): return o
-	var l: Node3D = hund.leib; for k: Array in HUNDEKAPSELN: o.append([l.knochen_welt(k[0], k[1]), l.knochen_welt(k[2], k[3]), k[4], k[5]])
-	if lage != "runde" and h == "leine" and figur.g.r and is_instance_valid(figur.g.r) and figur.g.r.skel:          # beim Gehen ist sie nie an seinen Beinen
-		var s: Skeleton3D = figur.g.r.skel
+	var l: Node3D = hund.leib; for k: Array in HUNDEKAPSELN: o.append([l.knochen_welt(k[0], k[1]), l.knochen_welt(k[2], k[3]), k[4], k[5]] + ([l.knochen_welt(k[0], k[6]), l.knochen_welt(k[2], k[7])] if k.size() > 6 else []))
+	var wer_: Array = []; if h == "leine": wer_.append(figur.g)
+	if nr and (lage in ["kraul", "wieder"] or h == "folgt"): wer_.append(_gang(nr))
+	for g: Variant in wer_:
+		if g == null or not is_instance_valid(g.r) or not g.r.skel: continue
+		var paar := []; var s: Skeleton3D = g.r.skel
 		for x: String in ["l", "r"]:
 			var p := []; for n_: String in ["thigh_", "calf_", "foot_"]: p.append((s.global_transform * s.get_bone_global_pose(s.find_bone(n_ + x))).origin)
-			o.append([p[0], p[1], .085, 1]); o.append([p[1], p[2], .062, 1])
+			o.append([p[0], p[1], .085, 1]); o.append([p[1], p[2], .062, 1]); paar.append(p)
+		if paar.size() == 2: o.append([paar[0][0], paar[0][1], .070, 1, paar[1][0], paar[1][1]]); o.append([paar[0][1], paar[0][2], .055, 1, paar[1][1], paar[1][2]])          # auch die Luecke zwischen den Beinen ist zu
 	return o
 ## Fabian: geht die Runde, weicht aus, schaut zu dem, was gerade wichtig ist
 func _geht(dt: float) -> void:
@@ -336,7 +345,7 @@ func _geht(dt: float) -> void:
 	match lage:
 		"runde":
 			_weiche(dt, f); var q := wege.punkt(s + 1.0); var r := wege.richtung(s + 1.0); q += Vector2(-r.y, r.x) * _seit
-			var zh: Vector3 = hund.global_position - f; var vh := Vector2(zh.x, zh.z).dot(r); var im_weg := h == "leine" and vh > 0.0 and vh < .75 and absf(Vector2(zh.x, zh.z).cross(r)) < .40          # der Hund sitzt noch vor seinen Fuessen: kurz warten, bis er aufsteht
+			var zh: Vector3 = hund.global_position - f; var vh := Vector2(zh.x, zh.z).dot(r); var im_weg: bool = h == "leine" and vh > 0.0 and vh < .75 and absf(Vector2(zh.x, zh.z).cross(r)) < .38 and (hund.tempo < .3 or Vector2(-sin(hund.gier), -cos(hund.gier)).dot(r) < .4)          # der Hund sitzt noch vor seinen Fuessen: kurz warten, bis er aufsteht
 			_hund_weg = _hund_weg + dt if im_weg else 0.0; if im_weg and _hund_weg < 1.6: _an = true
 			if _an: figur.steh()
 			else: figur.geh(Vector3(q.x, f.y, q.y), 1.35)
@@ -381,15 +390,15 @@ func _hund_soll(a: String) -> bool:
 	if _art == a: return false
 	_art = a; return true
 func _hund_bild(dt: float) -> void:
-	hund.meide([[figur, .62], [Game.fuss, .46]] if Game.zu_fuss() and is_instance_valid(Game.fuss) else [[figur, .62]])
+	var re := Vector2(cos(figur.gier), -sin(figur.gier)) if h == "leine" else Vector2.ZERO; hund.meide([[figur, .62, re], [Game.fuss, .52]] if Game.zu_fuss() and is_instance_valid(Game.fuss) else [[figur, .62, re]])          # lieber rechts vorbei: da haelt er die Leine
 	var y: float = hund.global_position.y; var o := Vector2(hund.global_position.x, hund.global_position.z); if o.distance_to(hp) > 6.0: hund.setze(Vector3(hp.x, y, hp.y), hund.gier); leine.neu(); _art = ""
 	match lage:
 		"runde":
 			hund.beruhigt(1.0); var r := wege.richtung(s + .95); _stelle_platz(hp, atan2(-r.x, -r.y), dt); if _hund_soll("folge"): hund.folge(_platz, Vector3.ZERO)
-		"halt": hund.beruhigt(1.0); if hund.art != "schnueffel" and hund.tempo < .1 or _hund_soll("schn"): hund.schnueffel()
-		"plausch": hund.beruhigt(1.0); if _hund_soll("sitz"): hund.sitz()
-		"kraul": hund.beruhigt(1.0); if _hund_soll("kraul"): hund.streichel(true)
-		"schreck": hund.beruhigt(.35); if _hund_soll("duck"): hund.duck()
+		"halt": hund.beruhigt(1.0); if not _zu_nah() and (hund.art != "schnueffel" and hund.tempo < .1 or _hund_soll("schn")): hund.schnueffel()
+		"plausch": hund.beruhigt(1.0); if not _zu_nah() and _hund_soll("sitz"): hund.sitz()
+		"kraul": hund.beruhigt(1.0); if not _zu_nah() and _hund_soll("kraul"): hund.streichel(true)
+		"schreck": hund.beruhigt(.35); if not _zu_nah() and _hund_soll("duck"): hund.duck()
 		"versteck":
 			hund.beruhigt(.1); _stelle_platz(Vector2(figur.global_position.x, figur.global_position.z), figur.gier, 1.0); if _hund_soll("versteck"): hund.versteck(_platz)
 		"wieder":
@@ -412,6 +421,11 @@ func _hund_bild(dt: float) -> void:
 						else: hund.sitz()
 				"ruhig": hund.beruhigt(maxf(mut, .12)); if mut > .22 and _hund_soll("kraul"): hund.streichel(true)
 				"folgt": hund.beruhigt(1.0); _stelle_platz(hp, _gier(nr), dt); if _hund_soll("folge"): hund.folge(_platz, Vector3.ZERO)
+## Bleibt Fabian stehen, waehrend der Hund noch dicht an seinen Beinen vorbeilaeuft, geht der erst einen Schritt weiter, bevor er sich setzt
+func _zu_nah() -> bool:
+	if _art == "" and Vector2(hund.global_position.x - figur.global_position.x, hund.global_position.z - figur.global_position.z).length() < .72:
+		_art = "platz"; var v: Vector3 = hund.global_position - figur.global_position; v.y = 0.0; _wo_hin = figur.global_position + (v.normalized() if v.length() > .05 else Vector3.RIGHT) * .95; hund.geh(_wo_hin, 1.6)
+	return _art == "platz" and hund.art == "geh" and t < 2.5
 func _zu_ihm() -> float: var d: Vector3 = hund.global_position - figur.global_position; return atan2(d.x, d.z)
 ## Nicht dahin, wo die Leine zum Hund laeuft: sonst geht sie durch den Arm
 func _abseits(p: Vector2) -> bool: var k: Vector3 = hund.hand_ort(); var q := Vector2(k.x, k.z); return absf((p - q).angle_to(Vector2(figur.global_position.x, figur.global_position.z) - q)) > .95
@@ -423,11 +437,13 @@ func _ich_takt(dt: float, dran: bool) -> void:
 		if not _hin.is_empty(): _lass_los()
 		return
 	if _hin.is_empty():
+		if _hin_aus == n: return
+		if lage == "kraul" and t < 1.6 and (_art != "kraul" or hund.tempo > .1): return          # erst sitzt der Hund, dann weiss man, wo man sich hinhockt
 		_hin = Haltung.platz(hund.hand_ort(), hund.gier, z.global_position, func(p: Vector2) -> bool: return wege.frei(p) and p.distance_to(Vector2(figur.global_position.x, figur.global_position.z)) > .55 and (h != "leine" or _abseits(p)), _umweg.bind(z.global_position)); _hin_t = 5.0; _hin_s = {}; _druck_t = -.4; if not "fabian" in z.halt: z.halt.append("fabian")
 	if _hin_t > 0.0:
 		_hin_t -= dt; var d: Vector3 = _hin[0] - z.global_position; d.y = 0.0; var w := d.length()
 		if w > .30 and _hin_t > .5: z.fern = {weg = _um_beide(Vector2(z.global_position.x, z.global_position.z), Vector2(_hin[0].x, _hin[0].z)).normalized() * clampf(w * 1.4, .5, .95)}
-		elif w > .6: _lass_los(); _hin_t = 0.0; kern.wunsch(wer, "auf")          # nicht hingekommen: lieber stehen bleiben als durch ihn hindurch rutschen
+		elif w > .6: _lass_los(); _hin_aus = n; kern.wunsch(wer, "auf")          # nicht hingekommen: lieber stehen bleiben als durch ihn hindurch rutschen
 		else:
 			z.fern = {}; z.tempo = 0.0; z.global_position += d.limit_length(dt * .8); var dg := wrapf(float(_hin[1]) - z.gier, -PI, PI); z.gier = wrapf(z.gier + clampf(dg * 7.0, -4.2, 4.2) * dt, -PI, PI); if w < .03 and absf(dg) < .06 or _hin_t <= 0.0: _hin_t = -1.0
 	else:
@@ -443,7 +459,7 @@ func _um_beide(p: Vector2, z: Vector2) -> Vector2:
 ## Kosten fuer einen Platz, zu dem man um ihn herum muesste
 func _umweg(q: Vector2, von: Vector3) -> float:
 	var p := Vector2(von.x, von.z); return .8 if float(Hund.herum(p, q, Vector2(figur.global_position.x, figur.global_position.z), UM_IHN)[1]) != 0.0 else 0.0
-const UM_IHN := .58; var _hin_s := {}; var _hund_weg := 0.0; var _wo_hin := Vector3.ZERO
+const UM_IHN := .58; var _hin_s := {}; var _hin_aus := -1; var _hund_weg := 0.0; var _wo_hin := Vector3.ZERO
 func _lass_los() -> void:
 	_hin = []; _hin_t = 0.0; var z: Variant = Game.fuss; if is_instance_valid(z) and "fabian" in z.halt: z.halt.erase("fabian"); z.fern = {}
 ## Niemand laeuft durch die beiden hindurch

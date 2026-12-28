@@ -1,5 +1,6 @@
 extends SceneTree
 ## MERT ansehen, ohne Stadt: echter Kern (life/freunde.gd), echter Ablauf (life/freund_mert.gd), eigenes Moped mit echter Physik, Gelaende und Strasse nur als graue Flaeche aus den Kartenhoehen.
+## Umfahren ansehen: hinten noch "umfahren" anhaengen. Sparsam (1,4 GB statt bis 5 GB): --rendering-method gl_compatibility --rendering-driver opengl3
 ## ZT_TIMEOUT=300 tools/run.sh 640x480 --fixed-fps 60 --script res://dev/mert_studio.gd -- <ordner/> [moped]          (ohne Bild zum Pruefen: godot --headless ... -- <ordner/> s51 trocken)
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 var R: GDScript; var g: Node; var cam: Camera3D; var out := ""; var B := 400; var H := 400; var bogen: Array[Image] = []; var kern: Node3D; var M: Node3D; var b: RigidBody3D; var trocken := false
@@ -22,7 +23,8 @@ func _run() -> void:
 	var ev := root.get_node("Events"); ev.say.connect(func(w_: String, t: String, _s: float) -> void: print("  %s: %s" % [w_, t]))
 	await stelle(4.5, -1.6); kern = load("res://scripts/life/freunde.gd").new(); root.add_child(kern)
 	for x: String in kern.leute.keys(): if x != "mert": kern.leute[x].queue_free(); kern.leute.erase(x)
-	M = kern.leute.mert; await takt(60); await _ablauf(); quit()
+	M = kern.leute.mert; await takt(60); if a.has("umfahren"): await _umfahren(); quit(); return
+	await _ablauf(); quit()
 func takt(n: int) -> void:
 	for i in n: await physics_frame
 	await process_frame
@@ -46,6 +48,16 @@ func speicher(n: String, sp := 4) -> void:
 func r(s: float, q: float, h: float) -> Vector3: return R.raum(s, q) + Vector3.UP * h
 ## Blick von vorn auf die beiden an der Linie
 func vorne(s: float, weit := 5.2) -> void: await schuss(r(s + weit, -.6, 1.5), r(s - .6, -.35, .85), 36.0)
+## Schalter umfahren: Mein Moped steht ihm auf dem Heimweg im Weg, erst weiter vorn, dann direkt vor seinem Vorderrad (er setzt zurueck)
+func _umfahren() -> void:
+	for f: Array in [["5_vorbei", 62.0, .2, 0.0], ["6_zurueck", R.START - R.BUG + 2.0, R.mert_q(), 1.0]]:
+		M._setze("linie"); M.figur.an_linie(); await stelle(f[1], f[2]); M._setze("heim"); var o := R.raum(f[1], f[2]) as Vector3; var k := 0; var t := 0; var alt := -9.0; var zuletzt := 0
+		while k < 8 and t < 1500:
+			await takt(1); t += 1; var s: float = M.figur._s; if f[3] == 0.0 and s < f[1] - 13.0: continue
+			if f[3] == 0.0 and s - alt < 3.2 or f[3] > 0.0 and t - zuletzt < (40 if k > 1 else 60): continue
+			alt = s; zuletzt = t; k += 1; print("  %s Bild %d: s %.1f q %.2f v %.1f neben dem Weg %.2f, schraeg %.0f Grad, Abstand zum Moped %.2f m" % [f[0], k, s, M.figur._q, M.figur.v, M.figur._aus, rad_to_deg(R.vorn().angle_to(M.figur._h)), Vector2(M.figur.wo().x - o.x, M.figur.wo().z - o.z).length()])
+			await schuss(r(f[1] - 9.0, -5.4, 3.4), r(f[1] - .5, -.4, .4), 46.0)
+		speicher(f[0])
 func _ablauf() -> void:
 	var P: Vector2 = R.PLATZ; print("steht: art ", M.figur.art, " ", M.figur.wo(), " Bauzeit ", Time.get_ticks_msec())
 	await schuss(r(P.x + 6.5, -3.5, 1.7), r(P.x, P.y - 1.2, .8), 40.0); await schuss(r(P.x, P.y - 3.6, 1.4), r(P.x, P.y, .85), 36.0); await schuss(r(P.x + 2.6, P.y - 1.2, 1.5), r(P.x - .2, P.y, .9), 38.0); await schuss(r(P.x - 2.8, P.y - 1.4, 1.5), r(P.x, P.y, .85), 38.0); speicher("1_steht")

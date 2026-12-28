@@ -16,6 +16,7 @@ func bauen() -> void:
 	if ui.gibt("lobby"): _punkt("Online", func() -> void: ui.open_lobby())
 	_pf = _punkt("Fortschritt", func() -> void: var z := erster(sp_rechts); if z: z.grab_focus())
 	var lf := Api.laeuft(); if not lf.is_empty(): _punkt("Auftrag abbrechen", func() -> void: ui.frage("Auftrag abbrechen?", "Es kostet nichts, aber du bekommst auch keinen Lohn.", [["Abbrechen", "gefahr", func() -> void: Api.tu("abbrechen"); ui.zurueck()], ["Weiterfahren", "normal", Callable()]]))
+	var ad := get_tree().get_first_node_in_group("admin"); if ad and ad.darf(): _punkt("Admin", func() -> void: ui.zurueck(); ui.oeffne("admin_panel"))          # erst die Pause zu: das Spiel laeuft unter dem Panel weiter
 	_punkt("Zurücksetzen", _reset); _punkt("Fotomodus", _foto); _punkt("Einstellungen", func() -> void: ui.open_settings()); _punkt("Hauptmenü", _raus)
 	sp_unten.add_child(Stil.label(Stil.geld(int(Game.state.get("money", 0))), "titel2")); sp_unten.add_child(Stil.label(_wo(), "satz_leise")); sp_unten.add_child(B.luft(8)); sp_unten.add_child(B.Taste.new("musik", "Musik an oder aus", 30))
 	sp_rechts.visible = false; _stand_bauen()

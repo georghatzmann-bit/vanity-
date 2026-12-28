@@ -15,7 +15,7 @@ const GASTGEBER := "Das legt der Gastgeber fest."
 const ANSICHTEN := [["verfolger", "Verfolger", "Hinter dir. Beim Wheelie geht sie runter und wird weiter."], ["nah", "Nah dran", "Dicht hinter dir, wirkt schneller."], ["tief", "Tief am Hinterrad", "Knapp über dem Boden: Reifen, Qualm und Funken ganz groß."], ["seite", "Von der Seite", "Fährt neben dir her. So siehst du den Wheelie-Winkel am besten."], ["lenker", "Am Lenker", "Tacho und Vorderrad im Blick."], ["helm", "Helmkamera", "Durch deine eigenen Augen."], ["kino", "Kino", "Kameras am Straßenrand, wie im Film."]]
 ## Die ersten sechs braucht man wirklich, alles andere steht unter "Mehr"
 const WICHTIG := ["gas", "bremse", "links", "rechts", "kupplung", "springen"]
-const GRUPPEN := [["Schalten und Tricks", ["hoch", "runter", "schaltmodus", "absteigen", "gewicht_hinten", "gewicht_vorn", "handbremse", "vorderbremse", "nitro", "trick1", "trick2", "trick3"]], ["Sonstiges", ["interagieren", "handy", "karte", "kamera", "musik", "radio", "licht", "hupe", "reset", "foto", "sprechen", "boeller", "pause"]]]
+const GRUPPEN := [["Schalten und Tricks", ["hoch", "runter", "schaltmodus", "absteigen", "gewicht_hinten", "gewicht_vorn", "handbremse", "vorderbremse", "nitro", "trick1", "trick2", "trick3"]], ["Sonstiges", ["interagieren", "handy", "karte", "kamera", "musik", "radio", "licht", "hupe", "reset", "foto", "sprechen", "boeller", "pause", "admin"]]]
 var _reiter: Rubriken; var _rolle: ScrollContainer; var _liste: VBoxContainer; var _satz: Label; var _warte := -1.0; var _wartet: Array = []; var _takt := 0.0; var _merken := -1.0; var _reden: Reden; var _ab := -1; var _knopf: Control; var _offen := {}          ## Zugeklapptes: ab welcher Zeile, Knopf, welche Reiter offen sind
 
 static func ergaenzen() -> void:
@@ -34,6 +34,7 @@ func _init() -> void: super(); vorhang = -1.0; sp_breit = 1080.0
 func hinweise() -> Array: return [["links_rechts", "Ändern"], ["blaettern", "Bereich"], ["ui_cancel", "Zurück"]]
 func bauen() -> void:
 	spaltenbild("Einstellungen", 640.0, true); _reiter = Rubriken.new(REITER, spalte, 40); sp_zeilen.add_child(_reiter); _reiter.gewechselt.connect(_zeige); _reiter.hinein.connect(func() -> void: var z := erster(_liste); if z: z.grab_focus())
+	var ad := get_tree().get_first_node_in_group("admin"); if ad and ad.moeglich(): var ac := B.MenueZeile.new("Admin-Code", "", 26); ac.spalte = spalte; ac.size_flags_horizontal = SIZE_SHRINK_BEGIN; ac.pressed.connect(func() -> void: ui.oeffne("admin_code")); sp_unten.add_child(ac)
 	_rolle = B.rolle(); sp_rechts.add_child(_rolle); var m := B.rand(0, 0, 14, 12); m.size_flags_horizontal = SIZE_EXPAND_FILL; _rolle.add_child(m); _liste = B.spalte(2); m.add_child(_liste)
 	_satz = Stil.label("", "satz", null, true); _satz.custom_minimum_size.y = 76; _satz.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; var sr := B.rand(20, 0, 0, 0); sr.add_child(_satz); sp_rechts.add_child(sr)          # buendig mit der Schrift der Zeilen
 func _enter_tree() -> void: get_viewport().gui_focus_changed.connect(_satz_neu)
@@ -211,12 +212,14 @@ func _steuerung() -> void:
 		if g[1] == GRUPPEN[0][1]: _mehr("Alle anderen Tasten und alles auf Anfang.")
 		if g[0] != "": _titel(g[0])
 		for a: String in g[1]:
-			if not Eingabe.DEFAULT.has(a): continue
+			if not Eingabe.DEFAULT.has(a) or a == "admin" and not _ist_admin(): continue
 			_liste.add_child(_tastenzeile(a, Eingabe.name_fuer(a)))
 	_titel("Alles auf Anfang"); _dazu(B.aktion("Standard wiederherstellen", "Setzt alle Tasten zurück.", func() -> void: ui.frage("Tasten zurücksetzen?", "Deine eigene Belegung geht verloren.", [["Zurücksetzen", "gefahr", func() -> void: Eingabe.reset_keys(); _zeige(2)], ["Behalten", "normal", Callable()]])))
 	var hi := "Am Gamepad schalten Gang hoch und Gang runter zusammen die Automatik an oder aus."
 	if "key:Shift" in Game.settings.keys.get("kupplung", Eingabe.DEFAULT.kupplung) + Game.settings.keys.get("gewicht_hinten", Eingabe.DEFAULT.gewicht_hinten): hi += "\nFragt Windows nach der Einrastfunktion? Das kommt, wenn du oft schnell Shift tippst. Klick auf Nein. Ganz abschalten: Windows-Einstellungen, Barrierefreiheit, Tastatur, Einrastfunktion."
 	var hm := B.rand(20, 14, 0, 0); hm.add_child(Stil.label(hi, "satz_leise", null, true)); _liste.add_child(hm)
+## Nur wer Admin ist, sieht die Taste dafuer
+func _ist_admin() -> bool: var ad := get_tree().get_first_node_in_group("admin"); return ad != null and (ad.freigeschaltet() or ad.darf())
 func _tastenzeile(a: String, t: String) -> Control:
 	var r := B.reihe(10); r.custom_minimum_size.y = 56; var l := Stil.label(t, "satz"); l.size_flags_horizontal = SIZE_EXPAND_FILL; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; r.add_child(B.luft(0, 10)); r.add_child(l); r.set_meta("aktion", a)
 	for s in 3: var b := Belegung.new(a, s); b.accessibility_name = "%s, %s" % [Eingabe.name_fuer(a), ["Taste", "zweite Taste", "Gamepad"][s]]; b.pressed.connect(_warten.bind(b)); b.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(b)

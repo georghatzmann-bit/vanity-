@@ -22,7 +22,7 @@ var _h0 := 0.0; var _h1 := 0.0; var los_t := 0.0; var w := PackedFloat32Array();
 var verlust := 0.0                                                                                      ## so viele Sekunden hat ihn ein Auto auf der Strecke schon gekostet: Er ist jetzt bei weg(w, los_t - verlust)
 var im_weg := 0.0                                                                                       ## so lange (s) versperrt ihm gerade jemand den Weg (freund_mert.gd setzt es nach jedem Meckern auf 0)
 var unterwegs_t := 0.0                                                                                  ## s, seit er losgefahren ist (Heimweg): siehe freund_mert.gd _heimweg()
-var _aus := 0.0; var _aus_z := 0.0; var _fest := 0.0; var _geist := 0.0; var _zurueck := 0.0; var _such := 0.0            ## Umfahren: Meter neben dem Weg, wohin er will, wie lange er schon steht, drückt sich durch (s), setzt zurück (m)
+var _aus := 0.0; var _aus_z := 0.0; var _fest := 0.0; var _geist := 0.0; var _zurueck := 0.0; var _such := 0.0; var _aus_v := 0.0            ## Umfahren: Meter neben dem Weg, wohin er will, wie lange er schon steht, drückt sich durch (s), setzt zurück (m)
 var _s := PLATZ.x; var _q := PLATZ.y; var _a := 0.0; var _h := Vector2(0, -1); var _neig := 0.0; var _nick := 0.0; var _lenk := 0.0; var _stand := 1.0; var _t := 0.0; var _pf := PackedVector2Array(); var _pv := PackedFloat32Array(); var _px := 0.0; var _ds := 1.0; var _nach := HAELT; var _laedt: Array = []; var _da := false; var _zeichen := 0; var _winkel := .13; var _deko: Node3D; static var _runde := PackedVector2Array()
 
 # ------------------------------------------------------------------ Strecke
@@ -145,9 +145,9 @@ func hin() -> void:
 func _an_linie_rollen() -> void:
 	var p := PackedVector2Array(); var a := lage(Vector2(st.transform.origin.x, st.transform.origin.z)); var z := Vector2(START - BUG, mert_q())
 	if a.x > z.x - 3.0 or a.distance_to(z) > 25.0: an_linie(); return                      # zu dicht dran oder ganz woanders: gleich hinstellen (nur wenn ein Rechner hinterherhinkt)
-	var k := int((z.x - a.x) / .5)
+	var k := int((z.x - a.x) / .5); for i in 4: p.append(punkt(a.x - 2.0 + i * .5, a.y))          # zwei Meter hinter ihm gehören dazu, falls er zurücksetzen muss
 	for i in k + 1: var f := float(i) / k; p.append(punkt(lerpf(a.x, z.x, f), lerpf(a.y, z.y, smoothstep(.05, .85, f))))
-	_folge(p, .5, 2.4, LINIE)
+	_folge(p, .5, 2.4, LINIE); _px = 4.0
 ## Startschuss kommt in -t Sekunden (t kann schon laufen, wenn jemand spät dazukommt)
 func starten(plan_: PackedFloat32Array, t: float) -> void: an_linie() if art != LINIE else null; w = plan_; los_t = t; verlust = 0.0; _fluss = 1.0; _zeichen = 0; art = RENNT
 ## Nach Hause: geradeaus weiter, durch den Kreisel, auf der Gegenspur zurück und an seinen Platz. Ohne Eile
@@ -156,9 +156,9 @@ func heim() -> void:
 	if art == AUF:
 		art = AB; _t = 0.0; if _fahrer(): n.rider.absteigen(1.2)
 		return
-	var a := lage(Vector2(st.transform.origin.x, st.transform.origin.z)); var p := PackedVector2Array(); var z := HALT + 2.0; var s := a.x
+	var a := lage(Vector2(st.transform.origin.x, st.transform.origin.z)); var p := PackedVector2Array(); var z := HALT + 2.0; var s := a.x; for i in 3: p.append(punkt(a.x - 3.0 + i, a.y))
 	while s < z: p.append(punkt(s, lerpf(a.y, MITTE + .5, smoothstep(a.x, a.x + 14.0, s)))); s += 1.0
-	p.append_array(runde()); _folge(_weich(p, 5), 1.0, 11.5, AB)
+	p.append_array(runde()); _folge(_weich(p, 5), 1.0, 11.5, AB); _px = 3.0
 ## Kommt angefahren (es wird Abend, und der Spieler steht schon da): nur das letzte Stück
 func kommt() -> void: var r := runde(); var p := r.slice(maxi(0, r.size() - 190)); _stand = 0.0; _daneben(false); _folge(p, 1.0, 11.5, AB); v = 9.0; var q := p[0]; var o := lage(q); _s = o.x; _q = o.y; _h = (p[1] - q).normalized(); _schreib(0.0); _zeigen()
 ## Der Weg um den Block, einmal gerechnet: ein Punkt je Meter
@@ -201,7 +201,8 @@ func takt(dt: float) -> void:
 			v = 0.0; am_boden = 1.0 if _t < 1.1 else 0.0
 			if _t > 1.75: _an_linie_rollen() if _nach == LINIE else heim()
 		ROLLT, HEIM:
-			unterwegs_t += dt; var i := mini(int(_px), _pf.size() - 2); vz = maxf(_pv[i] if _px < _pf.size() - 1.05 else 0.0, .35); _umfahren(dt); vz = minf(vz, _frei()); var steckt := vz < .1
+			unterwegs_t += dt; var i := mini(int(_px), _pf.size() - 2); vz = maxf(_pv[i] if _px < _pf.size() - 1.05 else 0.0, .35); _umfahren(dt); vz = minf(vz, _frei()); if _naechstes < 14.0 and absf(_aus_z) > .1: vz = minf(vz, 6.5)          # langsamer, wo er an jemandem vorbeimuss
+			var steckt := vz < .1
 			im_weg = im_weg + dt if steckt else 0.0; _fest = _fest + dt if steckt else maxf(0.0, _fest - dt * 3.0)
 			if _zurueck > 0.0: vz = -.7; _zurueck -= maxf(-v, 0.0) * dt
 			v = move_toward(v, vz, dt * (1.6 if art == ROLLT else 2.6 if vz > v else 5.0)); _px = maxf(0.0, _px + v * dt / _ds); am_boden = 0.0
@@ -212,7 +213,7 @@ func takt(dt: float) -> void:
 				if _nach == LINIE: _umfahren_aus(); art = LINIE; _s = START - BUG; _q = mert_q(); _h = vorn()
 				else: art = AB; _t = 0.0; if _fahrer(): n.rider.absteigen(1.4)
 			if art == ROLLT or art == HEIM or art == AB:
-				i = mini(int(_px), _pf.size() - 2); var re := _rechts(i); var a0 := _aus; _aus = move_toward(_aus, _aus_z, absf(v) * dt * (.9 if absf(v) < 2.0 else .45)); var gr := maxf(0.0, (_pf.size() - 1 - _px) * _ds - ENDE_FREI[0 if _nach == LINIE else 1]) * .4; _aus = clampf(_aus, -gr, gr); var p := _pf[i].lerp(_pf[i + 1], _px - i) + re * _aus; var l := lage(p); _s = l.x; _q = l.y; var d := _pf[mini(i + 2, _pf.size() - 1)] - _pf[maxi(0, i - 1)]; var hz := d.normalized() if d.length() > .01 else _h; if v > .15: hz = (hz + re * clampf((_aus - a0) / maxf(v * dt, .001), -1.0, 1.0)).normalized()
+				i = mini(int(_px), _pf.size() - 2); var re := _rechts(i); var a0 := _aus; _aus_v = move_toward(_aus_v, clampf((_aus_z - _aus) * 2.2, -absf(v) * _schraeg(), absf(v) * _schraeg()), dt * (3.0 + absf(v) * .35)); _aus += _aus_v * dt; var gr := maxf(0.0, (_pf.size() - 1 - _px) * _ds - ENDE_FREI[0 if _nach == LINIE else 1]) * .4; _aus = clampf(_aus, -gr, gr); var p := _pf[i].lerp(_pf[i + 1], _px - i) + re * _aus; var l := lage(p); _s = l.x; _q = l.y; var d := _pf[mini(i + 2, _pf.size() - 1)] - _pf[maxi(0, i - 1)]; var hz := d.normalized() if d.length() > .01 else _h; if v > .15: hz = (hz + re * clampf((_aus - a0) / maxf(v * dt, .001), -1.0, 1.0)).normalized()
 				var kr := _h.angle_to(hz) / maxf(v * dt, .02) if v > .2 else 0.0; _h = _h.slerp(hz, 1.0 - exp(-dt * 9.0)).normalized(); _neig = lerpf(_neig, clampf(atan(v * v * clampf(kr, -.4, .4) / 9.81), -.55, .55), 1.0 - exp(-dt * 4.0)); _lenk = lerpf(_lenk, clampf(kr * 1.2, -.5, .5), 1.0 - exp(-dt * 6.0))
 		LINIE: v = 0.0; _neig = 0.0; _lenk = lerpf(_lenk, 0.0, 1.0 - exp(-dt * 5.0)); am_boden = 0.0
 		RENNT: _renn_takt(dt); am_boden = 0.0
@@ -254,14 +255,16 @@ func _frei() -> float:
 	var hier := punkt(_s, _q); var o := 99.0; if _geist > 0.0: return 1.6          # siehe _umfahren()
 	for z: Array in _hindernisse():
 		var d: Vector2 = (z[0] as Vector2) - hier; var l := d.dot(_h); var q := absf(d.dot(Vector2(-_h.y, _h.x))); if l > .3 and l < 3.2 + v * 1.1 and q < float(z[1]): o = minf(o, maxf(0.0, (l - 2.6) * .8))
-	if o < 1.0 and absf(_aus_z - _aus) > .15 and _naechstes > 1.75: return 1.0          # er kurvt im Schritt drum herum
+	if o < 1.0 and absf(_aus_z - _aus) > .15 and _naechstes > 2.4: return 1.1          # er kurvt im Schritt drum herum
 	return o if o > .25 else 0.0
 ## Steht etwas auf seinem Weg (abgestelltes Moped, jemand zu Fuß, ein Auto, das nicht weiterfährt), fährt er daran vorbei, lieber links. Steht er schon zu dicht davor, setzt er erst zurück.
 ## Ist wirklich alles zu, wartet er 10 s und drückt sich dann durch. So kommt er immer nach Hause
 const BREIT := Vector2(-3.4, 1.5)                                              ## so weit darf er dabei neben seinen Weg (links, rechts)
 const ENDE_FREI := [1.0, 5.0]                                                      ## die letzten Meter fährt er wieder genau auf seinem Weg
 var _naechstes := 99.0
-func _umfahren_aus() -> void: _aus = 0.0; _aus_z = 0.0; _fest = 0.0; _geist = 0.0; _zurueck = 0.0; _such = 0.0; _naechstes = 99.0
+## So schräg zieht er hinüber: im Schritt eng, im Fahren nur leicht
+func _schraeg() -> float: return 0.0 if v < 0.0 else lerpf(.7, .2, smoothstep(1.5, 7.0, absf(v)))
+func _umfahren_aus() -> void: _aus = 0.0; _aus_v = 0.0; _aus_z = 0.0; _fest = 0.0; _geist = 0.0; _zurueck = 0.0; _such = 0.0; _naechstes = 99.0
 func _rechts(i: int) -> Vector2: var d := _pf[mini(i + 2, _pf.size() - 1)] - _pf[maxi(0, i - 1)]; d = d.normalized() if d.length() > .01 else _h; return Vector2(-d.y, d.x)
 func _umfahren(dt: float) -> void:
 	_geist = maxf(0.0, _geist - dt); if _fest > 10.0: _fest = 0.0; _geist = 5.0
@@ -283,7 +286,7 @@ func _umfahren(dt: float) -> void:
 			var kost := absf(o - _aus) + (.6 if o > 0.0 else 0.0); if kost < gut and frei.call(o): gut = kost; ziel = o
 			o += .2
 		_aus_z = ziel if gut < INF else 0.0
-	if _aus_z != 0.0 and absf(_aus_z - _aus) > .8 and _naechstes < 2.9 and v < .15 and _fest > 1.2 and _zurueck <= 0.0 and _px * _ds > 2.0 and _hinten_frei(): _zurueck = 1.7
+	if _aus_z != 0.0 and absf(_aus_z - _aus) > .8 and _naechstes < 2.6 and v < .15 and _fest > .7 and _zurueck <= 0.0 and _px * _ds > 1.8 and _hinten_frei(): _zurueck = 2.2
 	elif not _hinten_frei(): _zurueck = 0.0
 func _hinten_frei() -> bool:
 	var hier := punkt(_s, _q)

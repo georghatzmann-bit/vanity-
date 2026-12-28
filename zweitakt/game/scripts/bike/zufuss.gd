@@ -210,7 +210,7 @@ func _bereit() -> bool: return b.input_enabled and halt.is_empty()
 func _wunsch() -> Vector2:
 	if not fern.is_empty(): return fern.get("weg", Vector2.ZERO)
 	if not _bereit() or not InputMap.has_action(&"gas"): return Vector2.ZERO
-	var x := Input.get_action_strength(&"rechts") - Input.get_action_strength(&"links"); var y := Input.get_action_strength(&"gas") - Input.get_action_strength(&"bremse"); var sy := Input.get_joy_axis(0, JOY_AXIS_LEFT_Y); if absf(sy) > .18: y -= sy
+	var x: float = (Input.get_action_strength(&"rechts") - Input.get_action_strength(&"links")) * b.lenk_mal; var y := Input.get_action_strength(&"gas") - Input.get_action_strength(&"bremse"); var sy := Input.get_joy_axis(0, JOY_AXIS_LEFT_Y); if absf(sy) > .18: y -= sy
 	var k := get_viewport().get_camera_3d(); var g := gier; if k: var f := -k.global_basis.z; if Vector2(f.x, f.z).length() > .1: g = atan2(-f.x, -f.z)
 	return Vector2(-sin(g) * y + cos(g) * x, -cos(g) * y - sin(g) * x).limit_length(1.0)
 func _rennt() -> bool: return bool(fern.get("rennen", false)) if not fern.is_empty() else InputMap.has_action(&"kupplung") and Input.get_action_strength(&"kupplung") > .4

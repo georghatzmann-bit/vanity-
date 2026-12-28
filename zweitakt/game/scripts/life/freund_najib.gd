@@ -10,10 +10,25 @@ const Werk := preload("res://scripts/bike/werk_gang.gd")
 const Boeller := preload("res://scripts/shop/boeller.gd")
 const FREI := 90.0                                       ## so weit muss jeder weg sein, bevor er kommt oder geht
 const FARBEN := {art = "boss", helm_art = "ohne"}
-const STEHT := Vector2(-6.60, -.34); const LEHNT := Vector2(-6.20, -.32); const KISTE := Vector2(-7.02, -1.20)       ## im Rahmen des Platzes
+const STEHT := Vector2(-6.74, -.34); const LEHNT := Vector2(-6.70, -.32); const KISTE := Vector2(-7.02, -1.20)       ## im Rahmen des Platzes
 const TISCH := .735; const KANTE := -6.035
-const HOCKT := .38                                       ## halb auf der Kante sitzen: so weit in die Knie, der Oberkoerper bleibt dabei gerade
-const NEIGT := .075                                      ## rad, so weit lehnt er sich zurueck
+const HOCKT := .845                                      ## m ueber dem Boden: so hoch sind die Hueftgelenke, wenn das Gesaess an der Tischkante ruht
+const TIEF := .105                                       ## m von den Hueftgelenken bis zur Kante. Die Fuesse bleiben bei LEHNT stehen, also ein gutes Stueck davor: so sind die Beine fast gestreckt
+const NEIGT := .14                                       ## rad, so weit lehnt er sich zurueck
+## Gang fuer den Tisch: Die Fuesse stehen, das Becken geht nach hinten an die Kante. lehnt 0..1 · huefte = Mitte zwischen den Hueftgelenken in der Welt, wenn er ganz angelehnt ist
+class Anlehnen extends "res://scripts/bike/zufuss_gang.gd":
+	var lehnt := 0.0; var huefte := Vector3.ZERO
+	func _haende(dt: float) -> void:
+		if lehnt > .001: _anlehnen(lehnt)
+		super(dt)
+	func _anlehnen(e: float) -> void:
+		var L: Array[Quaternion] = r.L; var bi: Dictionary = r.bi; var off: Vector3 = r._hip_off; var f := {}; for s: String in S: f[s] = [r.P[bi["foot_" + s]], r.R[bi["foot_" + s]], (r.P[bi["calf_" + s]] as Vector3) - ((r.P[bi["thigh_" + s]] as Vector3) + (r.P[bi["foot_" + s]] as Vector3)) * .5]
+		var q0: Quaternion = r.R[0]; var h := ((r.P[0] as Vector3) + q0 * off).lerp(lage().affine_inverse() * huefte, e); L[0] = Quaternion(Vector3.RIGHT, NEIGT * e) * q0; r.wurzel = h - L[0] * off - r.rh[0]
+		var ge := Quaternion(Vector3.RIGHT, -NEIGT * .45 * e); L[bi.neck_01] = ge * (L[bi.neck_01] as Quaternion); L[bi.head] = ge * (L[bi.head] as Quaternion); r._fk()          # der Kopf bleibt gerade
+		for s: String in S:
+			var th: int = bi["thigh_" + s]; var p: Vector3 = f[s][0]; var a: Vector3 = r.P[th]; var lg: Vector2 = r.laenge["thigh_" + s]; var d := p - a; var lm := (lg.x + lg.y) * .999; if d.length() > lm: p = a + d.normalized() * lm
+			var pol: Vector3 = f[s][2]; pol = pol.normalized().lerp(Vector3(-.12 if s == "l" else .12, .35, -1), e); r._ik(th, bi["calf_" + s], bi["foot_" + s], p, pol.normalized(), r.rn["thigh_" + s], lg); r._setz(bi["foot_" + s], f[s][1])
+		r._fk()
 const S := {
 	neu = ["Kennen wir uns? Egal. Schau dich um.", "Wer hat dich geschickt? Mert? Dachte ich mir.", "Na, verlaufen? Nein? Gut. Ich bin Najib."],
 	hallo = ["Na, du schon wieder.", "Da ist er ja. Was darf's sein?", "Schau, was heute da ist.", "Pssst. Komm her.", "Heute sind gute Sachen dabei.", "Alles frisch. Also, fast alles.", "Ey, schön dich zu sehen. Hast du Geld dabei?", "Ich hab nichts gesehen, du hast nichts gesehen. Was brauchst du?", "Preise sind heute besser als im Laden. Wie immer.", "Komm ran, ich beiß nicht."],
@@ -54,7 +69,7 @@ func aufraeumen() -> void: _da = false; _gegruesst = -999.0; _hier = false; _red
 
 # ------------------------------------------------------------------ Aufbau
 func _bauen() -> void:
-	figur = kern.figur("Najib", FARBEN, self); figur.add_to_group("kein_boeller"); figur.stelle(_p(LEHNT), Platz.blick(Vector2(-1, 0))); _stoffe()
+	figur = kern.figur("Najib", FARBEN, self); figur.add_to_group("kein_boeller"); figur.nimm(figur.r, Anlehnen.new()); figur.stelle(_p(LEHNT), Platz.blick(Vector2(-1, 0))); _stoffe()
 	_hk = Node3D.new(); add_child(_hk); _hk.global_position = _p(Vector2(-6.80, -.95)); kern.hilfe("Najib fragen, was er hat", _hk, _oeffne, 2.1)
 	_bund = _scheine(14); _stapel = _scheine(9); _schein = _scheine(1); for m: MeshInstance3D in [_bund, _stapel, _schein]: add_child(m); m.top_level = true; m.visible = false
 	_pos = "lehnen"; _pt = 0.0; _pd = 14.0; _lk = 1.0; _neig = 1.0
@@ -140,28 +155,29 @@ func _haltung(dt: float) -> void:
 		else: var l := ["lehnen", "zaehlen", "schauen"]; l.erase(_pos); var n: String = l[randi() % l.size()]; _wechsel(n, {lehnen = 16.0, zaehlen = 11.0, schauen = 9.0}[n] * randf_range(.8, 1.3))
 	var ziel := _p(LEHNT if _pos == "lehnen" else STEHT); var g: RefCounted = figur.g; var fp: Vector3 = figur.global_position; var w := Vector2(ziel.x - fp.x, ziel.z - fp.z).length()
 	# Erst gerade hinstellen, dann einen kleinen Schritt gehen: rueckwaerts an den Tisch, vorwaerts wieder weg
-	var weg_ := _lk > .03 and _pos != "lehnen"; if w > .02 and not weg_ and _zk < .05: var s := minf(w, dt * .42 * smoothstep(0.0, .3, _pt)); fp += Vector3(ziel.x - fp.x, 0, ziel.z - fp.z).normalized() * s; figur.global_position = fp
-	var am := _pos == "lehnen" and w < .03; _lk = move_toward(_lk, 1.0 if am else 0.0, dt * 1.5); _neig = move_toward(_neig, 1.0 if am else 0.0, dt * 1.1)
-	var zaehlt := _pos == "zaehlen" and w < .05 and _angst <= 0.0; _zk = move_toward(_zk, 1.0 if zaehlt else 0.0, dt * 2.0)
+	var weg_ := _lk + _neig > .03 and _pos != "lehnen"; if w > .02 and not weg_ and _zk < .05: var s := minf(w, dt * .42 * smoothstep(0.0, .3, _pt)); fp += Vector3(ziel.x - fp.x, 0, ziel.z - fp.z).normalized() * s; figur.global_position = fp
+	var am := _pos == "lehnen" and w < .03; _neig = move_toward(_neig, 1.0 if am else 0.0, dt * .95); _lk = move_toward(_lk, 1.0 if am and _neig > .45 else 0.0, dt * 1.8)          # erst das Becken, dann die Haende: sonst reichen die Arme nicht bis zur Kante
+	var zaehlt := _pos == "zaehlen" and w < .05 and _angst <= 0.0 and _lk <= .01 and _neig < .3; _zk = move_toward(_zk, 1.0 if zaehlt else 0.0, dt * 2.0)
 	var soll := Platz.blick(Vector2(-1, -.12)); if _pos == "reden" or _pos == "zaehlen" and nah: var v := i.global_position - fp; soll = atan2(-v.x, -v.z)
 	elif _pos == "zaehlen": soll = Platz.blick(Vector2(-.72, -.70))
 	elif _pos == "schauen": soll = Platz.blick(Vector2(-.30, -.95) if fmod(_pt, 8.0) < 4.2 else Vector2(-.9, .42))
+	if _neig > .12: soll = Platz.blick(Vector2(-1, -.12))          # solange er am Tisch lehnt, dreht er sich nicht
 	figur.dreh(soll)
 	# Wohin er schaut
 	_bt -= dt; if _pos in ["reden", "zaehlen"] and nah and (_pos == "reden" or fmod(_pt, 2.6) < .9): _blick = i.global_position + Vector3.UP * (1.45 if Game.zu_fuss() else 1.25)
 	elif _bt <= 0.0: _bt = randf_range(1.4, 3.6); var q: Vector2 = [Vector2(-9, -7), Vector2(-13, 3), Vector2(-7.5, -6), Vector2(-4, -8), Vector2(-16, -2)][randi() % 5]; _blick = Platz.welt3(q, fp.y + randf_range(.9, 1.9))
 	if _pos == "zaehlen" and not (nah and fmod(_pt, 2.6) < .9): _blick = fp + Basis(Vector3.UP, figur.gier) * Vector3(0, 1.05, -.42)
-	figur.schau(_blick); var sitzt := smoothstep(0.0, 1.0, _neig); g.hocke = HOCKT * sitzt; g.beuge = lerpf(g.beuge, .07 * _zk - .74 * HOCKT * sitzt, 1.0 - exp(-dt * 6.0)); _haende(dt, g); figur.takt(dt); _nachher(g)
+	figur.schau(_blick); g.lehnt = smoothstep(0.0, 1.0, _neig); g.huefte = Platz.welt3(Vector2(KANTE - TIEF, LEHNT.y), float(platz.punkte.boden) + HOCKT); g.beuge = lerpf(g.beuge, .07 * _zk, 1.0 - exp(-dt * 6.0)); _haende(dt, g); figur.takt(dt); _nachher(g)
 	if _pos == "reden" and _red > 0.0 and not figur.gestikuliert() and randf() < dt / 3.4: figur.geste(["schimpfen", "daumen", "lachen"][randi() % 3])
 
-## Weltlage der geneigten Figur: er lehnt sich um die Fersen zurueck
-func _schief(g: RefCounted) -> Transform3D: var l: Transform3D = g.lage(); var f := Vector3(0, 0, .06); return l * Transform3D(Basis.IDENTITY, f) * Transform3D(Basis(Vector3.RIGHT, NEIGT * smoothstep(0.0, 1.0, _neig)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -f)
+## Weltlage der Figur (Pruefstand). Das Anlehnen macht der Gang selbst, die Figur kippt nicht mehr im Ganzen
+func _schief(g: RefCounted) -> Transform3D: return g.lage()
 func _haende(dt: float, g: RefCounted) -> void:
 	if _lk > .01:          # beide Haende auf der Tischkante hinter ihm
-		var h := float(platz.punkte.boden) + TISCH; var zur: Transform3D = g.lage() * _schief(g).affine_inverse(); var k := smoothstep(0.0, 1.0, _lk)
+		var h := float(platz.punkte.boden) + TISCH; var k := smoothstep(0.0, 1.0, _lk)
 		for s: String in ["l", "r"]:
 			var y: float = LEHNT.y + (-.25 if s == "l" else .24); var o := Platz.welt3(Vector2(KANTE + .018, y), h + .016 + .06 * sin(PI * k) * (1.0 - k)); var fi := Platz.welt3(Vector2(1.0, -.35 if s == "l" else .35), 0.0) - Platz.welt3(Vector2.ZERO, 0.0)
-			g.greif[s] = {x = zur * Werk.griff(s, o, fi.normalized(), Vector3.DOWN), k = k, f = "locker", pol = Vector3(-.55 if s == "l" else .55, -.35, .75)}; _hz = true
+			g.greif[s] = {x = Werk.griff(s, o, fi.normalized(), Vector3.DOWN), k = k, f = "locker", pol = Vector3(-.55 if s == "l" else .55, -.35, .75)}; _hz = true
 	elif _zk > .01:
 		var x: Transform3D = g.lage(); _ph += dt * 1.55 * (.8 + .4 * sin(_pt * .7)); var u := fmod(_ph, 1.0); var hin := smoothstep(.0, .30, u) * (1.0 - smoothstep(.46, .82, u)); var k := smoothstep(0.0, 1.0, _zk)
 		var li := Vector3(-.055, 1.085, -.315); var re := Vector3(.115, 1.075, -.300).lerp(li + Vector3(.052, .030, -.028), hin) + Vector3(0, .018 * sin(PI * u), 0)
@@ -169,7 +185,6 @@ func _haende(dt: float, g: RefCounted) -> void:
 		g.greif.r = {x = Werk.griff("r", x * re, x.basis * Vector3(-.62, .05, -.78), x.basis * Vector3(-.45, .62, .62)), k = k, f = "handy", pol = Vector3(.55, -.8, .2)}; _hz = true
 	elif _hz: g.greif.erase("l"); g.greif.erase("r"); _hz = false
 func _nachher(g: RefCounted) -> void:
-	if _neig > .001: figur.r.global_transform = _schief(g)
 	var an := _zk > .5; _bund.visible = an; _stapel.visible = an; _schein.visible = an and fmod(_ph, 1.0) > .42 and fmod(_ph, 1.0) < .86; if not an: return
 	var L: Transform3D = g.hand_welt("l"); var R: Transform3D = g.hand_welt("r"); var x: Transform3D = g.lage()
 	_bund.global_transform = Transform3D(x.basis * Basis(Vector3.RIGHT, .95), L.origin + x.basis * Vector3(.030, .022, -.020)); _stapel.global_transform = Transform3D(x.basis * Basis(Vector3.RIGHT, .95), R.origin + x.basis * Vector3(-.030, .020, -.018)); _schein.global_transform = Transform3D(x.basis * Basis(Vector3.RIGHT, .70), R.origin + x.basis * Vector3(-.045, .034, -.034))

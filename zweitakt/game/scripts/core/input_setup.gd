@@ -15,13 +15,14 @@ const DEFAULT := {
 	handy = ["key:T", "joy:11"],                    ## Steuerkreuz: hoch = Handy, links/rechts = schalten, runter = zuruecksetzen
 	sprechen = ["key:Z"],                           ## deutsche Tastatur: Y, links unten neben X (V ist die Kamera). Am Pad ist ab Werk kein Knopf mehr frei
 	boeller = ["key:J"],                            ## Boeller von Najib: druecken = anzuenden, halten = andere Sorte. Tut nichts, solange man keine hat (shop/boeller.gd)
+	admin = ["key:F8"],                             ## Admin-Panel auf und zu. Tut nur etwas, wenn man Admin ist (net/admin.gd). F1 bis F7 gehoeren der Kamera
 	radio = ["key:B"], musik = ["key:K"],         ## Sender wechseln, Musik stumm (scripts/audio/music.gd)
 }
 const NAMES := {
 	gas = "Gas", bremse = "Bremse", links = "Links", rechts = "Rechts", gewicht_hinten = "Nach hinten lehnen", gewicht_vorn = "Nach vorn lehnen",
 	springen = "Springen", vorderbremse = "Nur Vorderbremse", kupplung = "Kupplung (Wheelie, Stoppie)", hoch = "Gang hoch", runter = "Gang runter", nitro = "Nitro", hupe = "Hupe", licht = "Licht",
 	kamera = "Kamera wechseln", reset = "Zurücksetzen", interagieren = "Benutzen, ab- und aufsteigen", absteigen = "Absteigen (geht überall)", trick1 = "Trick 1", trick2 = "Trick 2", trick3 = "Trick 3", karte = "Karte",
-	pause = "Pause", foto = "Foto", handbremse = "Hinterrad blockieren (Drift)", handy = "Handy", radio = "Radio: nächster Sender", musik = "Musik aus / an", schaltmodus = "Automatik an/aus", sprechen = "Sprechen (online)", boeller = "Böller anzünden (halten: andere Sorte)",
+	pause = "Pause", foto = "Foto", handbremse = "Hinterrad blockieren (Drift)", handy = "Handy", radio = "Radio: nächster Sender", musik = "Musik aus / an", schaltmodus = "Automatik an/aus", sprechen = "Sprechen (online)", boeller = "Böller anzünden (halten: andere Sorte)", admin = "Admin-Panel",
 }
 const JOY := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "Ansicht", 6: "Menü", 7: "L3", 8: "R3", 9: "LB", 10: "RB", 11: "Kreuz ↑", 12: "Kreuz ↓", 13: "Kreuz ←", 14: "Kreuz →", 15: "Teilen"}
 const AXIS := {"0-": "Stick ←", "0+": "Stick →", "1-": "Stick ↑", "1+": "Stick ↓", "4+": "LT", "5+": "RT", "2-": "R-Stick ←", "2+": "R-Stick →", "3-": "R-Stick ↑", "3+": "R-Stick ↓"}
@@ -59,6 +60,7 @@ static func umzug(einst: Dictionary) -> void:
 static func umzug_absteigen(einst: Dictionary) -> void: _umzug_neu(einst, "absteigen", ["key:O", "key:Y", "key:I", "key:Comma"])
 static func umzug_sprechen(einst: Dictionary) -> void: _umzug_neu(einst, "sprechen", ["key:U", "key:O", "key:Y", "key:I", "key:Comma"])
 static func umzug_boeller(einst: Dictionary) -> void: _umzug_neu(einst, "boeller", ["key:O", "key:Y", "key:I", "key:Comma"])
+static func umzug_admin(einst: Dictionary) -> void: _umzug_neu(einst, "admin", ["key:F9", "key:F10", "key:F12"])
 static func _umzug_neu(einst: Dictionary, was: String, frei: Array) -> void:
 	if not einst.get("keys") is Dictionary or einst.keys.is_empty() or einst.keys.has(was): return
 	var weg := {}
@@ -70,7 +72,7 @@ static func _umzug_neu(einst: Dictionary, was: String, frei: Array) -> void:
 	einst.keys[was] = []
 
 static func setup() -> void:
-	var g := _game(); if g: umzug(g.settings); umzug_absteigen(g.settings); umzug_sprechen(g.settings); umzug_boeller(g.settings)
+	var g := _game(); if g: umzug(g.settings); umzug_absteigen(g.settings); umzug_sprechen(g.settings); umzug_boeller(g.settings); umzug_admin(g.settings)
 	var own: Dictionary = g.settings.get("keys", {}) if g else {}
 	for a in DEFAULT:
 		var dz := 0.18 if a in ["links", "rechts"] else (0.45 if a in ["gewicht_hinten", "gewicht_vorn"] else 0.06)

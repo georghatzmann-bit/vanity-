@@ -2,6 +2,7 @@ extends "res://scripts/life/freund.gd"
 ## MAXI und seine Schwalbe. Sie steht irgendwo am Strassenrand und will nicht anspringen. Wer anhaelt und hilft (F), dem laeuft er eine Runde hinterher, bis sie wieder ausgeht.
 ## ABLAUF (fuehrt der Gastgeber, allein man selbst): weg -> steht (tritt vergeblich an) -> hilft (h = Spieler, a = Handgriff) -> an (zwei Tritte, laeuft, steigt auf) -> wartet -> faehrt -> aus (rollt an den Rand) -> weg
 ##   zustand {p Phase, o Nummer in ORTE, h Helfer, a Handgriff (maxi_hilfe.gd ARTEN), n zaehlt jede Hilfe, e [x, z, Gier] wo er zuletzt steht} · unterwegs {f = [x, z, Gier, m/s, Motor]} achtmal je Sekunde ohne Sicherung
+## Wer hilft, kann jederzeit aufhoeren: Lauftaste, Springen oder F (_will_weg). Dann gibt es kein Geld, Maxi steht wieder da, und beim naechsten Mal ist es derselbe Handgriff
 ## Nichts haengt: jede Phase hat eine Hoechstzeit. Wer hilft, bekommt auf seinem eigenen Rechner Geld, jedes fuenfte Mal ein Teil.
 ## Pruefstaende: dev/test_freunde_ort.gd (Plaetze), dev/test_maxi.gd (Ablauf), dev/maxi_studio.gd (Bilder)
 const Strecke := preload("res://scripts/jobs/strecke.gd"); const Sfx := preload("res://scripts/audio/sfx.gd"); const AufAb := preload("res://scripts/bike/auf_ab.gd")
@@ -11,7 +12,7 @@ const ORTE := [[-32.9, 1063.3, -78.0, "Mühlweg"], [488.0, 890.8, -67.0, "Leonbe
 	[-863.0, 287.6, -140.0, "Pforzheimer Straße"], [43.1, 455.6, 74.0, "Sonnenstraße"], [-365.9, 1368.1, 122.0, "Hausener Straße"], [398.9, 304.7, 140.0, "Am Flachter Pfad"], [-437.5, 552.5, 81.0, "Jahnstraße"], [-25.6, 95.0, 175.0, "Dickenbergstraße"]]
 const AUSSEHEN := {jacke = "#3f5d4a", hose = "#39424f", helm = "#d8cfae", helm2 = "#7c2f27", helm_art = "jet", handschuhe = "#2b2723"}
 const FARBE := {lack = "#7fa7a0"}
-const D_AN := 13.0; const TEILE := ["krz_race", "ket_verst", "luf_schaum", "kol_sport", "kpf_plan", "zue_elek", "ver_19", "dae_sport", "spi_muschel", "len_polster", "rei_spar", "lic_led"]
+const AUF := "Aufhören"; const D_AN := 13.0; const TEILE := ["krz_race", "ket_verst", "luf_schaum", "kol_sport", "kpf_plan", "zue_elek", "ver_19", "dae_sport", "spi_muschel", "len_polster", "rei_spar", "lic_led"]
 const PEDAL := Vector3(-.225, .118, .150)          ## Trittflaeche am Kickstarter
 const STAND := Vector3(-.45, 0, .27)               ## hier steht er beim Treten, links neben dem Moped
 const VORN := Vector3(-.66, 0, -.72)               ## hier wartet er, wenn du links hinten an der Kette bist
@@ -41,6 +42,8 @@ func bereit() -> void:
 		an = ["SIE LÄUFT!", "Jaaa! Hör dir das an!", "Boah, du bist ein Genie!", "Ring ding ding! Läuft!", "Ich hab nie dran gezweifelt!", "Alter, wie geil!"],
 		vor = ["Fahr vor, ich komm mit!", "Los, eine Runde! Ich häng mich dran.", "Steig auf, wir drehen eine Runde!", "Komm, bevor sie wieder ausgeht!", "Fahr du vor, meine Bremsen sind eh Deko."],
 		fahrt = ["Wuhuu!", "Vollgas! Also fünfzig!", "Sie rennt wie neu!", "Merkst du den Fahrtwind? Ich schon!", "Nicht so schnell, die ist alt!", "Das ist Freiheit, Mann!", "Hörst du das Rasseln? Ich auch nicht.", "Links ist frei! Glaub ich!", "Einmal bis zum Mond, bitte!", "Ich riech uns noch in zwei Stunden."],
+		rast = ["Fahren wir noch, oder parken wir jetzt?", "Ich lass sie an. Sicher ist sicher.", "Hör mal, wie schön sie tuckert.", "Worauf warten wir?", "Weiter? Bevor sie es sich anders überlegt.", "Pause ist auch mal schön.", "Im Stand ist sie echt sparsam."],
+		schade = ["Kein Ding. Ich probier's allein weiter.", "Okay, dann nicht. Ich bin ja noch hier.", "Keine Zeit? Versteh ich.", "Halb geholfen ist auch geholfen. Fast."],
 		aus = ["Nee. Nee nee nee. Nein!", "Oh. Da war's wieder.", "Und... aus.", "Das war der Motor. Der ist jetzt still.", "Tja. Schön war's.", "Hat sich gelohnt, oder?"],
 		tschau = ["Fahr ruhig weiter, ich krieg das hin.", "Danke dir! Ich lass sie kurz abkühlen.", "Passt schon, ich ruf jemanden an. Dich zum Beispiel.", "Bis zum nächsten Mal. Also bis morgen.", "Geh ruhig, ich red nochmal mit ihr."],
 		dank = ["Hier, für ein Spezi. Danke, Mann!", "Mehr hab ich nicht dabei. Danke!", "Kauf dir einen Döner davon.", "Ehrenmann. Hier, nimm.", "Steck ein, hast du verdient."],
@@ -86,7 +89,7 @@ func _fuehre(dt: float) -> void:
 		"hilft":
 			var o: Variant = kern.spieler().get(int(z.h)); var gut: bool = o != null and Vector2((o as Vector3).x - _platz(z.o).x, (o as Vector3).z - _platz(z.o).y).length() < 7.0
 			if not gut: _pt += dt * 6.0
-			if _pt > 40.0: _setze("steht", {h = 0})
+			if _pt > 40.0: _doch_nicht()
 			elif gut and _sag_t <= 0.0: _sag_t = randf_range(4.0, 5.5); sagt("dabei", 2.4)
 		"an":
 			if _pt > D_AN or _pt > 8.6 and geladen and _stufe == 5: fahrer.steh(_platz(z.o), _richtung(z.o)); fahrer.an = true; _start = _helfer_ort(); _setze("wartet"); _sag_t = .6
@@ -112,20 +115,26 @@ func _losfahren(allein: bool) -> void:
 		else: _setze("aus", {e = [_platz(z.o).x, _platz(z.o).y, deg_to_rad(float(ORTE[z.o][2]))]}); fahrer.aus(); return
 	else: fahrer.folge(9.0)
 	_setze("faehrt"); _sag_t = 5.0
-var _alt := Vector2.INF; var _tempo := 0.0
+var _alt := Vector2.INF; var _tempo := 0.0; var _rollt_t := 0.0; var _steht_t := 0.0; var _noch := false          ## _noch: die letzte Hilfe wurde abgebrochen, es ist noch derselbe Handgriff
+## Abgebrochen oder der Helfer ist weg: alles wieder wie vorher
+func _doch_nicht() -> void: _noch = true; _setze("steht", {h = 0, n = maxi(0, int(z.n) - 1)}); _sag_t = 6.0
 func _fahren(dt: float) -> void:
 	var h := _helfer_ort(); if h != Vector2.INF and _alt != Vector2.INF: _tempo = lerpf(_tempo, minf(h.distance_to(_alt) / maxf(dt, .001), 25.0), 1.0 - exp(-dt * 4.0))
-	_alt = h; fahrer.takt(dt, h, _tempo); _sende(dt); if _sag_t <= 0.0: _sag_t = randf_range(9.0, 15.0); sagt("fahrt", 2.4)
+	_alt = h; fahrer.takt(dt, h, _tempo); _sende(dt); _rollt_t = _rollt_t + dt if fahrer.v > 3.0 else 0.0; _steht_t = _steht_t + dt if fahrer.v < .5 else 0.0
+	# Fahrtsprueche nur, wenn er wirklich faehrt. Steht ihr laenger herum, fragt er ab und zu, wie es weitergeht
+	if _rollt_t > 1.5: _sag_t = minf(_sag_t, 12.0)
+	if _rollt_t > 1.5 and _sag_t <= 0.0: _sag_t = randf_range(9.0, 15.0); sagt("fahrt", 2.4)
+	elif _steht_t > 7.0 and _sag_t <= 0.0: _sag_t = randf_range(20.0, 30.0); sagt("rast", 2.6)
 	if fahrer.s > _weg_s or fahrer.fertig or _pt > 170.0 or not _allein and h == Vector2.INF: fahrer.aus(); _setze("aus", {e = []}); sagt("aus", 2.8)
 func _sende(dt: float) -> void: _send -= dt; if _send <= 0.0 and kern.netz.online(): _send = .125; kern.eil(wer, {f = fahrer.paket()})
 func wunsch(sp: int, art: String, _w: Variant) -> void:
 	match art:
 		"helfen":
 			var o: Variant = kern.spieler().get(sp); if z.p != "steht" or o == null or Vector2((o as Vector3).x - _platz(z.o).x, (o as Vector3).z - _platz(z.o).y).length() > 7.0: return
-			var j: int = Hilfe.ARTEN.find(str(z.a)); var a: String = Hilfe.ARTEN[posmod(j + (1 if int(z.n) > 0 else 0) + (randi() % 2 if int(z.n) > 0 else 0), 4)]
+			var j: int = Hilfe.ARTEN.find(str(z.a)); var a: String = Hilfe.ARTEN[posmod(j + (1 + randi() % 2 if int(z.n) > 0 and not _noch else 0), 4)]; _noch = false
 			_setze("hilft", {h = sp, a = a, n = int(z.n) + 1}); sagt(a, 3.0); _sag_t = 5.0
 		"fertig": if z.p == "hilft" and int(z.h) == sp and _pt > 3.0: _setze("an")
-		"abbruch": if z.p == "hilft" and int(z.h) == sp: _setze("steht", {h = 0})
+		"abbruch": if z.p == "hilft" and int(z.h) == sp: _doch_nicht(); sagt("schade", 2.6)
 func zustand() -> Dictionary:
 	var d := z.duplicate(true); if z.p in ["faehrt", "aus"]: d.f = fahrer.paket()
 	return d
@@ -171,7 +180,7 @@ func _teil() -> Array:
 		for t: String in TEILE:
 			var p: Dictionary = w.teil(t); if not p.is_empty() and b in (p.get("fits", []) as Array) and not w.besitzt(t, b) and w.Satz.passt(t, Game.state.bikes[b]): return [b, t]
 	return []
-func aufraeumen() -> void: _hilfe_weg(); wach = false; z = {p = "weg", o = _erster(), h = 0, a = "kerze", n = 0, e = []}; _pt = 0.0; _pause = 4.0; _brief = -1.0
+func aufraeumen() -> void: _hilfe_weg(); wach = false; _noch = false; z = {p = "weg", o = _erster(), h = 0, a = "kerze", n = 0, e = []}; _pt = 0.0; _pause = 4.0; _brief = -1.0
 
 # ================================================================ Laden
 func _cfg() -> Dictionary:
@@ -194,7 +203,7 @@ func entladen() -> void:
 	_hilfe_weg(); _melde_f(""); _halte.clear(); _lade.clear(); fahrer.n = null; _bild_p = ""; _sitz = false
 	for k: Variant in [_spaet, figur, n]: if is_instance_valid(k): k.queue_free()
 	_spaet = null; figur = null; n = null
-func _melde_f(t: String) -> void: if t != _angemeldet: _angemeldet = t; kern.hilfe(t, _ziel, func() -> void: kern.wunsch(wer, "helfen"), 2.1)
+func _melde_f(t: String) -> void: if t != _angemeldet: _angemeldet = t; kern.hilfe(t, _ziel, _abbruch if t == AUF else func() -> void: kern.wunsch(wer, "helfen"), 2.1)
 
 # ================================================================ Bild
 func X() -> Transform3D: return Transform3D(Basis(Vector3.UP, atan2(-fahrer.dir.x, -fahrer.dir.y)), n.global_position)
@@ -210,10 +219,14 @@ func _zeig(dt: float) -> void:
 	var g: RefCounted = figur.g; _wink = maxf(0.0, _wink - dt); _ziel.global_position = n.global_position
 	match z.p:
 		"steht":
-			if neu: _steht_da(STAND); _k_t = -randf_range(.6, 1.6); _k_nr = 0; _stufe = 0
-			_melde_f("Maxi helfen"); _antreten(dt)
+			if neu:
+				_kommt = war == "hilft"; _k_t = -randf_range(.6, 1.6); _k_nr = 0; _stufe = 0; _treten = false; _gest = -1; _wink = 13.0 if _kommt else _wink
+				if not _kommt: _steht_da(STAND)
+				elif figur.gestikuliert(): figur._ge_t = maxf(figur._ge_t, float(figur.GESTEN[figur._ge]) - .45)          # kein Daumen hoch mehr, wenn du aufhoerst: Arm in .45 s runter
+			_melde_f("Maxi helfen"); if _kommt: _kommt_wieder(dt)
+			else: _antreten(dt)
 		"hilft":
-			_melde_f(""); if neu and war == "": _steht_da(STAND)
+			_melde_f(AUF if hilfe and int(z.h) == kern.netz.ich() else ""); if neu and war == "": _steht_da(STAND)
 			_zusehen(dt)
 		"an":
 			if neu: _melde_f(""); _stufe = 0; if war == "": _steht_da(STAND)
@@ -223,6 +236,17 @@ func _zeig(dt: float) -> void:
 			_sitz = true; if z.p == "wartet": fahrer.st.rpm = 1500.0 + 2600.0 * pow(maxf(0.0, sin(_lt * 1.7)), 6.0)
 		"aus": _geht_aus(dt, neu, war)
 	if figur.g.r != null: figur.takt(dt)
+## Du hast aufgehoert: er geht zurueck an seinen Platz neben dem Kickstarter und macht dort weiter
+var _kommt := false
+func _kommt_wieder(dt: float) -> void:
+	_halten(0.0, dt); figur.g.ruhe(); figur.schau(X() * Vector3(-.1, .55, -.25)); if _hl + _hr > .04 and _lt < 1.0: return
+	var zi := _auf_boden(X() * STAND); var gi: float = X().basis.get_euler().y; var d := Vector2(zi.x - figur.global_position.x, zi.z - figur.global_position.z).length()
+	if d > .10 and _lt < 4.0:
+		if figur.ziel == Vector3.INF: figur.geh(zi, 1.2)
+	elif not figur.geht() or _lt > 4.5:
+		figur.dreh(gi); if absf(wrapf(figur.gier - gi, -PI, PI)) > .12 and _lt < 6.0: return
+		_kommt = false; _k_t = -randf_range(.6, 1.6)
+		if d > .12: _steht_da(STAND)
 ## Lange Reihe: Fuss aufs Pedal, zwei bis vier Tritte, runter, schimpfen, Stirn wischen, von vorn. Kommt jemand, winkt er dazwischen
 func _antreten(dt: float) -> void:
 	var g: RefCounted = figur.g; var na: Dictionary = _nah(); var nah: float = na.d; _k_t += dt; g.ruhe()
@@ -292,14 +316,16 @@ func _springt_an(dt: float) -> void:
 		4: _k_t += dt; if float(r.get("_auf")) >= 1.0 or _k_t > 2.4: _stufe = 5; _sitzt(); r.emote("daumen")
 func _aufsitzen() -> void:
 	var r: Node3D = figur.r; var g: RefCounted = figur.g; g.greif = {}; _haelt.clear(); _hl = 0.0; _hr = 0.0; g.beuge = 0.0; if r.auf_ab == null: r.auf_ab = AufAb.new(r)
-	r.auf_ab.seite = -1.0; r.auf_ab.boden_y = figur.boden(X() * Vector3(-.62, .1, .34)) - n.global_position.y; r.auf_ab.merke(X()); g.aus(); r.aufsteigen(1.45); _stufe = 4; _k_t = 0.0; _sitz = true
+	r.auf_ab.seite = -1.0; _boden_am_platz(); r.auf_ab.merke(); g.aus(); r.aufsteigen(1.45); _stufe = 4; _k_t = 0.0; _sitz = true
+## So hoch ist der Boden links neben dem Moped, im Rahmen von auf_ab.gd: der kippt an einer Steigung mit dem Moped mit. Mit X() (immer waagerecht) sprang das Becken dort bis 7 cm
+func _boden_am_platz() -> void: var p := _auf_boden(X() * Vector3(-.62, 0, .34)); figur.r.auf_ab.boden_y = (figur.r.auf_ab.rahmen().affine_inverse() * p).y
 ## Motor aus, ausrollen, dann absteigen und den Kopf schuetteln
 func _geht_aus(dt: float, neu: bool, war: String) -> void:
 	var r: Node3D = figur.r; if neu: _melde_f(""); _stufe = 0; _k_t = 0.0; if war == "": _steht_da(STAND); _stufe = 3
 	if _stufe == 0 and neu and not _sitz: _sitzt()
 	if neu and _stufe == 0: Sfx.go("falschluft", n.global_position, -4.0); Sfx.go("abstellen", n.global_position)
 	match _stufe:
-		0: if fahrer.v < .05: _k_t += dt; if _k_t > 1.5: _stufe = 1; _k_t = 0.0; r.absteigen(1.4); r.auf_ab.seite = -1.0; r.auf_ab.boden_y = figur.boden(X() * Vector3(-.62, .1, .34)) - n.global_position.y
+		0: if fahrer.v < .05: _k_t += dt; if _k_t > 1.5: _stufe = 1; _k_t = 0.0; r.absteigen(1.4); r.auf_ab.seite = -1.0; _boden_am_platz()
 		1:
 			_k_t += dt; if r.get("_stehend") or _k_t > 2.6:
 				var p: Vector3 = r.global_position; p.y = figur.boden(p + Vector3.UP * .1); var gi: float = r.global_rotation.y; figur.global_position = p; figur.gier = gi; figur.g.an(r, p, gi, true); figur.steh(); _sitz = false; _stufe = 2; _k_t = 0.0; _hl = 0.0; _hr = 0.0; _haelt.clear(); figur.geste("schimpfen")
@@ -312,7 +338,7 @@ func _geht_aus(dt: float, neu: bool, war: String) -> void:
 # ================================================================ Der Helfer
 func _hilfe_an() -> void:
 	_hilfe_weg(); if not geladen or not is_instance_valid(n): return
-	hilfe = Hilfe.new(); var ich: bool = int(z.h) == kern.netz.ich(); var ga: RefCounted = null
+	hilfe = Hilfe.new(); _h_t = 0.0; _h_los = false; var ich: bool = int(z.h) == kern.netz.ich(); var ga: RefCounted = null
 	if ich: ga = Game.fuss.gang if is_instance_valid(Game.fuss) else null
 	elif kern.netz.online() and kern.netz.net.players.has(int(z.h)): var k: Variant = kern.netz.net.players[int(z.h)].knoten; if is_instance_valid(k) and k.get("fuss"): ga = k.fuss.gang
 	if ga == null: hilfe = null; return
@@ -325,4 +351,13 @@ func _process(_dt: float) -> void:
 	if ab or hilfe.fertig:
 		_hilfe_weg()
 		if ich: kern.wunsch(wer, "abbruch" if ab else "fertig")
+	elif ich and _will_weg(_dt): _abbruch()
 	else: hilfe.takt()
+## Will der Helfer aufhoeren? F, Springen oder eine Lauftaste. Die erste halbe Sekunde zaehlt nicht, und wer die Lauftaste noch vom Herkommen haelt, hat 1,2 s Zeit, sie loszulassen
+var _h_t := 0.0; var _h_los := false
+func _will_weg(dt: float) -> bool:
+	_h_t += dt; var u := get_tree().get_first_node_in_group("ui"); if not Game.fuss.b.input_enabled or u and (bool(u.offen()) or u.dialog_offen()): return false
+	var w := absf(Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)) > .5; for k: StringName in [&"gas", &"bremse", &"links", &"rechts"]: w = w or InputMap.has_action(k) and Input.get_action_strength(k) > .5
+	if not w: _h_los = true
+	return _h_t > .5 and (w and (_h_los or _h_t > 1.2) or Input.is_action_just_pressed(&"interagieren") or InputMap.has_action(&"springen") and Input.is_action_just_pressed(&"springen"))
+func _abbruch() -> void: if hilfe: _hilfe_weg(); _melde_f(""); kern.wunsch(wer, "abbruch")
