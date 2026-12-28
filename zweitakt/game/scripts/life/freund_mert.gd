@@ -187,7 +187,7 @@ func _fahrt(dt: float) -> void:
 			var gut: bool = not Game.zu_fuss() and not st.crashed and tempo < .8 and vorn > -2.4 and vorn < .45 and absf(l.y - Rennen.spieler_q()) < 1.45 and Vector2(-b.global_basis.z.x, -b.global_basis.z.z).normalized().dot(Rennen.vorn()) > .93 and figur.bereit()
 			_still = _still + dt if gut else 0.0; if is_instance_valid(_marke): _marke.fuellung(clampf(_still / .6, 0.0, 1.0))
 			if not gut: _los = false
-			if _still > .6 and not _los and (_bahn_frei or _still > 20.0):
+			if _still > .6 and not _los and (_bahn_frei or _still > 30.0):          # erst, wenn keiner mehr kommt. Die 30 s sind nur dafür da, dass man nie ewig dasteht, wenn ein Wagen liegen bleibt
 				_los = true
 				var c: Dictionary = b.cfg if b.get("cfg") is Dictionary and not b.cfg.is_empty() else Game.config(); _plan = Rennen.plan(c, randi(), _luft()); kern.wunsch(wer, "bereit", {w = _plan.w})
 			if _ich == "linie" and (_ich_t > 80.0 or l.distance_to(Rennen.lage(Rennen.punkt(Rennen.START, 0.0))) > 90.0): _schluss("ab", "zeit")

@@ -40,7 +40,8 @@ func takt(halten := false) -> bool:
 		if halten and j < 0 and w.pi + 1 < w.pfad.size() and quer.has(w.pfad[w.pi + 1]): j = w.pi + 2
 		if j < 0: continue
 		var d := _luft(w, j); if d < w.v * w.v / 13.0 - 1.5: ruhig = false; continue          # kann nicht mehr anhalten
-		if d < w.v * w.v / 9.0 + .8: w.sperre = maxf(w.sperre, .5)
+		if d < w.v * w.v / 9.0 + .2 * w.v + .8: w.sperre = maxf(w.sperre, .5)
+		if w.v > .5 and d < w.v * w.v / 11.0 + .25 * w.v - .5: ruhig = false          # er bremst, aber es wird knapp (bis die Bremse packt, rollt er noch ein Stück): erst los, wenn er wirklich steht
 		if w.sperre > 0.0 and w.v < .5: w.warte = maxf(w.warte, .5); w.frei = -1; w.frei2 = -1          # wer hier wartet, hat keine Vorfahrt: sonst lässt ihn einer auf der Strecke vor und steht selbst im Weg
 	return ruhig
 ## Meter von der Stoßstange bis zur Haltelinie vor dem Teil pfad[j]

@@ -38,7 +38,7 @@ test_auspacken|300|--fixed-fps 60|--mopeds=s51,ninja --slots=auspuff,kerze,reife
 test_anzeige|120||
 test_tacho|240||
 test_freunde_ort|200||
-test_mert|480|--fixed-fps 60|--only=rennen,faelle,netz,haengt,strasse,tasten --moped=s51 --mal=4
+test_mert|480|--fixed-fps 60|--only=rennen,faelle,netz,haengt,sperre,strasse,tasten --moped=s51 --mal=4
 test_hund|120||
 test_fabian|420|--fixed-fps 60|--teil=weg,suche,knall,netz
 test_schwarzmarkt|200||

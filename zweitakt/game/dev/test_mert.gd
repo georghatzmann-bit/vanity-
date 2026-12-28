@@ -25,7 +25,7 @@ func _lauf() -> void:
 	ev.mission_ended.connect(func(d: Dictionary, gut: bool) -> void: ende.append([d, gut]); if a.has("laut"): print("      Ende: %s | %s" % [d.get("titel_ende", ""), d.get("text_ende", "")]))
 	kern = load("res://scripts/life/freunde.gd").new(); root.add_child(kern); for w: String in kern.leute.keys(): if w != "mert": kern.leute[w].queue_free(); kern.leute.erase(w)
 	m = kern.leute.mert
-	for t: String in str(a.get("only", "rennen,faelle,danach,netz,weg,haengt,strasse,tasten")).split(","): print(t.to_upper()); await call("t_" + t)
+	for t: String in str(a.get("only", "rennen,faelle,danach,netz,weg,haengt,sperre,strasse,tasten")).split(","): print(t.to_upper()); await call("t_" + t)
 	print("MERT OK" if fehler == 0 else "FEHLER %d" % fehler); quit(mini(fehler, 1))
 ## Moped an einen Platz stellen, Mert an seinen
 func stelle(s: float, q: float) -> void:
@@ -102,13 +102,33 @@ func t_haengt() -> void:
 	print(" Zeitgrenze"); await neu("s51"); m._setze("linie"); await warte(func() -> bool: return m.figur.art == R.LINIE, 20.0); await stelle(30.0, -60.0); m._setze("heim"); await takt(5); m.figur.set_meta("probe", 1); var z0 := 0
 	while m.ph == "heim" and z0 < 95 * 60: m.figur._px = minf(m.figur._px, 100.0); await takt(1); z0 += 1
 	ok(m.ph == "da" and m.figur.art == R.STEHT and z0 < 64 * 60, "kommt er gar nicht vom Fleck und sieht ihn keiner: nach %.0f s wieder da" % (z0 / 60.0)); m.figur.art = R.HEIM; m.ph = "da"; m.wunsch(kern.netz.ich(), "rennen", {}); ok(m.ph == "linie", "ein neues Rennen geht immer, auch wenn er noch unterwegs ist")
+## Ist die Sperre dicht? Ein Wagen kommt in jedem Tempo und jedem Abstand auf die Haltelinie zu. Meldet takt() "ruhig", darf er nicht mehr auf die Strecke rollen
+func t_sperre() -> void:
+	var L: Node = await _verkehr(0.0); var v: Node = L.verkehr; var n: RefCounted = L.netz; var p := PackedVector2Array(); for s in range(4, 206, 6): p.append(R.punkt(s, R.MITTE))
+	var S: GDScript = load("res://scripts/life/strasse_frei.gd"); var z: RefCounted = S.new(); z.an(v, p, R.vorn(), R.START - 4.0); var wege: Array = []; for c: int in z.quer.keys() + z.rein.keys(): if not z.zu.has(n.von[c]): wege.append(c)
+	z.aus(); var zahl := 0; var ruhig := 0; var loch: Array = []
+	for c: int in wege:
+		for tempo: float in [3.0, 4.5, 6.0, 7.5, 9.0, 11.0, 13.0]:
+			var d := tempo * tempo / 13.0 - 1.9
+			while d < tempo * tempo / 9.0 + .2 * tempo + 1.5:
+				for x: RefCounted in (v.wagen as Array).duplicate(): v.weg(x)
+				z = S.new(); z.an(v, p, R.vorn(), R.START - 4.0); var w: RefCounted = v.setze("kombi", n.von[c], 6.0); var s: float = n.l[n.von[c]] - n.zurueck[c] - w.bug - d; d += .6
+				if s < 1.0: z.aus(); continue
+				v._abmelden(w); w.pfad = w.pfad.slice(0, w.pi + 1); w.pfad.append(c); v._verlaengern(w); v._melden(w); w.s = s; w.v = tempo; w.a_ist = 0.0
+				var r: bool = z.takt(true); var drin := false; var t := 0
+				while t < 200 and not drin and (v.wagen as Array).has(w) and (t < 30 or w.v > .05):
+					await takt(1); t += 1; if t % 12 == 0: z.takt(true)
+					drin = absf(R.lage(Vector2(w.p.x, w.p.z)).y - R.MITTE) < 4.2
+				zahl += 1; ruhig += int(r); z.aus(); if r and drin: loch.append("Weg %d mit %.0f km/h aus %.1f m" % [c, tempo * 3.6, d - .6])
+	ok(wege.size() > 2 and ruhig > 40 and loch.is_empty(), "%d Wege auf die Strecke, %d Anfahrten, %d mal ruhig gemeldet, davon doch noch hereingerollt %d %s" % [wege.size(), zahl, ruhig, loch.size(), ", ".join(loch.slice(0, 6))]); L.queue_free(); _kam_v = null; welt.sys.erase("life"); await takt(2)
+func _verkehr(menge: float) -> Node:
+	var L: Node = load("res://scripts/life/life.gd").new(); L.bilder = false; L.nur = ["parkend"]; welt.add_child(L); await L.build(welt); welt.sys.life = L; g.setze_regel("traffic", menge); g.state.hour = 20.0; L.verkehr.stunde = 18.0; _kam_v = L.verkehr; return L
 ## Echter Verkehr (life.gd) auf der Strecke: Kommt waehrend des Rennens ein Auto in den Weg? Dazu werden vor jedem Rennen Wagen auf die Zufahrten gesetzt. --offen: ohne Sperre, zum Vergleich
 func t_strasse() -> void:
-	var L: Node = load("res://scripts/life/life.gd").new(); L.bilder = false; L.nur = ["parkend"]; welt.add_child(L); await L.build(welt); welt.sys.life = L; var v: Node = L.verkehr; var n: RefCounted = L.netz; g.setze_regel("traffic", 1.0); g.state.hour = 20.0; v.stunde = 18.0
+	var L: Node = await _verkehr(1.0); var v: Node = L.verkehr; var n: RefCounted = L.netz          # ohne Bild fragt verkehr.gd die Kamera nicht selbst ab, das macht takt()
 	var spuren: Array = []; for s in range(4, 206, 6): var q: Dictionary = n.naechste_spur(R.punkt(s, R.MITTE), R.vorn(), 4.0); if not q.is_empty() and q.id < n.spuren and not spuren.has(q.id): spuren.append(q.id)
 	var rein: Array = []; for c in range(n.spuren, n.teile.size()): if n.nach[c] in spuren and not n.von[c] in spuren: rein.append(c)
 	print("      Spuren der Strecke %s, Zufahrten %s" % [spuren, rein.map(func(c: int) -> String: return "%d (%.0f m)" % [n.von[c], n.l[n.von[c]]])])
-	_kam_v = v          # ohne Bild fragt verkehr.gd die Kamera nicht selbst ab
 	ok(not spuren.is_empty(), "die Strecke liegt auf dem Spurnetz"); var drauf := 0; var rempler := 0; var zu_nah := 0; var gewartet := 0.0; var frueh := 0
 	for k in int(a.get("mal", "4")):
 		await neu("s51"); m._annehmen(); await stelle(R.START - R.BUG - .3, R.spieler_q()); if a.has("offen"): m._zu_t = 1.0e9
