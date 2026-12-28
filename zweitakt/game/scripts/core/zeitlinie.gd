@@ -38,6 +38,7 @@ const VORAB := {
 	showroom = ["bike/bike_visual", "shop/verkaeufer", "shop/probefahrt"], spaetschicht = ["world/landmarks", "shop/spaet_netz", "shop/spaetschicht"], life = ["life/netz", "life/verkehr", "life/police_netz", "life/police_wagen", "bike/elektro", "bike/bike", "life/police_kraftrad", "life/police_denken", "life/police_jagd", "life/police_dienst", "life/police_beamter", "life/police_stelle", "life/police", "life/police_optik", "life/police_kraftrad_optik", "life/leute", "life/passanten"],
 	missions = ["jobs/strecke", "missions/katalog", "jobs/marker", "missions/lauf", "missions/geschichte", "missions/chaos", "missions/anzeige"], jobs = ["jobs/wirtschaft", "jobs/arten", "jobs/weg", "bike/dyno", "jobs/konto", "jobs/kunden", "jobs/sammeln", "jobs/markt", "jobs/sponsoren", "jobs/wetten", "jobs/tagesauftrag", "jobs/betrieb", "jobs/spaet", "jobs/fracht"],
 	net = ["net/code", "net/paket", "net/leitung", "net/vermittler", "net/bruecke", "net/weg", "net/freunde", "ui/lobby_teile", "net/mitfuss", "bike/crash", "net/mitfahrer", "net/modus", "net/umzug", "net/verteiler", "net/regeln", "net/lan", "net/anzeige", "net/net"],
+	admin = ["net/admin_liste", "net/admin_schloss", "fx/admin_spieler", "fx/admin_show", "net/admin"],
 	fahrt = ["audio/engine_audio", "fx/bike_fx", "bike/zufuss", "camera/fuss_kamera", "camera/camera_rig", "camera/mopedschau"]}
 static var _halt: Array = []
 static func lies(n: Node, k: String) -> void:

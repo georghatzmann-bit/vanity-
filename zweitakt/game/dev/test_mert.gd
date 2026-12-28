@@ -8,7 +8,9 @@ func _initialize() -> void: _lauf.call_deferred()
 func ok(x: bool, t: String) -> void:
 	print("  %s %s" % ["ok    " if x else "FEHLER", t]); if not x: fehler += 1
 func takt(n: int) -> void:
-	for i in n: await physics_frame; _sauber()
+	for i in n:
+		await physics_frame; _sauber(); if _kam_v: _kam_v.kamera = b.global_position + b.global_basis.z * 4.0 + Vector3.UP * 2.0; _kam_v.blick = -b.global_basis.z
+var _kam_v: Node
 func _sauber() -> void: if b.st.crashed and not _darf_stuerzen: _stuerze += 1; b.crash.recover(b)
 var _darf_stuerzen := false; var _stuerze := 0
 func _lauf() -> void:
@@ -23,7 +25,7 @@ func _lauf() -> void:
 	ev.mission_ended.connect(func(d: Dictionary, gut: bool) -> void: ende.append([d, gut]); if a.has("laut"): print("      Ende: %s | %s" % [d.get("titel_ende", ""), d.get("text_ende", "")]))
 	kern = load("res://scripts/life/freunde.gd").new(); root.add_child(kern); for w: String in kern.leute.keys(): if w != "mert": kern.leute[w].queue_free(); kern.leute.erase(w)
 	m = kern.leute.mert
-	for t: String in str(a.get("only", "rennen,faelle,danach,netz,weg,haengt,strasse")).split(","): print(t.to_upper()); await call("t_" + t)
+	for t: String in str(a.get("only", "rennen,faelle,danach,netz,weg,haengt,strasse,tasten")).split(","): print(t.to_upper()); await call("t_" + t)
 	print("MERT OK" if fehler == 0 else "FEHLER %d" % fehler); quit(mini(fehler, 1))
 ## Moped an einen Platz stellen, Mert an seinen
 func stelle(s: float, q: float) -> void:
@@ -106,32 +108,35 @@ func t_strasse() -> void:
 	var spuren: Array = []; for s in range(4, 206, 6): var q: Dictionary = n.naechste_spur(R.punkt(s, R.MITTE), R.vorn(), 4.0); if not q.is_empty() and q.id < n.spuren and not spuren.has(q.id): spuren.append(q.id)
 	var rein: Array = []; for c in range(n.spuren, n.teile.size()): if n.nach[c] in spuren and not n.von[c] in spuren: rein.append(c)
 	print("      Spuren der Strecke %s, Zufahrten %s" % [spuren, rein.map(func(c: int) -> String: return "%d (%.0f m)" % [n.von[c], n.l[n.von[c]]])])
-	var cam := Camera3D.new(); b.add_child(cam); cam.position = Vector3(0, 2, 4); cam.current = true
-	ok(not spuren.is_empty(), "die Strecke liegt auf dem Spurnetz"); var drauf := 0; var rempler := 0; var zu_nah := 0; var gewartet := 0.0
+	_kam_v = v          # ohne Bild fragt verkehr.gd die Kamera nicht selbst ab
+	ok(not spuren.is_empty(), "die Strecke liegt auf dem Spurnetz"); var drauf := 0; var rempler := 0; var zu_nah := 0; var gewartet := 0.0; var frueh := 0
 	for k in int(a.get("mal", "4")):
 		await neu("s51"); m._annehmen(); await stelle(R.START - R.BUG - .3, R.spieler_q()); if a.has("offen"): m._zu_t = 1.0e9
 		for c: int in rein: var w: RefCounted = v.setze("kombi", n.von[c], maxf(3.0, n.l[n.von[c]] - 40.0 - 12.0 * k)); if w and not w.fest: v._abmelden(w); w.pfad = w.pfad.slice(0, w.pi + 1); w.pfad.append(c); v._verlaengern(w); v._melden(w)
 		var w2: RefCounted = v.setze("kombi", spuren[0], 14.0 + 20.0 * k); var t := 0
+		while not m._los and m._ich != "start" and t < 60 * 45: await takt(1); t += 1
+		if not a.has("offen") and not m._zu.takt(true): frueh += 1; print("      Lauf %d: Startzeichen, obwohl noch einer kommt" % (k + 1))          # beim Startzeichen darf keiner mehr unterwegs auf die Strecke sein
 		while m._ich != "start" and t < 60 * 45: await takt(1); t += 1
-		gewartet = maxf(gewartet, t / 60.0); var nah := 99.0; var mnah := 99.0; var max_ := 0; var wach := 0
+		var wer := ""; gewartet = maxf(gewartet, t / 60.0); var nah := 99.0; var mnah := 99.0; var max_ := 0; var wach := 0
 		while m._ich in ["start", "renn"] and t < 60 * 90:
 			await takt(1); t += 1; if m.figur.los_t > .25: wach += 1
 			var l: Vector2 = R.lage(m._hier()); b.drive = {gas = 1.0 if m.figur.los_t > .25 else 0.0, lenk = clampf(-(l.y - R.spieler_q()) * .35 - R.lage(R.ANFANG + Vector2(b.linear_velocity.x, b.linear_velocity.z)).y * .35 - float(R.vorn().angle_to(Vector2(-b.global_basis.z.x, -b.global_basis.z.z))) * 2.2, -1.0, 1.0)}
 			var da := 0
 			for w: RefCounted in v.wagen:
 				var q: Vector2 = R.lage(Vector2(w.p.x, w.p.z)); if absf(q.y - R.MITTE) > 4.2: continue
-				if q.x > l.x - 3.0 and q.x < R.START + R.LANG + 20.0: da += 1
+				if q.x > l.x - 3.0 and q.x < R.START + R.LANG + 20.0:
+					da += 1; if wer == "": wer = ", das erste auf Teil %d (Spuren bis %d) bei %.0f m, quer %.1f, %.1f m/s, %.1f s nach dem Start, ich bei %.0f m" % [w.pfad[w.pi], n.spuren, q.x, q.y, w.v, m.figur.los_t, l.x]
 				nah = minf(nah, Vector2(w.p.x, w.p.z).distance_to(m._hier())); var o: Vector3 = m.figur.st.transform.origin; mnah = minf(mnah, Vector2(w.p.x - o.x, w.p.z - o.z).length())
 			max_ = maxi(max_, da)
 		b.drive = {gas = 0.0, bremse = 1.0}; drauf += int(max_ > 0); rempler += int(nah < 2.6); zu_nah += int(mnah < 1.7)
-		print("      Lauf %d: Start nach %.0f s, Autos auf der Strecke hoechstens %d, naechstes Auto zu mir %.1f m, zu Mert %.1f m, Mert verlor %.2f s, umgeleitet %d (%s)" % [k + 1, gewartet, max_, nah, mnah, m.figur.verlust, m._zu.umgeleitet, letzt()]); await takt(60 * 6)
-	ok(drauf == 0 and rempler == 0 and zu_nah == 0, "Autos vor uns in %d Laeufen, zusammengestossen %d, bei Mert zu nah %d, laengstes Warten %.0f s" % [drauf, rempler, zu_nah, gewartet]); await neu("s51"); ok(m._zu.zu.is_empty() and spuren.all(func(t2: int) -> bool: return n.gut[t2] == 1), "danach ist die Strasse wieder offen")
+		print("      Lauf %d: Start nach %.0f s, Autos auf der Strecke hoechstens %d, naechstes Auto zu mir %.1f m, zu Mert %.1f m, Mert verlor %.2f s, umgeleitet %d (%s)%s" % [k + 1, gewartet, max_, nah, mnah, m.figur.verlust, m._zu.umgeleitet, letzt(), wer]); await takt(60 * 6)
+	ok(drauf == 0 and rempler == 0 and zu_nah == 0 and frueh == 0, "Autos vor uns in %d Laeufen, zusammengestossen %d, bei Mert zu nah %d, zu frueh losgelassen %d, laengstes Warten %.0f s" % [drauf, rempler, zu_nah, frueh, gewartet]); await neu("s51"); ok(m._zu.zu.is_empty() and spuren.all(func(t2: int) -> bool: return n.gut[t2] == 1), "danach ist die Strasse wieder offen")
 	# Mert allein mit einem Auto, das mitten auf der Strecke steht: links am Rand (er zieht vorbei) und in der Mitte (er bremst)
 	for f: Array in [["Auto links", -1.0], ["Auto genau vor ihm", 1.2]]:
 		await neu("s51"); m._w = R.plan(g.stock_config("s51"), 5).w; m.figur.starten(m._w, 0.0); m.ph = "ziel"; m._t = 0.0; m._erg = {}; m.nr = 1; var w: RefCounted = v.setze("kombi", spuren[0], 40.0); var p: Vector2 = R.punkt(R.START + 60.0, R.MITTE + f[1]); v.set_physics_process(false); w.p = Vector3(p.x, w.p.y, p.y); w.h = R.vorn(); w.v = 0.0; var mn := 99.0; var qmax := 0.0; var vmin := 99.0
 		for i in 60 * 14: await takt(1); w.p = Vector3(p.x, w.p.y, p.y); m._t = 0.0; m._gesagt = true; var o := R.lage(Vector2(m.figur.st.transform.origin.x, m.figur.st.transform.origin.z)) as Vector2; if absf(o.x - R.START - 60.0) < 2.4: mn = minf(mn, absf(o.y - R.MITTE - f[1])); vmin = minf(vmin, m.figur.v); qmax = maxf(qmax, o.y)
 		var vorn: float = R.START + 60.0 - m.figur._s; ok(mn > 1.55 if f[0] == "Auto links" else vorn > 2.6, "%s: seitlich %.2f m daran vorbei, rechts bis %.1f m, steht am Ende %.1f m davor, verlor %.1f s" % [f[0], mn, qmax, vorn, m.figur.verlust]); v.weg(w); v.set_physics_process(true)
-	cam.queue_free(); welt.sys.erase("life"); L.queue_free(); await takt(3)
+	_kam_v = null; welt.sys.erase("life"); L.queue_free(); await takt(3)
 func t_danach() -> void:
 	await neu("s51"); g.state.freunde = {mert = {getroffen = true, siege = 4.0, nieder = 2.0}}; g.state.money = 50.0; await an_die_linie(); await fahre(.2); ok(int(m.fach().siege) == 5 and bool(m.fach().get("respekt", false)), "fuenfter Sieg: Respekt"); await takt(60 * 8); var toast := "-"; for t: Array in toasts: if str(t[0]).contains("Respekt"): toast = t[1]
 	ok(is_equal_approx(float(g.state.money), 90.0), "Belohnung %.0f Euro (%s | %s)" % [float(g.state.money) - 50.0, toast, gesagt[-1]])
@@ -162,6 +167,25 @@ func t_ganz() -> void:
 	await neu("s51"); m._wahl = 0; await stelle(3.2, .2); var z: Node3D = load("res://scripts/bike/zufuss.gd").new(); root.add_child(z); z.verbinde(b)
 	b.drive = {}; await takt(90); var hin: Dictionary = z.hinweis_ab(); druck("absteigen"); await takt(3); los("absteigen"); await warte(func() -> bool: return z.zustand == 2, 4.0); ok(g.zu_fuss(), "abgestiegen mit U (%s)" % str(hin))
 	var f: Vector3 = m.figur.steher.global_position; z._versetze(f + Vector3(R.vorn().x, 0, R.vorn().y) * 1.5); await takt(40); var h: Dictionary = z.hinweis(); druck("interagieren"); await takt(3); los("interagieren"); await takt(20); ok(m._ich == "linie", "zu Fuss angesprochen (%s): %s" % [str(h), str(hud.auftrag.get("hinweis", ""))]); await takt(60 * 20); ok(m._ich == "linie", "er wartet, bis ich mein Moped geholt habe")
+## Echte Tasten, mit Absteigen (zufuss.gd): F kurz nimmt das Rennen an, F halten steigt ab, U steigt ab. Die Haltezeit misst zufuss.gd mit der echten Uhr
+func t_tasten() -> void:
+	var sy: Dictionary = {}; for f: String in ["res://scripts/career/economy.gd", "res://scripts/jobs/jobs.gd", "res://scripts/missions/missions.gd", "res://scripts/ui/ui.gd"]: var x: Node = load(f).new(); root.add_child(x); sy[f.get_file().get_basename()] = x
+	for k: String in ["jobs", "missions"]: if sy[k].has_method("build"): await sy[k].build(welt)
+	await process_frame; g.in_menu = false; sy.ui.start_game(); await takt(10); g.state.money = 100.0
+	var z: Node3D = load("res://scripts/bike/zufuss.gd").new(); root.add_child(z); z.verbinde(b)
+	for f: Array in [["F kurz", KEY_F, 90], ["F ganz kurz", KEY_F, 20], ["F halten", KEY_F, 620], ["U", KEY_U, 90], ["F kurz, noch am Rollen", KEY_F, 90], ["F zweimal schnell", KEY_F, 90]]:
+		await neu("s51"); if g.zu_fuss(): z.aufsteigen(); await warte(func() -> bool: return not g.zu_fuss() and z.zustand == 0, 6.0)
+		await stelle(3.2, .4); b.drive = {}; if f[0].contains("Rollen"): b.linear_velocity = Vector3(R.vorn().x, 0, R.vorn().y) * 1.5
+		else: await takt(70)
+		if f[0].contains("Rollen"): await takt(6)
+		var zone: String = str(sy.ui.zone); var h: Dictionary = z.hinweis_ab(); await tippe(f[1], f[2]); if f[0].contains("zweimal"): await tippe(f[1], f[2])
+		await takt(20); var an: bool = m._ich == "linie"; await warte(func() -> bool: return z.zustand == 2, 2.5); var zf: bool = g.zu_fuss(); var soll: bool = f[0].begins_with("F") and not f[0].contains("halten")
+		ok(an == soll and (zf != soll or f[0].contains("zweimal")), "%-24s Zone '%s', Hinweis %s: Rennen %s, zu Fuss %s" % [f[0], zone, str(h), an, zf])
+	await warte(func() -> bool: return z.zustand == 2, 4.0)
+func tippe(k: Key, ms: int) -> void:
+	for an: bool in [true, false]:
+		var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = an; Input.parse_input_event(e); var t0 := Time.get_ticks_msec(); await takt(3)
+		while Time.get_ticks_msec() - t0 < ms: await takt(1); OS.delay_msec(4)
 func druck(a_: String) -> void: var e := InputEventAction.new(); e.action = a_; e.pressed = true; Input.parse_input_event(e)
 func los(a_: String) -> void: var e := InputEventAction.new(); e.action = a_; e.pressed = false; Input.parse_input_event(e)
 class Wagen extends RefCounted:

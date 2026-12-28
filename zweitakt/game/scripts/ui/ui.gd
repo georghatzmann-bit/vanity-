@@ -43,7 +43,7 @@ func _ready() -> void:
 	for c: Control in [_wurzel, _vorhang, _flaeche, _oben, _schwarz]: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_wurzel); _wurzel.theme = Stil.thema(); hud = load(P % "hud").new(); hud.ui = self; _wurzel.add_child(hud); hud.visible = false; _mv.shader = load("res://shaders/ui_vorhang.gdshader"); _vorhang.material = _mv; _vorhang.visible = false
 	for c: Control in [_vorhang, _flaeche]: _wurzel.add_child(c)
-	meldungen = load(P % "meldungen").new(); meldungen.ui = self; _wurzel.add_child(meldungen); _wurzel.add_child(_oben); _schwarz.color = Color.BLACK; _schwarz.modulate.a = 0.0; _schwarz.visible = false; _wurzel.add_child(_schwarz)
+	meldungen = load(P % "meldungen").new(); meldungen.ui = self; _wurzel.add_child(meldungen); var tafel: Control = load(P % "admin_tafel").new(); tafel.ui = self; _wurzel.add_child(tafel); _wurzel.add_child(_oben); _schwarz.color = Color.BLACK; _schwarz.modulate.a = 0.0; _schwarz.visible = false; _wurzel.add_child(_schwarz)
 	Events.net_status.connect(_netz); Events.zone_entered.connect(_zone_an); Events.zone_left.connect(_zone_aus); get_viewport().size_changed.connect(func() -> void: Einst.skala(get_tree())); Input.joy_connection_changed.connect(_pad)
 	Events.mission_ended.connect(func(_d: Dictionary, _o: bool) -> void: _zone_wahl()); Events.mission_started.connect(func(_d: Dictionary) -> void: _zone_wahl())
 
@@ -169,10 +169,12 @@ func _unhandled_input(e: InputEvent) -> void:
 	if _druck(e, "pause"): pause()
 	elif _druck(e, "karte"): open_map()
 	elif _druck(e, "handy"): open_phone()
+	elif _druck(e, "admin") and _admin(): oeffne("admin_panel")
 	elif _druck(e, "interagieren") and zone != "" and zone_frei(): _zone_los()
 	else: return
 	get_viewport().set_input_as_handled()
 
+func _admin() -> bool: var a := get_tree().get_first_node_in_group("admin"); return a != null and a.darf()          ## net/admin.gd
 # ------------------------------------------------------------------ Orte
 func _zone_an(id: String, d: Dictionary) -> void: _zonen[id] = d; _zone_wahl()
 func _zone_aus(id: String) -> void: _zonen.erase(id); _zone_wahl()

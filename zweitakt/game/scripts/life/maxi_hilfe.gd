@@ -5,7 +5,8 @@ extends "res://scripts/bike/werk_gang.gd"
 const T := preload("res://scripts/bike/teil_bild.gd"); const Z := preload("res://scripts/world/zapfsaeule.gd"); const Tanken := preload("res://scripts/bike/tanken.gd"); const TankBild := preload("res://scripts/bike/tank_bild.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd"); const Sfx := preload("res://scripts/audio/sfx.gd")
 const ARTEN := ["kerze", "sprit", "kette", "kabel"]
-const PLATZ := {kerze = [Vector3(.61, 0, -.07), 1.0], kabel = [Vector3(.61, 0, -.07), 1.0], kette = [Vector3(-.70, 0, .60), -1.0]}          # wo er kniet, +1 schaut nach links, -1 nach rechts
+const PLATZ := {kerze = [Vector3(.61, 0, -.07), 1.0], kabel = [Vector3(.61, 0, -.07), 1.0], kette = [Vector3(-.665, 0, .60), -1.0]}          # wo er kniet, +1 schaut nach links, -1 nach rechts
+const ZUG := .62                               ## rad: so weit dreht er das Hinterrad je Zug. Mehr geht nicht, sonst endet die Hand weiter unten, als der Arm reicht
 const LANG := {kerze = 10.4, kabel = 6.4, kette = 7.6}
 const KZ := Vector3(0, .583, -.103)            ## der kleine Deckel vorn auf dem Tunnel, darunter die Kerze (gemessen am Modell)
 const KZ_R := Vector3(0, .7071, .7071)         ## so steht sie heraus: senkrecht zur Schraege
@@ -171,7 +172,7 @@ func _kette(u: float) -> void:
 	# rechte Hand: hebt die Kette auf den Kranz, dreht dann hinten am Reifen (oben ist das Blech davor), zweimal nachfassen, prueft unten die Spannung
 	var zug := 0.0; var rw := 0.0; var frei := 0.0; for i in 2: var a0 := 3.05 + i * .95; zug += _s_(a0, a0 + .60, u); if u > a0 and u < a0 + .95: rw = _s_(a0, a0 + .60, u) - _s_(a0 + .62, a0 + .92, u) * (1.0 if i == 0 else 0.0); frei = sin(clampf((u - a0 - .62) / .30, 0.0, 1.0) * PI) if i == 0 else 0.0
 	if u >= 4.95: rw = 1.0
-	dreh_rad = -zug * .72; var w := 1.50 + rw * .72; var am_rad := Vector3(-.055, RAD.y, RAD.z) + Vector3(0, cos(w), sin(w)) * .285 - Vector3(.05 * frei, 0, 0); var zum := _s_(2.6, 3.0, u) * (1.0 - _s_(4.62, 5.0, u))
+	dreh_rad = -zug * ZUG; var w := 1.42 + rw * ZUG; var am_rad := Vector3(-.055, RAD.y, RAD.z) + Vector3(0, cos(w), sin(w)) * .285 - Vector3(.05 * frei, 0, 0); var zum := _s_(2.6, 3.0, u) * (1.0 - _s_(4.62, 5.0, u))
 	var rp: Vector3 = _kf(u, [[0.0, haengt], [1.2, haengt], [2.0, Vector3(-.16, .30, .60)], [2.35, hoch], [2.6, hoch], [3.0, Vector3(-.17, .30, .80)], [4.62, Vector3(-.17, .22, .74)], [5.05, Vector3(-.15, .205, .50)], [5.9, Vector3(-.15, .205, .50)], [7.6, Vector3(-.3, .5, .6)]]); if u > 5.2 and u < 5.85: rp.y += sin((u - 5.2) * 14.0) * .012
 	var fi := Vector3(1, .10, -.25).lerp(Vector3(.8, -.35, .30), zum); var fl := (Vector3(0, .9, -.4) if u < 2.4 or u > 4.8 else Vector3(.3, -1, 0)).lerp(Vector3(.1, -cos(w), -sin(w)), zum)
 	_h("r", rp.lerp(am_rad, zum), fi, fl, _s_(.4, 1.1, u) * (1.0 - _s_(5.8, 6.2, u)), "zwicken" if u > 4.8 else "umarmung")

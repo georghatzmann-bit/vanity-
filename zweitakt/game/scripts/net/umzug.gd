@@ -22,6 +22,7 @@ var ausweis := ""
 var amt := 0                                 ## wie oft die Runde schon den Gastgeber gewechselt hat
 var geerbt := false                          ## diese Runde habe ich von jemandem uebernommen
 var ziel := ""                               ## Treffpunkt-Code (6 Zeichen) oder ""
+var selbst := ""                             ## derselbe Code, aber nur so, wie ich ihn selbst eingegeben oder geoeffnet habe. Was der Gastgeber dazu sagt, zaehlt hier nicht (admin.gd unterschreibt nur dafuer)
 var adresse := []                            ## [ip, port] des Gastgebers, wenn ohne Treffpunkt verbunden
 var protokoll := []                          ## [ms, Text] fuer den Pruefstand
 var _g := 0; var _seit := 0; var _frist := {}; var _t := 0.0; var _erbe_t := 0.0; var _punkte := {}; var _grenze := 0; var _allein := 0; var _tor := 24555; var _such_t := 0; var _hatte := false; var _fragen: Array = []; var _fragt := false; var _fehlten := 0; var _frag_n := 0; var _eigen_still := false; var _art := ""; var _alt_name := ""
@@ -34,7 +35,7 @@ static func pruefzahl(a: String) -> String: return ("ZWEITAKT|" + a).sha256_text
 # ------------------------------------------------------------------ Kennwort
 ## Neue Runde. Bin ich vor wenigen Minuten aus genau dieser Runde geflogen (Absturz, Strom weg), gilt mein alter Platz wieder
 func anfang(code := "", ip := "", port := 0) -> void:
-	stopp(); erbe = []; geerbt = false; amt = 0; _fehlten = 0; _frag_n = 0; _frist.clear(); _punkte.clear(); _hatte = false; ziel = code; adresse = [ip, port] if ip != "" else []; ausweis = ""; protokoll = []
+	stopp(); erbe = []; geerbt = false; amt = 0; _fehlten = 0; _frag_n = 0; _frist.clear(); _punkte.clear(); _hatte = false; ziel = code; selbst = code; adresse = [ip, port] if ip != "" else []; ausweis = ""; protokoll = []
 	var x: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATEI)) if FileAccess.file_exists(DATEI) else null
 	if x is Dictionary and code != "" and x.get("code") == code and x.get("ausweis") is String and (x.ausweis as String).length() == 16 and absf(Paket.zahl(x, "zeit", 0, 1e12, 0) - Time.get_unix_time_from_system()) < 4000.0: ausweis = x.ausweis
 	else: ausweis = Crypto.new().generate_random_bytes(8).hex_encode()

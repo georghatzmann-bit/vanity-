@@ -151,10 +151,11 @@ func _stick() -> Vector2: var v := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_
 func _process(dt_: float) -> void:
 	if bike == null or not is_instance_valid(bike): return
 	var dt := minf(dt_ / maxf(Engine.time_scale, .05), .1)
+	if _pult_w != 0.0: cam.global_basis = cam.global_basis * Basis(Vector3.RIGHT, _pult_w); _pult_w = 0.0          # erst zurueck auf den eigenen Blick, dann neu rechnen
 	if _foto: _foto_bild(dt); return
 	if get_tree().paused: return
 	_st = bike.get("st"); if _st == null: return
-	if _zf and _zf.bild(self, dt): return
+	if _zf and _zf.bild(self, dt): _pult_blick(dt_); return
 	_zeit(dt); _t += dt_; var x := bike.get_global_transform_interpolated() if bike.is_inside_tree() else bike.global_transform; var st: Variant = _st; var p := x.origin
 	var v: Vector3 = st.velocity; var sp := v.length(); var g := maxf(dt_, .001)
 	if _pos_alt.distance_to(p) > 3.0 + sp * g * 3.0: _neu = true                      # versetzt: sauberer Schnitt statt Durchflug
@@ -180,10 +181,16 @@ func _process(dt_: float) -> void:
 		var ya := atan2(da.x, da.z); var gi := ya + wrapf(atan2(db.x, db.z) - ya, -PI, PI) * w; var ho := lerpf(da.y, db.y, w); var fl := lerpf(Vector2(da.x, da.z).length(), Vector2(db.x, db.z).length(), w); var pos := o + Vector3(sin(gi) * fl, ho, cos(gi) * fl) if not _ueb_kurz else a.origin.lerp(cam.global_position, w)          # aus den eigenen Augen zu Fuss in den Helm: gerade hinueber
 		var raum := bike.get_world_3d(); if not _ueb_kurz and raum and raum.direct_space_state: _rq.from = o; _rq.to = pos; var tr := raum.direct_space_state.intersect_ray(_rq); if not tr.is_empty(): pos = o.lerp(tr.position, .92)
 		cam.global_transform = Transform3D(Basis(Quaternion(a.basis.orthonormalized()).slerp(Quaternion(cam.global_basis.orthonormalized()), w)), pos); cam.fov = lerpf(_ueb_fov, cam.fov, w)
-	_ruetteln(st, sp, dt); _neu = false
+	_ruetteln(st, sp, dt); _neu = false; _pult_blick(dt_)
 	var po := _post(); if po:
 		po.moped = bike; var sprung := false; if bike.get("p") is Dictionary: sprung = float(bike.p.get("sprung_v", 0.0)) > 0.0
 		po.setze("nitro", 0.0 if sprung else float(st.nitro) * (.55 if mode == "kino" else 1.0)); po.setze("schock", _trauma * _trauma * .8 if bool(st.crashed) else 0.0); po.setze("tempo", clampf(sp / 28.0, 0.0, 1.0)); po.setze("scharf", 0.0); po.setze("tropfen", {helm = 1.0, lenker = 1.0, kino = .4, seite = .25}.get(mode, .35))
+## Das Admin-Panel deckt die untere Haelfte zu: Der Blick neigt sich so weit, dass der Fahrer darueber zu sehen bleibt
+var _pult_u := 0.0; var _pult_w := 0.0
+func _pult_blick(dt: float) -> void:
+	var q := get_tree().get_first_node_in_group("admin_panel") as Control; var an := q != null and q.is_visible_in_tree(); if not an and _pult_u == 0.0: return
+	_pult_u = move_toward(_pult_u, 1.0 if an else 0.0, dt / .22); _pult_w = smoothstep(0.0, 1.0, _pult_u) * atan((.28 if mode in ["helm", "lenker"] else .61) * tan(deg_to_rad(cam.fov * .5)))
+	cam.global_basis = cam.global_basis * Basis(Vector3.RIGHT, -_pult_w)
 ## Was der Koerper spuert: Kupplungsschlag, Aufsetzen nach dem Wheelie, eigene Stuntkamera
 func _gefuehl(st: Variant, g: float, dt: float) -> void:
 	var ki := _feder(_kick, _kickv, float(st.clutch_kick) * (.35 if bool(Game.settings.get("ruhig", false)) else 1.0) * clampf(_wackeln() * 2.0, 0.0, 1.0), 3.4, .85, g); _kick = ki.x; _kickv = ki.y; var pit := float(st.pitch); _pitv = lerpf(_pitv, (pit - _pit) / g, 1.0 - exp(-g * 20.0)); _pit = pit; if _neu: _pitv = 0.0

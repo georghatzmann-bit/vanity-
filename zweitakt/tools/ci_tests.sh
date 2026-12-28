@@ -38,7 +38,12 @@ test_auspacken|300|--fixed-fps 60|--mopeds=s51,ninja --slots=auspuff,kerze,reife
 test_anzeige|120||
 test_tacho|240||
 test_freunde_ort|200||
-test_schwarzmarkt|200||'
+test_mert|480|--fixed-fps 60|--only=rennen,faelle,netz,haengt,strasse,tasten --moped=s51 --mal=4
+test_hund|120||
+test_fabian|420|--fixed-fps 60|--teil=weg,suche,knall,netz
+test_schwarzmarkt|200||
+test_admin_show|240||--only=mal,paket,wetter
+test_admin|300|||2'
 # Alle nebeneinander: jeder Pruefstand laeuft als eigener Aufruf dieses Skripts, immer N auf einmal. So kommt ein neuer Eintrag in der Liste von selbst mit dran
 if [[ "${1:-}" == --gleichzeitig=* ]]; then
   N=${1#*=}; shift; IFS=$'\n' read -r -d '' -a namen < <(cut -d'|' -f1 <<<"$LISTE"; printf '\0'); D=$(mktemp -d); i=0; [ $# -gt 0 ] && namen=("$@")

@@ -4,7 +4,7 @@ extends Node3D
 ##   l.takt(dt, hand, hals, vor)     je Bild einmal. hand = Ort in der Faust (Welt), Vector3.INF = niemand haelt sie. hals = Oese am Halsband. vor = Richtung des Unterarms (die Schlaufe haengt daran herunter)
 ##   l.neu()                         naechstes Bild frisch hinhaengen (nach einem Sprung) · l.boden = func(x, z) -> y
 ##   l.zug 0..1                      1 = straff gespannt
-##   l.koerper = [[a, b, r, n], ..]  Kapseln (Welt), durch die sie nicht geht: Rumpf, Hals, Kopf, Beine. n = so viele Glieder am Halsband duerfen anliegen. Vor takt() setzen
+##   l.koerper = [[a, b, r, n, c, d], ..]  Kapseln (Welt), durch die sie nicht geht: Rumpf, Hals, Kopf, Beine. c, d (kann fehlen) = zweite Achse darunter, fuer die tiefe Brust. n = so viele Glieder am Halsband duerfen anliegen. Vor takt() setzen
 const LANG := 2.05                             ## Meter von der Hand bis zum Halsband
 const KURZ := 1.28                             ## so weit nimmt er sie auf, wenn der Hund dicht dabei ist: dann haengt sie in einem Bogen und schleift nicht
 var lang := 1.45
@@ -64,19 +64,26 @@ func _schritt(h: float, hand: Vector3, hals: Vector3) -> void:
 			if fa: _p[i + 1] -= e
 			elif fb: _p[i] += e
 			else: _p[i] += e * .5; _p[i + 1] -= e * .5
-		if k == 4 or k == 8: _anstossen(0 if los else 1, hand if not los else hals)
+		if k == 4 or k == 8: _anstossen(0 if los else 1, hand if not los else hals, k == 8)
 	for i in range(1, N - 1):                                                                       # knickt nicht: ein dickes Seil biegt sich in weichen Boegen
 		var m := (_p[i - 1] + _p[i + 1]) * .5; _p[i] = _p[i].lerp(m, .06)
 	for i in range(0 if los else 1, N - 1): var y := _y(_p[i]); if _p[i].y < y: _p[i].y = y
 ## Sie rutscht aussen am Hund (und an den Beinen) entlang. Steckt ein Glied mittendrin, kommt es auf der Seite heraus, auf der die Hand ist
-func _anstossen(von: int, hand: Vector3) -> void:
+func _anstossen(von: int, hand: Vector3, mitten: bool) -> void:
 	for c: Array in koerper:
-		var a: Vector3 = c[0]; var b: Vector3 = c[1]; var d := b - a; var l2 := maxf(d.length_squared(), 1e-6); var r: float = c[2] + DICK; var mitte := (a + b) * .5; var weit := sqrt(l2) * .5 + r
+		var a: Vector3 = c[0]; var b: Vector3 = c[1]; var d := b - a; var l2 := maxf(d.length_squared(), 1e-6); var r: float = c[2] + DICK; var mitte := (a + b) * .5; var weit := sqrt(l2) * .5 + r; var tief := c.size() > 4; var a2: Vector3 = c[4] if tief else a; var d2: Vector3 = c[5] - c[4] if tief else d; if tief: weit += maxf(a.distance_to(a2), b.distance_to(c[5]))
 		for i in range(von, N - 1 - int(c[3])):
 			var p := _p[i]; if p.distance_squared_to(mitte) > weit * weit: continue
-			var q := a + d * clampf((p - a).dot(d) / l2, 0.0, 1.0); var e := p - q; var w := e.length(); if w >= r: continue
+			var u := clampf((p - a).dot(d) / l2, 0.0, 1.0); var q := a + d * u; if tief: q = Geometry3D.get_closest_point_to_segment(p, q, a2 + d2 * u)
+			var e := p - q; var w := e.length(); if w >= r: continue
 			if w < r * .35: var s := hand - q; s -= d * (s.dot(d) / l2); e = e + s.normalized() * r * .5; w = maxf(e.length(), 1e-4)
 			var neu_ := q + e * (r / w); _a[i] += (neu_ - p) * .92; _p[i] = neu_
+		if not mitten: continue
+		for i in range(maxi(von, 1), N - 2 - int(c[3])):          # auch die Stuecke zwischen den Gliedern schneiden nicht hinein
+			var p := (_p[i] + _p[i + 1]) * .5; if p.distance_squared_to(mitte) > weit * weit: continue
+			var u := clampf((p - a).dot(d) / l2, 0.0, 1.0); var q := a + d * u; if tief: q = Geometry3D.get_closest_point_to_segment(p, q, a2 + d2 * u)
+			var e := p - q; var w := e.length(); if w >= r - .004 or w < 1e-4: continue
+			var s := e * ((r - w) / w); _p[i] += s; _p[i + 1] += s; _a[i] += s * .92; _a[i + 1] += s * .92
 func _punkt(i: int, u: float) -> Vector3:
 	var a := _p[maxi(i - 1, 0)]; var b := _p[i]; var c := _p[mini(i + 1, N - 1)]; var d := _p[mini(i + 2, N - 1)]; return b.cubic_interpolate(c, a, d, u)
 func _zeichne(haelt: bool, vor: Vector3) -> void:

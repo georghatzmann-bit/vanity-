@@ -10,6 +10,7 @@ const P := {
 	cam = "res://scripts/camera/camera_rig.gd", sfx = "res://scripts/audio/sfx.gd", music = "res://scripts/audio/music.gd", ambience = "res://scripts/audio/ambience.gd",
 	missions = "res://scripts/missions/missions.gd", net = "res://scripts/net/net.gd", economy = "res://scripts/career/economy.gd", bestellung = "res://scripts/career/bestellung.gd",
 	schau = "res://scripts/camera/mopedschau.gd", jobs = "res://scripts/jobs/jobs.gd", freunde = "res://scripts/life/freunde.gd", laden = "res://scripts/bike/laden.gd",
+	admin = "res://scripts/net/admin.gd",
 }
 const START := Vector2(15, 975)            ## Marktplatz
 ## Kamerafahrten hinter dem Hauptmenue: [von, nach, Blickziel von, Blickziel nach, Sekunden]; y = Meter ueber Gelaende
@@ -72,6 +73,7 @@ func _start() -> void:
 		if n and n.has_method("build"): await n.build(world)
 	await Zeitlinie.lies(self, "freunde"); _mk("freunde", true); await Zeitlinie.atmen(self)          # Maxi, Mert, Fabian und Najib (life/freunde.gd)
 	await Zeitlinie.lies(self, "net"); await get_tree().process_frame; mod.net = _mk("net"); if mod.net: mod.net.geaendert.connect(_online_neu)
+	await Zeitlinie.lies(self, "admin"); _mk("admin", true); await Zeitlinie.atmen(self)          # Admin-Panel und Show (net/admin.gd). Nur wer den Code hat, darf etwas
 	_mk("laden"); await get_tree().process_frame; await Zeitlinie.lies(self, "fahrt")          # laden: Strom fuer die E Ride. fahrt: sonst steht das Bild beim Losfahren
 	Events.graphics_changed.emit(Game.settings.preset)
 	if not Startklar.arg("--ohne-vorbereiten"): await _aufwaermen()          # Schalter nur fuer Pruefungen mit Software-Grafik (Speicher)

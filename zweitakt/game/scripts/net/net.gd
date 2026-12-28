@@ -208,7 +208,7 @@ func _gast_werden(d: Dictionary) -> void:
 ## Die Runde uebernehmen (umzug.gd). r = Ergebnis von weg.oeffne
 func _wirt_werden(r: Dictionary) -> void:
 	_peer = r.peer; _port = r.port; _nr.clear(); _pid.clear(); _da.clear(); _verbinde_signale(); gastgeber = true; wirt = ich; _hin = false; for i: int in players: players[i].gastgeber = i == ich; players[i].ping = 0
-	if r.code != "": _mein_code = Code.zeige(r.code); umzug.ziel = r.code
+	if r.code != "": _mein_code = Code.zeige(r.code); umzug.ziel = r.code; umzug.selbst = r.code
 	elif umzug.ziel == "": _mein_code = Code.mache(_beste_ip(), _port)
 	umzug._tor = _port; internet = "" if treff_an else "nein"; grund = "" if treff_an else "treffpunkt"; Game.setze_runde(Game.runden_regeln.duplicate(), true); _regeln_raus = Game.runden_regeln.duplicate(); _welt_t = 0.0; _wetter = ""; var sky := _sky(); if sky and sky.has_method("wetter_fest"): sky.wetter_fest("")
 	_lan_stand(); if upnp_an: _upnp = Upnp.new(); _upnp.fertig.connect(_upnp_da); _upnp.oeffne(_port); _upnp_t = 7200.0

@@ -31,7 +31,8 @@ func zeig(o: Vector3, stufe: int) -> void:
 			for i in int(7 * m) + 2: var d := _r(.6) + Vector3.UP * .5; fx.feuer(q + d * .35, d * 5.5, _rn.randf_range(.7, 1.3), _rn.randf_range(.16, .34))
 			_satz(fx, q, by, 9, 4.6, 0, 90, 4.6, m)
 			for i in int(30 * m):                                                     # die grosse Wolke: schiesst raus, bremst, steht lange und zieht ab
-				var d := (_r(.75) + Vector3.UP * .62) as Vector3; var g := _rn.randf_range(.46, .66); fx.rauch(q + d * .5, d * 4.3 + Vector3.UP * 1.3, _rn.randf_range(1.5, 2.7), Color(g, g, g * .98, .50), _rn.randf_range(4.2, 9.5), 2.6, by)
+				# begrenzt: ohne die Grenze flog in mehr als jedem zweiten Knall ein einzelner Ballen bis 14 m weit weg und stand dort allein im Laternenlicht
+				var d := (_r(.75).limit_length(1.2) + Vector3.UP * .62) as Vector3; var g := _rn.randf_range(.46, .66); fx.rauch(q + d * .5, d * 4.3 + Vector3.UP * 1.3, _rn.randf_range(1.5, 2.7), Color(g, g, g * .98, .50), _rn.randf_range(4.2, 9.5), 2.6, by)
 			_ring(fx, q, by, 40, 15.0, .55, m); fx.staub(q, Vector3.UP * 4.5, "gravel", 7.0); _welle = {o = Vector2(o.x, o.z), t = 0.0}; wecke(o, 170.0)
 func _satz(fx: Node, q: Vector3, by: float, rauch: int, tempo: float, fu: int, pa: int, gr: float, m: float) -> void:
 	if fu > 0: fx.funken(q, Vector3.UP * .5, int(fu * m), 6.0 + 3.0 * gr)

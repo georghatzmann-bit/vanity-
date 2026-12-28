@@ -245,6 +245,7 @@ var st := BikeState.new()
 var remote := false
 var cfg := {}
 var p := {}                                      ## Fahrzeugwerte aus dem Katalog
+var lenk_mal := 1.0                     ## Admin "Verkehrt" (fx/admin_spieler.gd) setzt -1: links und rechts sind vertauscht. Sonst immer 1
 var tank: Tank = null                   ## alle ausser der E Ride: Benzin, Reserve, leer (tank.gd)
 var strom: Strom = null                 ## nur E Ride: Akku, Fahrstufe, Verbrauch (strom.gd)
 var motor := Motor.new()
@@ -499,7 +500,7 @@ func _controls(dt: float) -> void:
 		cl = drive.get("kupplung", 0.0); hb = drive.get("hand", 0.0); ni = drive.get("nitro", false); tr = drive.get("trick", ""); horn = drive.get("hupe", false)
 	elif input_enabled and not abgestiegen and not get_meta(&"foto", false) and InputMap.has_action(&"gas"):      # Fotomodus in der Runde (dort steht das Spiel nicht): die Tasten gehoeren der Kamera
 		gas = Input.get_action_strength(&"gas"); br = Input.get_action_strength(&"bremse"); vb = Input.get_action_strength(&"vorderbremse")
-		lr = Input.get_action_strength(&"rechts") - Input.get_action_strength(&"links"); gz = Input.get_action_strength(&"gewicht_hinten") - Input.get_action_strength(&"gewicht_vorn")
+		lr = (Input.get_action_strength(&"rechts") - Input.get_action_strength(&"links")) * lenk_mal; gz = Input.get_action_strength(&"gewicht_hinten") - Input.get_action_strength(&"gewicht_vorn")
 		cl = Input.get_action_strength(&"kupplung"); hb = Input.get_action_strength(&"handbremse"); ni = Input.is_action_pressed(&"nitro"); horn = Input.is_action_pressed(&"hupe")
 		sp = Input.is_action_pressed(&"springen")
 		if sp and get_viewport().gui_get_focus_owner() != null: _sp_sperr = true      # Fragefenster oder Chat offen: die Leertaste gehoert dem Knopf oder dem Text

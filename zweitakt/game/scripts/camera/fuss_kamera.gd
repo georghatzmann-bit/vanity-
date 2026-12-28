@@ -68,10 +68,10 @@ func bild(rig: Node, dt: float) -> bool:
 	_kp = p if lz else Vector3.INF; _kopf = k if _kopf.distance_to(k) > 1.5 else Vector3(lerpf(_kopf.x, k.x, 1.0 - exp(-dt * 16.0)), lerpf(_kopf.y, k.y, 1.0 - exp(-dt * (8.0 if absf(_kopf.y - k.y) < .07 else 16.0))), lerpf(_kopf.z, k.z, 1.0 - exp(-dt * 16.0))); var grund: float = clampf(rig._weit(ich), 50.0, 95.0)
 	var ab := absf(wrapf(float(f.gang.gier if lz else f.gier) - _yaw, -PI, PI)); _arme(f, ich and lz and ab > (1.15 if _quer else 1.30) and _nick < (.80 if _quer else .70))
 	if ich and not liegt:
-		_folge(p, dt, float(f._luft) > 0.0)                                                   # laeuft auch durch die eigenen Augen mit: sonst haelt sie ihn alle 5 m fuer versetzt
+		_folge(p, dt, float(f._luft) > 0.0, f.velocity.y, float(f._luft))                                                   # laeuft auch durch die eigenen Augen mit: sonst haelt sie ihn alle 5 m fuer versetzt
 		cam.near = .05; var q := Basis.from_euler(Vector3(-_nick, _yaw, 0)); cam.global_transform = Transform3D(q, _kopf + Vector3.UP * .085 + Basis(Vector3.UP, _yaw) * Vector3(0, 0, -.13)); _fov = grund
 	else:
-		_folge(p, dt, float(f._luft) > 0.0 or f.zustand == f.Z.GESTUERZT); _wipp = lerpf(_wipp, clampf((v - 2.0) / 3.0, 0.0, 1.0), 1.0 - exp(-dt * 2.5)); var q := Basis.from_euler(Vector3(-_nick, _yaw, 0)); var ho := lerpf(HOCH, .70, _st); var mitte := (_ziel + Vector3.UP * ho).lerp(_sm, _sk); var auge := mitte + Basis(Vector3.UP, _yaw) * Vector3(SCHULTER * (1.0 - _st) * (1.0 - _sk) * (1.0 - .25 * _nah), 0, 0); var raum: PhysicsDirectSpaceState3D = rig.bike.get_world_3d().direct_space_state
+		_folge(p, dt, float(f._luft) > 0.0 or f.zustand == f.Z.GESTUERZT, f.velocity.y, float(f._luft)); _wipp = lerpf(_wipp, clampf((v - 2.0) / 3.0, 0.0, 1.0), 1.0 - exp(-dt * 2.5)); var q := Basis.from_euler(Vector3(-_nick, _yaw, 0)); var ho := lerpf(HOCH, .70, _st); var mitte := (_ziel + Vector3.UP * ho).lerp(_sm, _sk); var auge := mitte + Basis(Vector3.UP, _yaw) * Vector3(SCHULTER * (1.0 - _st) * (1.0 - _sk) * (1.0 - .25 * _nah), 0, 0); var raum: PhysicsDirectSpaceState3D = rig.bike.get_world_3d().direct_space_state
 		_q.transform = Transform3D(Basis(), mitte); _q.motion = auge - mitte; var ts := raum.cast_motion(_q); if ts.size() == 2: auge = mitte + (auge - mitte) * float(ts[0])          # die Kugel, nicht nur ein Strahl: sonst steckt sie dicht an der Wand schon drin und sieht hindurch
 		var lang := lerpf(lerpf(ABST, RAUM_AB, _nah), TISCH_AB, _sk) + .55 * _wipp * (1.0 - _nah) + 1.55 * _st; lang = _hoeher(raum, auge, lang, dt); if _hub > .001: q = Basis.from_euler(Vector3(-minf(_nick + _hub, 1.25), _yaw, 0))
 		var hin := q * Vector3(0, 0, lang); _q.transform = Transform3D(Basis(), auge); _q.motion = hin; var t := raum.cast_motion(_q); var frei := hin.length() * (float(t[0]) if t.size() == 2 else 1.0); frei = maxf(frei, .45 if _nah < .5 else .06); _dicht(f, auge + q * Vector3(0, 0, minf(_ab, frei))); _ab = frei if frei < _ab else lerpf(_ab, frei, 1.0 - exp(-dt * 4.0))
@@ -122,6 +122,7 @@ func _dicht(f: Node3D, o: Vector3) -> void:
 	var w: bool = o.distance_to(f.kopf()) < (.50 if _weg else .42); if w == _weg or not is_instance_valid(f.r): return
 	_weg = w; f.r.first_person(w)
 ## Weiche Feder ohne Nachschwingen (genau geloest, haelt auch bei wenigen Bildern je Sekunde). In der Luft folgt sie der Hoehe nur halb
-func _folge(p: Vector3, dt: float, luft: bool) -> void:
+func _folge(p: Vector3, dt: float, luft: bool, hoch: float, seit: float) -> void:       ## hoch = wie schnell er steigt oder faellt. Schneller als 4 m/s oder laenger als 1 s in der Luft (Rakete, Schirm und Ballon vom Admin, tiefer Fall): sie faehrt gleich mit, sonst bleibt sie zu weit zurueck und springt
 	for a in 3:
-		var w := 13.0 if a != 1 else (4.5 if luft else 9.0); var x := _ziel[a] - p[a]; var c := _zv[a] + w * x; var k := exp(-w * dt); _ziel[a] = p[a] + (x + c * dt) * k; _zv[a] = (_zv[a] - w * c * dt) * k
+		var w := 13.0 if a != 1 else (4.5 if luft else 9.0); var u := hoch * maxf(smoothstep(4.0, 6.0, absf(hoch)), smoothstep(1.0, 1.8, seit)) if a == 1 and luft else 0.0
+		var x := _ziel[a] + u * dt - p[a]; var c := _zv[a] - u + w * x; var k := exp(-w * dt); _ziel[a] = p[a] + (x + c * dt) * k; _zv[a] = u + (_zv[a] - u - w * c * dt) * k
