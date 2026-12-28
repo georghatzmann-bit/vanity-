@@ -9,6 +9,10 @@ const STUFEN := [
 const RATE := [11.0, 14.5, 18.5, 23.0, 28.0]          ## Euro je Minute Aufwand, je Ruf-Stufe (seit 0.2.1 rund ein Drittel: voller Umbau 6 bis 8 Stunden)
 const MENSCH := 1.12                                    ## echte Fahrer brauchen laenger als die Streckenschaetzung
 const ANFAHRT := 38.0                                   ## Sekunden bis zum ersten Halt, im Schnitt
+const RENN_EINSATZ := [0, 20, 50, 100]                   ## Rennen gegen Freunde: Einsatz je Fahrer in Euro
+const RENN_GRENZE := 300                                ## mehr verliert niemand an einem Spieltag
+const RENN_PRAEMIE := {drag = [15], rennen = [40, 25, 15, 10]}          ## Praemie fuers Mitfahren bis ins Ziel, nach Platz
+const FREI_PLUS := 1.5                                  ## freie Missionen beim ersten Mal
 const HALT := 6.0                                       ## Sekunden je Stopp (anhalten, einladen, losfahren)
 const SERIE_PLUS := 0.04                                ## je guter Fahrt in Folge, hoechstens 5
 const TRINK := [0.0, 0.0, 0.0, 0.04, 0.10, 0.20]        ## Trinkgeld-Anteil nach Sternen 0..5

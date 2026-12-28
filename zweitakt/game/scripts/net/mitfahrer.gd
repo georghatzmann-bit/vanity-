@@ -24,6 +24,15 @@ static var auch_ohne_bild := false          ## Pruefstand: Modelle auch ohne Bil
 static var _lager := {}; static var _bau_ms := 0          ## fertig geladene Modelle bleiben da
 var _jetzt := 0.0; var _luecke := 0.0; var _lag := false; var _frisch := 1.5; var _schild: Label3D; var redet := 0.0; var _ton: Sprite3D; var _rolle := ""; var _rauch_t := 0.0; var _teile := ""; var _laedt: Array = []; var _echt := 0.0; var _e := 0.0; var _stufe := 0; var _geist := false; var _stehend_war: Node3D = null
 
+## Wer bestimmt, ob und wo man ihn sieht (Werkstatt, Garage, Szene, Rennen): jeder traegt nur seinen Wunsch ein, der wichtigste gilt. halle und lage nie direkt schreiben
+const HALLE_VOR := {szene = 60, heim = 50, spaet = 50, rennen = 20}
+var _hallen := {}
+func halle_setze(wer: StringName, wert: int, x := Transform3D(), v := Vector3.ZERO, keller := false) -> void: _hallen[wer] = [wert, x, v, keller]; _halle_neu()
+func halle_frei(wer: StringName) -> void: if _hallen.erase(wer): _halle_neu()
+func _halle_neu() -> void:
+	var best := -1; var e: Array = [0, Transform3D(), Vector3.ZERO, false]
+	for k: StringName in _hallen: var r: int = HALLE_VOR.get(str(k), 10); if int(_hallen[k][0]) != 0 and r > best: best = r; e = _hallen[k]
+	halle = e[0]; lage = e[1]; lage_v = e[2]; unten = e[3]
 func setup(id_: int, nm: String, f: Color, c: Dictionary) -> void:
 	id = id_; name_ = nm; farbe = f; cfg = c; process_mode = Node.PROCESS_MODE_ALWAYS; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; visible = false; w.boden = _boden
 	_schild = Label3D.new(); _schild.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _schild.fixed_size = true; _schild.pixel_size = .00072; _schild.font_size = 56; _schild.outline_size = 12; _schild.outline_modulate = Color(.047, .043, .031, .85); _schild.line_spacing = -6.0; _schild.no_depth_test = false; _schild.render_priority = 5; _schild.outline_render_priority = 4

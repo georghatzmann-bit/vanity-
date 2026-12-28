@@ -44,7 +44,7 @@ func setze(nr: int, z: int) -> void:
 	else: _platz_weg(e)
 func vergiss(nr: int) -> void:
 	if not stand.has(nr): return
-	_platz_weg(stand[nr]); stand.erase(nr); var k: Variant = net.players[nr].knoten if is_instance_valid(net) and net.players.has(nr) else null; if is_instance_valid(k) and "halle" in k: k.halle = 0; k.unten = false; k.steht(false)
+	_platz_weg(stand[nr]); stand.erase(nr); var k: Variant = net.players[nr].knoten if is_instance_valid(net) and net.players.has(nr) else null; if is_instance_valid(k) and k.has_method("halle_frei"): k.halle_frei(&"spaet"); k.steht(false)
 func _platz_weg(e: Dictionary) -> void: _wege_frei(e); e.platz = -1; e.k = 0.0
 func _frei() -> int:
 	var l := stand.values().map(func(e: Dictionary) -> int: return e.platz); for i in PLATZ.size(): if not l.has(i): return i
@@ -93,19 +93,21 @@ func _stelle(nr: int, e: Dictionary, dt: float) -> void:
 	var Z: Dictionary = s.Z; e.t += dt; e.frisch += dt; var fehlt: bool = net.players[nr].get("fehlt", false); if fehlt: e.frisch = 0.0
 	if e.frisch > ALT and e.z != Z.ZU: setze(nr, Z.ZU)
 	var k: Variant = net.players[nr].knoten; if not is_instance_valid(k): return
-	var ich_unten: bool = s._haelt and s._soll.origin.y < 0.0; var drunten: bool = e.platz >= 0; var k0: float = e.k; var h := 0
+	var ich_unten: bool = s._haelt and s._soll.origin.y < 0.0; var drunten: bool = e.platz >= 0; var k0: float = e.k; var h := 0; var lx := Transform3D(); var lv := Vector3.ZERO
 	if drunten:
 		if e.z == Z.REIN_U: e.k = move_toward(e.k, 0.0, dt / HIN) if e.t > 1.9 else e.k
 		elif e.z == Z.SCHLUSS_U: e.k = move_toward(e.k, 0.0, dt * 1.5)
 		elif e.z == Z.DRIN or e.t > 1.3: e.k = move_toward(e.k, 1.0, dt / HIN)
 		var faehrt: bool = e.k < 1.0; h = 2 if ich_unten and not (faehrt and s.zustand != Z.DRIN) else 1          # bin ich selbst im Aufzug, faehrt keiner durch mich hindurch
-		var L := lage(e.platz, e.k); k.lage_v = (L.origin - lage(e.platz, k0).origin) / maxf(dt, .001); k.lage = L
+		var L := lage(e.platz, e.k); lv = (L.origin - lage(e.platz, k0).origin) / maxf(dt, .001); lx = L
 		if h == 2: k.steht(e.z == Z.DRIN and e.k >= 1.0); e.hinter = _im_bild(L.origin, e.hinter); if e.hinter: h = 1
 		if e.zellen.is_empty() and e.k >= 1.0: _wege_zu(e)
 	elif e.z in [Z.RUNTER, Z.HOCH] or ich_unten: h = 1
 	elif e.z != Z.ZU and e.z != Z.AUF or s._haelt: h = 3; if s._haelt and absf(s._lok(k.ort()).x) < 1.9 and absf(s._lok(k.ort()).z) < 1.7: h = 1          # steht in derselben Kabine
 	if not drunten and h != 1: k.steht(false)
-	k.halle = h; k.unten = drunten or e.z in [Z.RUNTER, Z.HOCH]
+	var kel: bool = drunten or e.z in [Z.RUNTER, Z.HOCH]
+	if h != 0 or kel: k.halle_setze(&"spaet", h, lx, lv, kel)
+	else: k.halle_frei(&"spaet")
 ## Steht er der Kamera im Weg (davor oder mitten drin)? Dann kurz ausblenden
 func _im_bild(o: Vector3, war: bool) -> bool:
 	var c := s.get_viewport().get_camera_3d(); if c == null: return false
