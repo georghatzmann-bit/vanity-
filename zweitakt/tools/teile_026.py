@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Traegt Fantic und Rieju samt Teilen in game/data/parts.json ein (nochmal aufrufen ersetzt sie). Werte: uebergabe/fantic_soll.md, Rieju MRT 125 SM LC nach Datenblatt (112 kg trocken, 58 x 47, 6 Gaenge, Radstand 1405)."""
 import json,os,re,copy
-F=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/game/data/parts.json';roh=open(F).read();Z=[z for z in roh.split('\n') if not re.match(r'\s*("(fantic|rieju)": |\{"id": "(fa|rj)_)',z)];roh='\n'.join(Z);roh=re.sub(r',(\n\s*[}\]])',r'\1',roh);D=json.loads(roh);A={p['id']:p for p in D['parts']}
+F=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/game/data/parts.json';roh=open(F).read();Z=[z for z in roh.split('\n') if not re.match(r'\s*("(fantic|rieju)": |\{"id": "(fa|rj)_(?!lic_gitter))',z)];roh='\n'.join(Z);roh=re.sub(r',(\n\s*[}\]])',r'\1',roh);D=json.loads(roh);A={p['id']:p for p in D['parts']}
 fremd=[];neu=[]
 def nimm(q,i,bike,**k):
     p=copy.deepcopy(A[q]);p.update(id=i,fits=[bike]);p.update(k);alt=q[:3];p['needs']=[i[:3]+n[3:] if n.startswith(alt) else n for n in p.get('needs',[])]
